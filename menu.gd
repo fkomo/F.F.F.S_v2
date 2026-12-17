@@ -1,126 +1,120 @@
 extends CanvasLayer
-## Esc pause menu: pauses the game behind a blurred, darkened backdrop, with a card offering
-## resume / restart / exit and a controls reminder. Runs while the tree is paused.
+## Esc pause menu, oldschool pixel style (pixui.gd): the paused game shows through a coarse
+## mosaic with scanlines; a bevelled box lists resume / restart / exit with a blinking cursor,
+## plus a controls reminder. Mouse hover/click, Up/Down + Enter/Space, Esc resumes.
+## Runs while the tree is paused.
 
-const ACCENT := Color("7efff5")
-const BLUR := """
+const UI := preload("res://pixui.gd")
+const BACKDROP := """
 shader_type canvas_item;
-uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D screen : hint_screen_texture, filter_nearest;
 void fragment() {
-	vec3 c = textureLod(screen, SCREEN_UV, 2.5).rgb;
-	COLOR = vec4(c * vec3(0.38, 0.44, 0.55), 1.0);
+	vec2 cells = vec2(240.0, 135.0);  // 4x4 viewport px blocks
+	vec3 c = texture(screen, (floor(SCREEN_UV * cells) + 0.5) / cells).rgb;
+	c = mix(vec3(0.16, 0.21, 0.44), c, 0.35) * 0.55;  // dim + navy tint
+	if (mod(floor(SCREEN_UV.y * 540.0), 2.0) < 1.0) c *= 0.7;  // scanlines
+	COLOR = vec4(c, 1.0);
 }
 """
+const ITEMS := ["RESUME", "RESTART", "EXIT GAME"]
+const HELP := [["MOUSE", "FLY"], ["LMB", "PRIMARY   1/2 SWITCH"], ["RMB", "SECONDARY   WHEEL SWITCH"], ["ESC", "RESUME"]]
+const BOX := Rect2(330, 150, 300, 228)
+const ROW0 := 226  # y of the first item
+const ROW_H := 22
 
-var _root: Control
-var _first: Button
+var sel := 0
+var _back: ColorRect
+var _ui: Node2D
+var _t := 0.0
 
 
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_root = ColorRect.new()
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_back = ColorRect.new()
+	_back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh := Shader.new()
-	sh.code = BLUR
-	_root.material = ShaderMaterial.new()
-	_root.material.shader = sh
-	_root.theme = _theme()
-	add_child(_root)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(center)
-	var card := PanelContainer.new()
-	center.add_child(card)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	card.add_child(col)
-
-	var title := Label.new()
-	title.text = "PAUSED"
-	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_color_override("font_color", ACCENT)
-	col.add_child(title)
-	var line := ColorRect.new()  # accent underline
-	line.color = ACCENT
-	line.custom_minimum_size = Vector2(36, 2)
-	line.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	col.add_child(line)
-	col.add_child(_spacer(8))
-
-	for b in [["Resume", close], ["Restart", _restart], ["Exit game", func(): get_tree().quit()]]:
-		var btn := Button.new()
-		btn.text = b[0]
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.custom_minimum_size = Vector2(200, 30)
-		btn.pressed.connect(b[1])
-		col.add_child(btn)
-		if _first == null:
-			_first = btn
-
-	col.add_child(_spacer(8))
-	var help := Label.new()
-	help.text = "Mouse  fly\nLMB  primary   1 / 2  switch\nRMB  secondary   wheel  switch\nEsc  resume"
-	help.add_theme_font_size_override("font_size", 8)
-	help.add_theme_color_override("font_color", Color(0.6, 0.7, 0.8))
-	col.add_child(help)
-	_root.visible = false
+	sh.code = BACKDROP
+	_back.material = ShaderMaterial.new()
+	_back.material.shader = sh
+	add_child(_back)
+	_ui = Node2D.new()
+	_ui.draw.connect(_draw_ui)
+	add_child(_ui)
+	visible = false
 
 
-func _spacer(h: float) -> Control:
-	var c := Control.new()
-	c.custom_minimum_size = Vector2(0, h)
-	return c
+func _process(delta: float) -> void:
+	if visible:
+		_t += delta
+		_ui.queue_redraw()
 
 
-func _box(bg: Color, border: Color, bw := 1) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.border_color = border
-	s.set_border_width_all(bw)
-	s.set_corner_radius_all(6)
-	s.content_margin_left = 12
-	s.content_margin_right = 12
-	s.content_margin_top = 4
-	s.content_margin_bottom = 4
-	return s
+func _item_rect(i: int) -> Rect2:
+	return Rect2(BOX.position.x + 40, ROW0 + i * ROW_H - 5, BOX.size.x - 80, 18)
 
 
-func _theme() -> Theme:
-	var t := Theme.new()
-	t.default_font_size = 12
-	var card := _box(Color(0.05, 0.07, 0.11, 0.88), Color(ACCENT, 0.35))
-	card.set_content_margin_all(20)
-	card.shadow_color = Color(0, 0, 0, 0.5)
-	card.shadow_size = 12
-	t.set_stylebox("panel", "PanelContainer", card)
-	t.set_stylebox("normal", "Button", _box(Color(1, 1, 1, 0.04), Color(1, 1, 1, 0.08)))
-	t.set_stylebox("hover", "Button", _box(Color(ACCENT, 0.16), Color(ACCENT, 0.7)))
-	t.set_stylebox("pressed", "Button", _box(Color(ACCENT, 0.32), ACCENT))
-	t.set_stylebox("focus", "Button", _box(Color(0, 0, 0, 0), Color(ACCENT, 0.9)))
-	t.set_color("font_color", "Button", Color(0.82, 0.88, 0.95))
-	t.set_color("font_hover_color", "Button", Color.WHITE)
-	t.set_color("font_focus_color", "Button", Color.WHITE)
-	t.set_color("font_pressed_color", "Button", Color.WHITE)
-	return t
+func _draw_ui() -> void:
+	var c := BOX.get_center().x
+	UI.panel(_ui, BOX, UI.INK, UI.STEEL)
+	UI.panel(_ui, Rect2(BOX.position.x, BOX.position.y, BOX.size.x, 52), UI.NAVY, UI.BLUE)  # title bar
+	UI.text_centered(_ui, c, BOX.position.y + 16, "PAUSED", UI.YELLOW, 3)
+	for i in ITEMS.size():
+		var r := _item_rect(i)
+		var on := i == sel
+		if on:
+			_ui.draw_rect(r, UI.SLATE)
+			if fmod(_t, 0.5) < 0.3:
+				UI.text(_ui, Vector2(r.position.x + 8, r.position.y + 2), ">", UI.YELLOW, 2)
+		UI.text_centered(_ui, c, r.position.y + 2, ITEMS[i], UI.WHITE if on else UI.STEEL, 2)
+	var y := BOX.end.y - 66
+	_ui.draw_rect(Rect2(BOX.position.x + 12, y - 9, BOX.size.x - 24, 1), UI.SLATE)
+	for h in HELP:
+		UI.text(_ui, Vector2(BOX.position.x + 20, y), h[0], UI.CYAN)
+		UI.text(_ui, Vector2(BOX.position.x + 72, y), h[1], UI.MIST)
+		y += 12
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):  # Esc
-		close() if _root.visible else open()
-		get_viewport().set_input_as_handled()
+		close() if visible else open()
+	elif not visible:
+		return
+	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
+		sel = posmod(sel + (1 if event.is_action_pressed("ui_down") else -1), ITEMS.size())
+	elif event.is_action_pressed("ui_accept"):
+		_activate()
+	elif event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed
+			and event.button_index == MOUSE_BUTTON_LEFT):
+		var m := _ui.get_local_mouse_position()
+		for i in ITEMS.size():
+			if _item_rect(i).has_point(m):
+				sel = i
+				if event is InputEventMouseButton:
+					_activate()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _activate() -> void:
+	match sel:
+		0: close()
+		1: _restart()
+		2: get_tree().quit()
 
 
 func open() -> void:
-	_root.visible = true
+	visible = true
+	sel = 0
+	_t = 0.0
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_first.grab_focus()
 
 
 func close() -> void:
-	_root.visible = false
+	visible = false
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 

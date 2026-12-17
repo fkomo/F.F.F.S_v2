@@ -1,0 +1,85 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			57,
+			91
+		],
+		[
+			61,
+			91
+		],
+		[
+			6,
+			54
+		],
+		[
+			113,
+			54
+		],
+		[
+			59,
+			113
+		]
+	],
+	"parts": [
+		{
+			"name": "hull",
+			"color": "#ffffff"
+		},
+		{
+			"name": "wing_l",
+			"parent": "hull",
+			"lift": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "wing_r",
+			"parent": "hull",
+			"lift": 0.5,
+			"color": "#b44cff"
+		},
+		{
+			"name": "engine_0",
+			"parent": "wing_l",
+			"thrust": 0.25,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "engine_1",
+			"parent": "wing_l",
+			"thrust": 0.25,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "engine_2",
+			"parent": "wing_r",
+			"thrust": 0.25,
+			"color": "#ff0089"
+		},
+		{
+			"name": "engine_3",
+			"parent": "wing_r",
+			"thrust": 0.25,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "nose",
+			"parent": "hull",
+			"critical": 0.5,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "bomb_bay",
+			"parent": "hull",
+			"explosive": 22,
+			"color": "#ff884c"
+		},
+		{
+			"name": "turret",
+			"parent": "hull",
+			"color": "#00ff9f"
+		}
+	]
+}

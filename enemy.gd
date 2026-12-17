@@ -4,6 +4,7 @@ extends "res://destructible.gd"
 ## crashes. Fires from its surviving guns.
 
 signal shoot(pos: Vector2)
+signal crashed(pos: Vector2)  # hit the ground after a stall; main picks the effect by terrain
 
 const STALL := 0.6  # falls when lift < 60 % of the original
 const FALL_TIME := 2.0
@@ -34,7 +35,7 @@ func _fly(delta: float) -> void:
 		modulate = Color.WHITE.darkened(0.6 * k)
 		position += velocity * delta
 		if k >= 1.0:
-			exploded.emit(global_position, 14.0)
+			crashed.emit(global_position)
 			destroyed.emit(global_position)
 			queue_free()
 		return

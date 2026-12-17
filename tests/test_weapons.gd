@@ -110,6 +110,43 @@ func _process(_d: float) -> bool:
 		var x: float = main._free_spawn_x()
 		assert(is_nan(x) or absf(x - 300) >= a.W * 1.1, "spawn avoids an enemy at the top")
 
+	# crashes: water splashes (no fire), sand raises dust, other ground burns
+	var found := {}
+	for i in 4000:
+		var p := Vector2(randf_range(0, 960), randf_range(0, 540))
+		found[main.terrain.kind(p - main.ground.position, main.time * main.SCROLL_SPEED)] = p
+		if found.size() == 3:
+			break
+	for k in found:
+		main.blasts.clear()
+		main.rings.clear()
+		var n_scars: int = main.scars.size()
+		main._on_crash(found[k])
+		assert(main.scars.size() == n_scars + 1, "crash leaves a site on the ground")
+		match k:
+			"water": assert(main.blasts.is_empty() and main.rings.size() == 2, "splash, no fire")
+			"sand": assert(main.blasts.size() == 1 and main.rings.size() == 1, "fire + dust ring")
+			"land": assert(main.blasts.size() == 1 and main.rings.is_empty(), "plain explosion")
+
+	# torn-off chunks fall and hit the ground too; specks just vanish
+	for side in [20, 2]:
+		var img := Image.create(side, side, false, Image.FORMAT_RGBA8)
+		img.fill(Color.WHITE)
+		main.particles.clear()
+		main._on_debris(img, Vector2(400, 200), Vector2(30, 0), 0.0)
+		var chunk = main.get_child(main.get_child_count() - 1)
+		chunk._process(2.0)  # longer than any fall
+		assert(chunk.is_queued_for_deletion(), "debris lands")
+		assert(main.particles.size() > 0 if side == 20 else main.particles.is_empty(), "impact sized by chunk")
+
+	main.time += 60.0  # the ground scrolls 1320 px: every site has left the screen
+	main._update_fx(0.0)
+	assert(main.scars.is_empty(), "crash sites scroll away")
+
+	for ch in main.UI.GLYPHS:  # HUD font: every glyph is a full 5x7 bitmap
+		assert(main.UI.GLYPHS[ch].length() == 35 and main.UI.GLYPHS[ch].count("0") + main.UI.GLYPHS[ch].count("1") == 35, ch)
+	assert(main.UI.text_width("AB") == 11, "5 px glyphs, 1 px gap")
+
 	print("weapon tests OK")
 	quit()
 	return false

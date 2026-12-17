@@ -133,7 +133,140 @@ def warden():
     c.save(os.path.join(ROOT, "enemies", "warden"), "warden", guns)
 
 
+def sym(left):
+    """Left-half outline (top to bottom) -> full symmetric polygon."""
+    return left + [(W - 1 - x, y) for x, y in reversed(left)]
+
+
+def turret(c, x, y, r, mat, guns, twin=True, length=10):
+    """Domed turret with barrels pointing down (the front); appends its muzzles to guns."""
+    c.add("ellipse", box(x, y, r + 1.5), "obsidian", 1, 1, "flat", solid=False)
+    c.add("ellipse", box(x, y, r), mat, 3.5, r * 0.6, "dome", solid=False)
+    for dx in ((-2, 2) if twin else (0,)):
+        c.add("line", [(x + dx, y), (x + dx, y + length)], "gunmetal", 4.5, 1, "flat", width=2)
+        guns.append((x + dx, y + length - 1))
+
+
+def hammer():
+    """Heavy bomber. Four engines hang on the wings (a lost wing takes two with it),
+    a chin turret, wing-tip guns, a bomb bay that blows, glass nose = crew (critical)."""
+    c = hs.Canvas()
+    c.part("hull")
+    wl, wr = c.part("wing_l", parent="hull", lift=.5), c.part("wing_r", parent="hull", lift=.5)
+    eng = [c.part("engine_%d" % i, parent=("wing_l" if i < 2 else "wing_r"), thrust=.25) for i in range(4)]
+    nose = c.part("nose", parent="hull", critical=.5)
+    bay = c.part("bomb_bay", parent="hull", explosive=22)
+    tur = c.part("turret", parent="hull")
+    guns = []
+    c.add("poly", [(56, 38), (8, 48), (4, 54), (8, 58), (56, 62)], "gunmetal", 2.5, 3, mirror=True)
+    c.paint("poly", [(14, 47), (8, 48), (4, 54), (8, 58), (14, 58)], "crimson", mirror=True)
+    c.add("poly", [(53, 8), (36, 12), (35, 18), (53, 20)], "gunmetal", 2, 2, mirror=True)
+    c.add("poly", sym([(57, 3), (52, 10), (49, 30), (50, 84), (54, 104), (59.5, 114)]), "gunmetal", 4, 5)
+    for x in (20, 38):
+        c.add("ellipse", box(x, 58, 4.5, 14), "steel", 3.5, 3, "dome", mirror=True)
+        c.add("ellipse", box(x, 70, 3, 2), "obsidian", -1, 1, "flat", solid=False, mirror=True)
+        c.add("ellipse", box(x, 45, 2.5, 1.5), "ember", 0, 1, "flat", solid=False, mirror=True)
+    for x in range(12, 50, 6):
+        c.groove([(x, 49), (x, 59)], mirror=True)
+    for y in range(26, 96, 10):
+        c.groove([(51, y), (68, y)])
+    c.add("rect", box(C, 58, 5, 13), "obsidian", -1.5, 1, "bevel", solid=False)
+    for y in range(48, 70, 4):
+        c.add("rect", box(C, y + 2, 3.5, 1), "gold", 1, 1, "flat", solid=False)
+    c.add("ellipse", box(C, 103, 5, 9), "glass", 4, 4, "dome", solid=False)
+    c.groove([(55, 100), (64, 100)], 0.8)
+    turret(c, C, 82, 5, "steel", guns)
+    c.add("ellipse", box(C, 6, 2.5, 2.5), "red", 0, 1, "flat", solid=False)
+    guns += [(6, 54), (113, 54), (C, 113)]
+
+    c.assign("rect", (0, 36, 47, 64), wl)
+    c.assign("rect", (72, 36, 119, 64), wr)
+    for i, x in enumerate((20, 38, 81, 99)):
+        c.assign("ellipse", box(x, 58, 5, 15), eng[i])
+    c.assign("ellipse", box(C, 103, 5.5, 10), nose)
+    c.assign("rect", box(C, 58, 5, 13), bay)
+    c.assign("ellipse", box(C, 82, 6.5), tur)
+    c.assign("rect", (56, 82, 63, 93), tur)
+    c.save(os.path.join(ROOT, "enemies", "hammer"), "hammer", guns)
+
+
+def strider():
+    """Quad-rotor gunship. Each rotor pod carries a quarter of lift and thrust, so losing one
+    pulls it toward that corner. Chin turret, guns on the front pods, fuel tank blows."""
+    c = hs.Canvas()
+    c.part("body")
+    pods = [c.part("rotor_%d" % i, parent="body", lift=.25, thrust=.25) for i in range(4)]
+    ck = c.part("cockpit", parent="body", critical=.5)
+    tank = c.part("fuel", parent="body", explosive=14)
+    tur = c.part("chin_turret", parent="body")
+    guns = []
+    P = [(24, 28), (95, 28), (24, 90), (95, 90)]
+    for x, y in P:
+        c.add("line", [(C, 59), (x, y)], "steel", 3, 2, width=7)
+    c.add("poly", sym([(52, 22), (42, 32), (38, 60), (42, 86), (52, 98)]), "steel", 5, 6)
+    c.paint("poly", sym([(52, 22), (42, 32), (44, 34), (54, 26)]), "gold")
+    for x, y in P:
+        c.add("ellipse", box(x, y, 17), "gunmetal", 3, 3, "bevel")
+        c.add("ellipse", box(x, y, 13.5), "obsidian", -2.5, 1.5, "bevel", solid=False)
+        for k in range(3):
+            c.add("line", [(x, y), pol(x, y, 12.5, k * 120 + (x + y) * 3)], "steel", 3.5, 1, "flat", solid=False, width=2)
+        c.add("ellipse", box(x, y, 3), "gold", 4, 2, "dome", solid=False)
+        for k in range(8):
+            c.bolt(*pol(x, y, 15.5, k * 45))
+    for y in (40, 50, 70):
+        c.groove([(41, y), (78, y)])
+    c.add("rect", box(C, 60, 6, 5), "obsidian", -1, 1, "flat", solid=False)
+    c.add("rect", box(C, 60, 4, 3), "acid", 0, 1, "flat", solid=False)
+    c.add("ellipse", box(C, 84, 7, 6), "glass", 4, 4, "dome", solid=False)
+    turret(c, C, 96, 5, "gold", guns, length=12)
+    guns += [(24, 106), (95, 106)]
+
+    for i, (x, y) in enumerate(P):
+        c.assign("ellipse", box(x, y, 18), pods[i])
+    c.assign("ellipse", box(C, 84, 7.5, 6.5), ck)
+    c.assign("rect", box(C, 60, 6.5, 5.5), tank)
+    c.assign("ellipse", box(C, 96, 6.5), tur)
+    c.assign("rect", (56, 96, 63, 110), tur)
+    c.save(os.path.join(ROOT, "enemies", "strider"), "strider", guns)
+
+
+def kite():
+    """Stealth flying wing: sawtooth trailing edge, dorsal engine humps, explosive core,
+    guns on the wing tips and the nose."""
+    c = hs.Canvas()
+    c.part("hull")
+    wl, wr = c.part("wing_l", parent="hull", lift=.5), c.part("wing_r", parent="hull", lift=.5)
+    el, er = c.part("engine_l", parent="hull", thrust=.5), c.part("engine_r", parent="hull", thrust=.5)
+    ck = c.part("cockpit", parent="hull", critical=.5)
+    core = c.part("core", parent="hull", explosive=18)
+    c.add("poly", sym([(59.5, 34), (48, 20), (38, 32), (26, 18), (3, 40), (6, 47), (59.5, 108)]), "obsidian", 4, 7)
+    c.add("poly", sym([(59.5, 30), (52, 36), (50, 80), (59.5, 104)]), "obsidian", 2, 4, solid=False)
+    c.add("ellipse", box(42, 50, 6.5, 16), "obsidian", 3, 4, "dome", mirror=True)
+    c.add("rect", box(42, 36, 4, 1.5), "red", 0, 1, "flat", solid=False, mirror=True)
+    c.add("rect", box(42, 63, 3.5, 2), "obsidian", -1.5, 1, "flat", solid=False, mirror=True)
+    c.groove([(26, 20), (50, 92)], mirror=True)
+    c.groove([(10, 42), (36, 30)], mirror=True)
+    c.paint("poly", [(3, 40), (6, 47), (14, 50), (16, 38)], "crimson", mirror=True)
+    for k in range(5):
+        c.add("ellipse", box(*pol(C, 60, 9 + k * 6, 90), 0.8), "red", 0, 1, "flat", solid=False)
+    c.add("rect", box(C, 58, 4, 9), "obsidian", -1.5, 1, "bevel", solid=False)
+    c.add("ellipse", box(C, 86, 4, 7), "redglass", 3.5, 3, "dome", solid=False)
+    guns = [(10, 47), (109, 47), (55, 100), (64, 100)]
+
+    wing = [(0, 15), (34, 15), (34, 75), (0, 50)]
+    c.assign("poly", wing, wl)
+    c.assign("poly", c._mirror("poly", wing), wr)
+    c.assign("ellipse", box(42, 50, 7, 17), el)
+    c.assign("ellipse", box(77, 50, 7, 17), er)
+    c.assign("ellipse", box(C, 86, 4.5, 7.5), ck)
+    c.assign("rect", box(C, 58, 4.5, 9.5), core)
+    c.save(os.path.join(ROOT, "enemies", "kite"), "kite", guns)
+
+
 if __name__ == "__main__":
     war_halo()
     warden()
+    hammer()
+    strider()
+    kite()
     print("ships written")

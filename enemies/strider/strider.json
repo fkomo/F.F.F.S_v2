@@ -1,0 +1,73 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			57,
+			107
+		],
+		[
+			61,
+			107
+		],
+		[
+			24,
+			106
+		],
+		[
+			95,
+			106
+		]
+	],
+	"parts": [
+		{
+			"name": "body",
+			"color": "#ffffff"
+		},
+		{
+			"name": "rotor_0",
+			"parent": "body",
+			"lift": 0.25,
+			"thrust": 0.25,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "rotor_1",
+			"parent": "body",
+			"lift": 0.25,
+			"thrust": 0.25,
+			"color": "#b44cff"
+		},
+		{
+			"name": "rotor_2",
+			"parent": "body",
+			"lift": 0.25,
+			"thrust": 0.25,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "rotor_3",
+			"parent": "body",
+			"lift": 0.25,
+			"thrust": 0.25,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "cockpit",
+			"parent": "body",
+			"critical": 0.5,
+			"color": "#ff0089"
+		},
+		{
+			"name": "fuel",
+			"parent": "body",
+			"explosive": 14,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "chin_turret",
+			"parent": "body",
+			"color": "#0a00ff"
+		}
+	]
+}

@@ -9,9 +9,11 @@ extends Node2D
 const Enemy := preload("res://enemy.gd")
 const Player := preload("res://player.gd")
 const Debris := preload("res://debris.gd")
+const Terrain := preload("res://terrain.gd")
 
 const VIEW := Vector2(960, 540)
-const ENEMY_TYPES := ["res://enemies/war_halo/war_halo.json", "res://enemies/warden/warden.json"]
+const ENEMY_TYPES := ["res://enemies/war_halo/war_halo.json", "res://enemies/warden/warden.json",
+	"res://enemies/hammer/hammer.json", "res://enemies/strider/strider.json", "res://enemies/kite/kite.json"]
 const PLAYER_DEF := "res://player/player.json"
 const LASER_W := 3  # weapon index of the beam
 const PRIMARY := [0, 1]  # LMB, keys 1 / 2
@@ -69,6 +71,13 @@ var muzzles := []  # muzzle / impact flashes, each: [pos, dir, age, color, size]
 var shake := 0.0
 var fx: Node2D  # additive-blended layer on top of everything
 var cam: Camera2D
+var terrain := Terrain.new()  # what lies under a crash site
+var rings := []  # expanding splash / dust rings, each: {pos, r, grow, t, life, color}
+var scars := []  # crash sites riding on the ground: crater + wreck + smoke, or an oil slick on water
+var scar_layer: Node2D  # just above the ground, below debris and ships
+const MAX_SCARS := 80
+const SLICK_TIME := 12.0  # s an oil slick takes to fade
+const SMOKE_TIME := 7.0  # s a big wreck keeps smoking
 const MAX_PARTICLES := 1200
 const MUZZLE_TIME := 0.07
 
@@ -82,8 +91,13 @@ func _ready() -> void:
 	ground.material = ShaderMaterial.new()
 	ground.material.shader = preload("res://terrain.gdshader")
 	ground.material.set_shader_parameter("size", ground.size)
-	ground.material.set_shader_parameter("seed", randf())
+	terrain.seed = randf()
+	ground.material.set_shader_parameter("seed", terrain.seed)
 	add_child(ground)
+	scar_layer = Node2D.new()
+	scar_layer.z_index = -9
+	scar_layer.draw.connect(_draw_scars)
+	add_child(scar_layer)
 	player = Player.new(PLAYER_DEF)
 	player.position = Vector2(VIEW.x / 2, VIEW.y - 60)
 	player.target = player.position
@@ -162,6 +176,7 @@ func _process(delta: float) -> void:
 	_update_fx(delta)
 	queue_redraw()
 	fx.queue_redraw()
+	scar_layer.queue_redraw()
 	hud.queue_redraw()
 
 
@@ -369,6 +384,7 @@ func spawn_enemy(def_path: String, pos: Vector2) -> Node2D:
 	e.speed = randf_range(25.0, 45.0)
 	e.shoot.connect(_on_enemy_shoot)
 	e.destroyed.connect(_on_enemy_destroyed)
+	e.crashed.connect(func(p: Vector2): _on_crash(p, 1.0, e.texture, e.rotation, e.scale.x))
 	e.add_to_group("enemies")
 	_add_body(e)
 	return e
@@ -389,6 +405,10 @@ func _on_debris(img: Image, pos: Vector2, vel: Vector2, rot: float) -> void:
 	d.vel = vel
 	d.spin = randf_range(-3.0, 3.0)
 	d.z_index = -2
+	d.size = sqrt(img.get_used_rect().get_area())
+	d.landed.connect(func(p: Vector2, size: float):
+		if size >= 4.0:  # specks vanish without a trace
+			_on_crash(p, clampf(size / 60.0, 0.12, 0.7), d.texture, d.rotation, d.scale.x))
 	add_child(d)
 
 
@@ -435,7 +455,63 @@ func _explosion(p: Vector2, r: float) -> void:
 		_spark(p + _rnd(r * 0.5), v, randf_range(0.6, 1.2), Color(0.3, 0.3, 0.32, 0.6), r * 0.25, 1.5, r * 0.6, false)
 
 
+## Something hits the ground: splash on water, sand cloud on sand, fire and dirt elsewhere.
+## k: 1 = a whole stalled ship; debris passes less (by chunk size), so small bits make small hits.
+## tex / rot / tex_scale: what fell, left lying burnt in the crater (sinks in water).
+func _on_crash(p: Vector2, k := 1.0, tex: Texture2D = null, rot := 0.0, tex_scale := 0.3) -> void:
+	var kind := terrain.kind(p - ground.position, time * SCROLL_SPEED)
+	var specks := PackedVector2Array()  # scattered wreckage / dirt around the site
+	for i in 4 + int(14 * k):
+		specks.append(Vector2.from_angle(randf() * TAU) * 16.0 * k * randf_range(1.0, 1.9))
+	scars.append({"x": p.x, "gy": p.y - floorf(time * SCROLL_SPEED), "r": 18.0 * k, "kind": kind, "t": 0.0,
+		"tex": null if kind == "water" else tex, "rot": rot, "scale": tex_scale, "specks": specks,
+		"smoke": SMOKE_TIME if k >= 0.5 and kind != "water" else 0.0})
+	if scars.size() > MAX_SCARS:
+		scars.pop_front()
+	shake = minf(shake + 2.5 * k * k, 6.0)
+	var n := func(count: float) -> int: return 2 + int(count * k)
+	if kind == "water":
+		rings.append({"pos": p, "r": 8.0 * k, "grow": 80.0 * k, "t": 0.0, "life": 1.0, "color": Color(0.85, 0.95, 1.0, 0.9)})
+		rings.append({"pos": p, "r": 4.0 * k, "grow": 40.0 * k, "t": 0.0, "life": 1.6, "color": Color(0.55, 0.8, 0.9, 0.7)})
+		for i in n.call(60):  # droplets thrown out
+			var v := Vector2.from_angle(randf() * TAU) * randf_range(40, 200) * (0.4 + 0.6 * k)
+			_spark(p + _rnd(4.0 * k), v, randf_range(0.4, 0.9), Color(0.8, 0.93, 1.0), 1.0, 2.5, 0.0, false)
+		for i in n.call(16):  # spray and foam hanging over the spot
+			_spark(p + _rnd(10.0 * k), _rnd(20.0 * k), randf_range(1.0, 1.8), Color(0.9, 0.97, 1.0, 0.55),
+				1.0 + k, 2.0, 9.0 * k, false)
+		return
+	if k >= 0.5:  # big wrecks burn; small chunks just thud
+		_explosion(p, (14.0 if kind == "land" else 10.0) * k)
+	var dirt := Color(0.82, 0.7, 0.47) if kind == "sand" else Color(0.32, 0.26, 0.18)
+	for i in n.call(14):  # clods
+		_spark(p + _rnd(5.0 * k), Vector2.from_angle(randf() * TAU) * randf_range(50, 130) * (0.4 + 0.6 * k),
+			randf_range(0.3, 0.7), dirt.darkened(randf() * 0.3), 1.0, 3.0, 0.0, false)
+	if kind == "sand":
+		rings.append({"pos": p, "r": 8.0 * k, "grow": 40.0 * k, "t": 0.0, "life": 1.1, "color": Color(dirt, 0.6)})
+		for i in n.call(26):  # rolling dust cloud
+			var v := Vector2.from_angle(randf() * TAU) * randf_range(15, 70) * k
+			_spark(p + _rnd(6.0 * k), v, randf_range(1.2, 2.4), Color(dirt.lightened(randf() * 0.15), 0.45),
+				randf_range(2.0, 4.0) * k + 1.0, 1.2, randf_range(6.0, 12.0) * k, false)
+	elif k < 0.5:  # puff of smoke and earth
+		for i in n.call(6):
+			_spark(p + _rnd(3.0), _rnd(15.0), randf_range(0.6, 1.1), Color(0.3, 0.28, 0.25, 0.5), 1.5, 1.5, 6.0 * k, false)
+
+
 func _update_fx(delta: float) -> void:
+	for g in rings:
+		g.t += delta
+	rings = rings.filter(func(g): return g.t < g.life)
+	var sy := floorf(time * SCROLL_SPEED)
+	for c in scars:
+		c.t += delta
+		if c.t < c.smoke and randf() < delta * 14.0:  # smoke column drifting off with the wind
+			var at := Vector2(c.x, c.gy + sy) + _rnd(c.r * 0.3)
+			var fade: float = 1.0 - c.t / c.smoke
+			_spark(at, Vector2(7.0, SCROLL_SPEED) + _rnd(4.0), randf_range(1.8, 3.0), Color(0.18, 0.17, 0.16, 0.4 * fade),
+				2.0, 0.0, 7.0, false)
+			if randf() < 0.4 * fade:
+				_spark(at, Vector2(0, SCROLL_SPEED) + _rnd(10.0), randf_range(0.2, 0.5), Color(1.0, 0.55, 0.15), 1.0, 1.0)
+	scars = scars.filter(func(c): return c.gy + sy < VIEW.y + 60 and (c.kind != "water" or c.t < SLICK_TIME))
 	for q in particles:
 		q.t += delta
 		q.pos += q.vel * delta
@@ -516,7 +592,37 @@ func _draw_fx() -> void:
 		fx.draw_arc(b[0], r * (0.8 + 2.2 * k), 0, TAU, 32, Color(1.0, 0.8, 0.5, 0.5 * (1.0 - k)), 1.0)
 
 
+## Crash sites, drawn on the ground layer so they scroll away with it.
+func _draw_scars() -> void:
+	var sy := floorf(time * SCROLL_SPEED)
+	for c in scars:
+		var p := Vector2(c.x, c.gy + sy).floor()
+		var r: float = c.r
+		if c.kind == "water":  # oil slick with a sheen and floating bits
+			var a: float = 1.0 - c.t / SLICK_TIME
+			scar_layer.draw_circle(p, r * 1.4 + c.t * 0.8, Color(0.04, 0.06, 0.09, 0.35 * a))
+			scar_layer.draw_circle(p + Vector2(r * 0.3, -r * 0.2), r * 0.7 + c.t * 0.5, Color(0.35, 0.25, 0.45, 0.16 * a))
+			for q in c.specks:
+				scar_layer.draw_rect(Rect2((p + q * 0.7).floor(), Vector2.ONE), Color(0.15, 0.15, 0.17, a))
+			continue
+		var ejecta := Color(0.85, 0.75, 0.52, 0.35) if c.kind == "sand" else Color(0.2, 0.16, 0.1, 0.45)
+		scar_layer.draw_circle(p, r * 1.5, ejecta)
+		scar_layer.draw_circle(p, r, Color(0.07, 0.06, 0.05, 0.7))
+		scar_layer.draw_circle(p, r * 0.55, Color(0.02, 0.02, 0.02, 0.8))
+		for q in c.specks:
+			scar_layer.draw_rect(Rect2((p + q).floor(), Vector2.ONE), Color(0.05, 0.05, 0.05, 0.8))
+		if c.tex:  # the burnt wreck itself
+			scar_layer.draw_set_transform(p, c.rot, Vector2.ONE * c.scale)
+			scar_layer.draw_texture(c.tex, -c.tex.get_size() / 2.0, Color(0.3, 0.27, 0.25))
+			scar_layer.draw_set_transform(Vector2.ZERO)
+
+
 func _draw() -> void:
+	for g in rings:
+		var k: float = g.t / g.life
+		var col: Color = g.color
+		col.a *= 1.0 - k
+		draw_arc(g.pos.floor(), g.r + g.grow * g.t * (1.0 - 0.5 * k), 0, TAU, 40, col, 2.0 if k < 0.5 else 1.0)
 	for q in particles:
 		if not q.glow:
 			_draw_particle(self, q)
@@ -535,87 +641,76 @@ func _draw() -> void:
 			draw_line(b.pos - d * 1.0, b.pos + d, Color("e84a3c"), 2.0)
 
 
-## Corner HUD: shield + hull (top left), kills (top right), primary (bottom left), secondary
-## with rocket count or laser heat (bottom right). Text uses the default font in viewport px.
-const HUD_TEXT := Color(0.85, 0.95, 1.0)
-const HUD_DIM := Color(0.55, 0.65, 0.75)
-var _panel: StyleBoxFlat
+## Oldschool corner HUD (pixui.gd font + bevelled panels): shield + hull (top left), kills (top
+## right), primary (bottom left), secondary with rocket pips or laser heat (bottom right).
+const UI := preload("res://pixui.gd")
 
 
-func _hud_panel(r: Rect2, accent := Color(0.5, 0.9, 1.0)) -> void:
-	if _panel == null:
-		_panel = StyleBoxFlat.new()
-		_panel.bg_color = Color(0.04, 0.06, 0.1, 0.62)
-		_panel.set_corner_radius_all(4)
-		_panel.set_border_width_all(1)
-	_panel.border_color = Color(accent, 0.45)
-	_panel.draw(hud.get_canvas_item(), r)
-	hud.draw_rect(Rect2(r.position + Vector2(4, 0), Vector2(18, 1)), accent)  # accent tick
-
-
-func _hud_bar(pos: Vector2, w: float, k: float, col: Color, segments := 0) -> void:
-	hud.draw_rect(Rect2(pos, Vector2(w, 5)), Color(1, 1, 1, 0.1))
-	hud.draw_rect(Rect2(pos, Vector2(w * clampf(k, 0, 1), 5)), col)
-	hud.draw_rect(Rect2(pos, Vector2(w * clampf(k, 0, 1), 1)), col.lightened(0.5))
-	for i in range(1, segments):
-		hud.draw_rect(Rect2(pos + Vector2(w * i / segments, 0), Vector2(1, 5)), Color(0.04, 0.06, 0.1, 0.8))
-
-
-func _hud_text(pos: Vector2, t: String, size := 8, col := HUD_TEXT, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
-	hud.draw_string(ThemeDB.fallback_font, pos, t, align, w, size, col)
+## Weapon picker row: the selected name is drawn inverted on its own colour.
+func _hud_options(pos: Vector2, idx: Array, sel: int) -> float:
+	var x := pos.x
+	for i in idx:
+		var name: String = WEAPONS[i].name.to_upper()
+		var w := UI.text_width(name) + 4
+		if i == sel:
+			hud.draw_rect(Rect2(x - 2, pos.y - 2, w, 11), WEAPONS[i].color)
+			UI.text(hud, Vector2(x, pos.y), name, UI.INK, 1, false)
+		else:
+			UI.text(hud, Vector2(x, pos.y), name, UI.STEEL)
+		x += w + 6
+	return x
 
 
 func _draw_hud() -> void:
-	var M := 8.0  # margin from the screen edge
-	# top left: shield + hull
-	var r := Rect2(M, M, 150, 40)
-	_hud_panel(r)
+	var M := 6.0
 	var alive := _alive()
+	var blink := fmod(time, 0.4) < 0.2
+	# top left: shield + hull
+	var r := Rect2(M, M, 132, 32)
+	UI.panel(hud, r)
 	var sh: float = player.shield / player.SHIELD_MAX if alive else 0.0
 	var hull: float = player.integrity() if alive else 0.0  # cockpit / core, whichever is closest to failing
-	_hud_text(r.position + Vector2(8, 15), "SHIELD", 8, HUD_DIM)
-	_hud_bar(r.position + Vector2(52, 9), 88, sh, Color("7efff5"), 10)
-	_hud_text(r.position + Vector2(8, 31), "HULL", 8, HUD_DIM)
-	_hud_bar(r.position + Vector2(52, 25), 88, hull, Color("8cf03c").lerp(Color("ff4d4d"), 1.0 - hull), 10)
+	UI.text(hud, r.position + Vector2(7, 7), "SHIELD", UI.MIST)
+	UI.blocks(hud, r.position + Vector2(52, 7), 12, sh, UI.CYAN)
+	UI.text(hud, r.position + Vector2(7, 18), "HULL", UI.MIST)
+	var hc := UI.GREEN if hull > 0.5 else (UI.YELLOW if hull > 0.25 else UI.RED)
+	if hull > 0.25 or blink:
+		UI.blocks(hud, r.position + Vector2(52, 18), 12, hull, hc)
 
-	# top right: kills
-	r = Rect2(VIEW.x - M - 90, M, 90, 40)
-	_hud_panel(r, Color("ffe066"))
-	_hud_text(r.position + Vector2(8, 15), "KILLS", 8, HUD_DIM)
-	_hud_text(r.position + Vector2(0, 33), str(kills), 16, HUD_TEXT, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 8)
+	# top right: kills, arcade style
+	r = Rect2(VIEW.x - M - 116, M, 116, 32)
+	UI.panel(hud, r)
+	UI.text(hud, r.position + Vector2(7, 13), "KILLS", UI.MIST)
+	var ks := "%05d" % kills
+	UI.text(hud, Vector2(r.end.x - 7 - UI.text_width(ks, 2), r.position.y + 9), ks, UI.YELLOW, 2)
 
 	# bottom left: primary
-	r = Rect2(M, VIEW.y - M - 44, 150, 44)
-	_hud_panel(r, WEAPONS[primary].color)
-	_hud_text(r.position + Vector2(8, 14), "PRIMARY  LMB", 8, HUD_DIM)
-	_hud_text(r.position + Vector2(8, 32), WEAPONS[primary].name.to_upper(), 14, WEAPONS[primary].color)
-	for i in PRIMARY.size():  # key hints, current one lit
-		var on: bool = PRIMARY[i] == primary
-		var kr := Rect2(r.end.x - 44 + i * 18, r.position.y + 22, 14, 14)
-		hud.draw_rect(kr, Color(1, 1, 1, 0.18 if on else 0.05))
-		hud.draw_rect(kr, Color(HUD_TEXT, 0.7 if on else 0.2), false, 1.0)
-		_hud_text(kr.position + Vector2(0, 11), str(i + 1), 8, HUD_TEXT if on else HUD_DIM, HORIZONTAL_ALIGNMENT_CENTER, 14)
+	r = Rect2(M, VIEW.y - M - 34, 150, 34)
+	UI.panel(hud, r)
+	UI.text(hud, r.position + Vector2(7, 6), "LMB  1/2", UI.STEEL)
+	_hud_options(r.position + Vector2(9, 19), PRIMARY, primary)
 
 	# bottom right: secondary
-	var w: Dictionary = WEAPONS[secondary]
-	r = Rect2(VIEW.x - M - 170, VIEW.y - M - 44, 170, 44)
-	_hud_panel(r, w.color)
-	_hud_text(r.position + Vector2(8, 14), "SECONDARY  RMB   wheel: switch", 8, HUD_DIM)
-	_hud_text(r.position + Vector2(8, 32), w.name.to_upper(), 14, w.color)
+	r = Rect2(VIEW.x - M - 190, VIEW.y - M - 34, 190, 34)
+	UI.panel(hud, r)
+	UI.text(hud, r.position + Vector2(7, 6), "RMB  WHEEL", UI.STEEL)
+	var x := _hud_options(r.position + Vector2(9, 19), SECONDARY, secondary) + 2
 	if secondary == ROCKET_W:
-		_hud_text(r.position + Vector2(0, 33), "%d" % rockets, 16, HUD_TEXT if rockets > 0 else Color("ff4d4d"),
-			HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 8)
-		for i in ROCKETS_MAX:  # ammo pips
-			hud.draw_rect(Rect2(r.position + Vector2(8 + i * 4, 37), Vector2(3, 3)),
-				Color(w.color, 0.9) if i < rockets else Color(1, 1, 1, 0.1))
+		for i in ROCKETS_MAX:  # one pip per rocket
+			var c := UI.WHITE if i < rockets else UI.SLATE
+			hud.draw_rect(Rect2(x + i * 3, r.position.y + 18, 2, 6), c)
+			if i < rockets:
+				hud.draw_rect(Rect2(x + i * 3, r.position.y + 18, 2, 1), UI.RED)  # warhead
+		if rockets == 0 and blink:
+			UI.text(hud, Vector2(x, r.position.y + 6), "EMPTY", UI.RED)
 	else:
-		var hc := Color("ff4d4d") if overheated else Color("ffb347").lerp(Color("ff4d4d"), heat)
-		if not overheated or fmod(time, 0.3) < 0.15:
-			_hud_bar(r.position + Vector2(78, 33), 84, heat, hc)
-		_hud_text(r.position + Vector2(78, 29), "OVERHEAT" if overheated else "HEAT", 8, hc if overheated else HUD_DIM)
+		if not overheated or blink:
+			UI.blocks(hud, Vector2(x, r.position.y + 18), 10, heat, UI.ORANGE if heat < 0.7 else UI.RED, 5, 6)
+		UI.text(hud, Vector2(x, r.position.y + 6), "OVERHEAT" if overheated else "HEAT", UI.RED if overheated else UI.STEEL)
 
 	if not alive:
-		r = Rect2(VIEW.x / 2 - 130, VIEW.y / 2 - 30, 260, 60)
-		_hud_panel(r, Color("ff4d4d"))
-		_hud_text(r.position + Vector2(0, 28), "SHIP DESTROYED", 16, Color("ff4d4d"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		_hud_text(r.position + Vector2(0, 46), "click to restart", 8, HUD_DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		r = Rect2(VIEW.x / 2 - 150, VIEW.y / 2 - 34, 300, 68)
+		UI.panel(hud, r, UI.INK, UI.RED)
+		UI.text_centered(hud, r.get_center().x, r.position.y + 14, "SHIP DESTROYED", UI.RED, 3)
+		if blink:
+			UI.text_centered(hud, r.get_center().x, r.position.y + 46, "CLICK TO RESTART", UI.MIST)

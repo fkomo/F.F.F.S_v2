@@ -21,7 +21,7 @@ Godot binary (Steam build), used below as `$G`:
 # import new/changed PNGs (required before the game or tests can load them; plain --import hangs)
 & $G --headless --editor --quit-after 300 --path .
 # regenerate sprites + part masks + skeleton json (Python 3 + Pillow, no numpy)
-python tools/gen_ships.py     # enemies (War Halo, Warden)
+python tools/gen_ships.py     # enemies (War Halo, Warden, Hammer, Strider, Kite)
 python tools/gen_sprites.py   # player ship + old test plane
 ```
 
@@ -51,7 +51,12 @@ an intentional bad-input case. Engine noise about leaked objects / Vulkan can be
   pickups, spawning + enemy separation, rams, particles/explosions on an additive `fx` layer,
   terrain, and the HUD drawn on its own CanvasLayer. Tests call its private methods directly
   (`_fire`, `_fire_laser`, `_fire_rocket`, `_impact`, `_separate`, `_update_pickups`...).
-- **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree.
+- **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree;
+  drawn by hand (no Controls) over a mosaic + scanline backdrop shader.
+- **`pixui.gd`**: the oldschool UI kit for HUD and menu: built-in 5x7 bitmap font (`GLYPHS`, add
+  missing characters there), bevelled panels, block bars, Sweetie 16 colours.
+- **`terrain.gd`**: CPU copy of the shader's biome logic; `kind()` says water / sand / land under a
+  crash (splash, dust cloud or fire). Keep it in sync when editing `terrain.gdshader`.
 - **`terrain.gdshader`**: endless scrolling ground generated per pixel from noise (biomes, rivers,
   lakes); `main.gd` feeds it `scroll`.
 - Rendering: base viewport 960x540, window 1920x1080, stretch mode `canvas_items` (so text is crisp),
