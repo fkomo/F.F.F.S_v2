@@ -1,0 +1,126 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			86,
+			99
+		],
+		[
+			88,
+			98
+		],
+		[
+			30,
+			98
+		],
+		[
+			33,
+			99
+		],
+		[
+			29,
+			42
+		],
+		[
+			33,
+			42
+		],
+		[
+			86,
+			42
+		],
+		[
+			90,
+			42
+		]
+	],
+	"parts": [
+		{
+			"name": "deck",
+			"color": "#ffffff"
+		},
+		{
+			"name": "reactor",
+			"parent": "deck",
+			"explosive": 18,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "armor_0",
+			"parent": "deck",
+			"lift": 0.125,
+			"thrust": 0.125,
+			"color": "#b44cff"
+		},
+		{
+			"name": "armor_1",
+			"parent": "deck",
+			"lift": 0.125,
+			"thrust": 0.125,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "armor_2",
+			"parent": "deck",
+			"lift": 0.125,
+			"thrust": 0.125,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "armor_3",
+			"parent": "deck",
+			"lift": 0.125,
+			"thrust": 0.125,
+			"color": "#ff0089"
+		},
+		{
+			"name": "armor_4",
+			"parent": "deck",
+			"lift": 0.125,
+			"thrust": 0.125,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "armor_5",
+			"parent": "deck",
+			"lift": 0.125,
+			"thrust": 0.125,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "armor_6",
+			"parent": "deck",
+			"lift": 0.125,
+			"thrust": 0.125,
+			"color": "#ff884c"
+		},
+		{
+			"name": "armor_7",
+			"parent": "deck",
+			"lift": 0.125,
+			"thrust": 0.125,
+			"color": "#00ff9f"
+		},
+		{
+			"name": "turret_0",
+			"parent": "deck",
+			"color": "#f04cff"
+		},
+		{
+			"name": "turret_1",
+			"parent": "deck",
+			"color": "#c9ff00"
+		},
+		{
+			"name": "turret_2",
+			"parent": "deck",
+			"color": "#4ca5ff"
+		},
+		{
+			"name": "turret_3",
+			"parent": "deck",
+			"color": "#ff0034"
+		}
+	]
+}

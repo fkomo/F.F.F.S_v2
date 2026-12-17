@@ -1,0 +1,115 @@
+extends SceneTree
+## Headless self-check of the weapons:
+##   godot --headless --path . -s res://tests/test_weapons.gd
+
+const PLANE := "res://enemies/plane/plane.json"
+var main
+
+
+func plane_at(x: float) -> Node:
+	var e = main.spawn_enemy(PLANE, Vector2(x, 150))
+	e.speed = 0
+	return e
+
+
+func pixels(e) -> int:
+	var n := 0
+	for c in e.count:
+		n += c
+	return n
+
+
+func _initialize() -> void:
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+
+
+var done := false
+
+
+func _process(_d: float) -> bool:
+	if done:
+		return false
+	done = true  # run once, after main is inside the tree
+	main.spawn_t = 99
+	main.player.position = Vector2(180, 440)
+
+	# spread: one trigger pull fans out several pellets
+	main._fire(main.WEAPONS[1])
+	assert(main.bullets.size() == 7, "spread fires 7 pellets")
+	assert(main.bullets[0].vel.x < 0 and main.bullets[6].vel.x > 0, "pellets fan out")
+	main.bullets.clear()
+
+	# rocket: explodes on first contact, far more damage than one bullet
+	var e = plane_at(180)
+	var before := pixels(e)
+	main._impact([e], Vector2(180.5, 150.5), main.WEAPONS[2])
+	assert(before - pixels(e) > 150, "rocket blast removes a big chunk")
+	e.free()
+
+	# laser: hitscan beam burns a channel while held, stops at the plane
+	e = plane_at(180)
+	before = pixels(e)
+	main.player.position.x = 162  # nose gun under the left wing, away from the fuel tank
+	for f in 2:
+		main._fire_laser(1.0 / 60)
+	assert(main.laser_hit and main.laser_end.y > 102 and main.laser_end.y < 198, "beam stops inside the plane, not at the screen top")
+	assert(before - pixels(e) >= 10, "beam burns pixels")
+
+	# a banked ship aims the beam along its heading, not straight up
+	main.player.rotation = 0.3
+	main._fire_laser(1.0 / 60)
+	var d: Vector2 = main.laser_end - main.laser_from
+	assert(absf(d.angle() - (Vector2.UP.rotated(0.3)).angle()) < 0.02, "beam follows ship angle")
+	main.bullets.clear()
+	main._fire(main.WEAPONS[0])
+	assert(absf(main.bullets[0].vel.angle() - Vector2.UP.rotated(0.3).angle()) < 0.01, "gun follows ship angle")
+	main.bullets.clear()
+	main.player.rotation = 0.0
+
+	# laser overheats after HEAT_TIME of use, then only fires again once fully cooled
+	e.free()
+	main.heat = 0.0
+	var t := 0.0
+	while main._fire_laser(1.0 / 60):
+		t += 1.0 / 60
+	assert(absf(t - main.HEAT_TIME) < 0.05, "overheats after HEAT_TIME s")
+	assert(not main._fire_laser(1.0 / 60), "no beam while overheated")
+	main._process(0.5)  # not firing: cools
+	assert(main.overheated and main.heat < 1.0, "still locked while cooling")
+	for i in 4:
+		main._process(0.5)
+	assert(not main.overheated and main.heat == 0.0, "usable again once cooled")
+
+	# rockets: limited ammo, crates from destroyed enemies refill it (capped)
+	main.bullets.clear()
+	main.rockets = 1
+	assert(main._fire_rocket() and main.rockets == 0 and main.bullets.size() == 1, "fires and spends one")
+	assert(not main._fire_rocket(), "empty: no rocket")
+	seed(1)
+	for i in 40:
+		main._on_enemy_destroyed(Vector2(100, 100))
+	assert(main.pickups.size() > 5 and main.pickups.size() < 35, "some enemies drop crates")
+	main.pickups = [{"pos": main.player.position, "vel": Vector2.ZERO, "amount": 3}]
+	main._update_pickups(0.0)
+	assert(main.rockets == 3 and main.pickups.is_empty(), "flying over a crate collects it")
+	main.rockets = main.ROCKETS_MAX - 1
+	main.pickups = [{"pos": main.player.position, "vel": Vector2.ZERO, "amount": 3}]
+	main._update_pickups(0.0)
+	assert(main.rockets == main.ROCKETS_MAX and main.pickups[0].amount == 2, "capped, rest stays")
+
+	# enemies never overlap: separation pushes them apart, spawning avoids occupied spots
+	for e2 in main.get_tree().get_nodes_in_group("enemies"):
+		e2.free()
+	var a = main.spawn_enemy(main.ENEMY_TYPES[0], Vector2(300, 200))
+	var b = main.spawn_enemy(main.ENEMY_TYPES[1], Vector2(310, 205))
+	main._separate()
+	assert(a.position.distance_to(b.position) >= (a.W + b.W) * 0.5 * main.ENEMY_GAP - 0.01, "pushed apart")
+	a.position = Vector2(300, -70)
+	for i in 30:
+		var x: float = main._free_spawn_x()
+		assert(is_nan(x) or absf(x - 300) >= a.W * 1.1, "spawn avoids an enemy at the top")
+
+	print("weapon tests OK")
+	quit()
+	return false

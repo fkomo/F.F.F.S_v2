@@ -1,0 +1,82 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			59,
+			102
+		],
+		[
+			17,
+			60
+		],
+		[
+			59,
+			17
+		],
+		[
+			102,
+			59
+		]
+	],
+	"parts": [
+		{
+			"name": "hull",
+			"color": "#ffffff"
+		},
+		{
+			"name": "dome",
+			"parent": "hull",
+			"critical": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "rim_0",
+			"parent": "hull",
+			"lift": 0.25,
+			"thrust": 0.25,
+			"color": "#b44cff"
+		},
+		{
+			"name": "rim_1",
+			"parent": "hull",
+			"lift": 0.25,
+			"thrust": 0.25,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "rim_2",
+			"parent": "hull",
+			"lift": 0.25,
+			"thrust": 0.25,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "rim_3",
+			"parent": "hull",
+			"lift": 0.25,
+			"thrust": 0.25,
+			"color": "#ff0089"
+		},
+		{
+			"name": "turret_0",
+			"parent": "hull",
+			"color": "#78ff4c"
+		},
+		{
+			"name": "turret_1",
+			"parent": "hull",
+			"color": "#0a00ff"
+		},
+		{
+			"name": "turret_2",
+			"parent": "hull",
+			"color": "#ff884c"
+		},
+		{
+			"name": "turret_3",
+			"parent": "hull",
+			"color": "#00ff9f"
+		}
+	]
+}

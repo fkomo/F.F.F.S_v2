@@ -1,0 +1,5 @@
+# Godot cache / generated
+.godot/
+# Python
+__pycache__/
+*.pyc

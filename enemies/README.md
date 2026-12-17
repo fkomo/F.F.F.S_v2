@@ -1,0 +1,21 @@
+# Enemy format
+
+Each enemy is a folder with three files:
+
+- `sprite.png` – what you see. Transparent pixels are empty space. Nose points down.
+- `parts.png` – same size. Paint every visible pixel with a flat colour that says which part it belongs to.
+- `<name>.json` – the skeleton: one entry per part with its mask `color` and `parent`.
+  The **first** part is the core (no parent); when most of it is shot away the enemy dies.
+  A part tears off (with its children) when its joint to the parent is shot through.
+  Optional per part: `lift` / `thrust` (share of flight), `explosive: r` (blows a hole of radius r
+  when first hit), `critical: f` (the whole body dies when this part has less than f of its pixels
+  left, e.g. the player's cockpit at 0.5; the core defaults to 0.45).
+
+Mask colours must be exact (no anti-aliasing), so draw the mask with a pencil tool.
+Then add the json path to `ENEMY_TYPES` in `main.gd`.
+
+The player ship (`player/`) uses the same format, plus `"guns": [[x, y], ...]` (sprite pixels; the
+first is the nose gun the laser fires from). Enemies use `guns` too. A gun stops once over half of the pixels in the 3x3 around it are destroyed (shot away or gone with its part), so put the point on solid barrel pixels.
+
+`tools/gen_ships.py` generates the enemies (War Halo, Warden) with the hard-surface renderer in `tools/hs.py`; `tools/gen_sprites.py` the player and the old test plane. Edit them and run
+`python tools/gen_sprites.py`, or paint the PNGs by hand and stop using the generator.

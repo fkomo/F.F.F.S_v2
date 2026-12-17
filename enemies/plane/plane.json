@@ -1,0 +1,60 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			44,
+			86
+		],
+		[
+			75,
+			86
+		]
+	],
+	"parts": [
+		{
+			"name": "fuselage",
+			"color": "#ffffff"
+		},
+		{
+			"name": "wing_l",
+			"color": "#ff0000",
+			"parent": "fuselage",
+			"lift": 0.5
+		},
+		{
+			"name": "wing_r",
+			"color": "#00ff00",
+			"parent": "fuselage",
+			"lift": 0.5
+		},
+		{
+			"name": "tail_l",
+			"color": "#0000ff",
+			"parent": "fuselage"
+		},
+		{
+			"name": "tail_r",
+			"color": "#ffff00",
+			"parent": "fuselage"
+		},
+		{
+			"name": "engine_l",
+			"color": "#ff00ff",
+			"parent": "wing_l",
+			"thrust": 0.5
+		},
+		{
+			"name": "engine_r",
+			"color": "#00ffff",
+			"parent": "wing_r",
+			"thrust": 0.5
+		},
+		{
+			"name": "fuel_tank",
+			"color": "#ff8000",
+			"parent": "fuselage",
+			"explosive": 18
+		}
+	]
+}

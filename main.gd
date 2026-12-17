@@ -1,0 +1,621 @@
+extends Node2D
+## Game loop: player ship (flies toward the mouse; LMB primary gun, 1/2 picks it; RMB secondary,
+## wheel toggles rockets / laser; the laser overheats), scrolling terrain,
+## shots both ways, enemy spawner, debris, explosions, rocket ammo drops, game over + restart,
+## Esc pause menu (menu.gd).
+## Effects: particles (sparks, chips, smoke), muzzle flashes, tracers, explosions and the laser are
+## drawn here; glowing ones on an additive layer (fx), the rest normally.
+
+const Enemy := preload("res://enemy.gd")
+const Player := preload("res://player.gd")
+const Debris := preload("res://debris.gd")
+
+const VIEW := Vector2(960, 540)
+const ENEMY_TYPES := ["res://enemies/war_halo/war_halo.json", "res://enemies/warden/warden.json"]
+const PLAYER_DEF := "res://player/player.json"
+const LASER_W := 3  # weapon index of the beam
+const PRIMARY := [0, 1]  # LMB, keys 1 / 2
+const SECONDARY := [2, 3]  # RMB, wheel toggles
+const HEAT_TIME := 2.5  # s of continuous beam until it overheats
+const COOL_RATE := 0.6  # heat lost per s when not firing (overheated: must cool to 0)
+const SCROLL_SPEED := 22.0  # ground px/s
+const ROCKET_W := 2
+const SPAWN_EVERY := 3.0  # s
+const ENEMY_GAP := 0.9  # enemies keep this * (sum of half-widths) apart
+const ROCKETS_START := 6
+const ROCKETS_MAX := 20
+const AMMO_DROP := 0.5  # chance a destroyed enemy drops a rocket crate
+const AMMO_PER_CRATE := Vector2i(2, 4)
+const PICKUP_R := 26.0  # px from the ship's centre
+
+# rate: shots/s, energy: solid pixels a shot chews through, crater: hole radius per pixel hit,
+# pellets/spread: shots per trigger fanned over that angle (rad), blast: explodes on first contact
+const WEAPONS := [
+	{"name": "Gun", "rate": 16.0, "speed": 760.0, "energy": 12, "crater": 1, "color": Color("ffe066")},
+	{"name": "Spread", "rate": 4.5, "speed": 620.0, "energy": 6, "crater": 1, "pellets": 7,
+		"spread": 0.6, "color": Color("ff9f43")},
+	{"name": "Rocket", "rate": 2.5, "speed": 140.0, "accel": 900.0, "max_speed": 560.0, "energy": 1,
+		"crater": 0, "blast": 42,  # radius 42: 2x the pixels of 30
+		"color": Color("dfe6e9")},
+	{"name": "Laser", "power": 400.0, "crater": 1, "color": Color("7efff5")},  # power: px chewed / s
+]
+const ENEMY_SHOT := {"speed": 240.0, "energy": 3, "crater": 1, "aim_error": 0.12, "color": Color("ff4d6d")}
+
+var player: Node2D
+var primary := 0  # index into WEAPONS
+var secondary := 2
+var heat := 0.0  # laser, 0..1
+var overheated := false
+var rockets := ROCKETS_START
+var pickups := []  # rocket crates, each: {pos, vel, amount}
+var kills := 0
+var hud: Node2D  # on its own CanvasLayer: screen shake doesn't move it
+var bullets := []  # player shots, each: {pos, vel, energy, w}
+var enemy_bullets := []  # each: {pos, vel, energy}
+var cooldown := 0.0  # primary
+var cooldown2 := 0.0  # secondary
+var spawn_t := 1.0
+var gun := 0
+var time := 0.0
+var ground: ColorRect
+var blasts := []  # each: [pos: Vector2, radius: float, age: float]
+var laser_from := Vector2.ZERO
+var laser_end := Vector2.ZERO  # where the beam stops this frame
+var laser_on := false
+var laser_hit := false  # beam ends on a hull (not off screen)
+var _laser_acc := 0.0
+var particles := []  # each: {pos, vel, life, t, color, size, drag, grow, glow}
+var muzzles := []  # muzzle / impact flashes, each: [pos, dir, age, color, size]
+var shake := 0.0
+var fx: Node2D  # additive-blended layer on top of everything
+var cam: Camera2D
+const MAX_PARTICLES := 1200
+const MUZZLE_TIME := 0.07
+
+
+func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	ground = ColorRect.new()  # oversized so screen shake never shows its edge
+	ground.position = Vector2(-8, -8)
+	ground.size = VIEW + Vector2(16, 16)
+	ground.z_index = -10
+	ground.material = ShaderMaterial.new()
+	ground.material.shader = preload("res://terrain.gdshader")
+	ground.material.set_shader_parameter("size", ground.size)
+	ground.material.set_shader_parameter("seed", randf())
+	add_child(ground)
+	player = Player.new(PLAYER_DEF)
+	player.position = Vector2(VIEW.x / 2, VIEW.y - 60)
+	player.target = player.position
+	player.bounds = Rect2(Vector2.ZERO, VIEW)
+	_add_body(player)
+	fx = Node2D.new()
+	fx.z_index = 1
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	fx.material = mat
+	fx.draw.connect(_draw_fx)
+	add_child(fx)
+	cam = Camera2D.new()
+	cam.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
+	add_child(cam)
+	add_child(preload("res://menu.gd").new())
+	var hud_layer := CanvasLayer.new()
+	hud_layer.layer = 5
+	add_child(hud_layer)
+	hud = Node2D.new()
+	hud.draw.connect(_draw_hud)
+	hud_layer.add_child(hud)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode >= KEY_1 and event.keycode < KEY_1 + PRIMARY.size():
+		primary = PRIMARY[event.keycode - KEY_1]
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			secondary = SECONDARY[(SECONDARY.find(secondary) + 1) % SECONDARY.size()]
+		elif event.button_index == MOUSE_BUTTON_LEFT and not _alive():
+			get_tree().reload_current_scene()
+
+
+func _alive() -> bool:
+	return is_instance_valid(player) and not player.is_queued_for_deletion()
+
+
+func _process(delta: float) -> void:
+	time += delta
+	laser_on = false
+	cooldown -= delta
+	cooldown2 -= delta
+	var lasering := false
+	if _alive():
+		player.target = get_global_mouse_position()
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and cooldown <= 0.0:
+			cooldown = 1.0 / WEAPONS[primary].rate
+			_fire(WEAPONS[primary])
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+			if secondary == LASER_W:
+				lasering = _fire_laser(delta)
+			elif cooldown2 <= 0.0:
+				_fire_rocket()
+	if not lasering:
+		heat = maxf(0.0, heat - COOL_RATE * delta)
+		overheated = overheated and heat > 0.0
+	ground.material.set_shader_parameter("scroll", time * SCROLL_SPEED)
+
+	_move_bullets(delta)
+	_move_enemy_bullets(delta)
+	_rams()
+	_separate()
+	_update_pickups(delta)
+
+	spawn_t -= delta
+	if spawn_t <= 0.0:
+		spawn_t = SPAWN_EVERY
+		var x := _free_spawn_x()
+		if not is_nan(x):  # no room up top: skip this one
+			spawn_enemy(ENEMY_TYPES.pick_random(), Vector2(x, -70.0))
+
+	for b in blasts:
+		b[2] += delta
+	blasts = blasts.filter(func(b): return b[2] < 0.35)
+	_update_fx(delta)
+	queue_redraw()
+	fx.queue_redraw()
+	hud.queue_redraw()
+
+
+## Shots leave from the player's surviving guns (lose a wing, lose its gun).
+func _fire(w: Dictionary) -> void:
+	var guns: PackedVector2Array = player.gun_positions()
+	if guns.is_empty():
+		return
+	var n: int = w.get("pellets", 1)
+	var spread: float = w.get("spread", 0.0)
+	var from := guns[0] if n > 1 else guns[gun % guns.size()]
+	gun += 1
+	for i in n:
+		var a := 0.0 if n == 1 else lerpf(-spread / 2, spread / 2, float(i) / (n - 1))
+		var vel := Vector2(0, -w.speed).rotated(player.rotation + a)
+		bullets.append({"pos": from, "vel": vel, "energy": w.energy, "w": w})
+	_muzzle(from, Vector2.UP.rotated(player.rotation), w.color, 7.0 if n > 1 or w.has("blast") else 5.0)
+
+
+## Secondary rocket: limited ammo. Returns true if one left.
+func _fire_rocket() -> bool:
+	if rockets <= 0 or player.gun_positions().is_empty():
+		return false
+	rockets -= 1
+	cooldown2 = 1.0 / WEAPONS[ROCKET_W].rate
+	_fire(WEAPONS[ROCKET_W])
+	return true
+
+
+func _on_enemy_destroyed(pos: Vector2) -> void:
+	kills += 1
+	if randf() < AMMO_DROP:
+		pickups.append({"pos": pos, "vel": Vector2(randf_range(-20, 20), 45),
+			"amount": randi_range(AMMO_PER_CRATE.x, AMMO_PER_CRATE.y)})
+
+
+## Crates drift down; flying over one collects it (only up to ROCKETS_MAX, the rest stays).
+func _update_pickups(delta: float) -> void:
+	for c in pickups:
+		c.pos += c.vel * delta
+		c.vel.x = move_toward(c.vel.x, 0.0, delta * 20.0)
+		if _alive() and c.pos.distance_to(player.position) < PICKUP_R and rockets < ROCKETS_MAX:
+			var take: int = mini(c.amount, ROCKETS_MAX - rockets)
+			rockets += take
+			c.amount -= take
+			_muzzle(c.pos, Vector2.UP, Color("ffe066"), 9.0)
+			for i in 8:
+				_spark(c.pos, Vector2.from_angle(i * TAU / 8) * 90.0, 0.3, Color("ffe066"))
+	pickups = pickups.filter(func(c): return c.amount > 0 and c.pos.y < VIEW.y + 20)
+
+
+## Pixel-perfect impact: damages whatever enemy pixel is at p. Returns true if it hit something.
+## dir: travel direction of the shot (sparks fly back out of the hole); ZERO = no effects.
+func _impact(enemies: Array, p: Vector2, w: Dictionary, dir := Vector2.ZERO) -> bool:
+	for e in enemies:
+		var local: Vector2 = e.to_local(p)
+		var c: Color = e.color_at(local)
+		if e.hit(local, w.crater):
+			if w.has("blast"):
+				e.blast(local, w.blast)
+			elif dir != Vector2.ZERO:
+				_hit_fx(p, dir, w.color, c)
+			return true
+	return false
+
+
+func _on_screen(p: Vector2) -> bool:
+	return Rect2(Vector2(-10, -10), VIEW + Vector2(20, 20)).has_point(p)
+
+
+## Bullets move 1 px per step so they can't tunnel through thin parts.
+func _move_bullets(delta: float) -> void:
+	var enemies := get_tree().get_nodes_in_group("enemies")
+	for b in bullets:
+		if b.w.has("accel"):
+			b.vel = b.vel.normalized() * minf(b.vel.length() + b.w.accel * delta, b.w.max_speed)
+			var back: Vector2 = b.pos - b.vel.normalized() * 4.0
+			_spark(back, -b.vel * 0.1 + _rnd(12.0), randf_range(0.4, 0.8), Color(0.6, 0.6, 0.65, 0.3), 2.0, 2.0, 8.0, false)
+			_spark(back, -b.vel * 0.3 + _rnd(30.0), randf_range(0.08, 0.16), Color(1.0, 0.6, 0.2), 1.0, 4.0)
+		var steps := maxi(1, ceili(b.vel.length() * delta))
+		var step: Vector2 = b.vel * delta / steps
+		for s in steps:
+			b.pos += step
+			if _impact(enemies, b.pos, b.w, b.vel.normalized()):
+				b.energy -= 1
+				if b.energy <= 0:
+					break
+	bullets = bullets.filter(func(b): return b.energy > 0 and _on_screen(b.pos))
+
+
+## Enemy shots: the shield bubble absorbs them; with the shield down they chew hull pixels.
+func _move_enemy_bullets(delta: float) -> void:
+	var alive := _alive()
+	for b in enemy_bullets:
+		var steps := maxi(1, ceili(b.vel.length() * delta))
+		var step: Vector2 = b.vel * delta / steps
+		for s in steps:
+			b.pos += step
+			if not alive:
+				continue
+			if b.pos.distance_to(player.position) <= player.SHIELD_R and player.shield_hit(b.pos):
+				b.energy = 0
+				_hit_fx(b.pos, b.vel.normalized(), Color("7efff5"), Color.TRANSPARENT)
+			else:
+				var c: Color = player.color_at(player.to_local(b.pos))
+				if player.hit(player.to_local(b.pos), ENEMY_SHOT.crater):
+					b.energy -= 1
+					_hit_fx(b.pos, b.vel.normalized(), ENEMY_SHOT.color, c)
+			if b.energy <= 0:
+				break
+	enemy_bullets = enemy_bullets.filter(func(b): return b.energy > 0 and _on_screen(b.pos))
+
+
+## A spawn x where the new enemy won't overlap one still near the top, NAN if there is none.
+func _free_spawn_x() -> float:
+	for attempt in 12:
+		var x := randf_range(70.0, VIEW.x - 70.0)
+		var ok := true
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if e.position.y < 120.0 and absf(e.position.x - x) < e.W * 1.1:
+				ok = false
+				break
+		if ok:
+			return x
+	return NAN
+
+
+## Enemies push each other apart so they never overlap (falling wrecks don't count).
+func _separate() -> void:
+	var es := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
+	for i in es.size():
+		for j in range(i + 1, es.size()):
+			var a: Node2D = es[i]
+			var b: Node2D = es[j]
+			var min_d: float = (a.W + b.W) * 0.5 * ENEMY_GAP
+			var d := a.position - b.position
+			var l := d.length()
+			if l < min_d:
+				var push := (d / l if l > 0.01 else Vector2.RIGHT) * (min_d - l) * 0.5
+				a.position += push
+				b.position -= push
+
+
+## Player vs enemy planes: overlapping pixels grind away (see player.ram). Falling planes are below us.
+func _rams() -> void:
+	if not _alive():
+		return
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not e.intangible and not e.is_queued_for_deletion() \
+				and e.position.distance_to(player.position) < (e.W + player.W) * 0.71:
+			player.ram(e)
+
+
+func _on_enemy_shoot(from: Vector2) -> void:
+	var dir := Vector2.DOWN
+	if _alive():
+		dir = from.direction_to(player.position)
+	dir = dir.rotated(randf_range(-ENEMY_SHOT.aim_error, ENEMY_SHOT.aim_error))
+	enemy_bullets.append({"pos": from, "vel": dir * ENEMY_SHOT.speed, "energy": ENEMY_SHOT.energy})
+	_muzzle(from, dir, ENEMY_SHOT.color, 5.0)
+
+
+## Hitscan beam from the nose gun along the ship's heading; burns `power` px/s, so sweeping it slices parts off.
+## Heats up while held; at full heat it shuts off until it has cooled right down.
+## Returns true if the beam fired this frame.
+func _fire_laser(delta: float) -> bool:
+	var guns: PackedVector2Array = player.gun_positions()
+	if guns.is_empty() or overheated:
+		return false
+	heat = minf(1.0, heat + delta / HEAT_TIME)
+	overheated = heat >= 1.0
+	var w: Dictionary = WEAPONS[LASER_W]
+	var enemies := get_tree().get_nodes_in_group("enemies")
+	_laser_acc += w.power * delta
+	var dir := Vector2.UP.rotated(player.rotation)
+	laser_from = guns[0]
+	laser_on = true
+	laser_hit = false
+	var p := laser_from
+	while _on_screen(p):  # 1 px steps, like bullets
+		if _impact(enemies, p, w):
+			laser_hit = true
+			_laser_acc -= 1.0
+			if _laser_acc < 1.0:
+				break
+		else:
+			laser_hit = false
+			p += dir
+	laser_end = p
+	_laser_acc = minf(_laser_acc, 1.0)  # no banking burn while the beam hits nothing
+	if laser_hit:  # burning: a few sparks per frame at the contact point
+		var tip := p - dir
+		var c := Color.TRANSPARENT
+		for e in enemies:
+			c = e.color_at(e.to_local(p))
+			if c.a > 0:
+				break
+		_hit_fx(tip, dir, w.color, c, 2)
+	return true
+
+
+func spawn_enemy(def_path: String, pos: Vector2) -> Node2D:
+	var e := Enemy.new(def_path)
+	e.position = pos
+	e.speed = randf_range(25.0, 45.0)
+	e.shoot.connect(_on_enemy_shoot)
+	e.destroyed.connect(_on_enemy_destroyed)
+	e.add_to_group("enemies")
+	_add_body(e)
+	return e
+
+
+func _add_body(b: Node2D) -> void:
+	b.z_index = -1  # bullets, beams and explosions draw on top
+	b.debris.connect(_on_debris)
+	b.exploded.connect(_explosion)
+	add_child(b)
+
+
+func _on_debris(img: Image, pos: Vector2, vel: Vector2, rot: float) -> void:
+	var d := Debris.new()
+	d.texture = ImageTexture.create_from_image(img)
+	d.position = pos
+	d.rotation = rot
+	d.vel = vel
+	d.spin = randf_range(-3.0, 3.0)
+	d.z_index = -2
+	add_child(d)
+
+
+func _rnd(r: float) -> Vector2:
+	return Vector2(randf_range(-r, r), randf_range(-r, r))
+
+
+## One particle. glow: drawn additively (sparks, embers); else normal blend (smoke, chips).
+## grow: size gained per second; drag: fraction of speed lost per second.
+func _spark(pos: Vector2, vel: Vector2, life: float, color: Color, size := 1.0, drag := 3.0,
+		grow := 0.0, glow := true) -> void:
+	if particles.size() < MAX_PARTICLES:
+		particles.append({"pos": pos, "vel": vel, "life": life, "t": 0.0, "color": color,
+			"size": size, "drag": drag, "grow": grow, "glow": glow})
+
+
+func _muzzle(pos: Vector2, dir: Vector2, color: Color, size: float) -> void:
+	muzzles.append([pos, dir, 0.0, color, size])
+	for i in 3:
+		_spark(pos, dir.rotated(randf_range(-0.5, 0.5)) * randf_range(80, 200), randf_range(0.05, 0.12),
+			color.lightened(0.4))
+
+
+## Shot hitting a hull: hot sparks back out of the hole, a chip of the hit pixel's own colour, a flash.
+func _hit_fx(p: Vector2, dir: Vector2, color: Color, chip: Color, sparks := 3) -> void:
+	for i in sparks:
+		_spark(p, (-dir).rotated(randf_range(-1.1, 1.1)) * randf_range(80, 260), randf_range(0.15, 0.35),
+			color.lightened(0.3), 1.0, 5.0)
+	if chip.a > 0:
+		_spark(p, (-dir).rotated(randf_range(-1.5, 1.5)) * randf_range(20, 90), randf_range(0.4, 0.8),
+			chip, 1.0, 2.0, 0.0, false)
+	if randf() < 0.6:
+		muzzles.append([p, -dir, 0.0, color, 5.0])
+
+
+func _explosion(p: Vector2, r: float) -> void:
+	blasts.append([p, r, 0.0])
+	shake = minf(shake + r * 0.2, 6.0)
+	for i in int(r * 2.5):
+		var v := Vector2.from_angle(randf() * TAU) * randf_range(0.3, 1.0) * r * 9.0
+		_spark(p + _rnd(r * 0.3), v, randf_range(0.25, 0.7), Color(1.0, randf_range(0.4, 0.85), 0.15), 1.0, 3.0)
+	for i in int(r * 0.8):
+		var v := Vector2.from_angle(randf() * TAU) * randf_range(5, r * 2.5)
+		_spark(p + _rnd(r * 0.5), v, randf_range(0.6, 1.2), Color(0.3, 0.3, 0.32, 0.6), r * 0.25, 1.5, r * 0.6, false)
+
+
+func _update_fx(delta: float) -> void:
+	for q in particles:
+		q.t += delta
+		q.pos += q.vel * delta
+		q.vel *= maxf(0.0, 1.0 - q.drag * delta)
+	particles = particles.filter(func(q): return q.t < q.life)
+	for m in muzzles:
+		m[2] += delta
+	muzzles = muzzles.filter(func(m): return m[2] < MUZZLE_TIME)
+	shake = move_toward(shake, 0.0, delta * 25.0)
+	cam.offset = _rnd(shake).round()
+
+
+func _draw_particle(c: CanvasItem, q: Dictionary) -> void:
+	var k: float = q.t / q.life
+	var col: Color = q.color
+	col.a *= 1.0 - k
+	var size: float = q.size + q.grow * q.t
+	if q.glow and q.vel.length() > 50.0:  # fast sparks streak
+		c.draw_line(q.pos - q.vel * 0.035, q.pos, col, 1.0)
+	elif size <= 1.5:
+		c.draw_rect(Rect2(q.pos.floor(), Vector2.ONE), col)
+	else:
+		c.draw_circle(q.pos.floor(), size, col)
+
+
+## Additive layer: everything that glows.
+func _draw_fx() -> void:
+	for b in bullets:
+		var w: Dictionary = b.w
+		var head: Vector2 = b.pos.floor() + Vector2(0.5, 0.5)
+		if w.has("blast"):  # rocket exhaust flame
+			var back: Vector2 = head - b.vel.normalized() * 4.0
+			fx.draw_circle(back, randf_range(1.5, 3.0), Color(1.0, 0.55, 0.15, 0.8))
+			fx.draw_circle(back, 6.0, Color(1.0, 0.4, 0.1, 0.15))
+			continue
+		var tail: Vector2 = head - b.vel * 0.03  # tracer length scales with speed
+		fx.draw_line(tail, head, Color(w.color, 0.22), 4.0)
+		fx.draw_line(tail.lerp(head, 0.3), head, Color(w.color, 0.9), 2.0)
+		fx.draw_line(tail.lerp(head, 0.75), head, Color.WHITE, 1.0)
+		fx.draw_circle(head, 2.5, Color(w.color, 0.35))
+	for b in enemy_bullets:
+		var head: Vector2 = b.pos.floor() + Vector2(0.5, 0.5)
+		fx.draw_line(head - b.vel * 0.05, head, Color(ENEMY_SHOT.color, 0.35), 2.0)
+		fx.draw_circle(head, 3.5, Color(ENEMY_SHOT.color, 0.25))
+		fx.draw_circle(head, 1.5, ENEMY_SHOT.color.lightened(0.5))
+	if laser_on:
+		var c: Color = WEAPONS[LASER_W].color
+		var a := laser_from
+		var z := laser_end
+		fx.draw_line(a, z, Color(c, randf_range(0.08, 0.16)), 9.0)
+		fx.draw_line(a, z, Color(c, 0.45), 3.0)
+		fx.draw_line(a, z, Color(1, 1, 1, 0.9), 1.0)
+		fx.draw_circle(a, randf_range(2.5, 4.0), Color(c, 0.7))
+		if laser_hit:
+			fx.draw_circle(z, randf_range(3.0, 6.0), Color(c, 0.5))
+			fx.draw_circle(z, 2.0, Color.WHITE)
+	for m in muzzles:
+		var k: float = m[2] / MUZZLE_TIME
+		var col: Color = (m[3] as Color).lightened(0.5)
+		col.a = 1.0 - k
+		var d: Vector2 = m[1]
+		var s: float = m[4] * (1.0 - 0.5 * k)
+		fx.draw_line(m[0], m[0] + d * s * 1.8, col, 2.0)  # long spike forward
+		fx.draw_line(m[0] - d.orthogonal() * s * 0.7, m[0] + d.orthogonal() * s * 0.7, col, 1.0)
+		fx.draw_circle(m[0], s * 0.6, Color(col, col.a * 0.7))
+		fx.draw_circle(m[0], s * 1.4, Color(col, col.a * 0.2))
+	for q in particles:
+		if q.glow:
+			_draw_particle(fx, q)
+	for c in pickups:  # pulsing glow so crates stand out on any ground
+		var k := 0.5 + 0.5 * sin(time * 6.0)
+		fx.draw_circle(c.pos.floor(), 13.0 + 3.0 * k, Color(1.0, 0.85, 0.3, 0.12 + 0.1 * k))
+	for b in blasts:
+		var k: float = b[2] / 0.35
+		var r: float = b[1]
+		fx.draw_circle(b[0], r * (0.5 + 0.5 * k), Color(1.0, 0.7 - 0.4 * k, 0.25, 0.8 * (1.0 - k)))
+		fx.draw_circle(b[0], r * 0.5 * (1.0 - k), Color(1, 1, 0.9, 1.0 - k))  # white-hot core
+		fx.draw_arc(b[0], r * (0.8 + 2.2 * k), 0, TAU, 32, Color(1.0, 0.8, 0.5, 0.5 * (1.0 - k)), 1.0)
+
+
+func _draw() -> void:
+	for q in particles:
+		if not q.glow:
+			_draw_particle(self, q)
+	for c in pickups:  # rocket crate: box with a little rocket, blinking rim
+		var p: Vector2 = c.pos.floor()
+		draw_rect(Rect2(p + Vector2(-4, 0), Vector2(16, 16)), Color(0, 0, 0, 0.3))  # shadow
+		draw_rect(Rect2(p - Vector2(8, 8), Vector2(16, 16)), Color("4a5a3a"))
+		draw_rect(Rect2(p - Vector2(8, 8), Vector2(16, 16)), Color("ffe066") if fmod(time, 0.5) < 0.25 else Color("a08a3a"), false, 1.0)
+		draw_line(p + Vector2(0, -5), p + Vector2(0, 5), Color("dfe6e9"), 2.0)
+		draw_line(p + Vector2(0, -5), p + Vector2(0, -2), Color("e84a3c"), 2.0)
+		draw_line(p + Vector2(-2, 5), p + Vector2(2, 5), Color("8a8f98"), 1.0)  # fins
+	for b in bullets:
+		if b.w.has("blast"):  # rocket body
+			var d: Vector2 = b.vel.normalized()
+			draw_line(b.pos - d * 4.0, b.pos, Color("8a8f98"), 2.0)
+			draw_line(b.pos - d * 1.0, b.pos + d, Color("e84a3c"), 2.0)
+
+
+## Corner HUD: shield + hull (top left), kills (top right), primary (bottom left), secondary
+## with rocket count or laser heat (bottom right). Text uses the default font in viewport px.
+const HUD_TEXT := Color(0.85, 0.95, 1.0)
+const HUD_DIM := Color(0.55, 0.65, 0.75)
+var _panel: StyleBoxFlat
+
+
+func _hud_panel(r: Rect2, accent := Color(0.5, 0.9, 1.0)) -> void:
+	if _panel == null:
+		_panel = StyleBoxFlat.new()
+		_panel.bg_color = Color(0.04, 0.06, 0.1, 0.62)
+		_panel.set_corner_radius_all(4)
+		_panel.set_border_width_all(1)
+	_panel.border_color = Color(accent, 0.45)
+	_panel.draw(hud.get_canvas_item(), r)
+	hud.draw_rect(Rect2(r.position + Vector2(4, 0), Vector2(18, 1)), accent)  # accent tick
+
+
+func _hud_bar(pos: Vector2, w: float, k: float, col: Color, segments := 0) -> void:
+	hud.draw_rect(Rect2(pos, Vector2(w, 5)), Color(1, 1, 1, 0.1))
+	hud.draw_rect(Rect2(pos, Vector2(w * clampf(k, 0, 1), 5)), col)
+	hud.draw_rect(Rect2(pos, Vector2(w * clampf(k, 0, 1), 1)), col.lightened(0.5))
+	for i in range(1, segments):
+		hud.draw_rect(Rect2(pos + Vector2(w * i / segments, 0), Vector2(1, 5)), Color(0.04, 0.06, 0.1, 0.8))
+
+
+func _hud_text(pos: Vector2, t: String, size := 8, col := HUD_TEXT, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
+	hud.draw_string(ThemeDB.fallback_font, pos, t, align, w, size, col)
+
+
+func _draw_hud() -> void:
+	var M := 8.0  # margin from the screen edge
+	# top left: shield + hull
+	var r := Rect2(M, M, 150, 40)
+	_hud_panel(r)
+	var alive := _alive()
+	var sh: float = player.shield / player.SHIELD_MAX if alive else 0.0
+	var hull: float = player.integrity() if alive else 0.0  # cockpit / core, whichever is closest to failing
+	_hud_text(r.position + Vector2(8, 15), "SHIELD", 8, HUD_DIM)
+	_hud_bar(r.position + Vector2(52, 9), 88, sh, Color("7efff5"), 10)
+	_hud_text(r.position + Vector2(8, 31), "HULL", 8, HUD_DIM)
+	_hud_bar(r.position + Vector2(52, 25), 88, hull, Color("8cf03c").lerp(Color("ff4d4d"), 1.0 - hull), 10)
+
+	# top right: kills
+	r = Rect2(VIEW.x - M - 90, M, 90, 40)
+	_hud_panel(r, Color("ffe066"))
+	_hud_text(r.position + Vector2(8, 15), "KILLS", 8, HUD_DIM)
+	_hud_text(r.position + Vector2(0, 33), str(kills), 16, HUD_TEXT, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 8)
+
+	# bottom left: primary
+	r = Rect2(M, VIEW.y - M - 44, 150, 44)
+	_hud_panel(r, WEAPONS[primary].color)
+	_hud_text(r.position + Vector2(8, 14), "PRIMARY  LMB", 8, HUD_DIM)
+	_hud_text(r.position + Vector2(8, 32), WEAPONS[primary].name.to_upper(), 14, WEAPONS[primary].color)
+	for i in PRIMARY.size():  # key hints, current one lit
+		var on: bool = PRIMARY[i] == primary
+		var kr := Rect2(r.end.x - 44 + i * 18, r.position.y + 22, 14, 14)
+		hud.draw_rect(kr, Color(1, 1, 1, 0.18 if on else 0.05))
+		hud.draw_rect(kr, Color(HUD_TEXT, 0.7 if on else 0.2), false, 1.0)
+		_hud_text(kr.position + Vector2(0, 11), str(i + 1), 8, HUD_TEXT if on else HUD_DIM, HORIZONTAL_ALIGNMENT_CENTER, 14)
+
+	# bottom right: secondary
+	var w: Dictionary = WEAPONS[secondary]
+	r = Rect2(VIEW.x - M - 170, VIEW.y - M - 44, 170, 44)
+	_hud_panel(r, w.color)
+	_hud_text(r.position + Vector2(8, 14), "SECONDARY  RMB   wheel: switch", 8, HUD_DIM)
+	_hud_text(r.position + Vector2(8, 32), w.name.to_upper(), 14, w.color)
+	if secondary == ROCKET_W:
+		_hud_text(r.position + Vector2(0, 33), "%d" % rockets, 16, HUD_TEXT if rockets > 0 else Color("ff4d4d"),
+			HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 8)
+		for i in ROCKETS_MAX:  # ammo pips
+			hud.draw_rect(Rect2(r.position + Vector2(8 + i * 4, 37), Vector2(3, 3)),
+				Color(w.color, 0.9) if i < rockets else Color(1, 1, 1, 0.1))
+	else:
+		var hc := Color("ff4d4d") if overheated else Color("ffb347").lerp(Color("ff4d4d"), heat)
+		if not overheated or fmod(time, 0.3) < 0.15:
+			_hud_bar(r.position + Vector2(78, 33), 84, heat, hc)
+		_hud_text(r.position + Vector2(78, 29), "OVERHEAT" if overheated else "HEAT", 8, hc if overheated else HUD_DIM)
+
+	if not alive:
+		r = Rect2(VIEW.x / 2 - 130, VIEW.y / 2 - 30, 260, 60)
+		_hud_panel(r, Color("ff4d4d"))
+		_hud_text(r.position + Vector2(0, 28), "SHIP DESTROYED", 16, Color("ff4d4d"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		_hud_text(r.position + Vector2(0, 46), "click to restart", 8, HUD_DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
