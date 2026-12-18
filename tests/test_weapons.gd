@@ -214,11 +214,36 @@ func _process(_d: float) -> bool:
 		tk.speed = 0
 		tk.shield = 0.0
 	var px2 := pixels(t2)
-	main._shockwave(t1, t1.position, 18.0)
+	main.shrapnel.clear()
+	main._shockwave(t1, t1.position, 18.0, 300)
+	assert(main.shrapnel.size() >= int(sqrt(300.0) * main.SHRAPNEL), "fragments fly, more for a bigger tank")
 	assert(t2.knock.x > 0.0, "neighbour shoved away")
 	assert(pixels(t2) < px2, "neighbour dented")
+	# a fragment flying into a ship holes it; fragments never hit their own ship
+	main.shrapnel = [{"pos": t2.position - Vector2(t2.W, 0), "vel": Vector2(400, 0), "t": 0.0, "life": 1.0,
+		"color": Color.WHITE, "size": 2, "src": t1.get_instance_id(), "crater": 1}]
+	var px3 := pixels(t2)
+	for k in 30:
+		main._move_shrapnel(1.0 / 60)
+	assert(pixels(t2) < px3 and main.shrapnel.is_empty(), "fragment holed the neighbour")
 	t1.free()
 	t2.free()
+
+	# a gun round on armor: stops dead, the plate barely marked
+	var ar = main.spawn_enemy("res://enemies/strider/strider.json", Vector2(480, 200))
+	ar.speed = 0
+	ar.shield = 0.0
+	var pl := -1
+	for i in ar.W * ar.H:
+		if ar.part[i] > 0 and ar.armor[ar.part[i] - 1] > 0 and i / ar.W > ar.H / 2:
+			pl = i
+			break
+	var at: Vector2 = ar.to_global(Vector2(pl % ar.W, pl / ar.W) + Vector2(0.5, 0.5) - Vector2(ar.W, ar.H) / 2.0)
+	var before_ar := pixels(ar)
+	main.bullets = [{"pos": at + Vector2(0, 2), "vel": Vector2(0, -600), "energy": 12, "w": main.WEAPONS[0]}]
+	main._move_bullets(0.01)
+	assert(main.bullets.is_empty() and pixels(ar) == before_ar, "round glanced off the plate")
+	ar.free()
 
 	# holes char the hull around them
 	var sc = plane_at(500)

@@ -9,7 +9,11 @@ Each enemy is a folder with three files:
   A part tears off (with its children) when its joint to the parent is shot through.
   Optional per part: `lift` / `thrust` (share of flight), `explosive: r` (blows a hole of radius r
   when first hit), `critical: f` (the whole body dies when this part has less than f of its pixels
-  left, e.g. the player's cockpit at 0.5; the core defaults to 0.45).
+  left, e.g. the player's cockpit at 0.5; the core defaults to 0.45), `armor: n` (a plate: each
+  pixel takes n hits, glances shots off, and is restyled as riveted steel; at most 35 % of the
+  ship, never the core or a critical part).
+
+Design rules for every mechanic (tanks, plates, shields, joints, flight, guns): `docs/enemy-design.md`.
 
 Mask colours must be exact (no anti-aliasing), so draw the mask with a pencil tool.
 Then add the json path to `ENEMY_TYPES` in `main.gd`.

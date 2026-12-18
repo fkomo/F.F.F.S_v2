@@ -1,0 +1,239 @@
+# Enemy design manual
+
+Every ship in this game is a pixel body: each sprite pixel belongs to a **part**, parts hang off
+each other in a **skeleton**, and every mechanic below works on those pixels. Use this manual as
+the checklist when designing a new enemy (or a boss), so it uses every mechanic on purpose and
+none by accident.
+
+File format details live in [`enemies/README.md`](../enemies/README.md). Numbers quoted here are
+the current tuning; their source is named so you can check them.
+
+---
+
+## 1. Orientation and size
+
+- Enemies fly **down the screen**: the nose is at the **bottom** of the sprite. The player is
+  below and shoots **up**, so the bottom edge of a sprite is the face it shows the player.
+- Current enemies are 120 x 120 px on a 960 x 540 screen. Smaller reads as a fighter, bigger as
+  a heavy. Mind the screen: a sprite much over ~200 px leaves the player little room.
+- Light comes from the **top-left** (sprites, terrain and buildings all agree). Keep shading
+  consistent.
+
+## 2. Skeleton: parts, joints and tearing off
+
+- The **first part is the core**. Every other part names a `parent`.
+- A part **tears off** (taking all its children) when fewer than **30 %** of its joint pixels
+  are left. Joint pixels are the part's pixels within 2 px of its parent
+  (`JOINT_BREAK`, `destructible.gd`).
+- Anything no longer connected to the core falls off as debris, so cutting a wing half-way
+  drops the outer half.
+- **Design rules**
+  - Make joints **narrow on purpose** where you want a satisfying tear-off: a thin pylon or arm
+    is a weak point the player can learn.
+  - Make joints **wide** where a part should hang on: a wing root along the whole hull.
+  - Children follow their parent: engines on a wing (Hammer) are lost with the wing. Use this
+    for cascades.
+  - Pixels that touch the ship only diagonally are cleaned away when the ship loads (up to 6 px
+    each). A bigger loose island logs a warning (`... px at ... are not attached`). Fix the art.
+
+## 3. Death: core and critical parts
+
+A ship **dies** (blows apart; every pixel turns into debris) when either:
+
+- less than **45 %** of the core is left (`CORE_DEATH`), or
+- any part marked `"critical": f` has less than `f` of its pixels left (a cockpit at 0.5).
+
+Design rules:
+
+- Give every enemy **one obvious weak point** (critical cockpit, glass nose, exposed reactor),
+  and make it reachable from below unless the ship is meant to be flanked.
+- Do not put the core where a single tank crater wipes 55 % of it, unless that ship is meant to
+  die to its own tank (see section 5).
+
+## 4. Flight: lift, thrust, stall and fall
+
+- `lift` and `thrust` per part are **shares**; they are summed and normalised, so any total works.
+- Flight uses what is left of each part (pixels left / pixels at start).
+  - Lost **thrust** slows the ship.
+  - Lopsided losses **bank** it toward the weak side.
+- Below **60 % lift** the ship **stalls** (`STALL`, `enemy.gd`). It then:
+  - becomes intangible (bullets pass over it) and its shield collapses;
+  - spins, sinks toward ground size and meets its shadow over **2 s**, on a gravity curve;
+  - crashes. The crash makes a splash on water, a dust cloud on sand, or a fire with a crater
+    on land, flattens any buildings it lands on, and leaves a wreck in a crash site.
+- **Design rules**
+  - Spread lift over **2+ parts**, so shooting one side away banks the ship before it stalls.
+  - Pods carrying both lift and thrust (Strider rotors, War Halo rims) make every loss visible
+    in how it flies.
+  - The test suite checks that cutting half of an enemy's lift parts makes it fall. Make sure
+    that holds.
+
+## 5. Fuel tanks (explosive parts)
+
+`"explosive": r` makes a part a **tank**. The first time any of its pixels is hit it goes up:
+
+- **Inside the ship**
+  - It blows a crater of radius `r` around the tank's centre. Plate pixels in the crater take
+    2 hits instead of vanishing.
+  - A crater that reaches another tank sets that one off **in the same frame** (chains).
+  - Whether the ship then dies is decided by the normal rules in section 3. **A tank is not an
+    automatic kill.** Big ships survive losing one; a small ship whose core sits in the crater
+    does not.
+- **Outside the ship**
+  - Its **force** is `sqrt(tank pixels)`: a bigger tank part hits harder, whatever `r` is.
+  - The **fireball** has radius `max(r, force) x 1.4`.
+  - A **shock ring** reaches `6 x force` px and does three things to every other ship in reach,
+    falling off with distance (`SHOCK_*` in `main.gd`):
+    - shoves it `22 x force` px/s and turns it a little;
+    - drains its shield by `3 x force`;
+    - blasts the part the shield can't soak into its near side as a dent.
+  - **Shrapnel**: `1.4 x force` hot fragments of the ship's own hull fly out at
+    `240 + 13 x force` px/s. Each one holes the first ship it meets, the player included (their
+    shield takes it if it is up), then drops to the ground. Fragments never hit their own ship.
+  - Dents and fragments can set off **other ships' tanks**. Formations of tank-carriers chain.
+- **Reference numbers**
+
+  | Enemy part | Pixels | Force |
+  |---|---|---|
+  | Strider fuel | 168 | 13 |
+  | Kite core | 200 | 14 |
+  | Hammer bomb bay | 297 | 17 |
+  | Warden reactor | 1,257 | 35 |
+
+  The War Halo has no tank.
+
+- **Design rules**
+  - A tank is a **reward**: put it where a skilled player can reach it, and make it read as one
+    (glowing, coloured, hatched).
+  - Size the tank part for the blast you want around the ship. Size `r` for the damage you want
+    inside it.
+  - **Bosses**: use several small tanks spaced so one crater does not reach the next (or does, if
+    you want a chain finale). Keep the core away from all of them.
+
+## 6. Armor plates
+
+`"armor": n` makes a part a **plate**: each of its pixels takes `n` hits (4 to 6 is typical).
+
+- **Weapons against plates**
+
+  | Weapon | Effect on a plate |
+  |---|---|
+  | Gun / spread | 1 hit per round, no crater. The round stops dead and glances off (white sparks, a flash, a "ricochet" ping) |
+  | Laser | Burns through slowly; each plate pixel eats `n` units of its 400 px/s |
+  | Rocket / tank crater / shockwave | 2 hits per pixel in the blast |
+  | Ramming / shrapnel | 1 hit per pixel |
+
+- **How plates look**
+  - The game restyles plate pixels at load, so plates always read the same way: a dark outline,
+    a bright steel face carrying the sprite's own shading, a lit top/left rim, a shaded
+    bottom/right rim, rivets and faint rolling marks.
+  - Each dent scuffs a plate pixel lighter.
+- **Limits** (enforced when the ship loads; breaking one refuses to load the ship):
+  - at most **35 %** of a ship's pixels may be plated (`MAX_ARMOR`);
+  - the **core and critical parts can't be plates**.
+
+  A plate is meant to protect something, never to make a ship unkillable.
+- **Design rules**
+  - Plate the **front** (bottom) to make the player flank, or the **sides** to make them come
+    in head-on. Leave a clear unarmored path to the weak point.
+  - A plate is a part: it needs a `parent`, and it tears off with its parent.
+  - Never let a plate cut a joint between two other parts. A child whose only contact with its
+    parent runs through a plate tears off at once.
+    - `plate()` in `tools/gen_ships.py` keeps 3 px clear of other parts and absorbs host scraps
+      it cuts off. Its arguments: shape, `armor` and `margin`; the host part is picked for you.
+    - The test suite checks that an intact ship drops nothing.
+  - Current plates:
+
+    | Enemy | Plate |
+    |---|---|
+    | War Halo | front rim arc |
+    | Warden | front segment |
+    | Hammer | four engine cowlings |
+    | Strider | body sides between the rotor arms |
+    | Kite | wing leading edges |
+
+## 7. Shields
+
+- Every enemy has a forcefield that hugs its outline 5 px out.
+  - Strength: **40** (the player's is 100).
+  - It starts recharging after 3 s without a hit and refills at 10/s (`enemy.gd`).
+  - It is rebuilt to the remaining outline when a part tears off.
+  - It collapses when the ship stalls.
+- A shot that hits the shield stops there; the hull takes nothing.
+
+  | Weapon | Shield drain |
+  |---|---|
+  | Gun | 4 per round |
+  | Spread | 2.5 per pellet |
+  | Rocket | 40 |
+  | Laser | 90 per s |
+  | Shockwave | `3 x force` |
+  | Fragment | 6 |
+
+- **Design rules**
+  - Shields and plates stack: a shield in front of a plate costs the player twice.
+  - **Bosses** can set `shield_max`, `shield_delay` and `shield_regen` higher, and a
+    `shield_color` of their own.
+  - Keep the 3 s delay or longer. Constant pressure must be able to break a shield.
+
+## 8. Guns
+
+- `"guns": [[x, y], ...]` in sprite pixels.
+- A gun fires while more than half of the 3 x 3 pixels around its muzzle are intact, so a gun
+  dies when it is shot away or its part is lost.
+- Enemies fire bursts from all working guns every 1.2 to 2.6 s.
+- **Design rules**
+  - At least **4 guns** (checked by the tests), and the **first gun on a non-core part**.
+  - Put guns on parts the player wants to tear off anyway (wing tips, turrets), so damage
+    visibly weakens the ship.
+  - A gun on a plate is hard to silence. Use that sparingly, for heavies and bosses.
+
+## 9. Damage you see
+
+- **Holes**: each hit removes the pixel and a ragged 1 px crater around it. The hull is charred
+  3 px around every hole, darker with repeated hits, with bare-metal glints on the torn rim.
+- **Smoke**: each hit heats a smoke spot (up to 10 per ship; when all are taken, new damage
+  takes over the faintest). Light damage gives grey wisps; heavy damage gives black smoke and
+  embers. Smoke streams down the screen in the air flow.
+- **Debris**: torn-off parts and fragments fall with shrinking size and a shadow, then crash
+  (a splash, dust, or a fire on land, scaled to their size).
+- **Design rule**: big flat areas show this best. Pure detail with no parts behind it is just
+  decoration. Make the readable silhouette match the skeleton.
+
+## 10. Height and shadow
+
+- Flying ships are at altitude 1 and full size. Their shadow is **ground-sized** (60 %) and
+  offset by (26, 44) px.
+- Falling ships and debris shrink to 60 % as they come down and meet the shadow on impact.
+- **Design rule**: a clean silhouette makes a clean shadow. Thin details vanish in it.
+
+## 11. Pipeline
+
+1. Design in `tools/gen_ships.py` (hard-surface renderer `tools/hs.py`).
+   - Use `c.part()` for parts with their properties.
+   - Use `c.assign()` to give regions to parts, `plate()` for armor and `turret()` for guns.
+   - Save with `c.save(folder, name, guns)`.
+2. Run `python tools/gen_ships.py`, then reimport:
+   `godot --headless --editor --quit-after 300 --path .`.
+3. Add the json path to `ENEMY_TYPES` in `main.gd`.
+4. Run the three test suites (CLAUDE.md). The damage test checks every enemy type for:
+   - loading;
+   - guns, and that a destroyed turret stops firing;
+   - falling when half its lift parts are cut;
+   - armor within the cap;
+   - nothing dropping off when intact;
+   - plates holding for exactly `armor` hits.
+
+## 12. Checklist for a new enemy
+
+- [ ] Nose at the bottom, light from the top-left, size fits its role.
+- [ ] Core plus a clear skeleton. Narrow joints where tear-offs should happen.
+- [ ] One readable weak point (critical part or tank) reachable by a skilled player.
+- [ ] Lift spread over 2+ parts; losing half of them makes it fall.
+- [ ] At least 4 guns, the first on a non-core part, on parts worth shooting off.
+- [ ] Tanks sized for the blast you want. For big ships, decide whether one tank kills or only
+      wounds, and whether tanks chain.
+- [ ] Plates (optional) under 35 %, never on the core or critical parts, with an open line to the
+      weak point and no joint cut.
+- [ ] Shield values decided (default or boss).
+- [ ] Generated, reimported, added to `ENEMY_TYPES`, all three test suites pass.

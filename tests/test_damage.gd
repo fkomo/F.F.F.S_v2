@@ -96,5 +96,73 @@ func _initialize() -> void:
 		assert(u.falling, path + ": half the lift gone, it falls")
 		u.free()
 
+	# every enemy type: plates stay under the cap, and an undamaged resolve drops nothing (a plate
+	# must never cut a joint between other parts)
+	for path in load("res://main.gd").ENEMY_TYPES:
+		var u := make(path)
+		var plated := 0
+		var solid := 0
+		for p in u.skeleton.size():
+			solid += u.total[p]
+			if u.armor[p] > 0:
+				plated += u.total[p]
+				assert(p != 0 and u.critical[p] == 0.0, path + ": core / critical part armored")
+		assert(plated > 0 and plated <= u.MAX_ARMOR * solid, path + ": has plates, within the cap")
+		var drops2 := []
+		u.debris.connect(func(_i, _p, _v, _r): drops2.append(1))
+		u.dirty = true
+		u.resolve()
+		assert(drops2.is_empty(), path + ": nothing falls off an intact ship")
+		# a plate pixel shrugs off one hit, goes after `armor` hits
+		var pi := -1
+		for i in u.W * u.H:
+			if u.part[i] > 0 and u.armor[u.part[i] - 1] > 0:
+				pi = i
+				break
+		var local := Vector2(pi % u.W, pi / u.W) + Vector2(0.5, 0.5) - Vector2(u.W, u.H) / 2.0
+		var hits: int = u.armor[u.part[pi] - 1]
+		assert(u.hit(local) and u.last_armored and u.part[pi] != 0, path + ": plate holds")
+		for k in hits - 1:
+			u.hit(local)
+		assert(u.part[pi] == 0, path + ": plate pixel gone after %d hits" % hits)
+		u.free()
+
+	# too much armor is refused: a ship must stay killable
+	var plane_parts: Array = JSON.parse_string(FileAccess.get_file_as_string(PLANE)).parts
+	for k in range(1, plane_parts.size()):
+		plane_parts[k]["armor"] = 4
+	f = FileAccess.open("user://armored.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"sprite": "res://enemies/plane/sprite.png", "mask": "res://enemies/plane/parts.png",
+		"parts": plane_parts}))
+	f.close()
+	e = make("user://armored.json")
+	assert("armored" in e.load_error, "over-armored ship refused: " + e.load_error)
+
+	# a big ship with two fuel tanks: one blowing is not the end, and leaves the other intact
+	var spr := Image.create(80, 30, false, Image.FORMAT_RGBA8)
+	var msk := Image.create(80, 30, false, Image.FORMAT_RGBA8)
+	spr.fill(Color(0.5, 0.5, 0.5))
+	msk.fill(Color.WHITE)
+	for tx in [2, 70]:
+		for y in range(11, 19):
+			for x in range(tx, tx + 8):
+				msk.set_pixel(x, y, Color.RED if tx == 2 else Color.BLUE)
+	spr.save_png("user://big_sprite.png")
+	msk.save_png("user://big_mask.png")
+	f = FileAccess.open("user://big.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"sprite": "user://big_sprite.png", "mask": "user://big_mask.png", "parts": [
+		{"name": "hull", "color": "#ffffff"},
+		{"name": "tank_a", "color": "#ff0000", "parent": "hull", "explosive": 5},
+		{"name": "tank_b", "color": "#0000ff", "parent": "hull", "explosive": 5}]}))
+	f.close()
+	var big := make("user://big.json")
+	assert(big.load_error == "", big.load_error)
+	var blown := []
+	big.tank_blew.connect(func(_s, _p, _r, size): blown.append(size))
+	big.hit(Vector2(-35.5, 0.5), 0)
+	big.resolve()
+	assert(blown == [64], "tank A went up, reporting its size")
+	assert(not big.is_queued_for_deletion() and big.explosive[2] > 0, "ship survives, tank B still armed")
+
 	print("damage tests OK")
 	quit()

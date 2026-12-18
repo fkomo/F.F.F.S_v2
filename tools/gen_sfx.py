@@ -166,6 +166,10 @@ SOUNDS = {
     "game_over": lambda: crush(mix(*[
         (env(tone(0.3, f, f * 0.97, "square", 0.5, vib=0.02, vib_hz=6), 0.005, 1.0, 1.4), 0.5, i * 0.28)
         for i, f in enumerate([392, 330, 262, 196])]), 16, 2),
+    "ricochet": lambda: crush(mix(
+        (env(tone(0.2, 3400, 1300, "sine", vib=0.04, vib_hz=70), 0.0, 1.0, 1.6), 0.6, 0),
+        (env(tone(0.12, 2600, 2500, "square", 0.3), 0.0, 1.0, 3.0), 0.2, 0),
+        (env(noise(0.012), 0.0, 1.0, 1.0), 0.6, 0)), 32, 2),
 }
 
 if __name__ == "__main__":

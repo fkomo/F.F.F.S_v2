@@ -10,13 +10,13 @@ const VOICES := 24
 const CENTER := Vector2(480, 270)
 const NAMES := ["gun", "spread", "rocket", "laser", "overheat", "enemy_shot", "hit", "hit_player",
 	"shield", "shield_down", "boom", "boom_big", "splash", "thud", "pickup", "menu_move",
-	"menu_select", "game_over"]
+	"menu_select", "game_over", "ricochet"]
 const VOLUME := {"gun": -12.0, "spread": -7.0, "rocket": -5.0, "laser": -10.0, "overheat": -6.0,
 	"enemy_shot": -13.0, "hit": -15.0, "hit_player": -5.0, "shield": -9.0, "shield_down": -4.0,
 	"boom": -4.0, "boom_big": -1.0, "splash": -5.0, "thud": -6.0, "pickup": -5.0,
-	"menu_move": -8.0, "menu_select": -6.0, "game_over": -3.0}
+	"menu_move": -8.0, "menu_select": -6.0, "game_over": -3.0, "ricochet": -11.0}
 const GAP := {"hit": 0.035, "enemy_shot": 0.06, "shield": 0.05, "boom": 0.04, "boom_big": 0.08,
-	"splash": 0.08, "thud": 0.05, "hit_player": 0.05}  # s before the same sound may start again
+	"splash": 0.08, "thud": 0.05, "hit_player": 0.05, "ricochet": 0.05}  # s before the same sound may start again
 
 var volume := 0.8
 var streams := {}

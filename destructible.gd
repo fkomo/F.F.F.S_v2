@@ -9,7 +9,11 @@ extends Sprite2D
 ##   (pixels touching the parent part) remain
 ## - anything no longer connected to the core falls off as debris, so slicing a wing
 ##   half-way drops the outer half
-## - an explosive part blows a crater of its radius the first time it is hit
+## - an explosive part (fuel tank) blows a crater of its radius the first time it is hit; one tank's
+##   crater can set off the next. Whether that kills the ship is up to the usual rules below
+## - armor plates (parts with "armor": n) take n hits per pixel, don't crater, and are drawn as
+##   bevelled, riveted steel so they read as plates. At most MAX_ARMOR of a ship may be plated,
+##   and never the core or a critical part
 ## - it blows apart when < CORE_DEATH of the core is left, or when any part marked
 ##   "critical": f (cockpit, pilot...) has less than f of its pixels left
 ## - a gun stops firing once over half of the pixels around its muzzle are destroyed
@@ -25,7 +29,7 @@ extends Sprite2D
 
 signal debris(img: Image, pos: Vector2, vel: Vector2, rot: float)
 signal exploded(pos: Vector2, radius: float)
-signal tank_blew(source: Node2D, pos: Vector2, radius: float)  # an explosive part went up
+signal tank_blew(source: Node2D, pos: Vector2, radius: float, size: int)  # a tank went up; size: its pixels
 signal destroyed(pos: Vector2)  # blown apart or crashed
 
 const JOINT_BREAK := 0.3
@@ -37,6 +41,9 @@ const FLASH_TIME := 0.3
 const SMOKE_SPOTS := 10
 const SCORCH := 3  # px of charred hull around every hole
 const CHAR := Color(0.07, 0.05, 0.04)
+const MAX_ARMOR := 0.35  # share of a ship's pixels that may be plated
+const PLATE_DARK := Color(0.36, 0.4, 0.47)  # plate steel ramp, dark to light
+const PLATE_LIGHT := Color(0.78, 0.82, 0.87)
 const CORE_DEATH := 0.45
 const N4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const JOINT_REACH := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
@@ -57,6 +64,9 @@ var total := PackedInt32Array()  # original pixels per part
 var lift := PackedFloat32Array()
 var thrust := PackedFloat32Array()
 var explosive := PackedInt32Array()  # explosion radius in px, 0 = not explosive / already blown
+var armor := PackedInt32Array()  # per part: hits each pixel takes, 0 = plain hull
+var hp := PackedByteArray()  # per pixel: hits left on armor pixels
+var last_armored := false  # the last hit() landed on a plate (main picks ricochet effects)
 var critical := PackedFloat32Array()  # per part: dies below this fraction left, 0 = not critical
 var side := PackedFloat32Array()  # -1 left of centre, +1 right
 var centroid := PackedVector2Array()
@@ -94,6 +104,7 @@ func _init(def_path: String) -> void:
 		return
 	tex = ImageTexture.create_from_image(img)
 	texture = tex
+	_drop_specks()
 	img0 = img.duplicate()
 	burn.resize(W * H)
 	shadow = make_shadow(self)
@@ -319,9 +330,9 @@ func collide(o: Node2D, protect_self := false) -> Array:
 		var q: Vector2 = xf * lp + ohalf
 		if o._part_at(int(floor(q.x)), int(floor(q.y))) < 0:
 			continue
-		o._clear(int(floor(q.x)), int(floor(q.y)))
+		o._damage(int(floor(q.x)), int(floor(q.y)), 1)
 		if not protect_self:
-			_clear(i % W, i / W)
+			_damage(i % W, i / W, 1)
 		n += 1
 		sum += lp
 	if n > 0:
@@ -339,11 +350,16 @@ func hit(local: Vector2, crater := 1) -> bool:
 	var y := int(floor(local.y + H / 2.0))
 	if _part_at(x, y) < 0:
 		return false
+	last_armored = armor[_part_at(x, y)] > 0
+	if last_armored:  # a plate: one dent, no crater
+		_damage(x, y, 1)
+		dirty = true
+		return true
 	_clear(x, y)
 	for dy in range(-crater, crater + 1):
 		for dx in range(-crater, crater + 1):
 			if dx * dx + dy * dy <= crater * crater and randf() < 0.6:
-				_clear(x + dx, y + dy)
+				_damage(x + dx, y + dy, 1)
 	_scorch(Vector2(x, y), crater + 0.5)
 	_add_smoke(Vector2(x, y))
 	dirty = true
@@ -378,12 +394,16 @@ func integrity() -> float:
 ## shortcut: full-grid flood fill per damaged frame (~10k px in GDScript); move to C#/GDExtension or
 ## per-part dirty regions if many big enemies get hit at once.
 func resolve() -> void:
-	for p in skeleton.size():
-		if explosive[p] > 0 and count[p] < total[p]:
-			var r := explosive[p]
-			explosive[p] = 0
-			_explode(centroid[p], r)
-			tank_blew.emit(self, to_global(centroid[p] - Vector2(W, H) / 2.0), float(r))
+	var blew := true
+	while blew:  # one tank's crater may reach the next
+		blew = false
+		for p in skeleton.size():
+			if explosive[p] > 0 and count[p] < total[p]:
+				var r := explosive[p]
+				explosive[p] = 0
+				blew = true
+				_explode(centroid[p], r)
+				tank_blew.emit(self, to_global(centroid[p] - Vector2(W, H) / 2.0), float(r), total[p])
 
 	var dying := integrity() <= 0.0
 	var holds := []
@@ -426,7 +446,7 @@ func _explode(c: Vector2, r: int) -> void:
 	for y in range(int(c.y) - r, int(c.y) + r + 1):
 		for x in range(int(c.x) - r, int(c.x) + r + 1):
 			if Vector2(x, y).distance_to(c) <= r * randf_range(0.75, 1.0):  # ragged edge
-				_clear(x, y)
+				_damage(x, y, 2)
 	_scorch(c, r, SCORCH + 2)
 	exploded.emit(to_global(c - Vector2(W, H) / 2.0), float(r))
 
@@ -478,6 +498,32 @@ func _drop(px: PackedInt32Array, power: float) -> void:
 	debris.emit(chunk, to_global(local), vel, rotation)
 
 
+## Clears loose specks of a few pixels that only touch the ship diagonally (art leftovers);
+## they would otherwise fall off as debris on the first hit. Bigger loose pieces are warned about.
+func _drop_specks() -> void:
+	var holds := []
+	holds.resize(skeleton.size())
+	holds.fill(true)
+	_seen.fill(0)
+	var core_piece := PackedInt32Array()
+	for i in W * H:
+		if part[i] == 1 and not _seen[i]:
+			core_piece = _flood(i, holds)
+			break
+	for i in W * H:
+		if part[i] == 0 or _seen[i]:
+			continue
+		var piece := _flood(i, holds)
+		if piece.size() <= 6:
+			for j in piece:
+				_clear(j % W, j / W)
+			for p in skeleton.size():
+				total[p] = count[p]
+		else:
+			push_warning("%d px at %s are not attached to the ship" % [piece.size(), Vector2i(i % W, i / W)])
+	tex.update(img)
+
+
 ## Chars the hull in a band `band` px wide outside radius r around sprite pixel c (darker nearer the
 ## hole, stacking with earlier hits) and catches a few bare-metal glints on the torn rim.
 func _scorch(c: Vector2, r: float, band := SCORCH) -> void:
@@ -496,6 +542,20 @@ func _scorch(c: Vector2, r: float, band := SCORCH) -> void:
 			if d <= r + 1.0 and randf() < 0.12:
 				col = img0.get_pixel(x, y).lightened(0.35)  # torn edge catching the light
 			img.set_pixel(x, y, col)
+
+
+## n hits on pixel (x, y): plain hull goes at once, a plate pixel only once its hits run out
+## (each dent scuffs it lighter).
+func _damage(x: int, y: int, n: int) -> void:
+	var p := _part_at(x, y)
+	if p < 0:
+		return
+	var i := y * W + x
+	if armor[p] > 0 and hp[i] > n:
+		hp[i] -= n
+		img.set_pixel(x, y, img0.get_pixel(x, y).lerp(PLATE_LIGHT, 0.5 * (1.0 - float(hp[i]) / armor[p])))
+		return
+	_clear(x, y)
 
 
 func _clear(x: int, y: int) -> void:
@@ -549,6 +609,9 @@ func _load(def_path: String) -> String:
 		lift.append(float(d.get("lift", 0.0)))
 		thrust.append(float(d.get("thrust", 0.0)))
 		explosive.append(int(d.get("explosive", 0)))
+		armor.append(clampi(int(d.get("armor", 0)), 0, 255))
+		if armor[p] > 0 and (p == 0 or d.has("critical")):
+			return "part \"%s\": the core and critical parts can't be armored" % d.name
 		critical.append(float(d.get("critical", CORE_DEATH if p == 0 else 0.0)))
 		_lift0 += lift[p]
 		_thrust0 += thrust[p]
@@ -585,6 +648,16 @@ func _load(def_path: String) -> String:
 				if _part_at(i % W + o.x, i / W + o.y) == skeleton[p]:
 					joints[p].append(i)
 					break
+	hp.resize(W * H)
+	var plated := 0
+	var solid := 0
+	for p in skeleton.size():
+		solid += total[p]
+		if armor[p] > 0:
+			plated += total[p]
+	if plated > MAX_ARMOR * solid:  # a ship must stay killable
+		return "%d%% of the ship is armored, max %d%%" % [100 * plated / solid, int(MAX_ARMOR * 100)]
+	_style_plates()
 	for g in def.get("guns", []):
 		var v := Vector2(g[0], g[1])
 		var p := _part_at(int(v.x), int(v.y))
@@ -595,11 +668,42 @@ func _load(def_path: String) -> String:
 	return ""
 
 
+## Plate look for armored pixels, so plates read as plates at a glance: a dark outline, a bright
+## steel face (the sprite's shading remapped onto PLATE_DARK..PLATE_LIGHT), a highlight on the
+## inner top/left rim and shade on the bottom/right, rivets along the rim. Also fills hp.
+func _style_plates() -> void:
+	var src: Image = img.duplicate()
+	for y in H:
+		for x in W:
+			var p := _part_at(x, y)
+			if p < 0 or armor[p] == 0:
+				continue
+			hp[y * W + x] = armor[p]
+			var c: Color = src.get_pixel(x, y)
+			var same := func(dx: int, dy: int) -> bool: return _part_at(x + dx, y + dy) == p
+			var col := PLATE_DARK.lerp(PLATE_LIGHT, clampf(0.35 + c.get_luminance() * 0.9, 0.0, 1.0))
+			if not (same.call(0, -1) and same.call(-1, 0) and same.call(0, 1) and same.call(1, 0)):
+				col = Color(0.1, 0.11, 0.15)  # outline
+			elif not same.call(0, -2) or not same.call(-2, 0):
+				col = Color(0.95, 0.97, 1.0) if (x * 3 + y * 5) % 6 == 0 else col.lightened(0.35)  # lit rim, rivets
+			elif not same.call(0, 2) or not same.call(2, 0):
+				col = Color(0.95, 0.97, 1.0) if (x * 3 + y * 5) % 6 == 0 else col.darkened(0.3)  # shaded rim, rivets
+			elif (x + y) % 4 == 0:
+				col = col.darkened(0.1)  # faint diagonal rolling marks
+			img.set_pixel(x, y, Color(col, c.a))
+
+
 func _image(dir: String, file: String) -> Image:
 	var path := file if file.contains("://") else dir.path_join(file)
-	if file == "" or not ResourceLoader.exists(path):
+	if file == "":
 		return null
-	var i: Image = load(path).get_image()
+	var i: Image
+	if ResourceLoader.exists(path):
+		i = load(path).get_image()
+	elif FileAccess.file_exists(path):  # not imported (e.g. written to user:// by a test): read the file
+		i = Image.load_from_file(path)
+	if i == null:
+		return null
 	if i.is_compressed():
 		i.decompress()
 	i.convert(Image.FORMAT_RGBA8)

@@ -77,6 +77,12 @@
 			"name": "turret_3",
 			"parent": "hull",
 			"color": "#00ff9f"
+		},
+		{
+			"name": "front_plate",
+			"parent": "rim_0",
+			"armor": 5,
+			"color": "#f04cff"
 		}
 	]
 }

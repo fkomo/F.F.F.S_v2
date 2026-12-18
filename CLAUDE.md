@@ -44,8 +44,12 @@ an intentional bad-input case. Engine noise about leaked objects / Vulkan can be
   live here too: a hull-shaped forcefield (chamfer distance, `shield_covers`/`shield_hit`), rebuilt
   when a piece tears off. Hits leave `smoke` spots that `main.gd` trails smoke from (the faintest
   is recycled when all are taken) and char the hull around the hole (`_scorch`, from `img0`).
-  An explosive part going up emits `tank_blew`; `main._shockwave` shoves (`knock`) and dents
-  nearby ships, overflowing their shields. `collide()` is pixel-exact
+  An explosive part going up emits `tank_blew` (with its pixel count: force = sqrt of it);
+  `main._shockwave` shoves (`knock`) and dents nearby ships, overflowing their shields, and
+  flings `shrapnel` that holes other ships. Tank craters chain within one `resolve()`.
+  Armor plates: parts with `armor` (hits per pixel, `hp`), restyled at load (`_style_plates`),
+  capped at `MAX_ARMOR`; `hit()` sets `last_armored` so `main._impact` plays a ricochet.
+  All pixel damage goes through `_damage()`. `collide()` is pixel-exact
   overlap between two bodies. Subclasses implement `_tick(delta)`.
   The flood fill scans the whole grid per damaged frame (marked `shortcut:`), the main perf risk.
 - **`enemy.gd`** flies down using `flight()`, banks toward lost lift, stalls/falls below 60% lift
@@ -78,6 +82,9 @@ an intentional bad-input case. Engine noise about leaked objects / Vulkan can be
   nearest filtering. Enemies fly down: sprite "front" is the bottom of the image.
 
 ## Content pipeline
+
+**Before designing or changing an enemy, read `docs/enemy-design.md`** (every mechanic, its numbers
+and the checklist).
 
 Each ship is a folder with `sprite.png`, `parts.png` (flat exact colour per part) and `<name>.json`
 (parts with `color`, `parent`, optional `lift`/`thrust`/`explosive`/`critical`, plus `guns` pixel

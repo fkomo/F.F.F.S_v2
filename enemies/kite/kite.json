@@ -59,6 +59,18 @@
 			"parent": "hull",
 			"explosive": 18,
 			"color": "#78ff4c"
+		},
+		{
+			"name": "edge_plate_l",
+			"parent": "wing_l",
+			"armor": 5,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "edge_plate_r",
+			"parent": "wing_r",
+			"armor": 5,
+			"color": "#ff884c"
 		}
 	]
 }

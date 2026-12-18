@@ -80,6 +80,7 @@ def war_halo(R=55, hull="obsidian", alt="gunmetal", ring="crimson", dome="redgla
         c.assign("ellipse", box(*pol(C, C, R * 0.53, a), 6.5), p)
         c.assign("line", [pol(C, C, R * 0.55, a), pol(C, C, R * 0.82, a)], p, width=4)
     c.assign("ellipse", box(C, C, dome_r + 0.5), p_dome)
+    plate(c, "front_plate", "poly", arc_poly(R * 0.74, R + 2, 62, 118))
     c.save(os.path.join(ROOT, "enemies", "war_halo"), "war_halo", guns)
 
 
@@ -130,7 +131,57 @@ def warden():
         tx, ty = pol(C, C, 40, a)
         c.assign("ellipse", box(tx, ty, 8), tur[k])
         c.assign("rect", (tx - 4, ty, tx + 4, ty + 13), tur[k])
+    plate(c, "front_plate", "poly", arc_poly(42, 61, 70, 110))
     c.save(os.path.join(ROOT, "enemies", "warden"), "warden", guns)
+
+
+def plate(c, name, kind, g, armor=5, mirror=False, margin=3):
+    """Armor plate: hands the pixels inside a shape to a new part with "armor" (hits per pixel;
+    the game restyles it as riveted steel). It takes only pixels of the part most of the shape
+    covers, its host (the plate's parent), and stays `margin` px clear of every other part, so it
+    never cuts a joint between parts. See docs/enemy-design.md for the limits."""
+    from collections import Counter
+    for i, geom in enumerate([g] + ([c._mirror(kind, g)] if mirror else [])):
+        m = c._mask(kind, geom, 1)
+        cells = [(x, y) for y in range(c.h) for x in range(c.w) if m[y][x] and c.S[y][x]]
+        host = Counter(max(c.P[y][x], 1) for x, y in cells).most_common(1)[0][0]
+
+        def clear(x, y):
+            for dy in range(-margin, margin + 1):
+                for dx in range(-margin, margin + 1):
+                    xx, yy = x + dx, y + dy
+                    if 0 <= xx < c.w and 0 <= yy < c.h and c.S[yy][xx] and max(c.P[yy][xx], 1) != host:
+                        return False
+            return True
+
+        take = [(x, y) for x, y in cells if max(c.P[y][x], 1) == host and clear(x, y)]
+        assert take, "plate %s covers nothing" % name
+        idx = c.part(name + (("_r" if i else "_l") if mirror else ""), parent=c.parts[host - 1]["name"], armor=armor)
+        for x, y in take:
+            c.P[y][x] = idx
+        # host scraps the plate cut off from the rest of the host would fall away: plate them too
+        seen, comps = set(), []
+        for y in range(c.h):
+            for x in range(c.w):
+                if c.S[y][x] and max(c.P[y][x], 1) == host and (x, y) not in seen:
+                    comp, stack = [], [(x, y)]
+                    seen.add((x, y))
+                    while stack:
+                        px, py = stack.pop()
+                        comp.append((px, py))
+                        for qx, qy in ((px + 1, py), (px - 1, py), (px, py + 1), (px, py - 1)):
+                            if 0 <= qx < c.w and 0 <= qy < c.h and (qx, qy) not in seen and c.S[qy][qx] \
+                                    and max(c.P[qy][qx], 1) == host:
+                                seen.add((qx, qy))
+                                stack.append((qx, qy))
+                    comps.append(comp)
+        comps.sort(key=len)
+        for comp in comps[:-1]:
+            if any(c.P[qy][qx] == idx for px, py in comp
+                   for qx, qy in ((px + 1, py), (px - 1, py), (px, py + 1), (px, py - 1))
+                   if 0 <= qx < c.w and 0 <= qy < c.h):
+                for px, py in comp:
+                    c.P[py][px] = idx
 
 
 def sym(left):
@@ -187,6 +238,8 @@ def hammer():
     c.assign("rect", box(C, 58, 5, 13), bay)
     c.assign("ellipse", box(C, 82, 6.5), tur)
     c.assign("rect", (56, 82, 63, 93), tur)
+    for x in (20, 38):  # armored engine cowlings, facing forward
+        plate(c, "cowl_%d" % x, "rect", box(x, 68, 6, 6), mirror=True, margin=1)
     c.save(os.path.join(ROOT, "enemies", "hammer"), "hammer", guns)
 
 
@@ -227,6 +280,7 @@ def strider():
     c.assign("rect", box(C, 60, 6.5, 5.5), tank)
     c.assign("ellipse", box(C, 96, 6.5), tur)
     c.assign("rect", (56, 96, 63, 110), tur)
+    plate(c, "side_plate", "rect", (37, 51, 47, 67), mirror=True)  # between the rotor arms
     c.save(os.path.join(ROOT, "enemies", "strider"), "strider", guns)
 
 
@@ -260,6 +314,7 @@ def kite():
     c.assign("ellipse", box(77, 50, 7, 17), er)
     c.assign("ellipse", box(C, 86, 4.5, 7.5), ck)
     c.assign("rect", box(C, 58, 4.5, 9.5), core)
+    plate(c, "edge_plate", "poly", [(6, 46), (38, 80), (43, 75), (11, 42)], mirror=True)
     c.save(os.path.join(ROOT, "enemies", "kite"), "kite", guns)
 
 

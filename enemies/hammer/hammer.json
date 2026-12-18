@@ -80,6 +80,30 @@
 			"name": "turret",
 			"parent": "hull",
 			"color": "#00ff9f"
+		},
+		{
+			"name": "cowl_20_l",
+			"parent": "engine_0",
+			"armor": 5,
+			"color": "#f04cff"
+		},
+		{
+			"name": "cowl_20_r",
+			"parent": "engine_3",
+			"armor": 5,
+			"color": "#c9ff00"
+		},
+		{
+			"name": "cowl_38_l",
+			"parent": "engine_1",
+			"armor": 5,
+			"color": "#4ca5ff"
+		},
+		{
+			"name": "cowl_38_r",
+			"parent": "engine_2",
+			"armor": 5,
+			"color": "#ff0034"
 		}
 	]
 }

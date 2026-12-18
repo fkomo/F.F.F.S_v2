@@ -84,9 +84,15 @@ const ROOFS := [Color("8a3b2e"), Color("6e4a35"), Color("4d5866"), Color("7a6a4a
 const MAX_SCARS := 80
 const SLICK_TIME := 12.0  # s an oil slick takes to fade
 const SMOKE_TIME := 7.0  # s a big wreck keeps smoking
-const SHOCK_REACH := 5.0  # tank shockwave reach, x the tank's blast radius
-const SHOCK_PUSH := 320.0  # px/s shove at point blank
-const SHOCK_SHIELD := 45.0  # shield drain at point blank
+const HIT_HULL := 1
+const HIT_PLATE := 2
+# Fuel tanks: their force is sqrt(tank pixels), so a bigger tank throws everything further
+const SHOCK_REACH := 6.0  # shockwave reach, x force
+const SHOCK_PUSH := 22.0  # px/s shove at point blank, x force
+const SHOCK_SHIELD := 3.0  # shield drain at point blank, x force
+const SHRAPNEL := 1.4  # flying fragments, x force
+const SHRAPNEL_SPEED := Vector2(240.0, 13.0)  # px/s: base + x force
+var shrapnel := []  # tank fragments in the air: {pos, vel, t, life, color, size, src}
 const AIR_SPEED := 70.0  # px/s the air streams down the screen past flying ships (smoke trails)
 const MAX_PARTICLES := 1200
 const MUZZLE_TIME := 0.07
@@ -172,6 +178,7 @@ func _process(delta: float) -> void:
 
 	_move_bullets(delta)
 	_move_enemy_bullets(delta)
+	_move_shrapnel(delta)
 	_rams()
 	_separate()
 	_update_pickups(delta)
@@ -243,20 +250,34 @@ func _update_pickups(delta: float) -> void:
 	pickups = pickups.filter(func(c): return c.amount > 0 and c.pos.y < VIEW.y + 20)
 
 
-## Pixel-perfect impact: damages whatever enemy pixel is at p. Returns true if it hit something.
+## Pixel-perfect impact: damages whatever enemy pixel is at p. Returns 0 for a miss, HIT_HULL, or
+## HIT_PLATE when it struck armor (the shot glances off: bright sparks, a ricochet ping).
 ## dir: travel direction of the shot (sparks fly back out of the hole); ZERO = no effects.
-func _impact(enemies: Array, p: Vector2, w: Dictionary, dir := Vector2.ZERO) -> bool:
+func _impact(enemies: Array, p: Vector2, w: Dictionary, dir := Vector2.ZERO) -> int:
 	for e in enemies:
 		var local: Vector2 = e.to_local(p)
 		var c: Color = e.color_at(local)
 		if e.hit(local, w.crater):
+			var plate: bool = e.last_armored
 			if w.has("blast"):
 				e.blast(local, w.blast)
+			elif plate and dir != Vector2.ZERO:
+				_ricochet_fx(p, dir)
 			elif dir != Vector2.ZERO:
 				_hit_fx(p, dir, w.color, c)
 				Sfx.play("hit", p)
-			return true
-	return false
+			return HIT_PLATE if plate else HIT_HULL
+	return 0
+
+
+## A shot glancing off a plate: white-hot sparks skipping off at a shallow angle, a flash, a ping.
+func _ricochet_fx(p: Vector2, dir: Vector2) -> void:
+	var off := (-dir).rotated(randf_range(-1.0, 1.0) * 0.6 + (PI * 0.35 if randf() < 0.5 else -PI * 0.35))
+	for i in 5:
+		_spark(p, off.rotated(randf_range(-0.35, 0.35)) * randf_range(180, 380), randf_range(0.12, 0.3),
+			Color(0.85, 0.95, 1.0), 1.0, 4.0)
+	muzzles.append([p, off, 0.0, Color(0.8, 0.9, 1.0), 6.0])
+	Sfx.play("ricochet", p)
 
 
 ## The enemy whose shield is up at global p, or null.
@@ -293,8 +314,9 @@ func _move_bullets(delta: float) -> void:
 					_explosion(b.pos, 6.0)
 				b.energy = 0
 				break
-			if _impact(enemies, b.pos, b.w, b.vel.normalized()):
-				b.energy -= 1
+			var got := _impact(enemies, b.pos, b.w, b.vel.normalized())
+			if got:
+				b.energy = 0 if got == HIT_PLATE else b.energy - 1  # plates stop a shot dead
 				if b.energy <= 0:
 					break
 	bullets = bullets.filter(func(b): return b.energy > 0 and _on_screen(b.pos))
@@ -502,16 +524,19 @@ func _explosion(p: Vector2, r: float) -> void:
 		_spark(p + _rnd(r * 0.5), v, randf_range(0.6, 1.2), Color(0.3, 0.3, 0.32, 0.6), r * 0.25, 1.5, r * 0.6, false)
 
 
-## A fuel tank going up: a bigger fireball and a shock ring that shoves every ship within
-## SHOCK_REACH x radius away and blasts a dent into its near side (or drains its shield),
-## weaker with distance. A dent that reaches another tank sets that one off too.
-func _shockwave(source: Node2D, p: Vector2, r: float) -> void:
-	_explosion(p, r * 1.4)
-	var reach := r * SHOCK_REACH
+## A fuel tank going up. Its force is sqrt(tank pixels): a fireball, a shock ring that shoves every
+## ship within SHOCK_REACH x force and blasts a dent into its near side (what its shield can't
+## soak), weaker with distance, and red-hot fragments of the ship flung outward through the air
+## that hole whatever they hit before they drop. A dent or fragment reaching another tank sets it off.
+func _shockwave(source: Node2D, p: Vector2, r: float, size: int) -> void:
+	var force := sqrt(float(size))
+	_explosion(p, maxf(r, force) * 1.4)
+	var reach := force * SHOCK_REACH
 	rings.append({"pos": p, "r": r, "grow": reach * 2.6, "t": 0.0, "life": 0.4, "color": Color(1.0, 0.95, 0.8, 0.9)})
 	rings.append({"pos": p, "r": r * 0.5, "grow": reach * 1.6, "t": 0.0, "life": 0.55, "color": Color(1.0, 0.6, 0.25, 0.6)})
-	shake = minf(shake + r * 0.4, 9.0)
+	shake = minf(shake + force * 0.5, 10.0)
 	Sfx.play("boom_big", p, 3.0)
+	_fling_shrapnel(source, p, r, force)
 	for b in get_tree().get_nodes_in_group("bodies"):
 		if b == source or b.is_queued_for_deletion() or b.intangible:
 			continue
@@ -521,7 +546,7 @@ func _shockwave(source: Node2D, p: Vector2, r: float) -> void:
 			continue
 		var f := 1.0 - gap / reach
 		var dir := to.normalized() if to.length() > 0.01 else Vector2.DOWN
-		b.knock += dir * SHOCK_PUSH * f
+		b.knock += dir * SHOCK_PUSH * force * f
 		b.rotation += randf_range(-0.25, 0.25) * f
 		var q := p
 		for step in int(to.length()) + 1:  # first solid pixel facing the blast
@@ -530,10 +555,58 @@ func _shockwave(source: Node2D, p: Vector2, r: float) -> void:
 			q += dir
 		if b.shield_covers(q):  # the shield soaks what it can; the rest still dents the hull
 			var held: float = b.shield
-			b.shield_hit(q, SHOCK_SHIELD * f)
-			f *= clampf(1.0 - held / (SHOCK_SHIELD * f), 0.0, 1.0)
+			b.shield_hit(q, SHOCK_SHIELD * force * f)
+			f *= clampf(1.0 - held / (SHOCK_SHIELD * force * f), 0.0, 1.0)
 		if f > 0.0 and b.color_at(b.to_local(q)).a > 0.0:
-			b.blast(b.to_local(q), int(3.0 + r * 0.6 * f))
+			b.blast(b.to_local(q), int(2.0 + force * 0.5 * f))
+
+
+## Fragments of the ship's own hull (colours from around the tank) thrown out in all directions.
+func _fling_shrapnel(source: Node2D, p: Vector2, r: float, force: float) -> void:
+	var src_img: Image = source.img0
+	var c0: Vector2 = source.to_local(p) + Vector2(source.W, source.H) / 2.0
+	for i in int(force * SHRAPNEL):
+		var col := Color(0.4, 0.4, 0.42)
+		for tries in 6:  # a solid pixel near the tank
+			var v := (c0 + Vector2.from_angle(randf() * TAU) * randf() * (r + 4.0)).floor()
+			if v.x >= 0 and v.y >= 0 and v.x < source.W and v.y < source.H and src_img.get_pixelv(v).a > 0.5:
+				col = src_img.get_pixelv(v)
+				break
+		var vel := Vector2.from_angle(randf() * TAU) * (SHRAPNEL_SPEED.x + SHRAPNEL_SPEED.y * force) * randf_range(0.5, 1.2)
+		shrapnel.append({"pos": p + _rnd(r * 0.5), "vel": vel + source.velocity, "t": 0.0,
+			"life": randf_range(0.5, 1.0), "color": col, "size": randi_range(2, 3), "src": source.get_instance_id(),
+			"crater": 1 + int(force / 14.0)})
+
+
+## Fragments fly 1 px per step like bullets; they hole any ship but their own (player: the shield
+## takes it if up). Spent ones drop to the ground as tiny debris.
+func _move_shrapnel(delta: float) -> void:
+	var bodies := get_tree().get_nodes_in_group("bodies")
+	for f in shrapnel:
+		f.t += delta
+		f.vel *= maxf(0.0, 1.0 - 1.0 * delta)
+		var steps := maxi(1, ceili(f.vel.length() * delta))
+		var step: Vector2 = f.vel * delta / steps
+		for s in steps:
+			f.pos += step
+			for b in bodies:
+				if b.get_instance_id() == f.src or b.is_queued_for_deletion():
+					continue
+				if b.shield_covers(f.pos):
+					b.shield_hit(f.pos, 6.0)
+					f.t = INF
+				elif b.hit(b.to_local(f.pos), f.crater):
+					_hit_fx(f.pos, f.vel.normalized(), Color(1.0, 0.6, 0.2), f.color, 2)
+					f.t = INF
+				if f.t == INF:
+					break
+			if f.t == INF:
+				break
+		if f.t >= f.life and f.t != INF and f.size >= 2:  # spent: falls out of the sky
+			var img := Image.create(f.size, f.size, false, Image.FORMAT_RGBA8)
+			img.fill(f.color)
+			_on_debris(img, f.pos, f.vel * 0.3, randf() * TAU)
+	shrapnel = shrapnel.filter(func(f): return f.t < f.life and _on_screen(f.pos))
 
 
 ## Something hits the ground: splash on water, sand cloud on sand, fire and dirt elsewhere.
@@ -718,6 +791,9 @@ func _draw_fx() -> void:
 	for q in particles:
 		if q.glow:
 			_draw_particle(fx, q)
+	for f in shrapnel:  # red-hot streak behind each fragment
+		var heat: float = 1.0 - f.t / f.life
+		fx.draw_line(f.pos, f.pos - f.vel * 0.04, Color(1.0, 0.5, 0.15, 0.7 * heat), 2.0)
 	for c in pickups:  # pulsing glow so crates stand out on any ground
 		var k := 0.5 + 0.5 * sin(time * 6.0)
 		fx.draw_circle(c.pos.floor(), 13.0 + 3.0 * k, Color(1.0, 0.85, 0.3, 0.12 + 0.1 * k))
@@ -857,6 +933,8 @@ func _draw() -> void:
 	for q in particles:
 		if not q.glow:
 			_draw_particle(self, q)
+	for f in shrapnel:
+		draw_rect(Rect2(f.pos.floor() - Vector2.ONE * floorf(f.size / 2.0), Vector2.ONE * f.size), f.color)
 	for c in pickups:  # rocket crate: box with a little rocket, blinking rim
 		var p: Vector2 = c.pos.floor()
 		draw_rect(Rect2(p + Vector2(-4, 0), Vector2(16, 16)), Color(0, 0, 0, 0.3))  # shadow

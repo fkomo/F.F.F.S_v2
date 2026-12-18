@@ -121,6 +121,12 @@
 			"name": "turret_3",
 			"parent": "deck",
 			"color": "#ff0034"
+		},
+		{
+			"name": "front_plate",
+			"parent": "armor_2",
+			"armor": 5,
+			"color": "#4cff5b"
 		}
 	]
 }

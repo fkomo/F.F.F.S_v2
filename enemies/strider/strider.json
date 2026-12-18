@@ -68,6 +68,18 @@
 			"name": "chin_turret",
 			"parent": "body",
 			"color": "#0a00ff"
+		},
+		{
+			"name": "side_plate_l",
+			"parent": "body",
+			"armor": 5,
+			"color": "#ff884c"
+		},
+		{
+			"name": "side_plate_r",
+			"parent": "body",
+			"armor": 5,
+			"color": "#00ff9f"
 		}
 	]
 }
