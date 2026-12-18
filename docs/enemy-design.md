@@ -224,11 +224,29 @@ The boss is an ordinary enemy body with `hover_y` set (`enemy.gd`), so every mec
 applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.py`,
 `enemies/crescent/`):
 
-- **What it is:** a 560 x 250 px ship (~10x a normal enemy's area) made of 37 parts, with 12
-  guns, 4 fuel tanks and 7 % armor.
-- **How you take it apart:** each half of its main arc tears off in two stages, the outer one
-  taking the claw. Each gun module hangs on its own girders, so cutting them drops it. The
-  canopy is the weak point (critical), and losing all four tanks brings it down.
+- **What it is:** a 560 x 250 px ship (~10x a normal enemy's area) made of 44 parts, with 12
+  guns, 4 fuel tanks (force 14) and 16 % armor. Its plain hull takes 2 hits per pixel (`hull: 2`).
+- **Armor:**
+  - an armor belt along the main arc's front edge, with gaps in front of each tank (the fuel
+    ports: the intended way in);
+  - plates on the gun modules' front lips and on the claws;
+  - an armored frame and visor around the canopy, so gunfire from below can't reach the glass;
+    only blasts or a long laser burn can;
+  - armored pylons holding the bridge to the arc, so the bridge can't simply be cut off.
+- **How you take it apart:**
+  - Each half of its main arc tears off in two stages, the outer one taking the claw.
+  - 30 % of its lift sits in the centre, so losing a whole side cripples it but doesn't bring it
+    down. Losing a side and a bit more does.
+  - Each gun module hangs on its own girders, so cutting them drops it.
+  - The canopy is critical (dies below 30 %), and losing all four tanks brings it down.
+- **Measured time to kill** (scripted player, invulnerable, `ttk.gd`-style run):
+
+  | Player | Time |
+  |---|---|
+  | gun only, sweeping | ~63 s |
+  | gun + 6 rockets, sweeping | ~37 s |
+  | gun only, aimed at the tanks | ~37 s |
+  | gun + 6 rockets, aimed at the tanks | ~11 s |
 
 **When it comes** (`main._spawning`):
 
@@ -236,7 +254,8 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
 - Once the sky is clear, the boss comes down to `BOSS_Y` and sweeps side to side. It never flies
   past; it stays until it is brought down (or the player dies).
 - When it is gone, the waves start over.
-- It gets a shield of `BOSS_SHIELD` (120) and fires every 1.8 to 3 s.
+- It gets a shield of `BOSS_SHIELD` (500) that recharges at 30 per s after 2 s without hits,
+  and fires every 1.2 to 2.2 s.
 - It is built on a worker thread while the sky clears, because loading it takes ~0.3 s.
 
 **Design rules for big ships:**
@@ -246,6 +265,8 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
 - **Thin connections** (girders, struts) are great weak points, but each one cut through costs
   a full structure check. It takes ~20 ms on the boss, because ordinary hits take a fast path
   (`destructible._holes_local`).
+- **Armor rings:** a plate that surrounds a part cuts it off from its parent (parts connect only
+  along skeleton joints). Parent the enclosed part to the plate, as the cockpit is to its frame.
 - **Loose pixels:** nothing may touch the ship only by a corner. `gen_boss.py` shaves 1-px
   slivers, and the damage test checks the boss too.
 - **Shield outline:** it is only rebuilt when 60+ px tear off (`FIELD_REBUILD`). On the boss a

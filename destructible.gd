@@ -50,6 +50,7 @@ const CHAR := Color(0.07, 0.05, 0.04)
 const FRACTURE := 1.7  # a blown tank shatters the hull out to this x its crater radius
 const FLY_OFF := 0.55  # share of those pieces thrown clear through the air (the rest drop)
 const MAX_ARMOR := 0.35  # share of a ship's pixels that may be plated
+const MAX_HULL := 3  # tougher plain hull would make plates pointless
 const PLATE_DARK := Color(0.36, 0.4, 0.47)  # plate steel ramp, dark to light
 const PLATE_LIGHT := Color(0.78, 0.82, 0.87)
 const CORE_DEATH := 0.45
@@ -73,7 +74,8 @@ var lift := PackedFloat32Array()
 var thrust := PackedFloat32Array()
 var explosive := PackedInt32Array()  # explosion radius in px, 0 = not explosive / already blown
 var armor := PackedInt32Array()  # per part: hits each pixel takes, 0 = plain hull
-var hp := PackedByteArray()  # per pixel: hits left on armor pixels
+var hp := PackedByteArray()  # per pixel: hits left on armor pixels (and on tough hull, see hull)
+var hull := 1  # hits each plain hull pixel takes ("hull" in the def; bosses)
 var last_armored := false  # the last hit() landed on a plate (main picks ricochet effects)
 var critical := PackedFloat32Array()
 var _tank0 := []  # per part: was a tank at load  # per part: dies below this fraction left, 0 = not critical
@@ -377,10 +379,10 @@ func hit(local: Vector2, crater := 1) -> bool:
 		_damage(x, y, 1)
 		dirty = true
 		return true
-	_clear(x, y)
+	_damage(x, y, 1)
 	for dy in range(-crater, crater + 1):
 		for dx in range(-crater, crater + 1):
-			if dx * dx + dy * dy <= crater * crater and randf() < 0.6:
+			if (dx or dy) and dx * dx + dy * dy <= crater * crater and randf() < 0.6:  # centre already hit
 				_damage(x + dx, y + dy, 1)
 	_scorch(Vector2(x, y), crater + 0.5)
 	_add_smoke(Vector2(x, y))
@@ -705,9 +707,12 @@ func _damage(x: int, y: int, n: int) -> void:
 	if p < 0:
 		return
 	var i := y * W + x
-	if armor[p] > 0 and hp[i] > n:
+	if hp[i] > n:
 		hp[i] -= n
-		img.set_pixel(x, y, img0.get_pixel(x, y).lerp(PLATE_LIGHT, 0.5 * (1.0 - float(hp[i]) / armor[p])))
+		if armor[p] > 0:
+			img.set_pixel(x, y, img0.get_pixel(x, y).lerp(PLATE_LIGHT, 0.5 * (1.0 - float(hp[i]) / armor[p])))
+		else:  # tough hull: dented and blackened before it gives
+			img.set_pixel(x, y, img.get_pixel(x, y).lerp(Color(CHAR, img.get_pixel(x, y).a), 0.45))
 		return
 	_clear(x, y)
 
@@ -805,6 +810,10 @@ func _load(def_path: String) -> String:
 					joints[p].append(i)
 					break
 	hp.resize(W * H)
+	hull = clampi(int(def.get("hull", 1)), 1, MAX_HULL)
+	if hull > 1:
+		for i in W * H:
+			hp[i] = hull if part[i] != 0 else 0  # plates overwrite theirs in _style_plates
 	var plated := 0
 	var solid := 0
 	for p in skeleton.size():

@@ -171,6 +171,19 @@ func _initialize() -> void:
 	assert(bar_drops.size() == 1 and bar_drops[0] >= 3 * 8, "the cut-off end falls: %s" % [bar_drops])
 	bar.free()
 
+	# "hull": 2 (bosses): a plain hull pixel takes two hits, the first only dents it
+	f = FileAccess.open("user://tough.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"sprite": "user://bar_sprite.png", "mask": "user://bar_mask.png", "hull": 2,
+		"parts": [{"name": "hull", "color": "#ffffff"}]}))
+	f.close()
+	var tough := make("user://tough.json")
+	assert(tough.load_error == "" and tough.hull == 2, tough.load_error)
+	tough.hit(Vector2(4, 4) + Vector2(0.5, 0.5) - Vector2(tough.W, tough.H) / 2.0, 0)
+	assert(tough.part[4 * 24 + 4] != 0, "tough hull: first hit only dents")
+	tough.hit(Vector2(4, 4) + Vector2(0.5, 0.5) - Vector2(tough.W, tough.H) / 2.0, 0)
+	assert(tough.part[4 * 24 + 4] == 0, "tough hull: second hit holes it")
+	tough.free()
+
 	# a big ship with two fuel tanks: one blowing is not the end, and leaves the other intact
 	var spr := Image.create(80, 30, false, Image.FORMAT_RGBA8)
 	var msk := Image.create(80, 30, false, Image.FORMAT_RGBA8)

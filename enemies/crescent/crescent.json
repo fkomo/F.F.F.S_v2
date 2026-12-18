@@ -59,25 +59,25 @@
 		{
 			"name": "main_l1",
 			"parent": "spine",
-			"lift": 0.25,
+			"lift": 0.175,
 			"color": "#00ff4a"
 		},
 		{
 			"name": "main_r1",
 			"parent": "spine",
-			"lift": 0.25,
+			"lift": 0.175,
 			"color": "#b44cff"
 		},
 		{
 			"name": "main_l2",
 			"parent": "main_l1",
-			"lift": 0.25,
+			"lift": 0.175,
 			"color": "#ffdf00"
 		},
 		{
 			"name": "main_r2",
 			"parent": "main_r1",
-			"lift": 0.25,
+			"lift": 0.175,
 			"color": "#4ce1ff"
 		},
 		{
@@ -129,134 +129,190 @@
 		{
 			"name": "tank_l0",
 			"parent": "main_l1",
-			"explosive": 22,
+			"explosive": 14,
 			"color": "#ff0034"
 		},
 		{
 			"name": "tank_l1",
 			"parent": "main_l2",
-			"explosive": 22,
+			"explosive": 14,
 			"color": "#4cff5b"
 		},
 		{
 			"name": "tank_r0",
 			"parent": "main_r1",
-			"explosive": 22,
+			"explosive": 14,
 			"color": "#6000ff"
 		},
 		{
 			"name": "tank_r1",
 			"parent": "main_r2",
-			"explosive": 22,
+			"explosive": 14,
 			"color": "#ffc34c"
 		},
 		{
-			"name": "bridge",
+			"name": "pylons",
 			"parent": "spine",
+			"armor": 10,
 			"color": "#00fff4"
+		},
+		{
+			"name": "bridge",
+			"parent": "pylons",
+			"lift": 0.3,
+			"color": "#ff4cd1"
 		},
 		{
 			"name": "guns_l1",
 			"parent": "main_l1",
-			"color": "#ff4cd1"
+			"color": "#74ff00"
 		},
 		{
 			"name": "guns_r1",
 			"parent": "main_r1",
-			"color": "#74ff00"
+			"color": "#4c69ff"
 		},
 		{
 			"name": "guns_l2",
 			"parent": "main_l2",
-			"color": "#4c69ff"
+			"color": "#ff2000"
 		},
 		{
 			"name": "guns_r2",
 			"parent": "main_r2",
-			"color": "#ff2000"
+			"color": "#4cff97"
+		},
+		{
+			"name": "canopy_frame",
+			"parent": "bridge",
+			"armor": 10,
+			"color": "#b500ff"
 		},
 		{
 			"name": "cockpit",
-			"parent": "bridge",
-			"critical": 0.5,
-			"color": "#4cff97"
+			"parent": "canopy_frame",
+			"critical": 0.3,
+			"color": "#feff4c"
 		},
 		{
 			"name": "turret_0",
 			"parent": "guns_l1",
-			"color": "#b500ff"
+			"color": "#00b3ff"
 		},
 		{
 			"name": "turret_1",
 			"parent": "guns_l2",
-			"color": "#feff4c"
+			"color": "#ff4c96"
 		},
 		{
 			"name": "turret_2",
 			"parent": "guns_r1",
-			"color": "#00b3ff"
+			"color": "#1eff00"
 		},
 		{
 			"name": "turret_3",
 			"parent": "guns_r2",
-			"color": "#ff4c96"
+			"color": "#6a4cff"
 		},
 		{
 			"name": "turret_4",
-			"parent": "bridge",
-			"color": "#1eff00"
+			"parent": "canopy_frame",
+			"color": "#ff7500"
 		},
 		{
 			"name": "claw_gun_l",
 			"parent": "claw_l",
-			"color": "#6a4cff"
+			"color": "#4cffd3"
 		},
 		{
 			"name": "claw_gun_r",
 			"parent": "claw_r",
-			"color": "#ff7500"
+			"color": "#ff00f3"
 		},
 		{
 			"name": "lip_l1",
 			"parent": "guns_l1",
-			"armor": 5,
-			"color": "#4cffd3"
+			"armor": 6,
+			"color": "#c2ff4c"
 		},
 		{
 			"name": "lip_l2",
 			"parent": "guns_l2",
-			"armor": 5,
-			"color": "#ff00f3"
+			"armor": 6,
+			"color": "#005eff"
 		},
 		{
 			"name": "lip_r1",
 			"parent": "guns_r1",
-			"armor": 5,
-			"color": "#c2ff4c"
-		},
-		{
-			"name": "lip_r2",
-			"parent": "guns_r2",
-			"armor": 5,
-			"color": "#005eff"
-		},
-		{
-			"name": "claw_plate_l",
-			"parent": "claw_l",
 			"armor": 6,
 			"color": "#ff4c5a"
 		},
 		{
-			"name": "claw_plate_r",
-			"parent": "claw_r",
+			"name": "lip_r2",
+			"parent": "guns_r2",
 			"armor": 6,
 			"color": "#00ff36"
 		},
 		{
+			"name": "claw_plate_l",
+			"parent": "claw_l",
+			"armor": 8,
+			"color": "#a64cff"
+		},
+		{
+			"name": "claw_plate_r",
+			"parent": "claw_r",
+			"armor": 8,
+			"color": "#ffcb00"
+		},
+		{
 			"name": "bridge_plate",
 			"parent": "bridge",
-			"armor": 6,
-			"color": "#a64cff"
+			"armor": 10,
+			"color": "#4cefff"
+		},
+		{
+			"name": "belt_l0",
+			"parent": "main_l1",
+			"armor": 7,
+			"color": "#ff009e"
+		},
+		{
+			"name": "belt_l1",
+			"parent": "main_l2",
+			"armor": 7,
+			"color": "#87ff4c"
+		},
+		{
+			"name": "belt_l2",
+			"parent": "main_l2",
+			"armor": 7,
+			"color": "#0009ff"
+		},
+		{
+			"name": "belt_r0",
+			"parent": "main_r1",
+			"armor": 7,
+			"color": "#ff7a4c"
+		},
+		{
+			"name": "belt_r1",
+			"parent": "main_r2",
+			"armor": 7,
+			"color": "#00ff8b"
+		},
+		{
+			"name": "belt_r2",
+			"parent": "main_r2",
+			"armor": 7,
+			"color": "#e24cff"
+		},
+		{
+			"name": "belt_c",
+			"parent": "spine",
+			"armor": 7,
+			"color": "#ddff00"
 		}
-	]
+	],
+	"hull": 2
 }

@@ -18,7 +18,8 @@ const PLAYER_DEF := "res://player/player.json"
 const BOSS := "res://enemies/crescent/crescent.json"
 const BOSS_AFTER := 10  # kills: then no more enemies, and the boss comes once the sky is clear
 const BOSS_Y := 140.0  # where the boss hovers
-const BOSS_SHIELD := 120.0
+const BOSS_SHIELD := 500.0
+const BOSS_SHIELD_REGEN := 30.0  # per s, after 2 s without hits
 const LASER_W := 3  # weapon index of the beam
 const PRIMARY := [0, 1]  # LMB, keys 1 / 2
 const SECONDARY := [2, 3]  # RMB, wheel toggles
@@ -225,9 +226,11 @@ func _spawning(delta: float) -> void:
 			boss_fight = true
 			boss.hover_y = BOSS_Y
 			boss.speed = 70.0
-			boss.fire_interval = Vector2(1.8, 3.0)
+			boss.fire_interval = Vector2(1.2, 2.2)
 			boss.shield_max = BOSS_SHIELD
 			boss.shield = BOSS_SHIELD
+			boss.shield_regen = BOSS_SHIELD_REGEN
+			boss.shield_delay = 2.0
 			Sfx.play("shield_down", boss.position, 4.0)
 		return
 	spawn_t -= delta

@@ -12,6 +12,8 @@ Each enemy is a folder with three files:
   left, e.g. the player's cockpit at 0.5; the core defaults to 0.45), `armor: n` (a plate: each
   pixel takes n hits, glances shots off, and is restyled as riveted steel; at most 35 % of the
   ship, never the core or a critical part).
+  Optional for the whole ship: `hull: n` (1 to 3, default 1): every plain hull pixel takes n hits,
+  the first ones only dent and blacken it. For bosses; plates stay far tougher.
 
 Design rules for every mechanic (tanks, plates, shields, joints, flight, guns): `docs/enemy-design.md`.
 

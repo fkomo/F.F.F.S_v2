@@ -128,8 +128,9 @@ def build():
 
     # ---- parts (first = core: the middle of the main arc)
     c.part("spine")
-    m1 = [c.part("main_l1", parent="spine", lift=.25), c.part("main_r1", parent="spine", lift=.25)]
-    m2 = [c.part("main_l2", parent="main_l1", lift=.25), c.part("main_r2", parent="main_r1", lift=.25)]
+    # lift: 30 % in the centre, so a whole torn-off side (35 %) cripples it but doesn't bring it down
+    m1 = [c.part("main_l1", parent="spine", lift=.175), c.part("main_r1", parent="spine", lift=.175)]
+    m2 = [c.part("main_l2", parent="main_l1", lift=.175), c.part("main_r2", parent="main_r1", lift=.175)]
     hn = [c.part("claw_l", parent="main_l2"), c.part("claw_r", parent="main_r2")]
     SPLIT = 0.48  # main arc: inner / outer segment boundary (u)
     EU = (0.22, 0.5, 0.78)
@@ -141,16 +142,22 @@ def build():
     tk = []
     for s in "lr":
         for u in TU:
-            tk.append(c.part("tank_%s%d" % (s, TU.index(u)), parent=("main_%s1" if u < SPLIT else "main_%s2") % s, explosive=22))
-    gc = c.part("bridge", parent="spine")
+            tk.append(c.part("tank_%s%d" % (s, TU.index(u)), parent=("main_%s1" if u < SPLIT else "main_%s2") % s, explosive=14))
+    py = c.part("pylons", parent="spine", armor=10)  # the bridge hangs on these: cut them and it falls
+    gc = c.part("bridge", parent="pylons", lift=.3)
     g1 = [c.part("guns_l1", parent="main_l1"), c.part("guns_r1", parent="main_r1")]
     g2 = [c.part("guns_l2", parent="main_l2"), c.part("guns_r2", parent="main_r2")]
-    ck = c.part("cockpit", parent="bridge", critical=.5)
-    tur = [c.part("turret_%d" % i, parent=p) for i, p in enumerate(("guns_l1", "guns_l2", "guns_r1", "guns_r2", "bridge"))]
+    frame = c.part("canopy_frame", parent="bridge", armor=10)
+    ck = c.part("cockpit", parent="canopy_frame", critical=.3)  # sits inside the frame
+    tur = [c.part("turret_%d" % i, parent=p) for i, p in enumerate(("guns_l1", "guns_l2", "guns_r1", "guns_r2", "canopy_frame"))]
     tips = [c.part("claw_gun_l", parent="claw_l"), c.part("claw_gun_r", parent="claw_r")]
-    lip = [c.part("lip_%s%d" % (s, k), parent="guns_%s%d" % (s, k), armor=5) for s in "lr" for k in (1, 2)]
-    cp = [c.part("claw_plate_l", parent="claw_l", armor=6), c.part("claw_plate_r", parent="claw_r", armor=6)]
-    nose = c.part("bridge_plate", parent="bridge", armor=6)
+    lip = [c.part("lip_%s%d" % (s, k), parent="guns_%s%d" % (s, k), armor=6) for s in "lr" for k in (1, 2)]
+    cp = [c.part("claw_plate_l", parent="claw_l", armor=8), c.part("claw_plate_r", parent="claw_r", armor=8)]
+    nose = c.part("bridge_plate", parent="bridge", armor=10)
+    BELT = ((0.2, 0.27), (0.45, 0.55), (0.73, 0.97))  # gaps in front of the tanks: the fuel ports
+    belt = [c.part("belt_%s%d" % (s, k), parent=("main_%s1" if (u0 + u1) / 2 < SPLIT else "main_%s2") % s, armor=7)
+            for s in "lr" for k, (u0, u1) in enumerate(BELT)]
+    belt_c = c.part("belt_c", parent="spine", armor=7)
 
     # ---- girder ladder between the arcs (drawn first: the arcs cover its ends)
     SU = [u for u in lin(-0.95, 0.95, 18) if abs(u) > 0.08]
@@ -261,10 +268,8 @@ def build():
         poly, _ = claw(side)
         c.assign("poly", poly, hn[side])
     a, b = ang_g(-0.25), ang_g(0.25)
-    c.assign("poly", band(lambda x: g_in(x) - 3, lambda x: m_in(x) + 2, a, b, 12), gc)
-    for u in (-0.04, 0.04):
-        a = ang_g(u)
-        c.assign("line", [at(g_out(a), a), at(m_in(a) + 2, a)], gc, width=8)
+    c.assign("poly", band(lambda x: g_in(x) - 3, lambda x: g_out(x) + 1, a, b, 12), gc)
+    c.assign("poly", band(lambda x: g_out(x) + 2, lambda x: m_in(x) + 2, a, b, 12), py)
     k = 0
     for side, sgn in ((0, -1), (1, 1)):
         for u in EU:
@@ -305,6 +310,16 @@ def build():
     g = band(lambda x: g_in(x) - 1, lambda x: g_in(x) + 5, ang_g(-0.2), ang_g(0.2), 10)
     c.add("poly", g, "steel", 1.5, 2, solid=False)
     post.append(("poly", g, nose))
+    # armor belt along the main arc's front edge, set back from the girder roots so joints stay hull
+    for side, sgn in ((0, -1), (1, 1)):
+        for k, (u0, u1) in enumerate(BELT):
+            a, b = sorted((ang_m(sgn * u0) + sgn * 0.4, ang_m(sgn * u1) - sgn * 0.4))
+            g = band(lambda x: m_in(x) + 4, lambda x: m_in(x) + 11, a, b, 16)
+            c.add("poly", g, "steel", 1.5, 2, solid=False)
+            post.append(("poly", g, belt[side * 3 + k]))
+    g = band(lambda x: m_in(x) + 4, lambda x: m_in(x) + 11, ang_m(-0.2) + 0.4, ang_m(0.2) - 0.4, 10)
+    c.add("poly", g, "steel", 1.5, 2, solid=False)
+    post.append(("poly", g, belt_c))
 
     # ---- turrets (barrels point down / forward)
     def turret(x, y, r, mat, part, twin=True, length=14):
@@ -330,8 +345,14 @@ def build():
     c.paint("line", [(bx - 13, by - 3), (bx + 13, by - 3)], "gunmetal", width=1)
     for dx in (-21, 21):
         c.add("ellipse", box(bx + dx, by - 2, 2.5), "red", 1, 1, "flat", solid=False)
-    post.append(("ellipse", box(bx, by - 3, 14, 8), ck))
+    post.append(("ellipse", box(bx, by - 2, 19, 12), frame))  # a heavy frame: only the glass is soft
+    post.append(("ellipse", box(bx, by - 3, 12, 6), ck))
     turret(bx, by + 14, 8, "gold", tur[4], length=18)
+    # armored visor over the canopy's front half: shots from below can't reach the glass, blasts can
+    c.add("poly", [(bx - 15, by - 4), (bx + 15, by - 4), (bx + 12, by + 3), (bx - 12, by + 3)], "steel", 3, 2, solid=False)
+    for dx in (-8, 0, 8):
+        c.paint("line", [(bx + dx, by - 3), (bx + dx, by + 2)], "obsidian", width=1)
+    post.append(("poly", [(bx - 16, by - 5), (bx + 16, by - 5), (bx + 13, by + 4), (bx - 13, by + 4)], frame))
     # claw tip guns
     for side in (0, 1):
         _, pts = claw(side)
@@ -391,4 +412,9 @@ if __name__ == "__main__":
     preview(c, guns, os.path.join(ROOT, "docs", "sketches", "crescent_boss.png"))
     if len(sys.argv) > 1:
         c.save(sys.argv[1], "crescent", guns)
+        import json
+        jp = os.path.join(sys.argv[1], "crescent.json")
+        d = json.load(open(jp))
+        d["hull"] = 2  # every plain hull pixel takes 2 hits (enemies/README.md)
+        json.dump(d, open(jp, "w"), indent="\t")
     print("boss written")
