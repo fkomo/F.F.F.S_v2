@@ -327,21 +327,6 @@ def gun(sc, t):
             sc.shoot(NOSE, (k - 2) * 0.14, 10, 1, YELLOW)
 
 
-def spread(sc, t):
-    sc.ship("kite", (110, 92))
-    sc.ship("kite", (196, 84))
-    sc.add_player()
-    n, sp = ((5, 0.45), (7, 0.6), (7, 0.6))[t - 1]
-    sc.muzzle(NOSE, ORANGE, 5)
-    for k in range(n):
-        sc.shoot(NOSE, (k / (n - 1) - 0.5) * sp, 6, 1, ORANGE, rng_len=150, dash=(4, 6))
-    if t == 3:  # second volley, offset half a gap and further out
-        for k in range(n - 1):
-            ang = ((k + 0.5) / (n - 1) - 0.5) * sp
-            dx, dy = heading(ang)
-            sc.shoot((NOSE[0] + dx * 40, NOSE[1] + dy * 40), ang, 6, 1, YELLOW, rng_len=120, dash=(4, 6))
-
-
 def rocket(sc, t):
     tg = [sc.ship("hammer", (150, 58)), sc.ship("strider", (60, 90)), sc.ship("kite", (240, 80))]
     sc.add_player()
@@ -629,11 +614,6 @@ WEAPONS = [
      [("T1 SINGLE", "ONE STREAM FROM THE NOSE GUN.", "16 /S, ENERGY 12, CRATER 1."),
       ("T2 DOUBLE", "TWO PARALLEL STREAMS FROM THE WING GUNS.", "LOSE A WING, LOSE A STREAM."),
       ("T3 ARC", "FIVE STREAMS FANNED OVER 0.56 RAD.", "ENERGY 10: WIDER, SHALLOWER CUTS.")]),
-    ("SPREAD", "spread", ORANGE, "PRIMARY", spread, "CLOSE SHOTGUN, STRIPS SURFACE PIXELS",
-     "PLATES, DISTANCE  /  THROTTLE: RANGE 150", "HEAVY  RICOCHET  INCENDIARY  ION",
-     [("T1 FIVE", "5 PELLETS OVER 0.45 RAD.", "SHORT RANGE, ENERGY 6 EACH."),
-      ("T2 SEVEN", "7 PELLETS OVER 0.6 RAD (TODAY'S SPREAD).", "A WALL AT POINT BLANK."),
-      ("T3 DOUBLE TAP", "A SECOND VOLLEY FILLS THE GAPS", "OF THE FIRST, A BEAT LATER.")]),
     ("ROCKET", "rocket", MIST, "SECONDARY", rocket, "DELETES CHUNKS: TANKS, CORES, JOINTS",
      "SHIELDS POP IT  /  THROTTLE: AMMO", "MAGAZINE  SEEKER  HEAVY  CLUSTER",
      [("T1 DUMBFIRE", "ONE ROCKET, BLAST 42.", "ACCELERATES, SMOKE TRAIL."),
@@ -709,166 +689,317 @@ def weapon_sheet(i, w):
     return sheet
 
 
-# --- crates and drops ----------------------------------------------------------------------------
-WCOL = {"gun": YELLOW, "spread": ORANGE, "rocket": MIST, "laser": CYAN, "rail": BLUE, "arc": CYAN,
-        "flame": ORANGE, "flak": ORANGE, "saw": MIST, "hook": MIST, "grav": PURPLE}
+# --- 13x13 icons ---------------------------------------------------------------------------------
+# One letter per pixel (Sweetie 16 plus a few in-between shades), '.' = clear. The same strings can
+# move to pixui.gd as they are once a weapon is built.
+PAL = {"k": INK, "n": hexc("29366f"), "s": SLATE, "t": STEEL, "m": MIST, "w": WHITE, "y": YELLOW,
+       "o": ORANGE, "r": RED, "g": GREEN, "G": hexc("38b764"), "c": CYAN, "b": BLUE, "B": hexc("3b5dc9"),
+       "p": hexc("5d275d"), "P": hexc("b55cff"), "v": hexc("e0b0ff"), "e": hexc("4a5a3a"), "h": hexc("6b7d52"),
+       "d": hexc("33402a"), "u": hexc("b8742a"), "X": None, "x": None}  # X / x: slot colour light / dark
+ICON13 = {
+    "gun": ["......k......", ".....kok.....", "....kwork....", "....kwork....", "....kwork....",
+            "...kkkkkkk...", "...kwyyyok...", "...kwyyyok...", "...kwyyyok...", "...kwyyuok...",
+            "...kkkkkkk...", "...kuoooukk..", "...kkkkkkk..."],
+    "flamer": ["......k......", ".....krk.....", ".....kok.....", "....korok....", "...kroyork...",
+               "..kroyyyork..", "..kroywyork..", ".kroyywyyork.", ".kroywwwyork.", ".kroywwwyork.",
+               "..kroywyork..", "...krooork...", "....kkkkk...."],
+    "rocket": ["......k......", ".....krk.....", ".....krk.....", "....krrrk....", "....kwmtk....",
+               "....kwbtk....", "....kwmtk....", "...kkwmtkk...", "..krkwmtkrk..", ".krrkwmtkrrk.",
+               ".kkkkkkkkkkk.", ".....yoy.....", "......o......"],
+    "laser": ["..c...w...c..", "...c.cwc.c...", ".....cwc.....", ".....cwc.....", ".....cwc.....",
+              ".....cwc.....", "....kcwck....", "...kkmwmkk...", "..ktmcwcmtk..", "..ktbcccbtk..",
+              "..ktmbbbmtk..", "..ktttttttk..", "...kkkkkkk..."],
+    "railgun": ["......w......", ".....bwb.....", "..kk.bwb.kk..", "..km..b..mk..", "..km.c.c.mk..",
+                "..kmc.b.cmk..", "..km.c.c.mk..", "..kmc.b.cmk..", "..km.c.c.mk..", "..kmt.b.tmk..",
+                "..kmtkkktmk..", "..ktttttttk..", "...kkkkkkk..."],
+    "arc": ["......kkkk...", ".c...kwcck...", "....kwcck....", "...kwcck.....", "..kwcckkkk...",
+            "..kwwwwcck...", "...kkkwcck...", ".....kwck....", "....kwck.....", "...kwck......",
+            "..kwck...c...", "..kck........", "..kk........."],
+    "flak": ["o.....y.....o", ".o....y....o.", "..y...o...y..", "....kkkkk....", "...krooork...",
+             "..kroyyyork..", "yo.koywyok.oy", "..kroyyyork..", "...krooork...", "....kkkkk....",
+             "..y...o...y..", ".o....y....o.", "o.....y.....o"],
+    "harpoon": ["......k......", ".....kwk.....", "....kwmtk....", "...kwmmmtk...", "..kmtkmkttk..",
+                ".kmk.kmk.ktk.", ".kk..kmk..kk.", ".....kmk.....", ".....kok.....", ".....kuk.....",
+                ".....kmk.....", "......o......", "....oo......."],
+    "tier": ["......k......", ".....kXk.....", "....kXwXk....", "...kXXwXXk...", "..kXXkkkXXk..",
+             ".kXxk...kxXk.", ".kkk.kXk.kkk.", "....kXwXk....", "...kXXwXXk...", "..kXXkkkXXk..",
+             ".kXxk...kxXk.", ".kkk.....kkk.", "............."],
+    "ammo": ["..k...k...k..", ".kok.kok.kok.", ".kyk.kyk.kyk.", ".kyk.kyk.kyk.", "kkkkkkkkkkkkk",
+             "kheeeeeeeeehk", "kehyeeeeeyhek", "keeekkkkkeeek", "keeekyyykeeek", "keeekkkkkeeek",
+             "keeeeeeeeeeek", "kdddddddddddk", "kkkkkkkkkkkkk"],
+}
 
 
-def crate(d, p, kind, ic, k=0.0, s=1):
-    """In-game size crates (16 px). kind: weapon / ammo / mod. k: blink phase 0..1."""
-    x, y = p
-    col = WCOL.get(ic, GREEN)
-    if kind == "weapon":  # tall armored case, weapon colour band, icon, tier pips
-        d.rectangle((x - 8 * s, y - 9 * s, x + 7 * s, y + 8 * s), fill=hexc("2a2f3a"))
-        d.rectangle((x - 7 * s, y - 8 * s, x + 6 * s, y + 7 * s), fill=hexc("4d5866"))
-        d.rectangle((x - 7 * s, y - 8 * s, x + 6 * s, y - 6 * s), fill=col)
-        d.rectangle((x - 7 * s, y + 5 * s, x + 6 * s, y + 7 * s), fill=col)
-        icon(d, x - 4 * s, y - 4 * s, ic, WHITE if k < 0.5 else col, s)
-        d.rectangle((x - 9 * s, y - 10 * s, x + 8 * s, y + 9 * s), outline=a(col, 255 if k < 0.5 else 120))
-    elif kind == "ammo":  # squat olive box (today's rocket crate), stencil stripes
-        d.rectangle((x - 8 * s, y - 6 * s, x + 7 * s, y + 6 * s), fill=hexc("4a5a3a"))
-        for i in range(-8, 8, 4):
-            d.rectangle((x + i * s, y - 6 * s, x + (i + 1) * s, y - 5 * s), fill=YELLOW)
-        icon(d, x - 4 * s, y - 3 * s, ic, col, s)
-        d.rectangle((x - 9 * s, y - 7 * s, x + 8 * s, y + 7 * s), outline=YELLOW if k < 0.5 else hexc("a08a3a"))
-    else:  # mod chip: small hex, green circuit glow
-        pts = [(x + math.cos(i / 6 * math.tau) * 7 * s, y + math.sin(i / 6 * math.tau) * 7 * s) for i in range(6)]
-        d.polygon(pts, fill=hexc("1f3a2a"), outline=GREEN)
-        icon(d, x - 3 * s, y - 3 * s, "mod", a(GREEN, 255 if k < 0.5 else 150), max(1, s - (s > 2)))
+def _procedural(fn):
+    """Fill a 13x13 grid from fn(dx, dy, d, ang) -> letter, then outline it in ink."""
+    g = [[fn(x - 6, y - 6, math.hypot(x - 6, y - 6), math.atan2(y - 6, x - 6)) for x in range(13)] for y in range(13)]
+    out = [row[:] for row in g]
+    for y in range(13):
+        for x in range(13):
+            if g[y][x] == "." and any(0 <= x + i < 13 and 0 <= y + j < 13 and g[y + j][x + i] not in ".k"
+                                       for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                out[y][x] = "k"
+    return ["".join(r) for r in out]
 
 
-def crates_designs():
-    """Sheet 1: the three crate kinds at 4x, every colour, plus their in-game size."""
-    S = 4
-    W_, H_ = 3 * (PW + 6) + 6, 300
-    sheet = Image.new("RGBA", (W_, H_), INK)
+def _saw(dx, dy, d, ang):
+    f = (ang * 8 / math.tau) % 1.0  # 8 raked teeth: each tapers off as it leaves the rim
+    if d < 1.3:
+        return "k"
+    if d < 2.0:
+        return "y"
+    if d < 3.0:
+        return "t"
+    if d < 4.7:
+        return "w" if dx + dy < -3 else "m" if dx + dy < 2 else "t"
+    if d < 6.6 and f < 1 - (d - 4.7) / 1.9:
+        return "w" if dy < -2 else "m"
+    return "."
+
+
+def _grav(dx, dy, d, ang):
+    if d < 1.8:
+        return "k"
+    if d > 6.2:
+        return "."
+    swirl = math.sin(ang * 2 - d * 1.1)  # two spiral arms
+    if d < 2.6:
+        return "w"
+    return ("v" if d < 4 else "P") if swirl > 0.35 else "p" if swirl > -0.5 else "."
+
+
+ICON13["saw"] = _procedural(_saw)
+ICON13["gravity"] = _procedural(_grav)
+for _k, _v in ICON13.items():
+    assert len(_v) == 13 and all(len(r) == 13 for r in _v), _k
+SLOT = {"primary": (YELLOW, hexc("b8742a")), "secondary": (CYAN, hexc("257179"))}
+WCOL = {"gun": YELLOW, "flamer": ORANGE, "rocket": MIST, "laser": CYAN, "railgun": BLUE, "arc": CYAN,
+        "flak": ORANGE, "saw": MIST, "harpoon": MIST, "gravity": PURPLE}
+
+
+def icon13(d, x, y, name, s=1, slot="primary", shadow=True):
+    hi, lo = SLOT[slot]
+    for yy, row in enumerate(ICON13[name]):
+        for xx, ch in enumerate(row):
+            if ch == ".":
+                continue
+            c = hi if ch == "X" else lo if ch == "x" else PAL[ch]
+            if shadow:
+                d.rectangle((x + (xx + 1) * s, y + (yy + 1) * s, x + (xx + 2) * s - 1, y + (yy + 2) * s - 1), fill=hexc("0d0f1a"))  # solid: draw calls replace pixels, they don't blend
+    for yy, row in enumerate(ICON13[name]):
+        for xx, ch in enumerate(row):
+            if ch != ".":
+                c = hi if ch == "X" else lo if ch == "x" else PAL[ch]
+                d.rectangle((x + xx * s, y + yy * s, x + xx * s + s - 1, y + yy * s + s - 1), fill=c)
+
+
+def icons_sheet():
+    names = ["gun", "flamer", "rocket", "laser", "railgun", "arc", "flak", "saw", "harpoon", "gravity"]
+    cells = [(n, "primary") for n in names] + [("tier", "primary"), ("tier", "secondary"), ("ammo", "primary")]
+    CW, CH, M = 120, 136, 6
+    cols = 7
+    rows = (len(cells) + cols - 1) // cols
+    sheet = Image.new("RGBA", (M + cols * (CW + M), 34 + rows * (CH + M)), INK)
     d = ImageDraw.Draw(sheet)
-    big(d, 8, 6, "CRATES: THREE KINDS", YELLOW, 2)
-    cols = [("WEAPON CASE", "weapon", ["rail", "arc", "flame", "flak", "saw", "hook"],
-             ["NEW WEAPON AT T1, OR +1 TIER IF HELD.", "COLOUR BAND IS THE WEAPON. RARE: ELITES,", "TANK KILLS, BOSSES."]),
-            ("AMMO BOX", "ammo", ["rocket", "flak", "grav", "hook", "flame", "saw"],
-             ["REFILLS THE SECONDARY IT SHOWS.", "ALWAYS ONE OF THE WEAPONS YOU CARRY.", "COMMON: 50 % OF KILLS (AS TODAY)."]),
-            ("MOD CHIP", "mod", ["gun"] * 6,
-             ["ONE ADJUSTER FOR THE WEAPON IN HAND,", "SLOTS: ONE PER TIER. A FULL WEAPON ASKS", "WHICH MOD TO SWAP OUT."])]
-    for c, (title, kind, ics, lines) in enumerate(cols):
-        x0 = 6 + c * (PW + 6)
-        d.rectangle((x0, 40, x0 + PW - 1, 250), fill=hexc("20242f"), outline=SLATE)
-        big(d, x0 + 6, 46, title, YELLOW)
-        for i, ic in enumerate(ics):
-            cx, cy = x0 + 50 + (i % 3) * 100, 100 + (i // 3) * 80
-            crate(d, (cx, cy), kind, ic, 0.0, S)
-        for i, ic in enumerate(ics[:6]):  # real size, with blink phase
-            crate(d, (x0 + 20 + i * 26, 232), kind, ic, i % 2 * 0.6, 1)
-        for j, l in enumerate(lines):
-            text(d, x0 + 4, 258 + j * 11, l, MIST)
+    big(d, M, M, "ICONS 13X13", YELLOW, 2)
+    text(d, 210, M + 6, "8X  /  1X ON THE HUD GLASS  /  1X ON GROUND", MIST)
+    gnd = ground(3)
+    for i, (n, slot) in enumerate(cells):
+        x, y = M + (i % cols) * (CW + M), 34 + (i // cols) * (CH + M)
+        d.rectangle((x, y, x + CW - 1, y + CH - 1), fill=hexc("20242f"), outline=SLATE)
+        icon13(d, x + 8, y + 6, n, 8, slot, shadow=False)
+        d.rectangle((x + 8, y + 114, x + 26, y + 130), fill=hexc("10121e"))  # HUD glass
+        icon13(d, x + 11, y + 116, n, 1, slot)
+        sheet.alpha_composite(gnd.crop((x % 200, y % 150, x % 200 + 19, y % 150 + 17)), (x + 32, y + 114))
+        icon13(d, x + 35, y + 116, n, 1, slot)
+        lab = {"tier": "TIER " + slot[0].upper(), "ammo": "AMMO"}.get(n, n.upper())
+        text(d, x + 56, y + 120, lab, WHITE)
     return sheet
 
 
-def drop_scene(t):
-    sc = Scene(200 + t)
-    d = sc.fd
-    if t == 1:  # a kill pops a crate: flash, spin-out arc, light beam so it reads over busy ground
-        e = sc.ship("warden", (110, 60))
-        for p in ((96, 60), (120, 52), (112, 74)):
-            e.hole(p, 12, sc.rng)
-        sc.fireball((110, 62), 18)
-        for k in range(10):
-            sc.dot((110 + k * 5, 68 + k * k * 0.5), 1, YELLOW, 150)
-        cp = (165, 115)
-        sc.fd.polygon([(cp[0] - 4, 0), (cp[0] + 4, 0), (cp[0] + 10, cp[1]), (cp[0] - 10, cp[1])], fill=a(YELLOW, 25))
-        sc.ring(cp, 14, YELLOW, 90)
-        crate(sc.md, cp, "weapon", "rail")
-        sc.ship("kite", (240, 50))
-        sc.add_player()
-        sc.enemy_shots(4)
-        return sc, ("DROP", "A KILL POPS THE CRATE OUT WITH A FLASH", "AND A LIGHT BEAM. IT DRIFTS DOWN 45 PX/S.")
-    if t == 2:  # magnet ring and pickup toast
-        sc.add_player(shield=True)
-        cp = (178, 172)
-        for r in (26, 22):
-            sc.ring(sc.player.pos, r, YELLOW, 60)
-        crate(sc.md, cp, "weapon", "rail")
-        for k in range(4):
-            sc.glow_line((cp[0] - 4 - k * 3, cp[1] + k), (cp[0] - 8 - k * 3, cp[1] + k + 1), YELLOW, 1, 150)
-        f = ImageDraw.Draw(sc.mid)
-        f.rectangle((96, 112, 204, 134), fill=a(INK, 220), outline=BLUE)
-        icon(f, 102, 118, "rail", BLUE, 1)
-        big(f, 114, 117, "RAILGUN T2", BLUE)
-        text(f, 112, 140, "+1 MOD SLOT", GREEN)
-        sc.ship("hammer", (70, 50))
-        return sc, ("PICKUP", "26 PX MAGNET PULLS IT IN. A TOAST NAMES", "WEAPON + NEW TIER OVER THE SHIP FOR 1.5 S.")
-    if t == 3:  # cycling case: the icon flips every 0.8 s, shoot it to flip it faster
-        sc.add_player()
-        for i, ic in enumerate(("rail", "arc", "flak")):
-            x = 70 + i * 80
-            crate(sc.md, (x, 70), "weapon", ic, 0.0, 2)
-            text(sc.md, x - 18, 40, ("NOW", "+0.8 S", "+1.6 S")[i], MIST)
-        for i in range(3):
-            sc.glow_line((150, 160), (148 + i * 2, 92), YELLOW, 1, 160)
-        sc.sparks((150, 90), 8, YELLOW)
-        return sc, ("CYCLING CASE", "CONTENTS FLIP RAIL > ARC > FLAK. SHOOTING", "IT FLIPS IT: GRAB WHAT YOUR BUILD NEEDS.")
-    if t == 4:  # supply drone crossing the screen, shoot the tether to drop the case
-        sc.add_player()
-        dp = (90, 40)
-        sc.md.rectangle((dp[0] - 14, dp[1] - 4, dp[0] + 14, dp[1] + 4), fill=hexc("566c86"), outline=hexc("94b0c2"))
-        for ox in (-14, 14):
-            sc.ring((dp[0] + ox, dp[1]), 6, MIST, 120)
-        sc.md.line([(dp[0], dp[1] + 4), (dp[0], dp[1] + 28)], fill=MIST)
-        crate(sc.md, (dp[0], dp[1] + 36), "weapon", "grav")
-        for k in range(5):
-            sc.dot((dp[0] + 20 + k * 30, dp[1] + 2), 1, MIST, 100)
-        sc.shoot(NOSE, -0.46, 2, 1, YELLOW, rng_len=136)
-        sc.sparks((dp[0], dp[1] + 16), 5, YELLOW)
-        text(sc.md, 128, 30, "> 60 PX/S", MIST)
-        return sc, ("SUPPLY DRONE", "NEUTRAL DRONE CROSSES EVERY 90 S. CUT THE", "CABLE: THE CASE FALLS. MISS IT, IT LEAVES.")
-    if t == 5:  # boss reward: three pods, fly through one
-        sc.add_player()
-        for i, (k, ic, lab) in enumerate((("weapon", "rail", "RAIL T2"), ("mod", "gun", "AP ROUNDS"), ("ammo", "rocket", "ROCKETS X12"))):
-            x = 60 + i * 90
-            sc.ring((x, 70), 20, (YELLOW, GREEN, MIST)[i], 150)
-            sc.dot((x, 70), 18, (YELLOW, GREEN, MIST)[i], 30)
-            crate(sc.md, (x, 70), k, ic, 0.0, 2)
-            text(sc.md, x - len(lab) * 3, 98, lab, WHITE)
-        sc.glow_line(NOSE, (150, 96), YELLOW, 1, 60)
-        return sc, ("BOSS REWARD", "THREE PODS, FLY THROUGH ONE: THE OTHER", "TWO BURST. ALWAYS A TIER, A MOD, AN AMMO.")
-    # t == 6: crates are pixel bodies too: overshooting an ammo box cooks it off
-    sc.add_player()
-    cp = (150, 80)
-    crate(sc.md, cp, "ammo", "rocket", 0.0, 2)
-    sc.shoot(NOSE, 0.0, 1, 1, YELLOW, rng_len=78)
-    sc.fireball((168, 70), 10)
-    for k in range(5):
-        ang = -0.6 + k * 0.3
-        sc.glow_line((168, 70), (168 + math.sin(ang) * 40, 70 - math.cos(ang) * 40), MIST, 1, 120)
-    sc.ship("kite", (230, 34), 0.5)
-    return sc, ("FRAGILE AMMO", "AMMO BOXES HAVE 12 HP: SHOOT ONE AND ITS", "ROCKETS COOK OFF INTO NEARBY ENEMIES.")
+# --- crates --------------------------------------------------------------------------------------
+# kinds: ("weapon", <weapon>), ("tier", "primary" | "secondary"), ("ammo", None)
+def _band(kind, arg):
+    if kind == "weapon":
+        return WCOL[arg]
+    if kind == "tier":
+        return SLOT[arg][0]
+    return hexc("6b7d52")
 
 
-def crates_flow():
-    M = 6
+def _ico(d, x, y, kind, arg, s):
+    icon13(d, x, y, arg if kind == "weapon" else kind, s, arg if kind == "tier" else "primary")
+
+
+def crate_case(d, p, kind, arg, s=1, k=0.0):
+    """A: armored case, 21x23: riveted steel, colour bands top and bottom, icon in a dark window."""
+    x, y = p[0] - 10 * s, p[1] - 11 * s
+    col = _band(kind, arg)
+    R = lambda x0, y0, x1, y1, c: d.rectangle((x + x0 * s, y + y0 * s, x + x1 * s + s - 1, y + y1 * s + s - 1), fill=c)
+    body, edge = (hexc("4a5a3a"), hexc("2e3824")) if kind == "ammo" else (hexc("4d5866"), hexc("2a2f3a"))
+    R(0, 1, 20, 21, INK)
+    R(1, 0, 19, 22, INK)
+    R(1, 1, 19, 21, body)
+    R(1, 20, 19, 21, edge)
+    R(1, 1, 19, 3, col)
+    R(1, 18, 19, 19, col)
+    R(1, 4, 19, 4, edge)
+    R(3, 5, 17, 17, hexc("10121e"))
+    for rx, ry in ((2, 2), (18, 2), (2, 19), (18, 19)):
+        R(rx, ry, rx, ry, INK)
+    if kind == "ammo":  # stencil stripes instead of a colour band
+        for i in range(1, 19, 4):
+            R(i, 1, i + 1, 3, YELLOW)
+    _ico(d, x + 4 * s, y + 5 * s, kind, arg, s)
+    if k > 0.5:  # blink frame
+        d.rectangle((x - s, y - s, x + 21 * s, y + 23 * s), outline=col, width=s)
+
+
+def crate_pod(d, p, kind, arg, s=1, k=0.0):
+    """B: drop pod, round 23 px capsule, glowing colour ring, icon behind a porthole, two fins."""
+    cx, cy = p
+    col = _band(kind, arg)
+    E = lambda r, c, w=0: d.ellipse((cx - r * s, cy - r * s, cx + r * s, cy + r * s), fill=c if not w else None,
+                                    outline=c if w else None, width=w * s)
+    for fx in (-1, 1):  # fins
+        d.polygon([(cx + fx * 9 * s, cy + 2 * s), (cx + fx * 13 * s, cy + 9 * s), (cx + fx * 7 * s, cy + 8 * s)], fill=SLATE, outline=INK)
+    E(11.5, INK)
+    E(10.5, hexc("4a5a3a") if kind == "ammo" else STEEL)
+    E(10.5, col, 2 if k < 0.5 else 1)
+    E(8, hexc("10121e"))
+    d.arc((cx - 8 * s, cy - 8 * s, cx + 8 * s, cy + 8 * s), 200, 260, fill=MIST, width=s)
+    _ico(d, cx - 6 * s, cy - 6 * s, kind, arg, s)
+
+
+def crate_canister(d, p, kind, arg, s=1, k=0.0):
+    """C: hex canister with hazard chevrons on the shoulders; the icon is the label."""
+    cx, cy = p
+    col = _band(kind, arg)
+    hexa = lambda r: [(cx + math.cos(i / 6 * math.tau + math.pi / 6) * r * s, cy + math.sin(i / 6 * math.tau + math.pi / 6) * r * s) for i in range(6)]
+    d.polygon(hexa(13), fill=INK)
+    d.polygon(hexa(12), fill=hexc("4a5a3a") if kind == "ammo" else SLATE)
+    for i in range(6):  # hazard shoulders in the band colour
+        if i % 2 == 0:
+            p0, p1 = hexa(12)[i], hexa(12)[(i + 1) % 6]
+            d.line([p0, p1], fill=col, width=2 * s)
+    d.polygon(hexa(9), fill=hexc("10121e"), outline=col if k < 0.5 else STEEL)
+    _ico(d, cx - 6 * s, cy - 6 * s, kind, arg, s)
+
+
+STYLES = [("A  ARMORED CASE", crate_case, "STEEL CASE, COLOUR BANDS. READS AS", "LOOT, CLOSEST TO TODAY'S CRATE."),
+          ("B  DROP POD", crate_pod, "ROUND POD, GLOWING RING, FINS. READS", "AS FALLING, NOT LYING ON THE GROUND."),
+          ("C  HEX CANISTER", crate_canister, "HEX CANISTER, HAZARD SHOULDERS.", "MOST SCI-FI, ICON IS THE LABEL.")]
+KINDS = [("weapon", w) for w in ("gun", "flamer", "rocket", "laser", "railgun", "arc", "flak", "saw", "harpoon", "gravity")] + \
+        [("tier", "primary"), ("tier", "secondary"), ("ammo", None)]
+
+
+def crates_designs():
+    """One sheet per style: every crate at 4x, then the set at in-game size on the ground."""
     sheets = []
-    for g in ((1, 2, 3), (4, 5, 6)):
-        sheet = Image.new("RGBA", (M + 3 * (PW + M), 30 + PH + CAP + M), INK)
+    for title, fn, l1, l2 in STYLES:
+        W_, H_ = 940, 420
+        sheet = Image.new("RGBA", (W_, H_), INK)
         d = ImageDraw.Draw(sheet)
-        big(d, M, M, "DROPS: " + ("HOW A CRATE REACHES YOU" if g[0] == 1 else "SPECIAL SOURCES"), YELLOW, 2)
-        for i, t in enumerate(g):
-            sc, cap = drop_scene(t)
-            px = M + i * (PW + M)
-            sheet.alpha_composite(sc.render(), (px, 30))
-            d.rectangle((px - 1, 29, px + PW, 30 + PH), outline=SLATE)
-            caption(d, px, 30 + PH, *cap, YELLOW)
+        big(d, 8, 6, "CRATES " + title, YELLOW, 2)
+        text(d, 8, 30, l1 + " " + l2, MIST)
+        for i, (kind, arg) in enumerate(KINDS):
+            cx, cy = 60 + (i % 7) * 130, 110 + (i // 7) * 130
+            fn(d, (cx, cy), kind, arg, 4)
+            lab = arg.upper() if kind == "weapon" else ("TIER UP " + arg[0].upper()) if kind == "tier" else "AMMO"
+            text(d, cx - len(lab) * 3, cy + 54, lab, WHITE)
+        # in-game size, on real ground, blink frames alternating
+        strip = Image.new("RGBA", (W_ - 16, 70), INK)
+        for gx in range(0, W_, PW):
+            strip.alpha_composite(ground(5 + gx // PW).crop((0, 80, PW, 150)), (gx, 0))
+        ov = Image.new("RGBA", strip.size, (0, 0, 0, 0))
+        od = ImageDraw.Draw(ov)
+        for i, (kind, arg) in enumerate(KINDS):
+            p = (22 + i * 70, 38)
+            od.ellipse((p[0] - 15, p[1] - 15, p[0] + 15, p[1] + 15), fill=a(YELLOW, 40))  # pickup glow
+        strip.alpha_composite(ov)
+        sd = ImageDraw.Draw(strip)
+        for i, (kind, arg) in enumerate(KINDS):
+            fn(sd, (22 + i * 70, 38), kind, arg, 1, k=i % 2)
+        text(sd, 4, 2, "IN GAME 1X", WHITE)
+        sheet.alpha_composite(strip, (8, 340))
         sheets.append(sheet)
     return sheets
 
 
+def crate_scene(t):
+    sc = Scene(300 + t)
+    md = ImageDraw.Draw(sc.mid)
+    if t == 1:  # a kill: ammo (common) and a weapon case (rare) pop out
+        e = sc.ship("hammer", (120, 54), 0.75)
+        for p in ((110, 50), (130, 60)):
+            e.hole(p, 12, sc.rng)
+        sc.fireball((120, 56), 14)
+        sc.ship("kite", (240, 50))
+        sc.add_player()
+        for cp, kind, arg in (((96, 104), "ammo", None), ((156, 112), "weapon", "railgun")):
+            sc.fd.polygon([(cp[0] - 3, 0), (cp[0] + 3, 0), (cp[0] + 9, cp[1]), (cp[0] - 9, cp[1])], fill=a(_band(kind, arg), 22))
+            sc.ring(cp, 16, _band(kind, arg), 90)
+            crate_case(md, cp, kind, arg)
+        sc.enemy_shots(3)
+        return sc, ("DROP", "50 % OF KILLS: AMMO BOX. RARE: WEAPON CASE", "OR TIER CASE. LIGHT BEAM, DRIFTS 45 PX/S.")
+    if t == 2:  # swap: flak picked up, the railgun it replaced drops behind, blinking with a timer ring
+        sc.add_player(shield=True)
+        old = (150, 226 - 14)
+        crate_case(md, (196, 214), "weapon", "railgun", k=1)
+        sc.fd.arc((196 - 15, 214 - 15, 196 + 15, 214 + 15), -90, 150, fill=a(BLUE, 200), width=2)
+        text(md, 176, 192, "4 S", BLUE)
+        md.rectangle((92, 120, 208, 152), fill=a(INK, 220), outline=ORANGE)
+        icon13(md, 98, 124, "flak", 1)
+        big(md, 116, 126, "FLAK T1", ORANGE)
+        text(md, 98, 141, "RAILGUN DROPPED", BLUE)
+        sc.ship("hammer", (70, 50))
+        return sc, ("SWAP", "A NEW WEAPON REPLACES THE ONE IN ITS SLOT.", "THE OLD ONE FALLS BEHIND YOU FOR 4 S.")
+    # t == 3: tier cases: one per slot colour, and the toast
+    sc.add_player()
+    crate_case(md, (90, 70), "tier", "primary")
+    crate_case(md, (210, 60), "tier", "secondary")
+    for p, s in (((90, 70), "primary"), ((210, 60), "secondary")):
+        sc.ring(p, 16, SLOT[s][0], 100)
+    md.rectangle((96, 120, 222, 152), fill=a(INK, 220), outline=YELLOW)
+    icon13(md, 106, 124, "gun", 1)
+    big(md, 124, 126, "GUN T2", YELLOW)
+    text(md, 106, 140, "LASER T1 > T2: RMB", CYAN)
+    return sc, ("TIER CASES", "YELLOW UPGRADES THE PRIMARY, CYAN THE", "SECONDARY. AT T3 IT GIVES NOTHING.")
+
+
+def crates_flow():
+    M = 6
+    sheet = Image.new("RGBA", (M + 3 * (PW + M), 30 + PH + CAP + M), INK)
+    d = ImageDraw.Draw(sheet)
+    big(d, M, M, "CRATES IN GAME (STYLE A)", YELLOW, 2)
+    for i in range(3):
+        sc, cap = crate_scene(i + 1)
+        px = M + i * (PW + M)
+        sheet.alpha_composite(sc.render(), (px, 30))
+        d.rectangle((px - 1, 29, px + PW, 30 + PH), outline=SLATE)
+        caption(d, px, 30 + PH, *cap, YELLOW)
+    return sheet
+
+
+def save2x(im, name):
+    im.resize((im.width * 2, im.height * 2), Image.NEAREST).save(os.path.join(OUT, name))
+
+
 def main():
+    """args: any of weapons / crates / icons (default: all)."""
+    import sys
+    what = sys.argv[1:] or ["weapons", "crates", "icons"]
     os.makedirs(OUT, exist_ok=True)
-    for i, w in enumerate(WEAPONS):
-        im = weapon_sheet(i, w)
-        im.resize((im.width * 2, im.height * 2), Image.NEAREST).save(os.path.join(OUT, "weapon_%s.png" % w[0].lower()))
-    for n, im in enumerate([crates_designs()] + crates_flow(), 1):
-        im.resize((im.width * 2, im.height * 2), Image.NEAREST).save(os.path.join(OUT, "crates_%d.png" % n))
-    print("wrote", OUT)
+    if "weapons" in what:
+        for i, w in enumerate(WEAPONS):
+            save2x(weapon_sheet(i, w), "weapon_%s.png" % w[0].lower())
+    if "crates" in what:
+        for n, im in enumerate(crates_designs(), 1):
+            save2x(im, "crates_style_%s.png" % "abc"[n - 1])
+        save2x(crates_flow(), "crates_in_game.png")
+    if "icons" in what:
+        save2x(icons_sheet(), "icons_13.png")
+    print("wrote", OUT, what)
 
 
 if __name__ == "__main__":
