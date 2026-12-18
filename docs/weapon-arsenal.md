@@ -81,21 +81,21 @@ built. Regenerate parts with `python tools/weapon_sketches.py crates icons` (or 
 
 ## 5. Open points
 
-Not settled above, or in conflict with the current code. Each has a **proposed default**: edit it
-here if you want something else. Tick = confirmed. The last column is what it blocks.
+Not settled above, or in conflict with the current code. All answers below are **accepted**.
+The last column is the step that uses each.
 
-| OK | Question | Proposed default | Blocks |
+| OK | Question | Answer | Step |
 |---|---|---|---|
-| [ ] | **Case sources.** 3.2 only lists ammo, so nothing drops weapon or tier cases | one roll per kill: 50 % ammo, 6 % weapon case, 4 % tier case, else nothing. Boss: always one tier case | B3, B4 |
-| [ ] | Starting loadout | Gun T1 + Rocket T1 (as today) | A3 |
-| [ ] | Which weapon a case holds | random among the weapons already built, either slot | B3 |
-| [ ] | Tier of a swapped-out weapon | the dropped case remembers its tier, lasts 4 s, can't be picked up in its first 0.5 s | B3 |
-| [ ] | Ammo box amount; weapons without ammo | 25 % of each carried weapon's maximum. Gun, Laser, Railgun, Arc, Saw and Harpoon need none, so a box does nothing for them | B2 |
-| [ ] | Ammo maximums | Rocket 20, Flak 20, Gravity 4, Flamer 100 fuel (10 s of fire) | B2 |
-| [ ] | Flamer out of fuel | a primary must never be dead: fuel also refills slowly when not firing | F1 |
-| [ ] | **Flak range.** The sheet says "bursts at the cursor", but the ship flies *to* the cursor | proximity fuse (30 px from an enemy), else bursts after 220 px | D1 |
-| [ ] | **Ships ramming ships** (Harpoon, Gravity). Today only the player rams, and `_separate()` pushes enemies apart | add enemy-enemy `collide()`, only for ships being pulled; `_separate()` skips those | E1 |
-| [ ] | Boss vs Harpoon / Gravity | the boss isn't moved; a hook can still tear off its parts | E1 |
+| [x] | **Case sources.** 3.2 only lists ammo, so nothing drops weapon or tier cases | one roll per kill: 50 % ammo, 6 % weapon case, 4 % tier case, else nothing. Boss: always one tier case | B3, B4 |
+| [x] | Starting loadout | Gun T1 + Rocket T1 (as today) | A3 |
+| [x] | Which weapon a case holds | random among the weapons already built, either slot | B3 |
+| [x] | Tier of a swapped-out weapon | the dropped case remembers its tier, lasts 4 s, can't be picked up in its first 0.5 s | B3 |
+| [x] | Ammo box amount; weapons without ammo | 25 % of each carried weapon's maximum. Gun, Laser, Railgun, Arc, Saw and Harpoon need none, so a box does nothing for them | B2 |
+| [x] | Ammo maximums | Rocket 20, Flak 20, Gravity 4, Flamer 100 fuel (10 s of fire) | B2 |
+| [x] | Flamer out of fuel | a primary must never be dead: fuel also refills slowly when not firing | F1 |
+| [x] | **Flak range.** The sheet says "bursts at the cursor", but the ship flies *to* the cursor | proximity fuse (30 px from an enemy), else bursts after 220 px | D1 |
+| [x] | **Ships ramming ships** (Harpoon, Gravity). Today only the player rams, and `_separate()` pushes enemies apart | add enemy-enemy `collide()`, only for ships being pulled; `_separate()` skips those | E1 |
+| [x] | Boss vs Harpoon / Gravity | the boss isn't moved; a hook can still tear off its parts | E1 |
 
 ## 6. Implementation checklist
 
