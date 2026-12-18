@@ -15,7 +15,7 @@ the current tuning; their source is named so you can check them.
 
 - Enemies fly **down the screen**: the nose is at the **bottom** of the sprite. The player is
   below and shoots **up**, so the bottom edge of a sprite is the face it shows the player.
-- Current enemies are 120 x 120 px on a 960 x 540 screen. Smaller reads as a fighter, bigger as
+- Current enemies (the boss aside) are 120 x 120 px on a 960 x 540 screen. Smaller reads as a fighter, bigger as
   a heavy. Mind the screen: a sprite much over ~200 px leaves the player little room.
 - Light comes from the **top-left** (sprites, terrain and buildings all agree). Keep shading
   consistent.
@@ -110,6 +110,7 @@ Design rules:
   | Kite core | 200 | 14 |
   | Hammer bomb bay | 297 | 17 |
   | Warden reactor | 1,257 | 35 |
+  | Crescent, each of 4 | 508 to 525 | 23 |
 
   The War Halo has no tank.
 
@@ -178,7 +179,8 @@ Design rules:
   | Rocket | 40 |
   | Laser | 90 per s |
   | Shockwave | `3 x force` |
-  | Fragment | 6 |
+  | Shrapnel | 6 |
+  | Thrown hull piece | 4 + its size in px |
 
 - **Design rules**
   - Shields and plates stack: a shield in front of a plate costs the player twice.
@@ -223,8 +225,8 @@ The boss is an ordinary enemy body with `hover_y` set (`enemy.gd`), so every mec
 applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.py`,
 `enemies/crescent/`):
 
-- **What it is:** a 560 x 250 px ship (~10x a normal enemy's area) made of 44 parts, with 12
-  guns, 4 fuel tanks (force 14) and 16 % armor. Its plain hull takes 2 hits per pixel (`hull: 2`).
+- **What it is:** a 560 x 250 px ship (~10x a normal enemy's area) made of 46 parts, with 12
+  guns, 4 fuel tanks (crater radius 14, force ~23) and 16 % armor. Its plain hull takes 2 hits per pixel (`hull: 2`).
 - **Armor:**
   - an armor belt along the main arc's front edge, with gaps in front of each tank (the fuel
     ports: the intended way in);
@@ -238,7 +240,7 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
     down. Losing a side and a bit more does.
   - Each gun module hangs on its own girders, so cutting them drops it.
   - The canopy is critical (dies below 30 %), and losing all four tanks brings it down.
-- **Measured time to kill** (scripted player, invulnerable, `ttk.gd`-style run):
+- **Measured time to kill** (scripted, invulnerable player; the script isn't in the repo):
 
   | Player | Time |
   |---|---|
@@ -280,10 +282,11 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
 2. Run `python tools/gen_ships.py`, then reimport:
    `godot --headless --editor --quit-after 300 --path .`.
 3. Add the json path to `ENEMY_TYPES` in `main.gd`.
-4. Run the three test suites (CLAUDE.md). The damage test checks every enemy type for:
+4. Run the three test suites ([`technical.md`](technical.md) section 2). The damage test checks every enemy type for:
    - loading;
    - guns, and that a destroyed turret stops firing;
    - falling when half its lift parts are cut;
+  - having at least one plate;
    - armor within the cap;
    - nothing dropping off when intact;
    - plates holding for exactly `armor` hits.
@@ -297,7 +300,7 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
 - [ ] At least 4 guns, the first on a non-core part, on parts worth shooting off.
 - [ ] Tanks sized for the blast you want. For big ships, decide whether one tank kills or only
       wounds, and whether tanks chain. Remember: losing the last tank always brings it down.
-- [ ] Plates (optional) under 35 %, never on the core or critical parts, with an open line to the
+- [ ] At least one plate (the tests require it), all plates together under 35 %, never on the core or critical parts, with an open line to the
       weak point and no joint cut.
 - [ ] Shield values decided (default or boss).
 - [ ] Generated, reimported, added to `ENEMY_TYPES`, all three test suites pass.

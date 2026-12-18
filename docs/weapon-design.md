@@ -33,7 +33,7 @@ One dictionary per weapon:
 | `accel`, `max_speed` | optional: the projectile speeds up after launch (rocket) |
 | `energy` | solid pixels one projectile chews through before it is spent |
 | `crater` | radius of the ragged hole per pixel hit (0 = just that pixel; each pixel in the radius goes with 60 % chance) |
-| `pellets`, `spread` | optional: projectiles per pull, fanned evenly over `spread` radians |
+| `pellets`, `spread` | optional: projectiles per pull, fanned evenly over `spread` radians. No current weapon uses them |
 | `blast` | optional: explodes on first contact, a crater of this radius |
 | `power` | beam only: pixels burned per second |
 | `shield` | drain on an enemy shield per projectile (beam: per second) |
@@ -57,7 +57,9 @@ One dictionary per weapon:
 ## 4. Slots, controls, ammo and heat
 
 - One weapon per slot at a time, no switching; each has a tier 1-3 (`primary_tier`,
-  `secondary_tier`, shown on the HUD badge).
+  `secondary_tier`). Tiers only show on the HUD badge so far; they don't change the weapon.
+- The game starts with Gun and Rocket. Nothing in the game equips the Laser yet; set `secondary` in
+  `main.gd` to try it. How weapons will be found is planned in [`weapon-arsenal.md`](weapon-arsenal.md).
 - **Primary** (LMB) fires `WEAPONS[primary]`. Its cooldown is `1 / rate`.
 - **Secondary** (RMB) fires `WEAPONS[secondary]`. It has its own cooldown, so primary and secondary fire together.
 - **Rockets** use ammo:
@@ -150,7 +152,8 @@ into noise.
 1. **Table**: add a dictionary to `WEAPONS` with at least `name`, `crater`, `shield`, `sound` and
    `color`. Projectiles also need `rate`, `speed` and `energy`; beams need `power`.
 2. **Slot**: decide primary (LMB) or secondary (RMB); it goes in `primary` / `secondary`.
-   A secondary needs its own ammo readout in `_draw_hud` (rocket rack, laser heat).
+   A new secondary also needs its own branch in `_process` (anything but the Laser fires the rocket
+   today) and its own ammo readout in `_draw_hud` (anything but the Rocket shows laser heat).
 3. **HUD**:
    - an entry in `ICON` (`main.gd`) naming a 7 x 7 icon in `pixui.gd` `ICONS`; draw one if
      needed, and a type word in `KIND`;
@@ -178,7 +181,7 @@ into noise.
   (gun). Low energy over many pellets means surface stripping. Don't give one weapon
   both.
 - **Shield drain per second** should be comparable across weapons (gun 64/s,
-  laser 90/s, rocket 100/s at full rate). Enemy shields are 40 and the player's is 100.
+  laser 90/s, rocket 100/s at full rate). Enemy shields are 40, the boss's is 500 and the player's is 100.
 - **Ammo and heat are the throttles.** A stronger weapon needs a harder throttle, not just a
   higher number.
 - **Projectiles step 1 px.** Very fast or very many projectiles cost CPU per step. Keep the sum

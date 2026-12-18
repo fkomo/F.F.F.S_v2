@@ -23,5 +23,6 @@ Then add the json path to `ENEMY_TYPES` in `main.gd`.
 The player ship (`player/`) uses the same format, plus `"guns": [[x, y], ...]` (sprite pixels; the
 first is the nose gun the laser fires from). Enemies use `guns` too. A gun stops once over half of the pixels in the 3x3 around it are destroyed (shot away or gone with its part), so put the point on solid barrel pixels.
 
-`tools/gen_ships.py` generates the enemies (War Halo, Warden, Hammer, Strider, Kite) with the hard-surface renderer in `tools/hs.py`; `tools/gen_sprites.py` the player and the old test plane. Edit them and run
-`python tools/gen_sprites.py`, or paint the PNGs by hand and stop using the generator.
+`tools/gen_ships.py` generates the enemies (War Halo, Warden, Hammer, Strider, Kite) with the hard-surface renderer in `tools/hs.py`; `tools/gen_sprites.py` the player and the old test plane, `tools/gen_boss.py` the Crescent boss. Edit the
+script and run it again (it overwrites the folder), or paint the PNGs by hand and stop using the generator.
+After changing PNGs, reimport: `docs/technical.md` section 2.

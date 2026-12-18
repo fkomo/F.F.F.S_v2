@@ -147,6 +147,8 @@ together.
 
 ## 8. Pause menu
 
+![Pause menu](screens/menu.png)
+
 - **Esc** opens it and pauses the game. The frozen game shows through as a 4 x 4 px mosaic, darkened,
   tinted navy and scanlined.
 - One 334 x 234 frame in blue: PAUSED, four buttons (192 x 19, 24 px apart), then the controls.

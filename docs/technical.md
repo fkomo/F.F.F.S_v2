@@ -1,0 +1,147 @@
+# Technical guide
+
+How to run, test and change the game, and how the code is put together. What the game is and how it
+plays: [`README.md`](../README.md). All other documentation: [`index.md`](index.md).
+
+---
+
+## 1. What you need
+
+- **Godot 4.8** (GDScript, no plugins). `godot` below stands for your Godot binary.
+- **Python 3 with Pillow**, only for regenerating art and sound.
+
+## 2. Commands
+
+Run these from the project folder:
+
+```powershell
+# run the game (or press F5 in the editor)
+godot --path .
+# self-tests; each prints "<name> tests OK", or a SCRIPT ERROR / assertion
+godot --headless --path . -s res://tests/test_damage.gd
+godot --headless --path . -s res://tests/test_weapons.gd
+godot --headless --path . -s res://tests/test_player.gd
+# import new or changed PNGs and WAVs: needed before the game or tests can load them
+# (plain --import hangs; opening the project in the editor once does the same)
+godot --headless --editor --quit-after 300 --path .
+```
+
+`ERROR: user://bad.json: part "w" needs a parent that exists` in the damage test is an intentional
+bad-input case. Messages about leaked objects or Vulkan can be ignored.
+
+Generators (they overwrite their output; reimport afterwards):
+
+```powershell
+python tools/gen_ships.py     # enemies: War Halo, Warden, Hammer, Strider, Kite
+python tools/gen_sprites.py   # player ship + old test plane
+python tools/gen_boss.py enemies/crescent   # the Crescent boss (without the folder: preview only)
+python tools/gen_sfx.py       # sound effects -> sfx/*.wav (no Pillow needed)
+```
+
+Sketch tools, not used by the game; they draw into `docs/sketches/`:
+
+| Tool | Draws |
+|---|---|
+| `tools/weapon_sketches.py` | weapon, crate and icon sheets for [`weapon-arsenal.md`](weapon-arsenal.md) |
+| `tools/boss_sketches.py`, `tools/crescent_sketches.py` | boss concepts |
+| `tools/talon.py` | the Talon, a shelved player ship |
+
+## 3. Architecture
+
+- **`destructible.gd`** (extends Sprite2D) is the shared pixel body for enemies and the player.
+  Loaded from a json def (`_init(def_path)`; errors go to `load_error`, the node frees itself).
+  Holds the image, a per-pixel `part` byte array (0 = empty, else part index + 1), the skeleton
+  (`skeleton[p]` = parent part, part 0 = core) and per-part `lift`, `thrust`, `explosive`,
+  `critical`, `count`/`total`. Damage marks `dirty`; `resolve()` (next `_process`) blows explosive
+  parts, decides death via `integrity()` (core below 45% or any `critical` part below its fraction),
+  then flood-fills from the core across intact joints (a joint breaks below 30% of its pixels) and
+  emits severed pieces as `debris`. `flight()` returns (lift ratio, thrust ratio, turn). Guns stop
+  when over half of the 3x3 around the muzzle is gone. `altitude` (1 flying, 0 ground) sets apparent
+  size and the ground shadow's offset (`lift_to`, also used by `debris.gd`). Def keys `hull` (hits
+  per plain pixel) and `armor` make pixels tougher. Shields live here too: a hull-shaped forcefield
+  (chamfer distance, `shield_covers`/`shield_hit`), rebuilt when a piece tears off. Hits leave
+  `smoke` spots that `main.gd` trails smoke from (the faintest is recycled when all are taken) and
+  char the hull around the hole (`_scorch`, from `img0`). An explosive part going up emits
+  `tank_blew` (with its pixel count: force = sqrt of it); `main._shockwave` shoves (`knock`) and
+  dents nearby ships, overflowing their shields, and flings `shrapnel` that holes other ships.
+  `_fracture()` breaks the hull around the tank into chunks emitted as `fragment` (some thrown
+  aloft: `main.flying` checks them against ships). Tank craters chain within one `resolve()`. Armor
+  plates: parts with `armor` (hits per pixel, `hp`), restyled at load (`_style_plates`), capped at
+  `MAX_ARMOR`; `hit()` sets `last_armored` so `main._impact` plays a ricochet. All pixel damage goes
+  through `_damage()`. `collide()` is pixel-exact overlap between two bodies. Subclasses implement
+  `_tick(delta)`. The flood fill scans the whole grid, but only when a joint broke, after a blast,
+  or when the pixels around this frame's holes can't reach each other locally (`_holes_local`);
+  ordinary hits skip it. The shield outline is rebuilt only when 60+ px tear off. Both are the perf
+  risks on big bodies (marked `shortcut:`).
+- **`enemy.gd`** flies down using `flight()`, banks toward lost lift, stalls/falls below 60% lift
+  (becomes `intangible`, then crashes), and emits `shoot` from surviving guns. With `hover_y` set
+  (the boss) it comes down to that height and sweeps side to side instead of flying past. It also
+  goes down once every fuel tank it carried has blown (`out_of_fuel()`); `health()` feeds the boss
+  bar.
+- **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
+  shield; with the shield up, shots and rams drain it instead of hull pixels. Enemies get a weaker
+  shield (`enemy.SHIELD`); each weapon's `shield` value is its drain on it.
+- **`main.gd`** is the whole game loop: input (LMB primary, RMB secondary; one weapon per slot, no
+  switching; `primary_tier`/`secondary_tier` 1-3 shown on the HUD), weapons table `WEAPONS`
+  (projectiles are data-driven; the rocket adds ammo in `_fire_rocket`, the laser has its own
+  `_fire_laser`), projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, laser
+  heat, rocket ammo and crate pickups, spawning (waves, then the boss: `_spawning`) + enemy
+  separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
+  its own CanvasLayer. Tests call its private methods directly (`_fire`, `_fire_laser`,
+  `_fire_rocket`, `_impact`, `_separate`, `_update_pickups`...).
+- **`sfx.gd`** (autoload `Sfx`): `play(name, pos, db)` from a pool of AudioStreamPlayer2D (pans by
+  position), per-sound `GAP` rate limits, `loop()` for the laser hum. Runs while paused.
+  `set_volume()` drives the Master bus and saves to `user://settings.cfg`; the pause menu has a
+  VOLUME row for it. Weapons name their sound in `WEAPONS` (`sound`). New sounds: add to
+  `tools/gen_sfx.py` and `NAMES`.
+- **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree;
+  drawn by hand (no Controls) over a mosaic + scanline backdrop shader.
+- **`pixui.gd`**: the oldschool UI kit for HUD and menu: built-in 5x7 bitmap font (`GLYPHS`, add
+  missing characters there) plus a bold proportional 9-px `BIG` font for headings, 7x7 `ICONS`,
+  `shape()` (cut corners / slants on the pixel grid), blade `frame()`s (chamfered, double accent
+  outline), tier `insignia()` stars, gauges, key caps; Sweetie 16.
+- **`debris.gd`**: a torn-off piece: falls, shrinks, meets its shadow and crashes (`landed`).
+- **`terrain.gd`**: CPU copy of the shader's biome logic; `kind()` says water / sand / land under a
+  crash (splash, dust cloud or fire). Keep it in sync when editing `terrain.gdshader`.
+- **`terrain.gdshader`**: endless scrolling ground generated per pixel from noise (biomes, rivers,
+  lakes, roads on two noise contours, bridges where they cross rivers); `main.gd` feeds it `scroll`.
+  Buildings are not in the shader: `main._grow_buildings` places them beside roads via
+  `terrain.site()` as ground scrolls in, draws them on the crash-site layer, and crashes flatten
+  them.
+- Rendering: base viewport 960x540, window 1920x1080, stretch mode `canvas_items` (so text is
+  crisp), nearest filtering. Enemies fly down: sprite "front" is the bottom of the image.
+- `main.tscn` is only the root node with `main.gd`; everything else is built in code.
+
+## 4. Ships and art
+
+Each ship is a folder with three files:
+- `sprite.png`;
+- `parts.png`, with a flat exact colour per part;
+- `<name>.json`, with the parts, their parents and properties, and the gun positions.
+
+The full format is in [`enemies/README.md`](../enemies/README.md), the design rules in
+[`enemy-design.md`](enemy-design.md).
+
+| Folder | What |
+|---|---|
+| `enemies/<name>/` | enemies; the ones in play are listed in `ENEMY_TYPES` in `main.gd` |
+| `enemies/crescent/` | the boss (`BOSS` in `main.gd`) |
+| `enemies/plane/` | an old plane, kept only because the tests use it |
+| `player/` | the player ship |
+
+Sprites and their part masks:
+
+![Sprites and part masks](screens/parts.png)
+
+`tools/hs.py` is the current "hard-surface" renderer: shapes raise/sink a height map, lighting adds
+shadows, AO, specular, rim light and glow spill; `assign()` maps regions to parts and `save()` writes
+all three files (snapping guns onto solid pixels). New enemies go in `tools/gen_ships.py`.
+`tools/gen_sprites.py` is the older pillow-shaded generator still used for the player.
+`tools/gen_boss.py` builds the boss with the same renderer.
+
+## 5. Tests
+
+Test scripts extend SceneTree: set up in `_initialize()`; anything needing `get_tree()` or a node
+inside the tree must run on the first `_process` frame. Nodes added during `_initialize` get
+`_ready` (which re-enables processing) later, so disable processing again in `_process` when
+driving `main`/`player` manually (as the screenshot harnesses did).

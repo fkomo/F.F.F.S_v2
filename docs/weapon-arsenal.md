@@ -1,7 +1,8 @@
-# Weapon arsenal proposal: tiers, adjusters, crates
+# Weapon arsenal plan: weapons, tiers, crates
 
-A design proposal for the whole game's weapon structure. **Nothing here is implemented.** The
-current weapons and their rules are in [`weapon-design.md`](weapon-design.md); this extends them.
+The plan for the whole game's weapon structure. **Almost none of it is in the game yet**: section 6
+ticks what is done. The weapons in the game and their rules are in
+[`weapon-design.md`](weapon-design.md); this extends them.
 Sketches: `docs/sketches/weapons/` (regenerate with `python tools/weapon_sketches.py`).
 
 ---
@@ -36,7 +37,7 @@ entry).
 Notes:
 - **Harpoon and Gravity** are the most on-theme. They do damage through what the engine already
   does well: parts tearing off and pixel-exact rams.
-- **Arc** fills the hole the balance rules leave: today only the laser drains shields well.
+- **Arc** fills the hole the balance rules leave: today only the laser and rockets drain shields well.
 - **Flamer** is the costliest to build: burning pixels are per-frame work, the same perf risk as
   the flood fill.
 
@@ -70,7 +71,7 @@ Rules:
 
 | File | Shows |
 |---|---|
-| `weapon_<name>.png` (10 sheets) | each weapon at T1 / T2 / T3, on real ship sprites with real pixel damage; header: role, counter, adjusters |
+| `weapon_<name>.png` (10 sheets) | each weapon at T1 / T2 / T3, on real ship sprites with real pixel damage; header: role, counter, throttle. Ignore its ADJUSTERS line: that idea was dropped |
 | `crates_style_a/b/c.png` | three crate looks (armored case, drop pod, hex canister): every weapon case, both tier cases, the ammo box at 4x and at in-game size |
 | `crates_in_game.png` | style A in play: a kill drops ammo + a weapon case, swapping a weapon drops the old one behind, tier cases and their toasts |
 | `icons_13.png` | 13x13 colour icons: the 10 weapons, tier up (primary / secondary colour), ammo |
@@ -141,4 +142,4 @@ A weapon is ticked when:
 
 ### Phase G: finish
 - [ ] **G1** Balance pass over all 10 weapons: drop rates, ammo, shield drain per second
-- [ ] **G2** `README.md`, `CLAUDE.md` and `weapon-design.md` match the game
+- [ ] **G2** every document in [`index.md`](index.md) matches the game
