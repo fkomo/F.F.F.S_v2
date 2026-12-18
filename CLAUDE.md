@@ -57,7 +57,8 @@ an intentional bad-input case. Engine noise about leaked objects / Vulkan can be
   terrain, and the HUD drawn on its own CanvasLayer. Tests call its private methods directly
   (`_fire`, `_fire_laser`, `_fire_rocket`, `_impact`, `_separate`, `_update_pickups`...).
 - **`sfx.gd`** (autoload `Sfx`): `play(name, pos, db)` from a pool of AudioStreamPlayer2D (pans
-  by position), per-sound `GAP` rate limits, `loop()` for the laser hum. Runs while paused.
+  by position), per-sound `GAP` rate limits, `loop()` for the laser hum. Runs while paused. `set_volume()` drives the Master bus and saves to
+  `user://settings.cfg`; the pause menu has a VOLUME row for it.
   Weapons name their sound in `WEAPONS` (`sound`). New sounds: add to `tools/gen_sfx.py` and `NAMES`.
 - **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree;
   drawn by hand (no Controls) over a mosaic + scanline backdrop shader.

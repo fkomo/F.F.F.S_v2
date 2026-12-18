@@ -1,7 +1,8 @@
 extends CanvasLayer
 ## Esc pause menu, oldschool pixel style (pixui.gd): the paused game shows through a coarse
-## mosaic with scanlines; a bevelled box lists resume / restart / exit with a blinking cursor,
-## plus a controls reminder. Mouse hover/click, Up/Down + Enter/Space, Esc resumes.
+## mosaic with scanlines; a bevelled box lists resume / volume / restart / exit with a blinking
+## cursor, plus a controls reminder. Mouse hover/click, Up/Down + Enter/Space, Esc resumes.
+## Volume: Left/Right or the wheel over its row, Enter steps up (wrapping), click sets it.
 ## Runs while the tree is paused.
 
 const UI := preload("res://pixui.gd")
@@ -16,11 +17,13 @@ void fragment() {
 	COLOR = vec4(c, 1.0);
 }
 """
-const ITEMS := ["RESUME", "RESTART", "EXIT GAME"]
+const ITEMS := ["RESUME", "VOLUME", "RESTART", "EXIT GAME"]
+const VOL_ROW := 1
+const VOL_STEPS := 10
 # key caps + what they do; "|" separates caps in one row
 const HELP := [["MOUSE", "FLY"], ["LMB|1|2", "PRIMARY"], ["RMB|WHEEL", "SECONDARY"], ["ESC", "RESUME"]]
-const BOX := Rect2(316, 150, 328, 204)
-const ROW0 := 220  # y of the first item plate
+const BOX := Rect2(316, 138, 328, 228)
+const ROW0 := 208  # y of the first item plate
 const ROW_H := 24
 
 var sel := 0
@@ -74,7 +77,15 @@ func _draw_ui() -> void:
 		var on := i == sel
 		UI.slot(_ui, r, on, UI.BLUE, 0.4)
 		var tc := c + 4  # the slant pushes the plate's visual centre right
-		UI.big_centered(_ui, tc, r.position.y + 5, ITEMS[i], UI.WHITE if on else UI.STEEL, 1, UI.MIST if on else UI.SLATE)
+		if i == VOL_ROW:  # label left, level gauge right
+			UI.big(_ui, Vector2(r.position.x + 22, r.position.y + 5), ITEMS[i], UI.WHITE if on else UI.STEEL, 1,
+				UI.MIST if on else UI.SLATE)
+			var k: float = Sfx.volume
+			UI.gauge(_ui, _vol_gauge(r), VOL_STEPS, k, UI.GREEN if k > 0.0 else UI.RED)
+			if k <= 0.0:
+				UI.text(_ui, _vol_gauge(r) + Vector2(-22, 1), "OFF", UI.RED)
+		else:
+			UI.big_centered(_ui, tc, r.position.y + 5, ITEMS[i], UI.WHITE if on else UI.STEEL, 1, UI.MIST if on else UI.SLATE)
 		if on:
 			var bob := int(_t * 8.0) % 3  # cursors nudge in and out
 			UI.big(_ui, Vector2(r.position.x - 9 + bob, r.position.y + 5), ">", UI.YELLOW, 1, UI.ORANGE)
@@ -101,8 +112,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
 		sel = posmod(sel + (1 if event.is_action_pressed("ui_down") else -1), ITEMS.size())
 		Sfx.play("menu_move")
+	elif sel == VOL_ROW and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
+		_step_volume(1 if event.is_action_pressed("ui_right") else -1)
 	elif event.is_action_pressed("ui_accept"):
 		_activate()
+	elif event is InputEventMouseButton and event.pressed and sel == VOL_ROW \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
+			and _item_rect(VOL_ROW).has_point(_ui.get_local_mouse_position()):
+		_step_volume(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 	elif event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed
 			and event.button_index == MOUSE_BUTTON_LEFT):
 		var m := _ui.get_local_mouse_position()
@@ -111,7 +128,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				if sel != i:
 					Sfx.play("menu_move")
 				sel = i
-				if event is InputEventMouseButton:
+				if event is InputEventMouseButton and i == VOL_ROW:  # click on the gauge sets the level
+					var g := _vol_gauge(_item_rect(i))
+					var cell := floorf((m.x - g.x - 1) / 6.0) + 1
+					_set_volume(clampf(cell, 0, VOL_STEPS) / VOL_STEPS)
+				elif event is InputEventMouseButton:
 					_activate()
 	else:
 		return
@@ -119,11 +140,29 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _activate() -> void:
+	if sel == VOL_ROW:  # Enter steps up and wraps to off
+		_set_volume(0.0 if Sfx.volume >= 0.999 else Sfx.volume + 1.0 / VOL_STEPS)
+		return
 	Sfx.play("menu_select")
-	match sel:
-		0: close()
-		1: _restart()
-		2: get_tree().quit()
+	match ITEMS[sel]:
+		"RESUME": close()
+		"RESTART": _restart()
+		"EXIT GAME": get_tree().quit()
+
+
+## Top-left of the volume gauge inside its plate.
+func _vol_gauge(r: Rect2) -> Vector2:
+	return Vector2(r.end.x - 86, r.position.y + 6)
+
+
+func _step_volume(d: int) -> void:
+	_set_volume(Sfx.volume + float(d) / VOL_STEPS)
+
+
+## Snaps to the gauge steps, applies, saves, and beeps at the new level.
+func _set_volume(v: float) -> void:
+	Sfx.set_volume(roundf(clampf(v, 0.0, 1.0) * VOL_STEPS) / VOL_STEPS)
+	Sfx.play("menu_move", Sfx.CENTER, 0.0, 0.0)
 
 
 func open() -> void:

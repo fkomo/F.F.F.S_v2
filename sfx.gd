@@ -3,7 +3,9 @@ extends Node
 ## play() takes a free voice from a small pool of AudioStreamPlayer2D, so sounds pan with where
 ## they happen; GAP keeps rapid repeats (bullet hits, enemy volleys) from stacking into noise.
 ## Runs while the game is paused so the pause menu can beep.
+## volume (0..1, set_volume) drives the Master bus and is kept in user://settings.cfg.
 
+const SETTINGS := "user://settings.cfg"
 const VOICES := 24
 const CENTER := Vector2(480, 270)
 const NAMES := ["gun", "spread", "rocket", "laser", "overheat", "enemy_shot", "hit", "hit_player",
@@ -16,6 +18,7 @@ const VOLUME := {"gun": -12.0, "spread": -7.0, "rocket": -5.0, "laser": -10.0, "
 const GAP := {"hit": 0.035, "enemy_shot": 0.06, "shield": 0.05, "boom": 0.04, "boom_big": 0.08,
 	"splash": 0.08, "thud": 0.05, "hit_player": 0.05}  # s before the same sound may start again
 
+var volume := 0.8
 var streams := {}
 var _pool: Array[AudioStreamPlayer2D] = []
 var _next := 0
@@ -25,6 +28,9 @@ var _loops := {}  # name -> its own player
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS)  # missing on first run: keeps the default
+	set_volume(cfg.get_value("audio", "volume", volume), false)
 	for n in NAMES:
 		streams[n] = load("res://sfx/%s.wav" % n)
 	var hum: AudioStreamWAV = streams["laser"]
@@ -35,6 +41,18 @@ func _ready() -> void:
 		p.max_distance = 4000.0
 		add_child(p)
 		_pool.append(p)
+
+
+## Master volume 0..1 (0 mutes); save: write it to SETTINGS for the next run.
+func set_volume(v: float, save := true) -> void:
+	volume = clampf(v, 0.0, 1.0)
+	AudioServer.set_bus_volume_db(0, linear_to_db(volume))
+	AudioServer.set_bus_mute(0, volume <= 0.0)
+	if save:
+		var cfg := ConfigFile.new()
+		cfg.load(SETTINGS)
+		cfg.set_value("audio", "volume", volume)
+		cfg.save(SETTINGS)
 
 
 ## One-shot sound at a world position; db adds to its base volume.

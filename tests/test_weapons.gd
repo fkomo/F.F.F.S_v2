@@ -191,6 +191,16 @@ func _process(_d: float) -> bool:
 	for n in sfx.NAMES:
 		assert(sfx.streams[n] is AudioStreamWAV, n)
 	assert(sfx.streams["laser"].loop_mode == AudioStreamWAV.LOOP_FORWARD, "laser hum loops")
+	# volume: menu row steps it in tenths and drives the master bus; 0 mutes
+	var vol0: float = sfx.volume
+	var menu = main.get_children().filter(func(ch): return ch.has_method("_step_volume"))[0]
+	menu._set_volume(0.5)
+	menu._step_volume(1)
+	assert(is_equal_approx(sfx.volume, 0.6) and absf(AudioServer.get_bus_volume_db(0) - linear_to_db(0.6)) < 0.01, "volume step")
+	menu._step_volume(-9)
+	assert(sfx.volume == 0.0 and AudioServer.is_bus_mute(0), "volume off mutes")
+	menu._set_volume(vol0)  # leave the player's saved setting as it was
+	assert(not AudioServer.is_bus_mute(0) or vol0 == 0.0)
 
 	print("weapon tests OK")
 	quit()
