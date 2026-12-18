@@ -186,6 +186,12 @@ func _process(_d: float) -> bool:
 	assert(se.altitude < 0.15 and se.shadow.position.length() * se.scale.x < se.SHADOW.length() * 0.2, "nearly down on its shadow")
 	se.free()
 
+	# sounds: every effect loaded, and the laser hum is a loop
+	var sfx = root.get_node("Sfx")
+	for n in sfx.NAMES:
+		assert(sfx.streams[n] is AudioStreamWAV, n)
+	assert(sfx.streams["laser"].loop_mode == AudioStreamWAV.LOOP_FORWARD, "laser hum loops")
+
 	print("weapon tests OK")
 	quit()
 	return false

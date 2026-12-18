@@ -32,15 +32,16 @@ const PICKUP_R := 26.0  # px from the ship's centre
 
 # rate: shots/s, energy: solid pixels a shot chews through, crater: hole radius per pixel hit,
 # pellets/spread: shots per trigger fanned over that angle (rad), blast: explodes on first contact,
-# shield: drain on an enemy forcefield per shot (laser: per s); a shielded hit stops the shot
+# shield: drain on an enemy forcefield per shot (laser: per s); a shielded hit stops the shot,
+# sound: Sfx name played per trigger pull (the laser's loops while the beam is on)
 const WEAPONS := [
-	{"name": "Gun", "rate": 16.0, "speed": 760.0, "energy": 12, "crater": 1, "shield": 4.0, "color": Color("ffe066")},
-	{"name": "Spread", "rate": 4.5, "speed": 620.0, "energy": 6, "crater": 1, "shield": 2.5, "pellets": 7,
+	{"name": "Gun", "rate": 16.0, "speed": 760.0, "energy": 12, "crater": 1, "shield": 4.0, "sound": "gun", "color": Color("ffe066")},
+	{"name": "Spread", "rate": 4.5, "speed": 620.0, "energy": 6, "crater": 1, "shield": 2.5, "sound": "spread", "pellets": 7,
 		"spread": 0.6, "color": Color("ff9f43")},
 	{"name": "Rocket", "rate": 2.5, "speed": 140.0, "accel": 900.0, "max_speed": 560.0, "energy": 1,
-		"crater": 0, "blast": 42, "shield": 40.0,  # radius 42: 2x the pixels of 30
+		"crater": 0, "blast": 42, "shield": 40.0, "sound": "rocket",  # radius 42: 2x the pixels of 30
 		"color": Color("dfe6e9")},
-	{"name": "Laser", "power": 400.0, "crater": 1, "shield": 90.0, "color": Color("7efff5")},  # power: px chewed / s
+	{"name": "Laser", "power": 400.0, "crater": 1, "shield": 90.0, "sound": "laser", "color": Color("7efff5")},  # power: px chewed / s
 ]
 const ENEMY_SHOT := {"speed": 240.0, "energy": 3, "crater": 1, "aim_error": 0.12, "color": Color("ff4d6d")}
 
@@ -105,6 +106,7 @@ func _ready() -> void:
 	player.target = player.position
 	player.bounds = Rect2(Vector2.ZERO, VIEW)
 	_add_body(player)
+	player.destroyed.connect(func(_p: Vector2): Sfx.play("game_over"))
 	fx = Node2D.new()
 	fx.z_index = 1
 	var mat := CanvasItemMaterial.new()
@@ -154,6 +156,7 @@ func _process(delta: float) -> void:
 				lasering = _fire_laser(delta)
 			elif cooldown2 <= 0.0:
 				_fire_rocket()
+	Sfx.loop("laser", laser_on, laser_from)
 	if not lasering:
 		heat = maxf(0.0, heat - COOL_RATE * delta)
 		overheated = overheated and heat > 0.0
@@ -196,6 +199,7 @@ func _fire(w: Dictionary) -> void:
 		var vel := Vector2(0, -w.speed).rotated(player.rotation + a)
 		bullets.append({"pos": from, "vel": vel, "energy": w.energy, "w": w})
 	_muzzle(from, Vector2.UP.rotated(player.rotation), w.color, 7.0 if n > 1 or w.has("blast") else 5.0)
+	Sfx.play(w.sound, from)
 
 
 ## Secondary rocket: limited ammo. Returns true if one left.
@@ -224,6 +228,7 @@ func _update_pickups(delta: float) -> void:
 			var take: int = mini(c.amount, ROCKETS_MAX - rockets)
 			rockets += take
 			c.amount -= take
+			Sfx.play("pickup", c.pos)
 			_muzzle(c.pos, Vector2.UP, Color("ffe066"), 9.0)
 			for i in 8:
 				_spark(c.pos, Vector2.from_angle(i * TAU / 8) * 90.0, 0.3, Color("ffe066"))
@@ -241,6 +246,7 @@ func _impact(enemies: Array, p: Vector2, w: Dictionary, dir := Vector2.ZERO) -> 
 				e.blast(local, w.blast)
 			elif dir != Vector2.ZERO:
 				_hit_fx(p, dir, w.color, c)
+				Sfx.play("hit", p)
 			return true
 	return false
 
@@ -274,6 +280,7 @@ func _move_bullets(delta: float) -> void:
 			if sh:  # forcefield takes the whole shot
 				sh.shield_hit(b.pos, b.w.shield)
 				_hit_fx(b.pos, b.vel.normalized(), sh.shield_color, Color.TRANSPARENT)
+				Sfx.play("shield", b.pos, -3.0)
 				if b.w.has("blast"):
 					_explosion(b.pos, 6.0)
 				b.energy = 0
@@ -298,11 +305,13 @@ func _move_enemy_bullets(delta: float) -> void:
 			if player.shield_covers(b.pos) and player.shield_hit(b.pos):
 				b.energy = 0
 				_hit_fx(b.pos, b.vel.normalized(), Color("7efff5"), Color.TRANSPARENT)
+				Sfx.play("shield_down" if player.shield <= 0.0 else "shield", b.pos)
 			else:
 				var c: Color = player.color_at(player.to_local(b.pos))
 				if player.hit(player.to_local(b.pos), ENEMY_SHOT.crater):
 					b.energy -= 1
 					_hit_fx(b.pos, b.vel.normalized(), ENEMY_SHOT.color, c)
+					Sfx.play("hit_player", b.pos)
 			if b.energy <= 0:
 				break
 	enemy_bullets = enemy_bullets.filter(func(b): return b.energy > 0 and _on_screen(b.pos))
@@ -355,6 +364,7 @@ func _on_enemy_shoot(from: Vector2) -> void:
 	dir = dir.rotated(randf_range(-ENEMY_SHOT.aim_error, ENEMY_SHOT.aim_error))
 	enemy_bullets.append({"pos": from, "vel": dir * ENEMY_SHOT.speed, "energy": ENEMY_SHOT.energy})
 	_muzzle(from, dir, ENEMY_SHOT.color, 5.0)
+	Sfx.play("enemy_shot", from)
 
 
 ## Hitscan beam from the nose gun along the ship's heading; burns `power` px/s, so sweeping it slices parts off.
@@ -366,6 +376,8 @@ func _fire_laser(delta: float) -> bool:
 		return false
 	heat = minf(1.0, heat + delta / HEAT_TIME)
 	overheated = heat >= 1.0
+	if overheated:
+		Sfx.play("overheat", player.position)
 	var w: Dictionary = WEAPONS[LASER_W]
 	var enemies := get_tree().get_nodes_in_group("enemies")
 	_laser_acc += w.power * delta
@@ -471,6 +483,7 @@ func _hit_fx(p: Vector2, dir: Vector2, color: Color, chip: Color, sparks := 3) -
 
 func _explosion(p: Vector2, r: float) -> void:
 	blasts.append([p, r, 0.0])
+	Sfx.play("boom_big" if r >= 20.0 else "boom", p, linear_to_db(clampf(r / 14.0, 0.35, 1.0)))
 	shake = minf(shake + r * 0.2, 6.0)
 	for i in int(r * 2.5):
 		var v := Vector2.from_angle(randf() * TAU) * randf_range(0.3, 1.0) * r * 9.0
@@ -496,6 +509,7 @@ func _on_crash(p: Vector2, k := 1.0, tex: Texture2D = null, rot := 0.0, tex_scal
 		scars.pop_front()
 	shake = minf(shake + 2.5 * k * k, 6.0)
 	var n := func(count: float) -> int: return 2 + int(count * k)
+	Sfx.play("splash" if kind == "water" else "thud", p, linear_to_db(clampf(k, 0.25, 1.0)))
 	if kind == "water":
 		rings.append({"pos": p, "r": 8.0 * k, "grow": 80.0 * k, "t": 0.0, "life": 1.0, "color": Color(0.85, 0.95, 1.0, 0.9)})
 		rings.append({"pos": p, "r": 4.0 * k, "grow": 40.0 * k, "t": 0.0, "life": 1.6, "color": Color(0.55, 0.8, 0.9, 0.7)})

@@ -1,0 +1,69 @@
+extends Node
+## Sound effects (autoload `Sfx`). The WAVs in res://sfx/ come from tools/gen_sfx.py.
+## play() takes a free voice from a small pool of AudioStreamPlayer2D, so sounds pan with where
+## they happen; GAP keeps rapid repeats (bullet hits, enemy volleys) from stacking into noise.
+## Runs while the game is paused so the pause menu can beep.
+
+const VOICES := 24
+const CENTER := Vector2(480, 270)
+const NAMES := ["gun", "spread", "rocket", "laser", "overheat", "enemy_shot", "hit", "hit_player",
+	"shield", "shield_down", "boom", "boom_big", "splash", "thud", "pickup", "menu_move",
+	"menu_select", "game_over"]
+const VOLUME := {"gun": -12.0, "spread": -7.0, "rocket": -5.0, "laser": -10.0, "overheat": -6.0,
+	"enemy_shot": -13.0, "hit": -15.0, "hit_player": -5.0, "shield": -9.0, "shield_down": -4.0,
+	"boom": -4.0, "boom_big": -1.0, "splash": -5.0, "thud": -6.0, "pickup": -5.0,
+	"menu_move": -8.0, "menu_select": -6.0, "game_over": -3.0}
+const GAP := {"hit": 0.035, "enemy_shot": 0.06, "shield": 0.05, "boom": 0.04, "boom_big": 0.08,
+	"splash": 0.08, "thud": 0.05, "hit_player": 0.05}  # s before the same sound may start again
+
+var streams := {}
+var _pool: Array[AudioStreamPlayer2D] = []
+var _next := 0
+var _last := {}
+var _loops := {}  # name -> its own player
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for n in NAMES:
+		streams[n] = load("res://sfx/%s.wav" % n)
+	var hum: AudioStreamWAV = streams["laser"]
+	hum.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	hum.loop_end = int(hum.get_length() * hum.mix_rate)
+	for i in VOICES:
+		var p := AudioStreamPlayer2D.new()
+		p.max_distance = 4000.0
+		add_child(p)
+		_pool.append(p)
+
+
+## One-shot sound at a world position; db adds to its base volume.
+func play(name: String, pos := CENTER, db := 0.0, pitch_var := 0.07) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _last.get(name, -99.0) < GAP.get(name, 0.0):
+		return
+	_last[name] = now
+	var p := _pool[_next]  # oldest voice gets cut if all are busy
+	_next = (_next + 1) % VOICES
+	p.stream = streams[name]
+	p.global_position = pos
+	p.volume_db = VOLUME[name] + db
+	p.pitch_scale = 1.0 + randf_range(-pitch_var, pitch_var)
+	p.play()
+
+
+## Starts / stops a looping sound (the laser hum) and keeps it at pos.
+func loop(name: String, on: bool, pos := CENTER) -> void:
+	if not _loops.has(name):
+		var p := AudioStreamPlayer2D.new()
+		p.stream = streams[name]
+		p.volume_db = VOLUME[name]
+		p.max_distance = 4000.0
+		add_child(p)
+		_loops[name] = p
+	var lp: AudioStreamPlayer2D = _loops[name]
+	lp.global_position = pos
+	if on and not lp.playing:
+		lp.play()
+	elif not on and lp.playing:
+		lp.stop()

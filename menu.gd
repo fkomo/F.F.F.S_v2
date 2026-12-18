@@ -100,6 +100,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
 		sel = posmod(sel + (1 if event.is_action_pressed("ui_down") else -1), ITEMS.size())
+		Sfx.play("menu_move")
 	elif event.is_action_pressed("ui_accept"):
 		_activate()
 	elif event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed
@@ -107,6 +108,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var m := _ui.get_local_mouse_position()
 		for i in ITEMS.size():
 			if _item_rect(i).has_point(m):
+				if sel != i:
+					Sfx.play("menu_move")
 				sel = i
 				if event is InputEventMouseButton:
 					_activate()
@@ -116,6 +119,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _activate() -> void:
+	Sfx.play("menu_select")
 	match sel:
 		0: close()
 		1: _restart()
@@ -128,6 +132,8 @@ func open() -> void:
 	_t = 0.0
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Sfx.loop("laser", false)  # the hum would keep going: Sfx runs while paused
+	Sfx.play("menu_select")
 
 
 func close() -> void:

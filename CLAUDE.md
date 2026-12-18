@@ -23,6 +23,7 @@ Godot binary (Steam build), used below as `$G`:
 # regenerate sprites + part masks + skeleton json (Python 3 + Pillow, no numpy)
 python tools/gen_ships.py     # enemies (War Halo, Warden, Hammer, Strider, Kite)
 python tools/gen_sprites.py   # player ship + old test plane
+python tools/gen_sfx.py       # synthesized retro sound effects -> sfx/*.wav (stdlib only)
 ```
 
 The expected `ERROR: user://bad.json: part "w" needs a parent that exists` in test_damage output is
@@ -55,6 +56,9 @@ an intentional bad-input case. Engine noise about leaked objects / Vulkan can be
   pickups, spawning + enemy separation, rams, particles/explosions on an additive `fx` layer,
   terrain, and the HUD drawn on its own CanvasLayer. Tests call its private methods directly
   (`_fire`, `_fire_laser`, `_fire_rocket`, `_impact`, `_separate`, `_update_pickups`...).
+- **`sfx.gd`** (autoload `Sfx`): `play(name, pos, db)` from a pool of AudioStreamPlayer2D (pans
+  by position), per-sound `GAP` rate limits, `loop()` for the laser hum. Runs while paused.
+  Weapons name their sound in `WEAPONS` (`sound`). New sounds: add to `tools/gen_sfx.py` and `NAMES`.
 - **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree;
   drawn by hand (no Controls) over a mosaic + scanline backdrop shader.
 - **`pixui.gd`**: the oldschool UI kit for HUD and menu: built-in 5x7 bitmap font (`GLYPHS`, add
