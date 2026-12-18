@@ -42,7 +42,10 @@ an intentional bad-input case. Engine noise about leaked objects / Vulkan can be
   Guns stop when over half of the 3x3 around the muzzle is gone. `altitude` (1 flying, 0 ground)
   sets apparent size and the ground shadow's offset (`lift_to`, also used by `debris.gd`). Shields
   live here too: a hull-shaped forcefield (chamfer distance, `shield_covers`/`shield_hit`), rebuilt
-  when a piece tears off. Hits leave `smoke` spots that `main.gd` trails smoke from. `collide()` is pixel-exact
+  when a piece tears off. Hits leave `smoke` spots that `main.gd` trails smoke from (the faintest
+  is recycled when all are taken) and char the hull around the hole (`_scorch`, from `img0`).
+  An explosive part going up emits `tank_blew`; `main._shockwave` shoves (`knock`) and dents
+  nearby ships, overflowing their shields. `collide()` is pixel-exact
   overlap between two bodies. Subclasses implement `_tick(delta)`.
   The flood fill scans the whole grid per damaged frame (marked `shortcut:`), the main perf risk.
 - **`enemy.gd`** flies down using `flight()`, banks toward lost lift, stalls/falls below 60% lift
@@ -68,7 +71,9 @@ an intentional bad-input case. Engine noise about leaked objects / Vulkan can be
 - **`terrain.gd`**: CPU copy of the shader's biome logic; `kind()` says water / sand / land under a
   crash (splash, dust cloud or fire). Keep it in sync when editing `terrain.gdshader`.
 - **`terrain.gdshader`**: endless scrolling ground generated per pixel from noise (biomes, rivers,
-  lakes); `main.gd` feeds it `scroll`.
+  lakes, roads on two noise contours, bridges where they cross rivers); `main.gd` feeds it `scroll`.
+  Buildings are not in the shader: `main._grow_buildings` places them beside roads via
+  `terrain.site()` as ground scrolls in, draws them on the crash-site layer, and crashes flatten them.
 - Rendering: base viewport 960x540, window 1920x1080, stretch mode `canvas_items` (so text is crisp),
   nearest filtering. Enemies fly down: sprite "front" is the bottom of the image.
 

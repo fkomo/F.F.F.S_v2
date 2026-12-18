@@ -25,6 +25,7 @@ extends Sprite2D
 
 signal debris(img: Image, pos: Vector2, vel: Vector2, rot: float)
 signal exploded(pos: Vector2, radius: float)
+signal tank_blew(source: Node2D, pos: Vector2, radius: float)  # an explosive part went up
 signal destroyed(pos: Vector2)  # blown apart or crashed
 
 const JOINT_BREAK := 0.3
@@ -33,7 +34,9 @@ const GROUND_SCALE := 0.6  # apparent size of something lying on the ground
 const SHADOW_Z := -8  # above crash sites, below debris and ships
 const SHIELD_GAP := 5
 const FLASH_TIME := 0.3
-const SMOKE_SPOTS := 6
+const SMOKE_SPOTS := 10
+const SCORCH := 3  # px of charred hull around every hole
+const CHAR := Color(0.07, 0.05, 0.04)
 const CORE_DEATH := 0.45
 const N4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const JOINT_REACH := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
@@ -43,6 +46,9 @@ var load_error := ""
 var W := 0
 var H := 0
 var img: Image
+var img0: Image  # undamaged colours, for scorching
+var burn := PackedFloat32Array()  # per pixel 0..0.85: how charred it is
+var knock := Vector2.ZERO  # px/s shove from a shockwave, dies off
 var tex: ImageTexture
 var part := PackedByteArray()  # per pixel: 0 = empty, else part index + 1
 var skeleton := PackedInt32Array()  # per part: parent part index, -1 for the core
@@ -88,6 +94,8 @@ func _init(def_path: String) -> void:
 		return
 	tex = ImageTexture.create_from_image(img)
 	texture = tex
+	img0 = img.duplicate()
+	burn.resize(W * H)
 	shadow = make_shadow(self)
 	if not _fields.has(def_path):
 		_fields[def_path] = _build_field()
@@ -215,6 +223,9 @@ func _process(delta: float) -> void:
 		tex.update(img)
 		_cool_smoke()
 	_tick(delta)
+	if knock != Vector2.ZERO:
+		position += knock * delta
+		knock = knock.move_toward(Vector2.ZERO, maxf(knock.length() * 4.0, 60.0) * delta)
 	lift_to(self, shadow, altitude)
 
 
@@ -227,6 +238,13 @@ func _add_smoke(v: Vector2) -> void:
 	if smoke.size() < SMOKE_SPOTS:
 		smoke.append(v)
 		smoke_heat.append(1.0)
+		return
+	var cool := 0  # all spots taken: the faintest one moves here, so fresh damage always smokes
+	for i in smoke.size():
+		if smoke_heat[i] < smoke_heat[cool]:
+			cool = i
+	smoke[cool] = v
+	smoke_heat[cool] = maxf(1.0, smoke_heat[cool] * 0.5)
 
 
 ## Moves each smoke spot onto the nearest solid pixel within 10 px (the hole's edge); drops it
@@ -326,6 +344,7 @@ func hit(local: Vector2, crater := 1) -> bool:
 		for dx in range(-crater, crater + 1):
 			if dx * dx + dy * dy <= crater * crater and randf() < 0.6:
 				_clear(x + dx, y + dy)
+	_scorch(Vector2(x, y), crater + 0.5)
 	_add_smoke(Vector2(x, y))
 	dirty = true
 	return true
@@ -361,8 +380,10 @@ func integrity() -> float:
 func resolve() -> void:
 	for p in skeleton.size():
 		if explosive[p] > 0 and count[p] < total[p]:
-			_explode(centroid[p], explosive[p])
+			var r := explosive[p]
 			explosive[p] = 0
+			_explode(centroid[p], r)
+			tank_blew.emit(self, to_global(centroid[p] - Vector2(W, H) / 2.0), float(r))
 
 	var dying := integrity() <= 0.0
 	var holds := []
@@ -406,6 +427,7 @@ func _explode(c: Vector2, r: int) -> void:
 		for x in range(int(c.x) - r, int(c.x) + r + 1):
 			if Vector2(x, y).distance_to(c) <= r * randf_range(0.75, 1.0):  # ragged edge
 				_clear(x, y)
+	_scorch(c, r, SCORCH + 2)
 	exploded.emit(to_global(c - Vector2(W, H) / 2.0), float(r))
 
 
@@ -454,6 +476,26 @@ func _drop(px: PackedInt32Array, power: float) -> void:
 	var local := Vector2(lo) + Vector2(size) / 2.0 - Vector2(W, H) / 2.0
 	var vel := local.rotated(rotation).normalized() * randf_range(0.5, 1.0) * power + velocity
 	debris.emit(chunk, to_global(local), vel, rotation)
+
+
+## Chars the hull in a band `band` px wide outside radius r around sprite pixel c (darker nearer the
+## hole, stacking with earlier hits) and catches a few bare-metal glints on the torn rim.
+func _scorch(c: Vector2, r: float, band := SCORCH) -> void:
+	var reach := r + band
+	for y in range(int(c.y - reach), int(c.y + reach) + 1):
+		for x in range(int(c.x - reach), int(c.x + reach) + 1):
+			if _part_at(x, y) < 0:
+				continue
+			var d := Vector2(x, y).distance_to(c)
+			if d > reach:
+				continue
+			var i := y * W + x
+			var k := clampf(1.0 - (d - r) / band, 0.0, 1.0)
+			burn[i] = minf(0.85, burn[i] + k * randf_range(0.25, 0.6))
+			var col := img0.get_pixel(x, y).lerp(Color(CHAR, img0.get_pixel(x, y).a), burn[i])
+			if d <= r + 1.0 and randf() < 0.12:
+				col = img0.get_pixel(x, y).lightened(0.35)  # torn edge catching the light
+			img.set_pixel(x, y, col)
 
 
 func _clear(x: int, y: int) -> void:

@@ -77,9 +77,16 @@ var terrain := Terrain.new()  # what lies under a crash site
 var rings := []  # expanding splash / dust rings, each: {pos, r, grow, t, life, color}
 var scars := []  # crash sites riding on the ground: crater + wreck + smoke, or an oil slick on water
 var scar_layer: Node2D  # just above the ground, below debris and ships
+var buildings := []  # each: {w: world px centre, size, style, roof, ruin, t}
+var _gen_row := 0  # topmost building cell row generated so far
+const CELL := 16  # building grid, world px
+const ROOFS := [Color("8a3b2e"), Color("6e4a35"), Color("4d5866"), Color("7a6a4a")]
 const MAX_SCARS := 80
 const SLICK_TIME := 12.0  # s an oil slick takes to fade
 const SMOKE_TIME := 7.0  # s a big wreck keeps smoking
+const SHOCK_REACH := 5.0  # tank shockwave reach, x the tank's blast radius
+const SHOCK_PUSH := 320.0  # px/s shove at point blank
+const SHOCK_SHIELD := 45.0  # shield drain at point blank
 const AIR_SPEED := 70.0  # px/s the air streams down the screen past flying ships (smoke trails)
 const MAX_PARTICLES := 1200
 const MUZZLE_TIME := 0.07
@@ -91,6 +98,7 @@ func _ready() -> void:
 	ground.position = Vector2(-8, -8)
 	ground.size = VIEW + Vector2(16, 16)
 	ground.z_index = -10
+	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE  # else it swallows clicks (LMB restart)
 	ground.material = ShaderMaterial.new()
 	ground.material.shader = preload("res://terrain.gdshader")
 	ground.material.set_shader_parameter("size", ground.size)
@@ -431,6 +439,7 @@ func _add_body(b: Node2D) -> void:
 	b.add_to_group("bodies")
 	b.debris.connect(_on_debris)
 	b.exploded.connect(_explosion)
+	b.tank_blew.connect(_shockwave)
 	add_child(b)
 
 
@@ -493,6 +502,40 @@ func _explosion(p: Vector2, r: float) -> void:
 		_spark(p + _rnd(r * 0.5), v, randf_range(0.6, 1.2), Color(0.3, 0.3, 0.32, 0.6), r * 0.25, 1.5, r * 0.6, false)
 
 
+## A fuel tank going up: a bigger fireball and a shock ring that shoves every ship within
+## SHOCK_REACH x radius away and blasts a dent into its near side (or drains its shield),
+## weaker with distance. A dent that reaches another tank sets that one off too.
+func _shockwave(source: Node2D, p: Vector2, r: float) -> void:
+	_explosion(p, r * 1.4)
+	var reach := r * SHOCK_REACH
+	rings.append({"pos": p, "r": r, "grow": reach * 2.6, "t": 0.0, "life": 0.4, "color": Color(1.0, 0.95, 0.8, 0.9)})
+	rings.append({"pos": p, "r": r * 0.5, "grow": reach * 1.6, "t": 0.0, "life": 0.55, "color": Color(1.0, 0.6, 0.25, 0.6)})
+	shake = minf(shake + r * 0.4, 9.0)
+	Sfx.play("boom_big", p, 3.0)
+	for b in get_tree().get_nodes_in_group("bodies"):
+		if b == source or b.is_queued_for_deletion() or b.intangible:
+			continue
+		var to: Vector2 = b.global_position - p
+		var gap := maxf(0.0, to.length() - maxf(b.W, b.H) * 0.4)  # roughly to its near edge
+		if gap > reach:
+			continue
+		var f := 1.0 - gap / reach
+		var dir := to.normalized() if to.length() > 0.01 else Vector2.DOWN
+		b.knock += dir * SHOCK_PUSH * f
+		b.rotation += randf_range(-0.25, 0.25) * f
+		var q := p
+		for step in int(to.length()) + 1:  # first solid pixel facing the blast
+			if b.color_at(b.to_local(q)).a > 0.0:
+				break
+			q += dir
+		if b.shield_covers(q):  # the shield soaks what it can; the rest still dents the hull
+			var held: float = b.shield
+			b.shield_hit(q, SHOCK_SHIELD * f)
+			f *= clampf(1.0 - held / (SHOCK_SHIELD * f), 0.0, 1.0)
+		if f > 0.0 and b.color_at(b.to_local(q)).a > 0.0:
+			b.blast(b.to_local(q), int(3.0 + r * 0.6 * f))
+
+
 ## Something hits the ground: splash on water, sand cloud on sand, fire and dirt elsewhere.
 ## k: 1 = a whole stalled ship; debris passes less (by chunk size), so small bits make small hits.
 ## tex / rot / tex_scale: what fell, left lying burnt in the crater (sinks in water).
@@ -501,6 +544,7 @@ func _on_crash(p: Vector2, k := 1.0, tex: Texture2D = null, rot := 0.0, tex_scal
 	var specks := PackedVector2Array()  # scattered wreckage / dirt around the site
 	for i in 4 + int(14 * k):
 		specks.append(Vector2.from_angle(randf() * TAU) * 16.0 * k * randf_range(1.0, 1.9))
+	_hit_buildings(p, 18.0 * k)
 	scars.append({"x": p.x, "gy": p.y - floorf(time * SCROLL_SPEED), "r": 18.0 * k, "kind": kind, "t": 0.0,
 		"tex": null if kind == "water" else tex, "rot": rot, "scale": tex_scale, "specks": specks,
 		"pit": _blob(14, 0.7, 1.3, true), "rim": _blob(20, 1.25, 1.95, false),
@@ -596,6 +640,15 @@ func _update_fx(delta: float) -> void:
 			if randf() < 0.4 * fade:
 				_spark(at, Vector2(0, SCROLL_SPEED) + _rnd(10.0), randf_range(0.2, 0.5), Color(1.0, 0.55, 0.15), 1.0, 1.0)
 	scars = scars.filter(func(c): return c.gy + sy < VIEW.y + 60 and (c.kind != "water" or c.t < SLICK_TIME))
+	_grow_buildings()
+	for b in buildings:
+		if b.ruin:
+			b.t += delta
+			if b.t < SMOKE_TIME * 1.5 and randf() < delta * 10.0:  # burning ruin
+				var at := _screen(b.w) + _rnd(b.size.x * 0.3)
+				_spark(at, Vector2(6.0, SCROLL_SPEED) + _rnd(4.0), randf_range(1.5, 2.6), Color(0.2, 0.19, 0.18, 0.45),
+					2.0, 0.0, 6.0, false)
+	buildings = buildings.filter(func(b): return _screen(b.w).y < VIEW.y + 40)
 	for q in particles:
 		q.t += delta
 		q.pos += q.vel * delta
@@ -676,8 +729,98 @@ func _draw_fx() -> void:
 		fx.draw_arc(b[0], r * (0.8 + 2.2 * k), 0, TAU, 32, Color(1.0, 0.8, 0.5, 0.5 * (1.0 - k)), 1.0)
 
 
+## World ground pixel -> screen (the ground rect sits at ground.position and scrolls down).
+func _screen(w: Vector2) -> Vector2:
+	return w + ground.position + Vector2(0, floorf(time * SCROLL_SPEED))
+
+
+## Fills building cells down from the top of the screen as new ground scrolls in. Each candidate
+## cell asks terrain.site() (CPU copy of the shader) whether a building fits beside a road there.
+func _grow_buildings() -> void:
+	var top := -40.0 - ground.position.y - floorf(time * SCROLL_SPEED)  # world y just above the screen
+	if buildings.is_empty() and _gen_row == 0:
+		_gen_row = int(ceil((VIEW.y + 40.0 - ground.position.y - floorf(time * SCROLL_SPEED)) / CELL))
+	while _gen_row * CELL > top:
+		_gen_row -= 1
+		for cx in int(ground.size.x / CELL) + 1:
+			if randf() < 0.45:
+				continue
+			var w := Vector2(cx * CELL, _gen_row * CELL) + Vector2(randf_range(3, CELL - 3), randf_range(3, CELL - 3)).floor()
+			var style := terrain.site(w) - 1
+			if style < 0:
+				continue
+			var size := Vector2(randi_range(7, 10), randi_range(6, 8)) if style == 0 else \
+				(Vector2(randi_range(10, 15), randi_range(8, 11)) if style == 1 else Vector2.ONE * randi_range(6, 8))
+			if randf() < 0.5:
+				size = Vector2(size.y, size.x)
+			buildings.append({"w": w, "size": size, "style": style, "roof": ROOFS.pick_random(), "ruin": false, "t": 0.0})
+
+
+## A crash of radius r at screen point p flattens every building it touches: each one blows up.
+func _hit_buildings(p: Vector2, r: float) -> void:
+	for b in buildings:
+		if b.ruin:
+			continue
+		var at := _screen(b.w)
+		if at.distance_to(p) > r + b.size.length() * 0.5:
+			continue
+		b.ruin = true
+		var s: float = b.size.length()
+		_explosion(at, 5.0 + s * 0.5)
+		for i in int(6 + s):  # roof tiles and bricks flying
+			_spark(at + _rnd(s * 0.3), Vector2.from_angle(randf() * TAU) * randf_range(30, 120), randf_range(0.4, 0.9),
+				(b.roof as Color).darkened(randf() * 0.4), 1.0, 3.0, 0.0, false)
+
+
+## Buildings, top-down pixel art lit from the top-left like the ground (dimmed to sit in it):
+## pitched roofs (light and dark halves along the ridge), flat roofs with a vent, round tanks.
+## Ruins: a scorched heap of rubble with a few roof chunks.
+func _draw_buildings() -> void:
+	const DIM := 0.75
+	for b in buildings:
+		var at := _screen(b.w).floor()
+		var sz: Vector2 = b.size
+		var r := Rect2(at - (sz / 2.0).floor(), sz)
+		var roof: Color = b.roof
+		if b.ruin:
+			scar_layer.draw_rect(r.grow(2), Color(0.06, 0.05, 0.04, 0.75))
+			for i in 7:
+				var q := r.position + Vector2((i * 37) % int(sz.x), (i * 23) % int(sz.y))
+				scar_layer.draw_rect(Rect2(q, Vector2(2, 1 + i % 2)), (roof * DIM).darkened(0.2 + 0.1 * (i % 3)))
+			continue
+		scar_layer.draw_rect(Rect2(r.position + Vector2(2, 2), sz), Color(0, 0, 0, 0.35))  # shadow
+		match b.style:
+			0:  # house: ridge along the long side
+				scar_layer.draw_rect(r, (roof * 0.55) * DIM)
+				var inner := r.grow(-1)
+				if sz.x >= sz.y:
+					var half := floorf(inner.size.y / 2.0)
+					scar_layer.draw_rect(Rect2(inner.position, Vector2(inner.size.x, half)), roof.lightened(0.15) * DIM)
+					scar_layer.draw_rect(Rect2(inner.position + Vector2(0, half), Vector2(inner.size.x, inner.size.y - half)), roof * 0.8 * DIM)
+					scar_layer.draw_rect(Rect2(inner.position + Vector2(0, half), Vector2(inner.size.x, 1)), roof.lightened(0.35) * DIM)
+				else:
+					var half := floorf(inner.size.x / 2.0)
+					scar_layer.draw_rect(Rect2(inner.position, Vector2(half, inner.size.y)), roof.lightened(0.15) * DIM)
+					scar_layer.draw_rect(Rect2(inner.position + Vector2(half, 0), Vector2(inner.size.x - half, inner.size.y)), roof * 0.8 * DIM)
+					scar_layer.draw_rect(Rect2(inner.position + Vector2(half, 0), Vector2(1, inner.size.y)), roof.lightened(0.35) * DIM)
+			1:  # flat roof with a raised rim and a vent box
+				var g := Color(0.55, 0.56, 0.55)
+				scar_layer.draw_rect(r, g * 0.6 * DIM)
+				scar_layer.draw_rect(r.grow(-1), g * 0.85 * DIM)
+				scar_layer.draw_rect(Rect2(r.position, Vector2(sz.x, 1)), g * 1.15 * DIM)
+				scar_layer.draw_rect(Rect2(r.position, Vector2(1, sz.y)), g * 1.1 * DIM)
+				scar_layer.draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(3, 2)), g * 0.5 * DIM)
+			2:  # round tank
+				var c := r.get_center()
+				var rad := sz.x / 2.0
+				scar_layer.draw_circle(c, rad, Color(0.45, 0.46, 0.44) * DIM)
+				scar_layer.draw_circle(c, rad - 1.0, Color(0.68, 0.68, 0.64) * DIM)
+				scar_layer.draw_circle(c - Vector2(1, 1), rad * 0.4, Color(0.85, 0.85, 0.8) * DIM)
+
+
 ## Crash sites, drawn on the ground layer so they scroll away with it.
 func _draw_scars() -> void:
+	_draw_buildings()
 	var sy := floorf(time * SCROLL_SPEED)
 	for c in scars:
 		var p := Vector2(c.x, c.gy + sy).floor()

@@ -118,6 +118,7 @@ func _process(_d: float) -> bool:
 		found[main.terrain.kind(p - main.ground.position, main.time * main.SCROLL_SPEED)] = p
 		if found.size() == 3:
 			break
+	main.buildings.clear()  # a building under the spot would add its own blast
 	for k in found:
 		main.blasts.clear()
 		main.rings.clear()
@@ -185,6 +186,63 @@ func _process(_d: float) -> bool:
 	se._process(0.0)
 	assert(se.altitude < 0.15 and se.shadow.position.length() * se.scale.x < se.SHADOW.length() * 0.2, "nearly down on its shadow")
 	se.free()
+
+	# buildings: generated beside roads on land; a crash on one blows it up
+	main.buildings.clear()
+	main._gen_row = 0
+	main.terrain.seed = 0.0
+	var placed := 0
+	for i in 400:  # scan for sites with a fixed seed: some must exist, never on water or a road
+		var w := Vector2(randf_range(0, 4000), randf_range(-4000, 0)).floor()
+		var st: int = main.terrain.site(w)
+		if st > 0:
+			placed += 1
+			assert(main.terrain.kind_w(w) == "land" and main.terrain.road_px(w) >= 5.0, "site beside a road, on land")
+	assert(placed > 0, "villages exist")
+	main.buildings = [{"w": Vector2(300, 300), "size": Vector2(8, 7), "style": 0, "roof": main.ROOFS[0], "ruin": false, "t": 0.0}]
+	main.blasts.clear()
+	main._hit_buildings(main._screen(Vector2(300, 300)) + Vector2(6, 0), 4.0)
+	assert(main.buildings[0].ruin and main.blasts.size() == 1, "crash flattens the building")
+	main.time += 60.0
+	main._update_fx(0.0)
+	assert(main.buildings.all(func(b): return main._screen(b.w).y < main.VIEW.y + 40), "scrolled-off buildings dropped")
+
+	# fuel tank: big blast and a shockwave that shoves and dents a neighbour
+	var t1 = main.spawn_enemy(PLANE, Vector2(200, 300))
+	var t2 = main.spawn_enemy(PLANE, Vector2(200 + t1.W + 10, 300))
+	for tk in [t1, t2]:
+		tk.speed = 0
+		tk.shield = 0.0
+	var px2 := pixels(t2)
+	main._shockwave(t1, t1.position, 18.0)
+	assert(t2.knock.x > 0.0, "neighbour shoved away")
+	assert(pixels(t2) < px2, "neighbour dented")
+	t1.free()
+	t2.free()
+
+	# holes char the hull around them
+	var sc = plane_at(500)
+	var cx: int = sc.W / 2
+	var cy: int = sc.H / 2
+	sc.hit(Vector2(0.5, 0.5), 1)
+	for i in 40:  # many hits on one side first, then a hit on the other side still smokes
+		sc.hit(Vector2(-sc.W * 0.3 + (i % 8) * 2.0, (i / 8) * 3.0 - 6.0), 1)
+	var right := -1
+	for i in sc.W * sc.H:  # a solid pixel on the far right side
+		if sc.part[i] != 0 and i % sc.W > sc.W * 0.7:
+			right = i
+			break
+	assert(sc.hit(Vector2(right % sc.W, right / sc.W) + Vector2(0.5, 0.5) - Vector2(sc.W, sc.H) / 2.0, 1))
+	assert(Array(sc.smoke).any(func(v): return v.x > sc.W * 0.7), "other side smokes too")
+	var charred := 0
+	for dy in range(-4, 5):
+		for dx in range(-4, 5):
+			if sc.burn[(cy + dy) * sc.W + cx + dx] > 0.0:
+				charred += 1
+	assert(charred > 6, "scorch ring around the hole")
+	sc.free()
+
+	assert(main.ground.mouse_filter == Control.MOUSE_FILTER_IGNORE, "ground lets clicks through (LMB restart)")
 
 	# sounds: every effect loaded, and the laser hum is a loop
 	var sfx = root.get_node("Sfx")
