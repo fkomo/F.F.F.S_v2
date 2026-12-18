@@ -9,6 +9,7 @@ var main
 func plane_at(x: float) -> Node:
 	var e = main.spawn_enemy(PLANE, Vector2(x, 150))
 	e.speed = 0
+	e.shield = 0.0  # these checks are about hull damage
 	return e
 
 
@@ -149,6 +150,41 @@ func _process(_d: float) -> bool:
 	for ch in main.UI.BIG:  # bold font: 9 rows of one width each
 		var g: Array = main.UI.BIG[ch]
 		assert(g.size() == main.UI.BH and g.all(func(r): return r.length() == g[0].length()), ch)
+
+	# crater outlines are lumpy, not circles
+	var pit: PackedVector2Array = main.scars[0].pit if main.scars.size() > 0 else main._blob(14, 0.7, 1.3, true)
+	var radii := Array(pit).map(func(v): return v.length())
+	assert(radii.max() - radii.min() > 0.05, "crater is not a perfect circle")
+
+	# enemy forcefield: follows the hull, stops shots and spares the hull until it is down
+	var se = main.spawn_enemy(PLANE, Vector2(600, 200))
+	se.speed = 0
+	assert(se.shield == se.SHIELD and se.shield < main.player.SHIELD_MAX, "enemies get a weaker shield")
+	assert(se.shield_covers(Vector2(600, 200)), "shield covers the hull")
+	assert(not se.shield_covers(Vector2(600, 200 - se.H / 2.0 - 12.0)), "but not far outside it")
+	var hull := pixels(se)
+	main.bullets = [{"pos": Vector2(600.5, 60.5), "vel": Vector2(0, 600), "energy": 12, "w": main.WEAPONS[0]}]
+	main._move_bullets(0.5)
+	assert(pixels(se) == hull and se.shield == se.SHIELD - main.WEAPONS[0].shield, "shield took the shot")
+	se.shield = 0.0
+	main.bullets = [{"pos": Vector2(600.5, 60.5), "vel": Vector2(0, 600), "energy": 12, "w": main.WEAPONS[0]}]
+	main._move_bullets(0.5)
+	assert(pixels(se) < hull, "shield down: the hull takes it")
+	assert(se.smoke.size() > 0, "damage starts a smoke spot")
+	main.particles.clear()
+	for f in 60:
+		main._smoke_trails(1.0 / 60)
+	assert(main.particles.size() > 0, "damaged ship trails smoke")
+
+	# height: a flying ship's shadow lies offset and ground-sized; a falling one meets it
+	se._process(0.0)
+	assert(se.scale.x == 1.0 and se.shadow.position.length() > 20.0 and se.shadow.scale.x < 1.0, "high up")
+	se.falling = true
+	se.intangible = true
+	se._fall_t = se.FALL_TIME * 0.95
+	se._process(0.0)
+	assert(se.altitude < 0.15 and se.shadow.position.length() * se.scale.x < se.SHADOW.length() * 0.2, "nearly down on its shadow")
+	se.free()
 
 	print("weapon tests OK")
 	quit()

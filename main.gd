@@ -31,15 +31,16 @@ const AMMO_PER_CRATE := Vector2i(2, 4)
 const PICKUP_R := 26.0  # px from the ship's centre
 
 # rate: shots/s, energy: solid pixels a shot chews through, crater: hole radius per pixel hit,
-# pellets/spread: shots per trigger fanned over that angle (rad), blast: explodes on first contact
+# pellets/spread: shots per trigger fanned over that angle (rad), blast: explodes on first contact,
+# shield: drain on an enemy forcefield per shot (laser: per s); a shielded hit stops the shot
 const WEAPONS := [
-	{"name": "Gun", "rate": 16.0, "speed": 760.0, "energy": 12, "crater": 1, "color": Color("ffe066")},
-	{"name": "Spread", "rate": 4.5, "speed": 620.0, "energy": 6, "crater": 1, "pellets": 7,
+	{"name": "Gun", "rate": 16.0, "speed": 760.0, "energy": 12, "crater": 1, "shield": 4.0, "color": Color("ffe066")},
+	{"name": "Spread", "rate": 4.5, "speed": 620.0, "energy": 6, "crater": 1, "shield": 2.5, "pellets": 7,
 		"spread": 0.6, "color": Color("ff9f43")},
 	{"name": "Rocket", "rate": 2.5, "speed": 140.0, "accel": 900.0, "max_speed": 560.0, "energy": 1,
-		"crater": 0, "blast": 42,  # radius 42: 2x the pixels of 30
+		"crater": 0, "blast": 42, "shield": 40.0,  # radius 42: 2x the pixels of 30
 		"color": Color("dfe6e9")},
-	{"name": "Laser", "power": 400.0, "crater": 1, "color": Color("7efff5")},  # power: px chewed / s
+	{"name": "Laser", "power": 400.0, "crater": 1, "shield": 90.0, "color": Color("7efff5")},  # power: px chewed / s
 ]
 const ENEMY_SHOT := {"speed": 240.0, "energy": 3, "crater": 1, "aim_error": 0.12, "color": Color("ff4d6d")}
 
@@ -78,6 +79,7 @@ var scar_layer: Node2D  # just above the ground, below debris and ships
 const MAX_SCARS := 80
 const SLICK_TIME := 12.0  # s an oil slick takes to fade
 const SMOKE_TIME := 7.0  # s a big wreck keeps smoking
+const AIR_SPEED := 70.0  # px/s the air streams down the screen past flying ships (smoke trails)
 const MAX_PARTICLES := 1200
 const MUZZLE_TIME := 0.07
 
@@ -243,6 +245,14 @@ func _impact(enemies: Array, p: Vector2, w: Dictionary, dir := Vector2.ZERO) -> 
 	return false
 
 
+## The enemy whose shield is up at global p, or null.
+func _shield_at(enemies: Array, p: Vector2) -> Node2D:
+	for e in enemies:
+		if e.shield_covers(p):
+			return e
+	return null
+
+
 func _on_screen(p: Vector2) -> bool:
 	return Rect2(Vector2(-10, -10), VIEW + Vector2(20, 20)).has_point(p)
 
@@ -260,6 +270,14 @@ func _move_bullets(delta: float) -> void:
 		var step: Vector2 = b.vel * delta / steps
 		for s in steps:
 			b.pos += step
+			var sh := _shield_at(enemies, b.pos)
+			if sh:  # forcefield takes the whole shot
+				sh.shield_hit(b.pos, b.w.shield)
+				_hit_fx(b.pos, b.vel.normalized(), sh.shield_color, Color.TRANSPARENT)
+				if b.w.has("blast"):
+					_explosion(b.pos, 6.0)
+				b.energy = 0
+				break
 			if _impact(enemies, b.pos, b.w, b.vel.normalized()):
 				b.energy -= 1
 				if b.energy <= 0:
@@ -277,7 +295,7 @@ func _move_enemy_bullets(delta: float) -> void:
 			b.pos += step
 			if not alive:
 				continue
-			if b.pos.distance_to(player.position) <= player.SHIELD_R and player.shield_hit(b.pos):
+			if player.shield_covers(b.pos) and player.shield_hit(b.pos):
 				b.energy = 0
 				_hit_fx(b.pos, b.vel.normalized(), Color("7efff5"), Color.TRANSPARENT)
 			else:
@@ -357,6 +375,12 @@ func _fire_laser(delta: float) -> bool:
 	laser_hit = false
 	var p := laser_from
 	while _on_screen(p):  # 1 px steps, like bullets
+		var sh := _shield_at(enemies, p)
+		if sh:  # the beam splashes on the forcefield until it gives
+			sh.shield_hit(p, w.shield * delta)
+			laser_hit = true
+			_hit_fx(p - dir, dir, sh.shield_color, Color.TRANSPARENT, 1)
+			break
 		if _impact(enemies, p, w):
 			laser_hit = true
 			_laser_acc -= 1.0
@@ -392,6 +416,7 @@ func spawn_enemy(def_path: String, pos: Vector2) -> Node2D:
 
 func _add_body(b: Node2D) -> void:
 	b.z_index = -1  # bullets, beams and explosions draw on top
+	b.add_to_group("bodies")
 	b.debris.connect(_on_debris)
 	b.exploded.connect(_explosion)
 	add_child(b)
@@ -465,6 +490,7 @@ func _on_crash(p: Vector2, k := 1.0, tex: Texture2D = null, rot := 0.0, tex_scal
 		specks.append(Vector2.from_angle(randf() * TAU) * 16.0 * k * randf_range(1.0, 1.9))
 	scars.append({"x": p.x, "gy": p.y - floorf(time * SCROLL_SPEED), "r": 18.0 * k, "kind": kind, "t": 0.0,
 		"tex": null if kind == "water" else tex, "rot": rot, "scale": tex_scale, "specks": specks,
+		"pit": _blob(14, 0.7, 1.3, true), "rim": _blob(20, 1.25, 1.95, false),
 		"smoke": SMOKE_TIME if k >= 0.5 and kind != "water" else 0.0})
 	if scars.size() > MAX_SCARS:
 		scars.pop_front()
@@ -497,7 +523,51 @@ func _on_crash(p: Vector2, k := 1.0, tex: Texture2D = null, rot := 0.0, tex_scal
 			_spark(p + _rnd(3.0), _rnd(15.0), randf_range(0.6, 1.1), Color(0.3, 0.28, 0.25, 0.5), 1.5, 1.5, 6.0 * k, false)
 
 
+## Unit outline of n points with radii in lo..hi: smooth = lumpy crater wall, else spiky ejecta rays.
+## Stretched up to 1.4x along a random direction so no two crash sites look alike.
+func _blob(n: int, lo: float, hi: float, smooth: bool) -> PackedVector2Array:
+	var r := []
+	for i in n:
+		r.append(randf_range(lo, hi))
+	var stretch := randf_range(1.0, 1.4)
+	var ang := randf() * TAU
+	var out := PackedVector2Array()
+	for i in n:
+		var ri: float = (r[i - 1] + 2.0 * r[i] + r[(i + 1) % n]) / 4.0 if smooth else r[i]
+		var v := Vector2.from_angle(i * TAU / n) * ri
+		v.x *= stretch
+		out.append(v.rotated(ang))
+	return out
+
+
+## A unit outline placed at p, scaled by s.
+func _place(shape: PackedVector2Array, p: Vector2, s: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for v in shape:
+		out.append(p + v * s)
+	return out
+
+
+## Damaged spots on every ship trail smoke into the air stream; badly hit ones throw embers.
+func _smoke_trails(delta: float) -> void:
+	for b in get_tree().get_nodes_in_group("bodies"):
+		if b.is_queued_for_deletion():
+			continue
+		for i in b.smoke.size():
+			var heat: float = minf(b.smoke_heat[i], 10.0)
+			if randf() >= delta * (3.0 + 2.5 * heat):
+				continue
+			var at: Vector2 = b.to_global(b.smoke[i] + Vector2(0.5, 0.5) - Vector2(b.W, b.H) / 2.0)
+			var g := randf_range(0.16, 0.3) if heat > 6.0 else randf_range(0.55, 0.72)  # light wisps, then black
+			_spark(at, Vector2(randf_range(-6, 6), AIR_SPEED * randf_range(0.8, 1.1)), randf_range(0.9, 1.5),
+				Color(g, g, g * 0.95, 0.95), 2.0, 0.0, 2.0 + 0.3 * heat, false)
+			if heat >= 5.0 and randf() < 0.3:
+				_spark(at, Vector2(randf_range(-20, 20), AIR_SPEED * 1.3), randf_range(0.15, 0.35),
+					Color(1.0, randf_range(0.4, 0.7), 0.15), 1.0, 1.0)
+
+
 func _update_fx(delta: float) -> void:
+	_smoke_trails(delta)
 	for g in rings:
 		g.t += delta
 	rings = rings.filter(func(g): return g.t < g.life)
@@ -600,15 +670,19 @@ func _draw_scars() -> void:
 		var r: float = c.r
 		if c.kind == "water":  # oil slick with a sheen and floating bits
 			var a: float = 1.0 - c.t / SLICK_TIME
-			scar_layer.draw_circle(p, r * 1.4 + c.t * 0.8, Color(0.04, 0.06, 0.09, 0.35 * a))
-			scar_layer.draw_circle(p + Vector2(r * 0.3, -r * 0.2), r * 0.7 + c.t * 0.5, Color(0.35, 0.25, 0.45, 0.16 * a))
+			scar_layer.draw_colored_polygon(_place(c.pit, p, r * 1.4 + c.t * 0.8), Color(0.04, 0.06, 0.09, 0.35 * a))
+			scar_layer.draw_colored_polygon(_place(c.pit, p + Vector2(r * 0.3, -r * 0.2), r * 0.7 + c.t * 0.5),
+				Color(0.35, 0.25, 0.45, 0.16 * a))
 			for q in c.specks:
 				scar_layer.draw_rect(Rect2((p + q * 0.7).floor(), Vector2.ONE), Color(0.15, 0.15, 0.17, a))
 			continue
 		var ejecta := Color(0.85, 0.75, 0.52, 0.35) if c.kind == "sand" else Color(0.2, 0.16, 0.1, 0.45)
-		scar_layer.draw_circle(p, r * 1.5, ejecta)
-		scar_layer.draw_circle(p, r, Color(0.07, 0.06, 0.05, 0.7))
-		scar_layer.draw_circle(p, r * 0.55, Color(0.02, 0.02, 0.02, 0.8))
+		scar_layer.draw_colored_polygon(_place(c.rim, p, r), ejecta)  # thrown-out earth, ragged rays
+		var wall := _place(c.pit, p, r)
+		scar_layer.draw_colored_polygon(wall, Color(0.07, 0.06, 0.05, 0.7))
+		scar_layer.draw_colored_polygon(_place(c.pit, p + Vector2(r, r) * 0.08, r * 0.55), Color(0.02, 0.02, 0.02, 0.8))
+		wall.append(wall[0])
+		scar_layer.draw_polyline(_place(wall, Vector2(-1, -1), 1.0), Color(ejecta.lightened(0.25), 0.5), 1.0)  # sunlit lip
 		for q in c.specks:
 			scar_layer.draw_rect(Rect2((p + q).floor(), Vector2.ONE), Color(0.05, 0.05, 0.05, 0.8))
 		if c.tex:  # the burnt wreck itself

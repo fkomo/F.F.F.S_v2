@@ -17,13 +17,23 @@ extends Sprite2D
 ## - bodies that touch grind each other: overlapping pixels are destroyed on both (collide())
 ##
 ## flight() sums the surviving lift/thrust of parts for the subclass to fly with.
+##
+## Height: `altitude` 1 = flying, 0 = on the ground. Lower things look smaller (top-down
+## perspective, GROUND_SCALE at 0) and sit closer to their shadow, which is always ground-sized.
+## Shield: an optional forcefield following the hull outline (SHIELD_GAP px out), see shield_covers().
+## Smoke: damaged spots (`smoke`) that main.gd trails smoke from, thicker the more hits they took.
 
 signal debris(img: Image, pos: Vector2, vel: Vector2, rot: float)
 signal exploded(pos: Vector2, radius: float)
 signal destroyed(pos: Vector2)  # blown apart or crashed
 
 const JOINT_BREAK := 0.3
-const SHADOW := Vector2(8, 14)
+const SHADOW := Vector2(26, 44)  # shadow offset on the ground at full altitude
+const GROUND_SCALE := 0.6  # apparent size of something lying on the ground
+const SHADOW_Z := -8  # above crash sites, below debris and ships
+const SHIELD_GAP := 5
+const FLASH_TIME := 0.3
+const SMOKE_SPOTS := 6
 const CORE_DEATH := 0.45
 const N4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const JOINT_REACH := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
@@ -50,6 +60,20 @@ var intangible := false  # bullets pass (e.g. falling below them)
 var velocity := Vector2.ZERO  # debris inherits it
 var guns := PackedVector2Array()  # sprite pixel positions
 var gun_px := PackedInt32Array()  # solid pixels around each muzzle at load
+var altitude := 1.0
+var shadow: Sprite2D
+var shield_max := 0.0  # 0 = no shield
+var shield := 0.0
+var shield_cost := 12.0  # default drain per absorbed hit
+var shield_delay := 1.0  # s without a hit before it recharges
+var shield_regen := 35.0  # per s
+var shield_color := Color(0.45, 0.85, 1.0)
+var flashes := []  # shield impacts: [local position, age]
+var smoke := PackedVector2Array()  # damaged spots: x, y in sprite px
+var smoke_heat := PackedFloat32Array()  # hits taken around each spot
+var _since_hit := 99.0
+var _field: Array  # [mask: PackedByteArray, texture, width, height], shared by all of one def
+static var _fields := {}
 var _lift0 := 0.0
 var _thrust0 := 0.0
 var _seen := PackedByteArray()
@@ -64,12 +88,119 @@ func _init(def_path: String) -> void:
 		return
 	tex = ImageTexture.create_from_image(img)
 	texture = tex
-	var shadow := Sprite2D.new()  # on the ground below; shares the texture so damage shows in it
-	shadow.texture = tex
-	shadow.position = SHADOW
-	shadow.modulate = Color(0, 0, 0, 0.35)
-	shadow.show_behind_parent = true
-	add_child(shadow)
+	shadow = make_shadow(self)
+	if not _fields.has(def_path):
+		_fields[def_path] = _build_field()
+	_field = _fields[def_path]
+	lift_to(self, shadow, altitude)
+
+
+## Ground shadow of a sprite; shares its texture so damage shows in it.
+static func make_shadow(owner: Sprite2D) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = owner.texture
+	s.z_as_relative = false
+	s.z_index = SHADOW_Z
+	owner.add_child(s)
+	return s
+
+
+## Puts owner at height h (0..1): its apparent size, and where/how big/dark its shadow falls.
+static func lift_to(owner: Node2D, s: Sprite2D, h: float) -> void:
+	owner.scale = Vector2.ONE * lerpf(GROUND_SCALE, 1.0, h)
+	s.position = (SHADOW * h).rotated(-owner.rotation) / owner.scale.x
+	s.scale = Vector2.ONE * GROUND_SCALE / owner.scale.x
+	s.modulate = Color(0, 0, 0, lerpf(0.6, 0.42, h))
+
+
+## Forcefield shape: every cell within SHIELD_GAP px of the hull (3-4 chamfer distance), drawn as
+## a bright rim over a faint scanlined fill. Shared per ship type until a piece tears off; then
+## resolve() rebuilds it for that ship alone, so the field hugs what is left.
+func _build_field() -> Array:
+	var g := SHIELD_GAP
+	var fw := W + 2 * g
+	var fh := H + 2 * g
+	var d := PackedInt32Array()
+	d.resize(fw * fh)
+	d.fill(99999)
+	for i in W * H:
+		if part[i] != 0:
+			d[(i / W + g) * fw + i % W + g] = 0
+	for pass_ in 2:
+		var ys := range(fh) if pass_ == 0 else range(fh - 1, -1, -1)
+		var xs := range(fw) if pass_ == 0 else range(fw - 1, -1, -1)
+		var s := 1 if pass_ == 0 else -1
+		for y in ys:
+			for x in xs:
+				var v := d[y * fw + x]
+				if x - s >= 0 and x - s < fw:
+					v = mini(v, d[y * fw + x - s] + 3)
+				if y - s >= 0 and y - s < fh:
+					for dx in [-1, 0, 1]:
+						if x + dx >= 0 and x + dx < fw:
+							v = mini(v, d[(y - s) * fw + x + dx] + (3 if dx == 0 else 4))
+				d[y * fw + x] = v
+	var mask := PackedByteArray()
+	mask.resize(fw * fh)
+	var im := Image.create(fw, fh, false, Image.FORMAT_RGBA8)
+	var reach := 3 * g
+	for y in fh:
+		for x in fw:
+			var v := d[y * fw + x]
+			if v > reach:
+				continue
+			mask[y * fw + x] = 1
+			var a := 0.08  # faint glaze over the hull
+			if v > reach - 3:
+				a = 0.95  # rim
+			elif v > 0:
+				a = (0.1 + 0.3 * v / reach) * (1.0 if y % 2 else 0.55)  # scanlined fill, brighter outward
+			im.set_pixel(x, y, Color(1, 1, 1, a))
+	return [mask, ImageTexture.create_from_image(im), fw, fh]
+
+
+## True if the shield is up and global point p lies inside it.
+func shield_covers(p: Vector2) -> bool:
+	if shield <= 0.0 or intangible or _field.is_empty():
+		return false
+	var l := to_local(p) + Vector2(W, H) / 2.0 + Vector2.ONE * SHIELD_GAP
+	var x := int(floor(l.x))
+	var y := int(floor(l.y))
+	return x >= 0 and y >= 0 and x < _field[2] and y < _field[3] and _field[0][y * _field[2] + x] == 1
+
+
+## A hit at global p reaching the shield: drains it (cost < 0: shield_cost). Returns true if absorbed.
+func shield_hit(p: Vector2, cost := -1.0) -> bool:
+	if shield <= 0.0:
+		return false
+	shield = maxf(0.0, shield - (shield_cost if cost < 0.0 else cost))
+	_since_hit = 0.0
+	if flashes.is_empty() or flashes[-1][1] > 0.08:  # a beam or a grind flashes every ~5 frames
+		flashes.append([to_local(p), 0.0])
+	return true
+
+
+## Recharge after shield_delay s without hits; ages impact flashes. Subclasses call it from _tick.
+func _shield_tick(delta: float) -> void:
+	_since_hit += delta
+	if _since_hit >= shield_delay:
+		shield = minf(shield_max, shield + shield_regen * delta)
+	for fl in flashes:
+		fl[1] += delta
+	flashes = flashes.filter(func(fl): return fl[1] < FLASH_TIME)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if shield > 0.0 and not _field.is_empty():
+		var k := shield / shield_max
+		var pulse := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.006)
+		draw_texture(_field[1], -Vector2(W, H) / 2.0 - Vector2.ONE * SHIELD_GAP,
+			Color(shield_color, (0.3 + 0.7 * k) * pulse))
+	for fl in flashes:
+		var t: float = fl[1] / FLASH_TIME
+		draw_arc(fl[0], 3.0 + 9.0 * t, 0, TAU, 16, Color(shield_color.lightened(0.5), 1.0 - t), 1.0)
+		draw_circle(fl[0], 2.0 + 3.0 * (1.0 - t), Color(1, 1, 1, 1.0 - t))
 
 
 func _ready() -> void:
@@ -82,7 +213,40 @@ func _process(delta: float) -> void:
 		dirty = false
 		resolve()
 		tex.update(img)
+		_cool_smoke()
 	_tick(delta)
+	lift_to(self, shadow, altitude)
+
+
+## Damage at sprite pixel v: heats the smoke spot it falls in, or starts a new one.
+func _add_smoke(v: Vector2) -> void:
+	for i in smoke.size():
+		if smoke[i].distance_to(v) < 7.0:
+			smoke_heat[i] += 1.0
+			return
+	if smoke.size() < SMOKE_SPOTS:
+		smoke.append(v)
+		smoke_heat.append(1.0)
+
+
+## Moves each smoke spot onto the nearest solid pixel within 10 px (the hole's edge); drops it
+## when there is none (torn off with its part).
+func _cool_smoke() -> void:
+	for i in range(smoke.size() - 1, -1, -1):
+		var v := smoke[i]
+		var best := Vector2(-1, -1)
+		var best_d := 101
+		for dy in range(-10, 11):
+			for dx in range(-10, 11):
+				var d2 := dx * dx + dy * dy
+				if d2 < best_d and _part_at(int(v.x) + dx, int(v.y) + dy) >= 0:
+					best_d = d2
+					best = Vector2(int(v.x) + dx, int(v.y) + dy)
+		if best_d > 100:
+			smoke.remove_at(i)
+			smoke_heat.remove_at(i)
+		else:
+			smoke[i] = best
 
 
 func _tick(_delta: float) -> void:
@@ -162,6 +326,7 @@ func hit(local: Vector2, crater := 1) -> bool:
 		for dx in range(-crater, crater + 1):
 			if dx * dx + dy * dy <= crater * crater and randf() < 0.6:
 				_clear(x + dx, y + dy)
+	_add_smoke(Vector2(x, y))
 	dirty = true
 	return true
 
@@ -176,6 +341,8 @@ func color_at(local: Vector2) -> Color:
 ## Explosion centred on a local position (rockets). Tank / joint / core rules apply on resolve.
 func blast(local: Vector2, radius: int) -> void:
 	_explode(local + Vector2(W, H) / 2.0, radius)
+	for i in 4:  # a blast hole smokes like four hits
+		_add_smoke(local + Vector2(W, H) / 2.0)
 	dirty = true
 
 
@@ -226,6 +393,8 @@ func resolve() -> void:
 	for k in pieces.size():
 		if dying or k != best:
 			_drop(pieces[k], 90.0 if dying else 40.0)
+	if pieces.size() > 1 and not dying and shield_max > 0.0:
+		_field = _build_field()
 	if dying:
 		exploded.emit(global_position, 20.0)
 		destroyed.emit(global_position)

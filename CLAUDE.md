@@ -38,13 +38,17 @@ an intentional bad-input case. Engine noise about leaked objects / Vulkan can be
   parts, decides death via `integrity()` (core below 45% or any `critical` part below its
   fraction), then flood-fills from the core across intact joints (a joint breaks below 30% of its
   pixels) and emits severed pieces as `debris`. `flight()` returns (lift ratio, thrust ratio, turn).
-  Guns stop when over half of the 3x3 around the muzzle is gone. `collide()` is pixel-exact
+  Guns stop when over half of the 3x3 around the muzzle is gone. `altitude` (1 flying, 0 ground)
+  sets apparent size and the ground shadow's offset (`lift_to`, also used by `debris.gd`). Shields
+  live here too: a hull-shaped forcefield (chamfer distance, `shield_covers`/`shield_hit`), rebuilt
+  when a piece tears off. Hits leave `smoke` spots that `main.gd` trails smoke from. `collide()` is pixel-exact
   overlap between two bodies. Subclasses implement `_tick(delta)`.
   The flood fill scans the whole grid per damaged frame (marked `shortcut:`), the main perf risk.
 - **`enemy.gd`** flies down using `flight()`, banks toward lost lift, stalls/falls below 60% lift
   (becomes `intangible`, then crashes), and emits `shoot` from surviving guns.
   **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
-  shield; with the shield up, shots and rams drain it instead of hull pixels.
+  shield; with the shield up, shots and rams drain it instead of hull pixels. Enemies get a weaker
+  shield (`enemy.SHIELD`); each weapon's `shield` value is its drain on it.
 - **`main.gd`** is the whole game loop: input (LMB primary 1/2, RMB secondary, wheel toggles
   rocket/laser), weapons table `WEAPONS` (data-driven; only the laser has its own code), projectiles
   moved 1 px per step (no tunnelling) with energy/crater/blast, laser heat, rocket ammo and crate
