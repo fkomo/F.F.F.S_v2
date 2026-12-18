@@ -19,8 +19,8 @@ void fragment() {
 const ITEMS := ["RESUME", "RESTART", "EXIT GAME"]
 # key caps + what they do; "|" separates caps in one row
 const HELP := [["MOUSE", "FLY"], ["LMB|1|2", "PRIMARY"], ["RMB|WHEEL", "SECONDARY"], ["ESC", "RESUME"]]
-const BOX := Rect2(320, 150, 320, 200)
-const ROW0 := 212  # y of the first item plate
+const BOX := Rect2(316, 150, 328, 204)
+const ROW0 := 220  # y of the first item plate
 const ROW_H := 24
 
 var sel := 0
@@ -53,7 +53,7 @@ func _process(delta: float) -> void:
 
 
 func _item_rect(i: int) -> Rect2:
-	return Rect2(BOX.get_center().x - 100, ROW0 + i * ROW_H, 200, 20)
+	return Rect2(BOX.get_center().x - 96, ROW0 + i * ROW_H, 192, 19)
 
 
 func _draw_ui() -> void:
@@ -61,18 +61,24 @@ func _draw_ui() -> void:
 	var s := UI.frame(_ui, BOX, "SYSTEM", UI.BLUE, UI.GREEN if blink else UI.SLATE)
 	var c := s.get_center().x
 	UI.stripes(_ui, Rect2(s.position.x + 3, s.position.y + 4, s.size.x - 6, 4), UI.YELLOW, Color.BLACK)
-	UI.text_centered(_ui, c, s.position.y + 14, "PAUSED", UI.YELLOW, 3, UI.ORANGE)
-	UI.text_centered(_ui, c, s.position.y + 40, "- ALL SYSTEMS HOLDING -", UI.STEEL)
+	UI.big_centered(_ui, c, s.position.y + 13, "PAUSED", UI.YELLOW, 3, UI.ORANGE, true)
+	var sub := "ALL SYSTEMS HOLDING"
+	var sw := UI.text_width(sub)
+	UI.text_centered(_ui, c, s.position.y + 46, sub, UI.STEEL)
+	for side in [-1, 1]:  # little dashes either side of the subtitle
+		var x0: float = c + side * (sw / 2.0 + 6) - (12 if side < 0 else 0)
+		_ui.draw_rect(Rect2(x0, s.position.y + 49, 12, 1), UI.SLATE)
+		_ui.draw_rect(Rect2(x0 + (12 if side < 0 else -2), s.position.y + 48, 2, 3), UI.STEEL)
 	for i in ITEMS.size():
 		var r := _item_rect(i)
 		var on := i == sel
-		UI.slot(_ui, r, on, UI.BLUE)
-		UI.text_centered(_ui, c, r.position.y + 4, ITEMS[i], UI.WHITE if on else UI.STEEL, 2)
+		UI.slot(_ui, r, on, UI.BLUE, 0.4)
+		var tc := c + 4  # the slant pushes the plate's visual centre right
+		UI.big_centered(_ui, tc, r.position.y + 5, ITEMS[i], UI.WHITE if on else UI.STEEL, 1, UI.MIST if on else UI.SLATE)
 		if on:
-			UI.brackets(_ui, r.grow(2), UI.CYAN)
 			var bob := int(_t * 8.0) % 3  # cursors nudge in and out
-			UI.text(_ui, Vector2(r.position.x - 16 + bob, r.position.y + 4), ">", UI.YELLOW, 2)
-			UI.text(_ui, Vector2(r.end.x + 6 - bob, r.position.y + 4), "<", UI.YELLOW, 2)
+			UI.big(_ui, Vector2(r.position.x - 9 + bob, r.position.y + 5), ">", UI.YELLOW, 1, UI.ORANGE)
+			UI.big(_ui, Vector2(r.end.x + 5 - bob, r.position.y + 5), "<", UI.YELLOW, 1, UI.ORANGE)
 	var y := ROW0 + ITEMS.size() * ROW_H + 6
 	_ui.draw_rect(Rect2(s.position.x + 10, y, s.size.x - 20, 1), UI.SLATE)
 	_ui.draw_rect(Rect2(s.position.x + 10, y + 1, s.size.x - 20, 1), Color.BLACK)

@@ -655,10 +655,10 @@ func _hud_bays(pos: Vector2, idx: Array, sel: int, keys: Array, bw := 74) -> flo
 		var on: bool = idx[j] == sel
 		var r := Rect2(x, pos.y, bw, 25)
 		UI.slot(hud, r, on, w.color)
-		UI.icon(hud, r.position + Vector2(4, 4), ICON[w.name], w.color if on else UI.STEEL)
-		UI.text(hud, r.position + Vector2(15, 4), w.name.to_upper(), UI.WHITE if on else UI.STEEL)
+		UI.icon(hud, r.position + Vector2(5, 5), ICON[w.name], w.color if on else UI.STEEL)
+		UI.big(hud, r.position + Vector2(15, 4), w.name.to_upper(), UI.WHITE if on else UI.STEEL)
 		if keys[j] != "":
-			UI.keycap(hud, r.position + Vector2(4, 13), keys[j], on)
+			UI.keycap(hud, r.position + Vector2(bw - 13, 13), keys[j], on)
 		if on:
 			UI.brackets(hud, r.grow(2), w.color.lightened(0.3))
 		x += bw + 5
@@ -686,7 +686,7 @@ func _draw_hud() -> void:
 	# top right: kills
 	s = UI.frame(hud, Rect2(VIEW.x - 6 - 132, 9, 132, 46), "KILLS", UI.YELLOW)
 	UI.icon(hud, s.position + Vector2(5, 9), "skull", UI.MIST, 2)
-	UI.lcd(hud, Vector2(s.end.x - 5 - UI.text_width("00000", 3), s.position.y + 7), "%05d" % kills, UI.YELLOW, 3, UI.ORANGE)
+	UI.lcd(hud, Vector2(s.end.x - 6 - UI.big_width("00000", 2), s.position.y + 9), "%05d" % kills, UI.YELLOW, 2, UI.ORANGE)
 
 	# bottom left: primary
 	s = UI.frame(hud, Rect2(6, VIEW.y - 6 - 46, 172, 46), "PRIMARY  LMB", WEAPONS[primary].color)
@@ -694,9 +694,9 @@ func _draw_hud() -> void:
 
 	# bottom right: secondary
 	var w: Dictionary = WEAPONS[secondary]
-	s = UI.frame(hud, Rect2(VIEW.x - 6 - 252, VIEW.y - 6 - 46, 252, 46), "SECONDARY  RMB", w.color,
+	s = UI.frame(hud, Rect2(VIEW.x - 6 - 262, VIEW.y - 6 - 46, 262, 46), "SECONDARY  RMB", w.color,
 		UI.RED if (overheated or (secondary == ROCKET_W and rockets == 0)) and blink else Color(0, 0, 0, 0))
-	var x := _hud_bays(s.position + Vector2(4, 5), SECONDARY, secondary, ["", ""], 62)
+	var x := _hud_bays(s.position + Vector2(4, 5), SECONDARY, secondary, ["", ""], 70)
 	var tray := Rect2(x, s.position.y + 5, s.end.x - 4 - x, 25)
 	UI.slot(hud, tray, false, w.color)
 	if secondary == ROCKET_W:  # rocket rack: one little rocket per round
@@ -719,7 +719,7 @@ func _draw_hud() -> void:
 	if not alive:
 		s = UI.frame(hud, Rect2(VIEW.x / 2 - 160, VIEW.y / 2 - 40, 320, 82), "MAYDAY", UI.RED, UI.RED if blink else UI.SLATE)
 		UI.stripes(hud, Rect2(s.position.x + 4, s.position.y + 4, s.size.x - 8, 4), UI.YELLOW, Color.BLACK)
-		UI.text_centered(hud, s.get_center().x, s.position.y + 16, "SHIP DESTROYED", UI.ORANGE, 3, UI.RED)
+		UI.big_centered(hud, s.get_center().x, s.position.y + 14, "SHIP DESTROYED", UI.ORANGE, 2, UI.RED, true)
 		var cap := "LMB"
 		var lw := UI.text_width("  RESTART") + UI.text_width(cap) + 6
 		var lx := floorf(s.get_center().x - lw / 2.0)

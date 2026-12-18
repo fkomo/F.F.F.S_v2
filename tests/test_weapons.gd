@@ -146,6 +146,9 @@ func _process(_d: float) -> bool:
 	for ch in main.UI.GLYPHS:  # HUD font: every glyph is a full 5x7 bitmap
 		assert(main.UI.GLYPHS[ch].length() == 35 and main.UI.GLYPHS[ch].count("0") + main.UI.GLYPHS[ch].count("1") == 35, ch)
 	assert(main.UI.text_width("AB") == 11, "5 px glyphs, 1 px gap")
+	for ch in main.UI.BIG:  # bold font: 9 rows of one width each
+		var g: Array = main.UI.BIG[ch]
+		assert(g.size() == main.UI.BH and g.all(func(r): return r.length() == g[0].length()), ch)
 
 	print("weapon tests OK")
 	quit()

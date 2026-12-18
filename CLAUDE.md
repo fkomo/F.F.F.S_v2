@@ -54,7 +54,8 @@ an intentional bad-input case. Engine noise about leaked objects / Vulkan can be
 - **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree;
   drawn by hand (no Controls) over a mosaic + scanline backdrop shader.
 - **`pixui.gd`**: the oldschool UI kit for HUD and menu: built-in 5x7 bitmap font (`GLYPHS`, add
-  missing characters there), 7x7 `ICONS`, riveted `frame()`s, gauges, key caps; Sweetie 16 colours.
+  missing characters there) plus a bold proportional 9-px `BIG` font for headings, 7x7 `ICONS`,
+  `shape()` (cut corners / slants on the pixel grid), riveted `frame()`s, gauges, key caps; Sweetie 16.
 - **`terrain.gd`**: CPU copy of the shader's biome logic; `kind()` says water / sand / land under a
   crash (splash, dust cloud or fire). Keep it in sync when editing `terrain.gdshader`.
 - **`terrain.gdshader`**: endless scrolling ground generated per pixel from noise (biomes, rivers,
