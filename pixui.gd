@@ -1,6 +1,6 @@
 extends RefCounted
 ## Oldschool pixel UI kit shared by the HUD (main.gd) and the pause menu (menu.gd): a built-in
-## 5x7 bitmap font, bold 9-px BIG font, 7x7 icons, cut-corner/slanted shapes, worn riveted frames,
+## 5x7 bitmap font, bold 9-px BIG font, 7x7 icons, cut-corner/slanted shapes, blade frames, tier stars,
 ## gauges, LCD counters, key caps, hazard stripes and weapon slots, all on whole viewport pixels.
 ## Colours: the Sweetie 16 palette.
 

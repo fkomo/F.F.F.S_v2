@@ -1032,7 +1032,7 @@ func _draw() -> void:
 			draw_line(b.pos - d * 1.0, b.pos + d, Color("e84a3c"), 2.0)
 
 
-## Oldschool cockpit HUD (pixui.gd): riveted frames with title plates, icon gauges, an LCD kill
+## Oldschool cockpit HUD (pixui.gd): blade frames without titles, icon gauges, an LCD kill
 ## counter with boss-wave progress; one weapon per slot (icon well, name, tier badge), and the
 ## secondary's own ammo readout (rocket rack, laser heat).
 const UI := preload("res://pixui.gd")

@@ -1,0 +1,195 @@
+# UI design manual
+
+How the HUD and the pause menu look, why, and what a new UI element has to follow. Companion to
+[`enemy-design.md`](enemy-design.md) and [`weapon-design.md`](weapon-design.md).
+
+| File | What it holds |
+|---|---|
+| `pixui.gd` | the UI kit: colours, fonts, icons, frames, gauges, tier stars. Both screens draw only with it |
+| `main.gd` | `_draw_hud()` (layout of every HUD frame), `_hud_weapon()` (the weapon block), `ICON`, `KIND` |
+| `menu.gd` | the Esc pause menu: layout, backdrop shader, input |
+
+Numbers are the current values in those files, in **viewport pixels** (the 960 x 540 screen, shown
+at 2x in the 1920 x 1080 window).
+
+---
+
+## 1. Style rules
+
+1. **Cockpit hardware, not web UI.** Dark glass screens in bright outlined frames. Everything is
+   drawn by hand from `pixui.gd`; no Godot Controls, themes or font files.
+2. **Whole pixels only.** Positions are floored and slopes are built from 1-px rows. No
+   anti-aliasing, no rotated or fractionally scaled text.
+3. **Upright lettering only.** No slanted text and no slanted boxes behind text. Gauge segments and
+   hazard stripes may slant: they aren't text.
+4. **No titles on frames.** The icon, weapon name or big number says what a frame is. The raised tab
+   on the top edge is decoration and stays empty.
+5. **Text never touches or crosses a border.** Keep at least 4 px to the edge of the content area.
+   Key caps are the exception, at 2 px or more.
+6. **Corners are for information, the middle is for playing.** Only the boss bar (top centre) and
+   the death panel leave the corners.
+
+## 2. Colours
+
+The Sweetie 16 palette, as constants in `pixui.gd`. Contrast is measured against the frame's dark
+glass (`10121e`).
+
+| Constant | Hex | Contrast | Used for |
+|---|---|---|---|
+| `WHITE` | `f4f4f4` | 16.9 | weapon names, rocket count, selected menu item |
+| `CYAN` | `73eff7` | 13.7 | shield, status frame |
+| `GREEN` | `a7f070` | 13.6 | healthy hull, volume, laurel |
+| `YELLOW` | `ffcd75` | 12.6 | kills, hull at 50 % or less, titles, cursors, hazard stripes |
+| `MIST` | `94b0c2` | 8.2 | help text, icons, key caps, lower half of white lettering |
+| `BLUE` | `41a6f6` | 7.1 | menu frame and selected button |
+| `ORANGE` | `ef7d57` | 6.9 | wave progress, boss hull, laser heat, lower half of yellow lettering |
+| `STEEL` | `566c86` | 3.4 | secondary labels (KINETIC, WAVE), unselected menu items |
+| `RED` | `b13e53` | 3.3 | danger: hull at 25 % or less, boss, overheat, no rockets |
+| `SLATE` | `333c57` | 1.7 | lines, empty cells, lamp off. Too dark for text on its own |
+| `NAVY`, `INK` | `29366f`, `1a1c2c` | - | scanlines; text on light key caps |
+
+- A weapon frame takes the weapon's own `color` from `WEAPONS`.
+- `STEEL` and `RED` are weak on the dark glass. Use `STEEL` only for text the player can ignore, and
+  never let `RED` carry a warning alone: pair it with blinking, a number or a word.
+
+## 3. Lettering and icons
+
+| Kind | Call | Size | Characters | Use |
+|---|---|---|---|---|
+| Small | `text()` | 5 x 7, 6 px per letter | A-Z 0-9 `: / . - ! > < + , ( ) ' %` | values, labels, help |
+| Bold | `big()` | 9 high, width varies | A-Z 0-9 `- . : ! < >` | weapon names, buttons, titles |
+| Counter | `lcd()` | bold, 2x by default | as bold | kills; unlit 8s glow behind the digits |
+| Icon | `icon()` | 7 x 7 | `ICONS` | shield, hull, skull, gun, rocket, laser, heat |
+
+- A character missing from a font raises no error, it just isn't drawn. Add it to `GLYPHS` or `BIG`.
+- Scale by whole numbers: 1x in rows, 2x for the kill counter, skull, weapon icons and death title,
+  3x for PAUSED.
+- Bold text can be two-tone (`col2` colours the lower rows). Big titles also get a black outline.
+- Centre with `text_centered()` / `big_centered()`. Right-align values with `text_width()`, so they
+  don't jump when the digit count changes.
+
+## 4. The blade frame
+
+`UI.frame(canvas, rect, accent, lamp)` draws the housing and returns the **content rect**, which is
+`RIM` (8 px) in from each side. Lay everything out from that returned rect.
+
+From the outside in:
+- a black edge, with the top-left and bottom-right corners cut by 12 px and the other two by 3 px;
+- a 2-px line in the accent colour, its inner pixel darker;
+- a dark gap, then a thin inner line in the accent colour at 45 %;
+- dark glass with scanlines and one faint glare streak.
+
+Details: a raised 34-px tab that sticks out **3 px above** the rect, three slashes by the lower-right
+cut, and an optional status lamp in the top rim. Leave at least 4 px free above a frame for the tab.
+
+| Other parts | Use |
+|---|---|
+| `slot()` | recessed plate: weapon icon well, menu buttons. Lit = filled with the colour |
+| `gauge()` | bar of `n` segments, `n * (bw + 1) + 3` px wide, with a tick ruler below. Any value above 0 lights at least one segment |
+| `keycap()` | keyboard / mouse key, 13 px high; returns its width |
+| `stripes()` | hazard stripes, only on full-stop panels (pause, death) |
+
+## 5. HUD layout
+
+Every frame sits 6 px from the screen edge and is 58 px high, which leaves 42 px of content.
+
+| Frame | Place | Width | Accent | Content |
+|---|---|---|---|---|
+| Status | top left | 178 | cyan | shield and hull: icon, 16 segments, number |
+| Kills | top right | 138 | yellow | skull, 5-digit counter, WAVE bar (`BOSS_AFTER` segments) |
+| Boss | top centre, boss fight only | 346 | red | boss hull and shield: icon, 40 segments, number |
+| Primary | bottom left | 182 | weapon | weapon block, type word |
+| Secondary | bottom right | 232 | weapon | weapon block, ammo readout |
+| Death | middle, 88 high | 326 | red | SHIP DESTROYED, LMB RESTART |
+
+Two-row frames (status, boss) put their rows 20 px apart, the first 7 px down, with a divider between.
+
+**Weapon block** (`_hud_weapon`), left to right:
+- a 34 x 34 icon well in the weapon's colour, with the icon at 2x;
+- the name in bold, and under it a free strip, which the function returns;
+- the 28 x 34 tier badge.
+
+The strip shows the type word from `KIND` for a primary. For a secondary it shows **that weapon's own
+ammo readout**:
+- **Rocket**: 20 little rockets in two rows, spent ones dark, plus the count.
+- **Laser**: heat icon, 12 segments and a percentage; OVERHEAT while it is locked.
+
+## 6. Tier badge
+
+`UI.insignia(canvas, rect, tier, time)`. Each tier has to look like a reward at a glance, so the
+metal, the shape and the motion all step up:
+
+| Tier | Metal | Badge | Motion |
+|---|---|---|---|
+| 1 | bronze | one big star | none |
+| 2 | silver | big star and two small ones | a twinkle hops between the stars |
+| 3 | gold | big star in a green laurel | twinkle, plus a pulsing gold glow |
+
+The tiers are display only for now: `primary_tier` and `secondary_tier` don't change the weapons yet.
+Use the same badge anywhere else a tier appears (crates, upgrade messages).
+
+## 7. States and motion
+
+Motion means "look here", so a healthy ship's HUD is still apart from the tier badge.
+
+| State | What changes |
+|---|---|
+| hull at 50 % or less | hull bar, number and lamp turn yellow |
+| hull at 25 % or less | they turn red; the bar and lamp blink |
+| boss fight | boss frame appears; WAVE becomes a blinking BOSS with a full red bar |
+| no rockets | count and lamp blink red |
+| laser heat at 70 % or more | heat bar turns red |
+| laser overheated | OVERHEAT in red; bar and lamp blink |
+| ship destroyed | death panel; its lamp and LMB key blink |
+
+HUD blinking is 0.2 s on, 0.2 s off (`blink` in `_draw_hud`). Use that one flag, so everything blinks
+together.
+
+## 8. Pause menu
+
+- **Esc** opens it and pauses the game. The frozen game shows through as a 4 x 4 px mosaic, darkened,
+  tinted navy and scanlined.
+- One 334 x 234 frame in blue: PAUSED, four buttons (192 x 19, 24 px apart), then the controls.
+- The selected button is lit blue with white text and two nudging yellow cursors, so the selection
+  doesn't rely on colour alone.
+- Everything works with both mouse and keyboard: hover / click, or Up / Down and Enter / Space. Volume
+  also takes Left / Right, the wheel, or a click on its bar.
+- Sounds: `menu_move` when the selection or volume changes, `menu_select` on opening and activating.
+- The controls list (`HELP`) is the **only** place that names LMB and RMB during play. Update it
+  whenever controls change.
+
+## 9. Adding something
+
+**A weapon**
+1. Draw a 7 x 7 icon in `ICONS` and map it in `ICON`. Pick a name the bold font can spell.
+2. Primary: add a type word to `KIND`.
+3. Secondary: add a readout branch in `_draw_hud`, next to the rocket and laser ones. It gets the strip
+   only: 134 x 19 px. Show how much is left, and make "empty" blink red with the lamp.
+
+**A HUD frame**
+1. Ask first whether it fits in a frame that is already there.
+2. Call `UI.frame()`, then place everything relative to the rect it returns.
+3. Keep the 6-px margin and 58-px height, and check it against the boss bar, which takes the top centre.
+
+**A menu button**: add it to `ITEMS` and to the `match` in `_activate()`, then make `BOX` taller by
+`ROW_H`. `VOL_ROW` is an index into `ITEMS`: adjust it if the button goes above the volume row.
+
+## 10. Tried and dropped
+
+So they don't come back by accident:
+- slanted title tabs, with upright or italic text; then upright name plates; then no titles (current);
+- plain "T1" text with three dots; chevron, winged and gemstone tier badges;
+- riveted, glass-with-brackets and armoured frames;
+- several weapons per slot with keys 1 / 2 and the wheel to switch.
+
+## 11. Checklist
+
+- [ ] Drawn with `pixui.gd` calls and palette colours, on whole pixels.
+- [ ] Text is upright, in characters the font has, and clear of every border, also at its longest
+      ("100", "OVERHEAT", "00000").
+- [ ] Readable over bright sand and dark sea, at real size and not only zoomed in.
+- [ ] Warnings use more than colour: blinking, a number or a word.
+- [ ] Looked at in a running game in every state from section 7 it can be in, at tiers 1, 2 and 3, and
+      with the boss bar showing.
+- [ ] `HELP` matches the controls.
+- [ ] All three test suites pass.

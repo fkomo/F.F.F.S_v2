@@ -91,7 +91,8 @@ an intentional bad-input case. Engine noise about leaked objects / Vulkan can be
 
 **Before designing or changing an enemy, read `docs/enemy-design.md`** (every mechanic, its numbers
 and the checklist). **Before adding or changing a weapon, read `docs/weapon-design.md`** (the
-`WEAPONS` keys, how a shot meets shields / plates / hull, feedback, balance rules, checklist).
+`WEAPONS` keys, how a shot meets shields / plates / hull, feedback, balance rules, checklist). **Before
+changing the HUD or menu, read `docs/ui-design.md`** (style rules, colours, layout, states, checklist).
 
 Each ship is a folder with `sprite.png`, `parts.png` (flat exact colour per part) and `<name>.json`
 (parts with `color`, `parent`, optional `lift`/`thrust`/`explosive`/`critical`, plus `guns` pixel

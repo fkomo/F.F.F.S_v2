@@ -155,7 +155,7 @@ into noise.
    - an entry in `ICON` (`main.gd`) naming a 7 x 7 icon in `pixui.gd` `ICONS`; draw one if
      needed, and a type word in `KIND`;
    - a name the bold font can spell;
-   - the HUD bays have room for 2 weapons per slot; widen `_hud_bays` for more.
+   - layout and style rules: [`ui-design.md`](ui-design.md) section 9.
 4. **Sound**: a new `Sfx` name means a new entry in `tools/gen_sfx.py` (add it **last**, so the
    other sounds keep their random seed) and in `NAMES` / `VOLUME` in `sfx.gd`. Then run
    `python tools/gen_sfx.py` and reimport.
