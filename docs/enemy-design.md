@@ -5,7 +5,8 @@ each other in a **skeleton**, and every mechanic below works on those pixels. Us
 the checklist when designing a new enemy (or a boss), so it uses every mechanic on purpose and
 none by accident.
 
-File format details live in [`enemies/README.md`](../enemies/README.md). Numbers quoted here are
+File format details live in [`enemies/README.md`](../enemies/README.md); how weapons meet these
+mechanics is in [`weapon-design.md`](weapon-design.md). Numbers quoted here are
 the current tuning; their source is named so you can check them.
 
 ---
