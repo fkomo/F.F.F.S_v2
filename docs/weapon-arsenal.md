@@ -108,7 +108,7 @@ A weapon is ticked when:
 - it has been played, and `weapon-design.md` is updated.
 
 ### Phase A: foundation
-- [ ] **A1** Remove Spread: `WEAPONS`, `ICON`, `KIND`, its sound and test. Look weapons up by name, not index (`ROCKET_W`, `LASER_W` and the tests use indices)
+- [x] **A1** Remove Spread: `WEAPONS`, `ICON`, `KIND`, its sound and test. Look weapons up by name, not index (`ROCKET_W`, `LASER_W` and the tests use indices)
 - [ ] **A2** `tiers` in `WEAPONS`, plus one function that merges the base entry with the current tier
 - [ ] **A3** Generic slots: each weapon brings its own fire function and throttle (ammo / heat / charge / reload), replacing the rocket-or-laser branches in `_process` and `_draw_hud`
 - [ ] **A4** 13x13 colour icons in `pixui.gd`, used by the HUD

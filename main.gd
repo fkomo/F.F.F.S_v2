@@ -20,11 +20,9 @@ const BOSS_AFTER := 10  # kills: then no more enemies, and the boss comes once t
 const BOSS_Y := 140.0  # where the boss hovers
 const BOSS_SHIELD := 500.0
 const BOSS_SHIELD_REGEN := 30.0  # per s, after 2 s without hits
-const LASER_W := 3  # weapon index of the beam
 const HEAT_TIME := 2.5  # s of continuous beam until it overheats
 const COOL_RATE := 0.6  # heat lost per s when not firing (overheated: must cool to 0)
 const SCROLL_SPEED := 22.0  # ground px/s
-const ROCKET_W := 2
 const SPAWN_EVERY := 3.0  # s
 const ENEMY_GAP := 0.9  # enemies keep this * (sum of half-widths) apart
 const ROCKETS_START := 6
@@ -37,20 +35,18 @@ const PICKUP_R := 26.0  # px from the ship's centre
 # pellets/spread: shots per trigger fanned over that angle (rad), blast: explodes on first contact,
 # shield: drain on an enemy forcefield per shot (laser: per s); a shielded hit stops the shot,
 # sound: Sfx name played per trigger pull (the laser's loops while the beam is on)
-const WEAPONS := [
-	{"name": "Gun", "rate": 16.0, "speed": 760.0, "energy": 12, "crater": 1, "shield": 4.0, "sound": "gun", "color": Color("ffe066")},
-	{"name": "Spread", "rate": 4.5, "speed": 620.0, "energy": 6, "crater": 1, "shield": 2.5, "sound": "spread", "pellets": 7,
-		"spread": 0.6, "color": Color("ff9f43")},
-	{"name": "Rocket", "rate": 2.5, "speed": 140.0, "accel": 900.0, "max_speed": 560.0, "energy": 1,
+const WEAPONS := {
+	"Gun": {"name": "Gun", "rate": 16.0, "speed": 760.0, "energy": 12, "crater": 1, "shield": 4.0, "sound": "gun", "color": Color("ffe066")},
+	"Rocket": {"name": "Rocket", "rate": 2.5, "speed": 140.0, "accel": 900.0, "max_speed": 560.0, "energy": 1,
 		"crater": 0, "blast": 42, "shield": 40.0, "sound": "rocket",  # radius 42: 2x the pixels of 30
 		"color": Color("dfe6e9")},
-	{"name": "Laser", "power": 400.0, "crater": 1, "shield": 90.0, "sound": "laser", "color": Color("7efff5")},  # power: px chewed / s
-]
+	"Laser": {"name": "Laser", "power": 400.0, "crater": 1, "shield": 90.0, "sound": "laser", "color": Color("7efff5")},  # power: px chewed / s
+}
 const ENEMY_SHOT := {"speed": 240.0, "energy": 3, "crater": 1, "aim_error": 0.12, "color": Color("ff4d6d")}
 
 var player: Node2D
-var primary := 0  # index into WEAPONS
-var secondary := 2
+var primary := "Gun"  # key into WEAPONS
+var secondary := "Rocket"
 var primary_tier := 1  # 1..3, shown on the HUD
 var secondary_tier := 1
 var heat := 0.0  # laser, 0..1
@@ -172,7 +168,7 @@ func _process(delta: float) -> void:
 			cooldown = 1.0 / WEAPONS[primary].rate
 			_fire(WEAPONS[primary])
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-			if secondary == LASER_W:
+			if secondary == "Laser":
 				lasering = _fire_laser(delta)
 			elif cooldown2 <= 0.0:
 				_fire_rocket()
@@ -258,8 +254,8 @@ func _fire_rocket() -> bool:
 	if rockets <= 0 or player.gun_positions().is_empty():
 		return false
 	rockets -= 1
-	cooldown2 = 1.0 / WEAPONS[ROCKET_W].rate
-	_fire(WEAPONS[ROCKET_W])
+	cooldown2 = 1.0 / WEAPONS.Rocket.rate
+	_fire(WEAPONS.Rocket)
 	return true
 
 
@@ -445,7 +441,7 @@ func _fire_laser(delta: float) -> bool:
 	overheated = heat >= 1.0
 	if overheated:
 		Sfx.play("overheat", player.position)
-	var w: Dictionary = WEAPONS[LASER_W]
+	var w: Dictionary = WEAPONS.Laser
 	var enemies := get_tree().get_nodes_in_group("enemies")
 	_laser_acc += w.power * delta
 	var dir := Vector2.UP.rotated(player.rotation)
@@ -854,7 +850,7 @@ func _draw_fx() -> void:
 		fx.draw_circle(head, 3.5, Color(ENEMY_SHOT.color, 0.25))
 		fx.draw_circle(head, 1.5, ENEMY_SHOT.color.lightened(0.5))
 	if laser_on:
-		var c: Color = WEAPONS[LASER_W].color
+		var c: Color = WEAPONS.Laser.color
 		var a := laser_from
 		var z := laser_end
 		fx.draw_line(a, z, Color(c, randf_range(0.08, 0.16)), 9.0)
@@ -1040,8 +1036,8 @@ func _draw() -> void:
 ## counter with boss-wave progress; one weapon per slot (icon well, name, tier badge), and the
 ## secondary's own ammo readout (rocket rack, laser heat).
 const UI := preload("res://pixui.gd")
-const ICON := {"Gun": "gun", "Spread": "spread", "Rocket": "rocket", "Laser": "laser"}
-const KIND := {"Gun": "KINETIC", "Spread": "SCATTER", "Rocket": "EXPLOSIVE", "Laser": "BEAM"}
+const ICON := {"Gun": "gun", "Rocket": "rocket", "Laser": "laser"}
+const KIND := {"Gun": "KINETIC", "Rocket": "EXPLOSIVE", "Laser": "BEAM"}
 
 
 ## Weapon block inside a frame's screen s: icon well on the left, tier badge on the right, name
@@ -1112,9 +1108,9 @@ func _draw_hud() -> void:
 	# bottom right: secondary, with its own ammo readout
 	w = WEAPONS[secondary]
 	s = UI.frame(hud, Rect2(VIEW.x - 6 - 232, VIEW.y - 6 - 58, 232, 58), w.color,
-		UI.RED if (overheated or (secondary == ROCKET_W and rockets == 0)) and blink else Color(0, 0, 0, 0))
+		UI.RED if (overheated or (secondary == "Rocket" and rockets == 0)) and blink else Color(0, 0, 0, 0))
 	strip = _hud_weapon(s, w, secondary_tier, 6)
-	if secondary == ROCKET_W:  # rocket rack: one little rocket per round, count on the right
+	if secondary == "Rocket":  # rocket rack: one little rocket per round, count on the right
 		var n := "%02d" % rockets
 		UI.text(hud, Vector2(strip.end.x - UI.text_width(n), strip.position.y + 6), n, UI.RED if rockets == 0 and blink else UI.WHITE)
 		for i in ROCKETS_MAX:

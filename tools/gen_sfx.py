@@ -122,9 +122,6 @@ SOUNDS = {
     "gun": lambda: crush(mix(
         (env(tone(0.07, 1100, 260, "square", 0.25), 0.001, 1.0, 1.5), 0.6, 0),
         (env(lowpass(noise(0.05), 0.6), 0.0, 1.0, 2.0), 0.5, 0)), 24, 2),
-    "spread": lambda: crush(mix(
-        (env(tone(0.12, 600, 120, "square", 0.5), 0.001, 1.0, 1.6), 0.5, 0),
-        (env(lowpass(noise(0.14), 0.5, 0.1), 0.0, 1.0, 1.8), 0.8, 0)), 24, 2),
     "rocket": lambda: crush(mix(
         (env(lowpass(noise(0.5), 0.05, 0.4), 0.05, 1.0, 1.4), 1.0, 0),
         (env(tone(0.18, 140, 50, "tri"), 0.002, 1.0, 2.0), 0.8, 0),
@@ -174,5 +171,7 @@ SOUNDS = {
 
 if __name__ == "__main__":
     for name, make in SOUNDS.items():
+        if name == "rocket":
+            noise(0.14)  # draws of a removed sound: keeps the ones after it identical
         save(name, make())
     print("wrote", len(SOUNDS), "sounds to", os.path.normpath(OUT))

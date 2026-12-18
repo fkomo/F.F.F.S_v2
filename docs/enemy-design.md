@@ -129,7 +129,7 @@ Design rules:
 
   | Weapon | Effect on a plate |
   |---|---|
-  | Gun / spread | 1 hit per round, no crater. The round stops dead and glances off (white sparks, a flash, a "ricochet" ping) |
+  | Gun | 1 hit per round, no crater. The round stops dead and glances off (white sparks, a flash, a "ricochet" ping) |
   | Laser | Burns through slowly; each plate pixel eats `n` units of its 400 px/s |
   | Rocket / tank crater / shockwave | 2 hits per pixel in the blast |
   | Ramming / shrapnel | 1 hit per pixel |
@@ -175,7 +175,6 @@ Design rules:
   | Weapon | Shield drain |
   |---|---|
   | Gun | 4 per round |
-  | Spread | 2.5 per pellet |
   | Rocket | 40 |
   | Laser | 90 per s |
   | Shockwave | `3 x force` |

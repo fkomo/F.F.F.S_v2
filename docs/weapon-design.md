@@ -27,7 +27,7 @@ One dictionary per weapon:
 
 | Key | Meaning |
 |---|---|
-| `name` | HUD label (bold font: capitals, digits, `- . : ! < >` only) and key into the HUD `ICON` map |
+| `name` | same as its key in `WEAPONS`; HUD label (bold font: capitals, digits, `- . : ! < >` only) and key into the HUD `ICON` map |
 | `rate` | trigger pulls per second |
 | `speed` | projectile speed, px/s |
 | `accel`, `max_speed` | optional: the projectile speeds up after launch (rocket) |
@@ -44,15 +44,12 @@ One dictionary per weapon:
 
 | Weapon | Slot | Rate | Speed | Energy | Crater | Special | Shield drain |
 |---|---|---|---|---|---|---|---|
-| Gun | primary 1 | 16 /s | 760 | 12 | 1 | alternates between surviving guns | 4 |
-| Spread | primary 2 | 4.5 /s | 620 | 6 x 7 | 1 | 7 pellets over 0.6 rad, all from the nose gun | 2.5 each |
+| Gun | primary | 16 /s | 760 | 12 | 1 | alternates between surviving guns | 4 |
 | Rocket | secondary | 2.5 /s | 140 → 560 (+900/s²) | 1 | 0 | blast 42, smoke trail, limited ammo | 40 |
 | Laser | secondary | beam | instant | 400 px/s | 1 | overheats, hitscan along the ship's heading | 90 /s |
 
 **Roles**
 - **Gun**: precise. It cuts lines through parts, good for slicing joints and picking off guns.
-- **Spread**: close-range shotgun. It strips surface pixels over a wide area and is weak against
-  plates.
 - **Rocket**: limited ammo. It deletes chunks: tanks, cores, whole joints.
 - **Laser**: a sustained cutter. It burns through anything given time (plates included), but you
   have to hold it on target and it overheats.
@@ -139,7 +136,7 @@ The player should be able to tell, without the HUD, what each shot did:
 
 | Event | Visual | Sound |
 |---|---|---|
-| fire | muzzle flash in the weapon colour (bigger for spread / rocket), tracer | `sound` |
+| fire | muzzle flash in the weapon colour (bigger for pellets / rocket), tracer | `sound` |
 | hull hit | sparks back out of the hole, chip of hull colour, flash, char, smoke spot | `hit` (rate limited) |
 | plate hit | white glancing sparks, flash, no hole | `ricochet` |
 | shield hit | cyan / pink sparks on the field edge, impact ring on the shield | `shield` |
@@ -178,9 +175,9 @@ into noise.
 - **Nothing ignores plates for free.** A weapon that gets through armor pays in ammo (rocket),
   heat (laser) or rate.
 - **Energy x crater sets how deep a round digs.** High energy means a line that slices parts off
-  (gun). Low energy over many pellets means surface stripping (spread). Don't give one weapon
+  (gun). Low energy over many pellets means surface stripping. Don't give one weapon
   both.
-- **Shield drain per second** should be comparable across weapons (gun 64/s, spread ~79/s,
+- **Shield drain per second** should be comparable across weapons (gun 64/s,
   laser 90/s, rocket 100/s at full rate). Enemy shields are 40 and the player's is 100.
 - **Ammo and heat are the throttles.** A stronger weapon needs a harder throttle, not just a
   higher number.

@@ -8,10 +8,10 @@ extends Node
 const SETTINGS := "user://settings.cfg"
 const VOICES := 24
 const CENTER := Vector2(480, 270)
-const NAMES := ["gun", "spread", "rocket", "laser", "overheat", "enemy_shot", "hit", "hit_player",
+const NAMES := ["gun", "rocket", "laser", "overheat", "enemy_shot", "hit", "hit_player",
 	"shield", "shield_down", "boom", "boom_big", "splash", "thud", "pickup", "menu_move",
 	"menu_select", "game_over", "ricochet"]
-const VOLUME := {"gun": -12.0, "spread": -7.0, "rocket": -5.0, "laser": -10.0, "overheat": -6.0,
+const VOLUME := {"gun": -12.0, "rocket": -5.0, "laser": -10.0, "overheat": -6.0,
 	"enemy_shot": -13.0, "hit": -15.0, "hit_player": -5.0, "shield": -9.0, "shield_down": -4.0,
 	"boom": -4.0, "boom_big": -1.0, "splash": -5.0, "thud": -6.0, "pickup": -5.0,
 	"menu_move": -8.0, "menu_select": -6.0, "game_over": -3.0, "ricochet": -11.0}

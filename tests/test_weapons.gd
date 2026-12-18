@@ -38,16 +38,16 @@ func _process(_d: float) -> bool:
 	main.spawn_t = 99
 	main.player.position = Vector2(180, 440)
 
-	# spread: one trigger pull fans out several pellets
-	main._fire(main.WEAPONS[1])
-	assert(main.bullets.size() == 7, "spread fires 7 pellets")
-	assert(main.bullets[0].vel.x < 0 and main.bullets[6].vel.x > 0, "pellets fan out")
+	# pellets: one trigger pull fans out several shots
+	main._fire(main.WEAPONS.Gun.merged({"pellets": 5, "spread": 0.56}))
+	assert(main.bullets.size() == 5, "fires 5 pellets")
+	assert(main.bullets[0].vel.x < 0 and main.bullets[4].vel.x > 0, "pellets fan out")
 	main.bullets.clear()
 
 	# rocket: explodes on first contact, far more damage than one bullet
 	var e = plane_at(180)
 	var before := pixels(e)
-	main._impact([e], Vector2(180.5, 150.5), main.WEAPONS[2])
+	main._impact([e], Vector2(180.5, 150.5), main.WEAPONS.Rocket)
 	assert(before - pixels(e) > 150, "rocket blast removes a big chunk")
 	e.free()
 
@@ -66,7 +66,7 @@ func _process(_d: float) -> bool:
 	var d: Vector2 = main.laser_end - main.laser_from
 	assert(absf(d.angle() - (Vector2.UP.rotated(0.3)).angle()) < 0.02, "beam follows ship angle")
 	main.bullets.clear()
-	main._fire(main.WEAPONS[0])
+	main._fire(main.WEAPONS.Gun)
 	assert(absf(main.bullets[0].vel.angle() - Vector2.UP.rotated(0.3).angle()) < 0.01, "gun follows ship angle")
 	main.bullets.clear()
 	main.player.rotation = 0.0
@@ -167,11 +167,11 @@ func _process(_d: float) -> bool:
 	assert(se.shield_covers(Vector2(600, 200)), "shield covers the hull")
 	assert(not se.shield_covers(Vector2(600, 200 - se.H / 2.0 - 12.0)), "but not far outside it")
 	var hull := pixels(se)
-	main.bullets = [{"pos": Vector2(600.5, 60.5), "vel": Vector2(0, 600), "energy": 12, "w": main.WEAPONS[0]}]
+	main.bullets = [{"pos": Vector2(600.5, 60.5), "vel": Vector2(0, 600), "energy": 12, "w": main.WEAPONS.Gun}]
 	main._move_bullets(0.5)
-	assert(pixels(se) == hull and se.shield == se.SHIELD - main.WEAPONS[0].shield, "shield took the shot")
+	assert(pixels(se) == hull and se.shield == se.SHIELD - main.WEAPONS.Gun.shield, "shield took the shot")
 	se.shield = 0.0
-	main.bullets = [{"pos": Vector2(600.5, 60.5), "vel": Vector2(0, 600), "energy": 12, "w": main.WEAPONS[0]}]
+	main.bullets = [{"pos": Vector2(600.5, 60.5), "vel": Vector2(0, 600), "energy": 12, "w": main.WEAPONS.Gun}]
 	main._move_bullets(0.5)
 	assert(pixels(se) < hull, "shield down: the hull takes it")
 	assert(se.smoke.size() > 0, "damage starts a smoke spot")
@@ -257,7 +257,7 @@ func _process(_d: float) -> bool:
 			break
 	var at: Vector2 = ar.to_global(Vector2(pl % ar.W, pl / ar.W) + Vector2(0.5, 0.5) - Vector2(ar.W, ar.H) / 2.0)
 	var before_ar := pixels(ar)
-	main.bullets = [{"pos": at + Vector2(0, 2), "vel": Vector2(0, -600), "energy": 12, "w": main.WEAPONS[0]}]
+	main.bullets = [{"pos": at + Vector2(0, 2), "vel": Vector2(0, -600), "energy": 12, "w": main.WEAPONS.Gun}]
 	main._move_bullets(0.01)
 	assert(main.bullets.is_empty() and pixels(ar) == before_ar, "round glanced off the plate")
 	ar.free()
