@@ -21,8 +21,8 @@ const ITEMS := ["RESUME", "VOLUME", "RESTART", "EXIT GAME"]
 const VOL_ROW := 1
 const VOL_STEPS := 10
 # key caps + what they do; "|" separates caps in one row
-const HELP := [["MOUSE", "FLY"], ["LMB|1|2", "PRIMARY"], ["RMB|WHEEL", "SECONDARY"], ["ESC", "RESUME"]]
-const BOX := Rect2(316, 138, 328, 228)
+const HELP := [["MOUSE", "FLY"], ["LMB", "PRIMARY"], ["RMB", "SECONDARY"], ["ESC", "RESUME"]]
+const BOX := Rect2(313, 135, 334, 234)
 const ROW0 := 208  # y of the first item plate
 const ROW_H := 24
 
@@ -61,7 +61,7 @@ func _item_rect(i: int) -> Rect2:
 
 func _draw_ui() -> void:
 	var blink := fmod(_t, 0.6) < 0.35
-	var s := UI.frame(_ui, BOX, "SYSTEM", UI.BLUE, UI.GREEN if blink else UI.SLATE)
+	var s := UI.frame(_ui, BOX, UI.BLUE, UI.GREEN if blink else UI.SLATE)
 	var c := s.get_center().x
 	UI.stripes(_ui, Rect2(s.position.x + 3, s.position.y + 4, s.size.x - 6, 4), UI.YELLOW, Color.BLACK)
 	UI.big_centered(_ui, c, s.position.y + 13, "PAUSED", UI.YELLOW, 3, UI.ORANGE, true)
@@ -75,8 +75,8 @@ func _draw_ui() -> void:
 	for i in ITEMS.size():
 		var r := _item_rect(i)
 		var on := i == sel
-		UI.slot(_ui, r, on, UI.BLUE, 0.4)
-		var tc := c + 4  # the slant pushes the plate's visual centre right
+		UI.slot(_ui, r, on, UI.BLUE)
+		var tc := c
 		if i == VOL_ROW:  # label left, level gauge right
 			UI.big(_ui, Vector2(r.position.x + 22, r.position.y + 5), ITEMS[i], UI.WHITE if on else UI.STEEL, 1,
 				UI.MIST if on else UI.SLATE)
@@ -100,7 +100,7 @@ func _draw_ui() -> void:
 		var yy := y + (k / 2) * 15
 		for cap in h[0].split("|"):
 			x += UI.keycap(_ui, Vector2(x, yy), cap) + 3
-		UI.text(_ui, Vector2(x + 2, yy + 2), h[1], UI.MIST)
+		UI.text(_ui, Vector2(x + 2, yy + 3), h[1], UI.MIST)
 	UI.stripes(_ui, Rect2(s.position.x + 3, s.end.y - 8, s.size.x - 6, 4), UI.YELLOW, Color.BLACK)
 
 

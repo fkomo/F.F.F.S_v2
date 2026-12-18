@@ -59,10 +59,10 @@ One dictionary per weapon:
 
 ## 4. Slots, controls, ammo and heat
 
-- **Primary** (LMB) fires `WEAPONS[primary]`; keys **1 / 2** pick from `PRIMARY = [0, 1]`. Its
-  cooldown is `1 / rate`.
-- **Secondary** (RMB) fires `WEAPONS[secondary]`; the **wheel** cycles through `SECONDARY = [2, 3]`.
-  It has its own cooldown, so primary and secondary fire together.
+- One weapon per slot at a time, no switching; each has a tier 1-3 (`primary_tier`,
+  `secondary_tier`, shown on the HUD badge).
+- **Primary** (LMB) fires `WEAPONS[primary]`. Its cooldown is `1 / rate`.
+- **Secondary** (RMB) fires `WEAPONS[secondary]`. It has its own cooldown, so primary and secondary fire together.
 - **Rockets** use ammo:
   - you start with 6 and can carry at most 20 (`ROCKETS_START`, `ROCKETS_MAX`);
   - a destroyed enemy drops a crate with a 50 % chance, holding 2 to 4 rockets;
@@ -152,11 +152,11 @@ into noise.
 
 1. **Table**: add a dictionary to `WEAPONS` with at least `name`, `crater`, `shield`, `sound` and
    `color`. Projectiles also need `rate`, `speed` and `energy`; beams need `power`.
-2. **Slot**: add its index to `PRIMARY` (a number key picks it) or `SECONDARY` (the wheel cycles
-   to it).
+2. **Slot**: decide primary (LMB) or secondary (RMB); it goes in `primary` / `secondary`.
+   A secondary needs its own ammo readout in `_draw_hud` (rocket rack, laser heat).
 3. **HUD**:
    - an entry in `ICON` (`main.gd`) naming a 7 x 7 icon in `pixui.gd` `ICONS`; draw one if
-     needed;
+     needed, and a type word in `KIND`;
    - a name the bold font can spell;
    - the HUD bays have room for 2 weapons per slot; widen `_hud_bays` for more.
 4. **Sound**: a new `Sfx` name means a new entry in `tools/gen_sfx.py` (add it **last**, so the
@@ -193,7 +193,7 @@ into noise.
       ammo).
 - [ ] Table entry complete: `name`, `crater`, `shield`, `sound`, `color`, plus `rate` / `speed` /
       `energy` or `power`.
-- [ ] In `PRIMARY` or `SECONDARY`, with a HUD icon and a name the bold font can spell.
+- [ ] Primary or secondary, with a HUD icon, a `KIND` word and a name the bold font can spell.
 - [ ] Damage goes through `_shield_at()` then `_impact()`: shield, plate and hull feedback all
       show.
 - [ ] Sound generated (added last in `gen_sfx.py`), registered in `sfx.gd`, rate limited if it

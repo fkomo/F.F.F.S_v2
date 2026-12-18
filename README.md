@@ -32,8 +32,8 @@ Enemy sprites and their part masks (each colour is one part that can break off):
 | Input | Action |
 |---|---|
 | Mouse | fly the ship |
-| Left mouse button | primary weapon (keys **1** / **2**: Gun / Spread) |
-| Right mouse button | secondary weapon (mouse wheel switches Rocket / Laser) |
+| Left mouse button | primary weapon |
+| Right mouse button | secondary weapon |
 | Esc | pause menu (resume, restart, exit) |
 
 - **Shield:** absorbs shots and collisions, and recharges after a second without being hit.

@@ -229,66 +229,128 @@ static func plate(ci: CanvasItem, r: Rect2, fill: Color, light: Color, dark: Col
 	shape(ci, Rect2(r.position + Vector2(2, 2), r.size - Vector2(4, 4)), fill, ci1, shear, by)
 
 
-## Round-ish screw head with a slot.
-static func screw(ci: CanvasItem, p: Vector2) -> void:
-	p = p.floor()
-	ci.draw_rect(Rect2(p + Vector2(1, 0), Vector2(1, 3)), STEEL)
-	ci.draw_rect(Rect2(p + Vector2(0, 1), Vector2(3, 1)), STEEL)
-	ci.draw_rect(Rect2(p + Vector2(1, 0), Vector2.ONE), MIST)
-	ci.draw_rect(Rect2(p + Vector2(1, 1), Vector2.ONE), Color("1f2433"))  # slot
-	ci.draw_rect(Rect2(p + Vector2(2, 2), Vector2.ONE), Color(0, 0, 0, 0.6))
+const RIM := 8
 
 
-## Wear on metal: stable (seeded by the rect) scuffs and grime specks inside r, not inside hole.
-static func wear(ci: CanvasItem, r: Rect2, hole: Rect2, n := 24) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(r.position.x * 73.0 + r.position.y * 151.0 + r.size.x * 7.0)
-	for i in n:
-		var q := Vector2(rng.randi_range(int(r.position.x) + 2, int(r.end.x) - 3), rng.randi_range(int(r.position.y) + 1, int(r.end.y) - 2))
-		if hole.grow(1).has_point(q):
-			continue
-		if rng.randf() < 0.35:
-			ci.draw_rect(Rect2(q, Vector2(rng.randi_range(2, 4), 1)), Color(MIST, 0.35))  # scratch
-		else:
-			ci.draw_rect(Rect2(q, Vector2.ONE), Color(0.05, 0.05, 0.08, 0.55))  # grime
+# weapon tier metals, [light, base, dark]: bronze, silver, gold
+const TIER_METAL := [[Color("e8a870"), Color("c07a45"), Color("6a3a1e")], [WHITE, MIST, STEEL],
+	[Color("fff1b8"), YELLOW, Color("b8742a")]]
+const STAR := ["0001000", "0011100", "1111111", "0111110", "0011100", "0110110", "0100010"]
 
 
-## Riveted metal housing with cut corners around a recessed glass screen (scanlines, glare);
-## a slanted title tab on the top edge and a status lamp. Returns the screen rect for content.
-static func frame(ci: CanvasItem, r: Rect2, title := "", accent := YELLOW, led := Color(0, 0, 0, 0)) -> Rect2:
+## Blade frame: big chamfers on two opposite corners, a double outline in the accent colour, a raised
+## tab on the top edge, slashes in the lower-right chamfer, an optional status lamp. Returns the
+## content rect (RIM px in).
+static func frame(ci: CanvasItem, r: Rect2, accent := STEEL, led := Color(0, 0, 0, 0)) -> Rect2:
 	r = Rect2(r.position.floor(), r.size.floor())
 	var p := r.position
 	var e := r.end
-	plate(ci, r, SLATE, MIST, Color("1f2433"), 6)
-	var s := r.grow(-5)
-	wear(ci, r, s, int(r.size.x * r.size.y / 220.0))
-	shape(ci, s.grow(1), Color.BLACK, [4, 4, 4, 4])
-	shape(ci, s, Color("10121e"), [3, 3, 3, 3])
-	for y in range(0, int(s.size.y), 2):  # scanlines, clipped to the cut corners
-		var l := maxi(0, maxi(3 - y, 3 - (int(s.size.y) - 1 - y)))
+	var c := [12, 3, 12, 3]
+	var cc := func(d: int) -> Array: return [maxi(c[0] - d, 0), maxi(c[1] - d, 0), maxi(c[2] - d, 0), maxi(c[3] - d, 0)]
+	shape(ci, r, Color.BLACK, c)
+	shape(ci, r.grow(-1), accent, cc.call(1))
+	shape(ci, r.grow(-2), accent.darkened(0.35), cc.call(2))
+	shape(ci, r.grow(-3), Color.BLACK, cc.call(3))
+	shape(ci, r.grow(-4), Color("1a1e30"), cc.call(4))
+	shape(ci, r.grow(-5), Color(accent, 0.45), cc.call(5))
+	shape(ci, r.grow(-6), Color("10121e"), cc.call(6))
+	_screen(ci, r.grow(-6), 6)
+	var tab := Rect2(p.x + 16, p.y - 2, 34, 4)  # raised tab on the top edge
+	shape(ci, tab.grow(1), Color.BLACK, [2, 2, 0, 0])
+	shape(ci, tab, accent, [1, 1, 0, 0])
+	ci.draw_rect(Rect2(tab.position.x + 2, tab.position.y, tab.size.x - 4, 1), accent.lightened(0.5))
+	for i in 3:  # slashes along the lower-right chamfer
+		var q := Vector2(e.x - 22 - i * 5, e.y - 2)
+		for j in 3:
+			ci.draw_rect(Rect2(q + Vector2(j, -j), Vector2.ONE), accent.lightened(0.3))
+	_lamp(ci, Vector2(e.x - 16, p.y + 1), led)
+	return r.grow(-RIM)
+
+
+## Rank insignia for a weapon tier 1-3 in badge r, richer each tier (t: time, animates): a big
+## bronze star; silver with two small stars beside it; gold in a laurel wreath with a glow.
+static func insignia(ci: CanvasItem, r: Rect2, tier: int, t: float) -> void:
+	r = Rect2(r.position.floor(), r.size.floor())
+	tier = clampi(tier, 1, 3)
+	var m: Array = TIER_METAL[tier - 1]
+	if tier >= 3:
+		_halo(ci, r, m[1], t, 6)
+	shape(ci, r, Color.BLACK, [6, 1, 6, 1])
+	shape(ci, r.grow(-1), m[2], [5, 0, 5, 0])
+	shape(ci, r.grow(-2), m[2].darkened(0.7), [4, 0, 4, 0])
+	var c := r.get_center().floor()
+	var spots := []
+	if tier >= 3:  # laurel
+		var px := {}
+		for side in [-1, 1]:
+			for i in 6:
+				var a := deg_to_rad(100 + i * 15)
+				var q := (c + Vector2(side * cos(a) * 11, sin(a) * 11)).floor()
+				px[q] = GREEN
+				px[q + Vector2(-side, -1)] = Color("38b764")
+		_sprite(ci, px)
+	var big := c + Vector2(-7, -8 if tier >= 3 else -7)
+	_star(ci, big, m, 2)
+	spots.append(big + Vector2(7, 0))
+	if tier == 2:
+		for q in [c + Vector2(-12, 4), c + Vector2(5, 4)]:
+			_star(ci, q, m, 1)
+			spots.append(q + Vector2(3, 0))
+	if tier >= 2:
+		_twinkle(ci, spots, m[0], t)
+
+
+## Scanlines and glare over a screen area with cut corners c.
+static func _screen(ci: CanvasItem, s: Rect2, c := 3) -> void:
+	for y in range(0, int(s.size.y), 2):
+		var l := maxi(0, maxi(c - y, c - (int(s.size.y) - 1 - y)))
 		ci.draw_rect(Rect2(s.position.x + l, s.position.y + y, s.size.x - 2 * l, 1), Color(NAVY, 0.28))
-	for i in mini(int(s.size.y) - 2, 14):  # glass glare: two thin diagonal streaks
-		ci.draw_rect(Rect2(s.position.x + 4 + 14 - i, s.position.y + 1 + i, 1, 1), Color(1, 1, 1, 0.07))
-		if i < 9:
-			ci.draw_rect(Rect2(s.position.x + 8 + 14 - i, s.position.y + 1 + i, 1, 1), Color(1, 1, 1, 0.05))
-	ci.draw_rect(Rect2(s.position.x + 3, s.position.y, s.size.x - 6, 1), Color(0, 0, 0, 0.6))
-	for q in [Vector2(p.x + 1, p.y + r.size.y / 2 - 1), Vector2(e.x - 4, p.y + r.size.y / 2 - 1),
-			Vector2(p.x + 9, e.y - 4), Vector2(e.x - 12, e.y - 4)]:
-		screw(ci, q)
-	for i in 3:  # vent slots
-		ci.draw_rect(Rect2(e.x - 30 + i * 4, e.y - 4, 2, 2), Color.BLACK)
-	if title != "":
-		var w := text_width(title) + 16
-		var t := Rect2(p.x + 10, p.y - 4, w, 11)
-		plate(ci, t, accent, accent.lightened(0.5), accent.darkened(0.45), 1, 0.5)
-		text(ci, t.position + Vector2(9, 2), title, INK, 1, false)
-	if led.a > 0:  # lamp in a bezel, with a soft halo
-		var l := Vector2(e.x - 16, p.y + 1)
-		ci.draw_rect(Rect2(l + Vector2(-1, -1), Vector2(6, 5)), Color(led, 0.18))
-		shape(ci, Rect2(l, Vector2(4, 3)), Color.BLACK, [1, 1, 1, 1])
-		ci.draw_rect(Rect2(l + Vector2(1, 1), Vector2(2, 1)), led)
-		ci.draw_rect(Rect2(l + Vector2(1, 1), Vector2.ONE), led.lightened(0.6))
-	return s
+	for i in mini(int(s.size.y) - 2, 14):
+		ci.draw_rect(Rect2(s.position.x + 4 + 14 - i, s.position.y + 1 + i, 1, 1), Color(1, 1, 1, 0.06))
+
+
+static func _lamp(ci: CanvasItem, l: Vector2, led: Color) -> void:
+	if led.a <= 0:
+		return
+	ci.draw_rect(Rect2(l + Vector2(-1, -1), Vector2(7, 5)), Color(led, 0.18))
+	shape(ci, Rect2(l, Vector2(5, 3)), Color.BLACK, [1, 1, 1, 1])
+	ci.draw_rect(Rect2(l + Vector2(1, 1), Vector2(3, 1)), led)
+	ci.draw_rect(Rect2(l + Vector2(1, 1), Vector2.ONE), led.lightened(0.6))
+
+
+static func _halo(ci: CanvasItem, r: Rect2, col: Color, t: float, cut := 4) -> void:
+	var pulse := 0.12 + 0.1 * sin(t * 3.0)
+	shape(ci, r.grow(2), Color(col, pulse), [cut + 2, cut + 2, cut + 2, cut + 2])
+	shape(ci, r.grow(1), Color(col, pulse), [cut + 1, cut + 1, cut + 1, cut + 1])
+
+
+## Twinkle hopping between spots.
+static func _twinkle(ci: CanvasItem, spots: Array, col: Color, t: float) -> void:
+	var p: Vector2 = spots[int(t * 1.3) % spots.size()]
+	var a := pow(maxf(0.0, sin(fmod(t * 1.3, 1.0) * PI)), 3.0)
+	ci.draw_rect(Rect2(p + Vector2(-2, 0), Vector2(5, 1)), Color(col, a * 0.8))
+	ci.draw_rect(Rect2(p + Vector2(0, -2), Vector2(1, 5)), Color(col, a * 0.8))
+	ci.draw_rect(Rect2(p, Vector2.ONE), Color(WHITE, a))
+
+
+## Draws pixels {Vector2: Color} with a 1-px black outline.
+static func _sprite(ci: CanvasItem, px: Dictionary) -> void:
+	for q in px:
+		ci.draw_rect(Rect2(q - Vector2.ONE, Vector2(3, 3)), Color.BLACK)
+	for q in px:
+		ci.draw_rect(Rect2(q, Vector2.ONE), px[q])
+
+
+static func _star(ci: CanvasItem, q: Vector2, m: Array, k: int) -> void:
+	for y in STAR.size():
+		for x in 7:
+			if STAR[y][x] == "1":
+				ci.draw_rect(Rect2(q + Vector2(x, y) * k - Vector2.ONE, Vector2(k + 2, k + 2)), Color.BLACK)
+	for y in STAR.size():
+		for x in 7:
+			if STAR[y][x] == "1":
+				var col: Color = m[0] if x < 3 or (x == 3 and y < 3) else (m[1] if y < 5 else m[2])
+				ci.draw_rect(Rect2(q + Vector2(x, y) * k, Vector2(k, k)), col)
 
 
 ## Meter of slanted segments in a rounded black track, faint unlit ghosts, tick ruler below.
@@ -318,13 +380,13 @@ static func lcd(ci: CanvasItem, pos: Vector2, digits: String, col: Color, s := 2
 ## Little 3D keyboard key with a label. Returns its width.
 static func keycap(ci: CanvasItem, pos: Vector2, label: String, lit := false) -> int:
 	pos = pos.floor()
-	var w := text_width(label) + 6
+	var w := text_width(label) + 8
 	var face := YELLOW if lit else MIST
-	shape(ci, Rect2(pos, Vector2(w, 11)), Color.BLACK, [1, 1, 1, 1])
-	ci.draw_rect(Rect2(pos + Vector2(1, 1), Vector2(w - 2, 8)), face)
+	shape(ci, Rect2(pos, Vector2(w, 13)), Color.BLACK, [1, 1, 1, 1])
+	ci.draw_rect(Rect2(pos + Vector2(1, 1), Vector2(w - 2, 10)), face)
 	ci.draw_rect(Rect2(pos + Vector2(2, 1), Vector2(w - 4, 1)), face.lightened(0.5))
-	ci.draw_rect(Rect2(pos + Vector2(1, 9), Vector2(w - 2, 1)), face.darkened(0.5))
-	text(ci, pos + Vector2(3, 1), label, INK, 1, false)
+	ci.draw_rect(Rect2(pos + Vector2(1, 11), Vector2(w - 2, 1)), face.darkened(0.5))
+	text(ci, pos + Vector2(4, 3), label, INK, 1, false)  # 1 px of face on every side of the label
 	return w
 
 

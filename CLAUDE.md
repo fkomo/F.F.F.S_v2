@@ -63,8 +63,8 @@ an intentional bad-input case. Engine noise about leaked objects / Vulkan can be
   **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
   shield; with the shield up, shots and rams drain it instead of hull pixels. Enemies get a weaker
   shield (`enemy.SHIELD`); each weapon's `shield` value is its drain on it.
-- **`main.gd`** is the whole game loop: input (LMB primary 1/2, RMB secondary, wheel toggles
-  rocket/laser), weapons table `WEAPONS` (data-driven; only the laser has its own code), projectiles
+- **`main.gd`** is the whole game loop: input (LMB primary, RMB secondary; one weapon per slot,
+  no switching; `primary_tier`/`secondary_tier` 1-3 shown on the HUD), weapons table `WEAPONS` (data-driven; only the laser has its own code), projectiles
   moved 1 px per step (no tunnelling) with energy/crater/blast, laser heat, rocket ammo and crate
   pickups, spawning + enemy separation, rams, particles/explosions on an additive `fx` layer,
   terrain, and the HUD drawn on its own CanvasLayer. Tests call its private methods directly
@@ -77,7 +77,7 @@ an intentional bad-input case. Engine noise about leaked objects / Vulkan can be
   drawn by hand (no Controls) over a mosaic + scanline backdrop shader.
 - **`pixui.gd`**: the oldschool UI kit for HUD and menu: built-in 5x7 bitmap font (`GLYPHS`, add
   missing characters there) plus a bold proportional 9-px `BIG` font for headings, 7x7 `ICONS`,
-  `shape()` (cut corners / slants on the pixel grid), riveted `frame()`s, gauges, key caps; Sweetie 16.
+  `shape()` (cut corners / slants on the pixel grid), blade `frame()`s (chamfered, double accent outline), tier `insignia()` stars, gauges, key caps; Sweetie 16.
 - **`terrain.gd`**: CPU copy of the shader's biome logic; `kind()` says water / sand / land under a
   crash (splash, dust cloud or fire). Keep it in sync when editing `terrain.gdshader`.
 - **`terrain.gdshader`**: endless scrolling ground generated per pixel from noise (biomes, rivers,
