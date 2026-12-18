@@ -1088,6 +1088,19 @@ func _draw_hud() -> void:
 	UI.icon(hud, s.position + Vector2(5, 9), "skull", UI.MIST, 2)
 	UI.lcd(hud, Vector2(s.end.x - 6 - UI.big_width("00000", 2), s.position.y + 9), "%05d" % kills, UI.YELLOW, 2, UI.ORANGE)
 
+	# top centre: the boss's hull and shield while it fights
+	if boss_fight and is_instance_valid(boss):
+		s = UI.frame(hud, Rect2(VIEW.x / 2 - 170, 9, 340, 46), "BOSS", UI.RED, UI.RED if blink else UI.ORANGE)
+		for row in 2:
+			var y := s.position.y + 5 + row * 18
+			var k: float = boss.health() if row == 0 else boss.shield / boss.shield_max
+			var col: Color = UI.ORANGE if row == 0 else boss.shield_color
+			UI.icon(hud, Vector2(s.position.x + 4, y), "hull" if row == 0 else "shield", col)
+			UI.gauge(hud, Vector2(s.position.x + 15, y - 1), 40, k, col, 6, 6)
+			var v := "%d" % roundi(k * 100)
+			UI.text(hud, Vector2(s.end.x - 4 - UI.text_width(v), y), v, col)
+		hud.draw_rect(Rect2(s.position.x + 4, s.position.y + 17, s.size.x - 8, 1), Color.BLACK)
+
 	# bottom left: primary
 	s = UI.frame(hud, Rect2(6, VIEW.y - 6 - 46, 172, 46), "PRIMARY  LMB", WEAPONS[primary].color)
 	_hud_bays(s.position + Vector2(4, 5), PRIMARY, primary, ["1", "2"])

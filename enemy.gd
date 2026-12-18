@@ -31,6 +31,18 @@ func _init(def_path: String) -> void:
 	shield_color = Color(1.0, 0.45, 0.6)
 
 
+## 1 = intact, 0 = going down: the closest of the three ways down (critical parts, lift above
+## STALL, fuel tanks left). The boss bar shows it.
+func health() -> float:
+	var tanks := 0
+	var tanks0 := 0
+	for p in skeleton.size():
+		tanks += int(explosive[p] > 0)
+		tanks0 += int(_tank0[p])
+	var k := minf(integrity(), clampf((flight().x - STALL) / (1.0 - STALL), 0.0, 1.0))
+	return 0.0 if falling else (minf(k, float(tanks) / tanks0) if tanks0 > 0 else k)
+
+
 func _tick(delta: float) -> void:
 	_fly(delta)
 	_shield_tick(delta)

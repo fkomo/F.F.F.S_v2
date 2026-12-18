@@ -324,6 +324,7 @@ func _boss_check() -> bool:
 	assert(main.get_tree().get_nodes_in_group("enemies").size() == 1, "no wave enemies with it")
 	var bs = main.boss
 	assert(bs.shield_max == main.BOSS_SHIELD and bs.gun_positions().size() >= 8, "boss: big shield, many guns")
+	assert(is_equal_approx(bs.health(), 1.0), "boss: full health bar on arrival")
 	for k in 60 * 20:
 		bs._tick(1.0 / 60)
 	assert(is_instance_valid(bs) and absf(bs.position.y - main.BOSS_Y) < 2.0, "boss hovers, doesn't fly past")
