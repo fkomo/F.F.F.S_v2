@@ -17,10 +17,11 @@ void fragment() {
 }
 """
 const ITEMS := ["RESUME", "RESTART", "EXIT GAME"]
-const HELP := [["MOUSE", "FLY"], ["LMB", "PRIMARY   1/2 SWITCH"], ["RMB", "SECONDARY   WHEEL SWITCH"], ["ESC", "RESUME"]]
-const BOX := Rect2(330, 150, 300, 228)
-const ROW0 := 226  # y of the first item
-const ROW_H := 22
+# key caps + what they do; "|" separates caps in one row
+const HELP := [["MOUSE", "FLY"], ["LMB|1|2", "PRIMARY"], ["RMB|WHEEL", "SECONDARY"], ["ESC", "RESUME"]]
+const BOX := Rect2(320, 150, 320, 200)
+const ROW0 := 212  # y of the first item plate
+const ROW_H := 24
 
 var sel := 0
 var _back: ColorRect
@@ -52,28 +53,38 @@ func _process(delta: float) -> void:
 
 
 func _item_rect(i: int) -> Rect2:
-	return Rect2(BOX.position.x + 40, ROW0 + i * ROW_H - 5, BOX.size.x - 80, 18)
+	return Rect2(BOX.get_center().x - 100, ROW0 + i * ROW_H, 200, 20)
 
 
 func _draw_ui() -> void:
-	var c := BOX.get_center().x
-	UI.panel(_ui, BOX, UI.INK, UI.STEEL)
-	UI.panel(_ui, Rect2(BOX.position.x, BOX.position.y, BOX.size.x, 52), UI.NAVY, UI.BLUE)  # title bar
-	UI.text_centered(_ui, c, BOX.position.y + 16, "PAUSED", UI.YELLOW, 3)
+	var blink := fmod(_t, 0.6) < 0.35
+	var s := UI.frame(_ui, BOX, "SYSTEM", UI.BLUE, UI.GREEN if blink else UI.SLATE)
+	var c := s.get_center().x
+	UI.stripes(_ui, Rect2(s.position.x + 3, s.position.y + 4, s.size.x - 6, 4), UI.YELLOW, Color.BLACK)
+	UI.text_centered(_ui, c, s.position.y + 14, "PAUSED", UI.YELLOW, 3, UI.ORANGE)
+	UI.text_centered(_ui, c, s.position.y + 40, "- ALL SYSTEMS HOLDING -", UI.STEEL)
 	for i in ITEMS.size():
 		var r := _item_rect(i)
 		var on := i == sel
+		UI.slot(_ui, r, on, UI.BLUE)
+		UI.text_centered(_ui, c, r.position.y + 4, ITEMS[i], UI.WHITE if on else UI.STEEL, 2)
 		if on:
-			_ui.draw_rect(r, UI.SLATE)
-			if fmod(_t, 0.5) < 0.3:
-				UI.text(_ui, Vector2(r.position.x + 8, r.position.y + 2), ">", UI.YELLOW, 2)
-		UI.text_centered(_ui, c, r.position.y + 2, ITEMS[i], UI.WHITE if on else UI.STEEL, 2)
-	var y := BOX.end.y - 66
-	_ui.draw_rect(Rect2(BOX.position.x + 12, y - 9, BOX.size.x - 24, 1), UI.SLATE)
-	for h in HELP:
-		UI.text(_ui, Vector2(BOX.position.x + 20, y), h[0], UI.CYAN)
-		UI.text(_ui, Vector2(BOX.position.x + 72, y), h[1], UI.MIST)
-		y += 12
+			UI.brackets(_ui, r.grow(2), UI.CYAN)
+			var bob := int(_t * 8.0) % 3  # cursors nudge in and out
+			UI.text(_ui, Vector2(r.position.x - 16 + bob, r.position.y + 4), ">", UI.YELLOW, 2)
+			UI.text(_ui, Vector2(r.end.x + 6 - bob, r.position.y + 4), "<", UI.YELLOW, 2)
+	var y := ROW0 + ITEMS.size() * ROW_H + 6
+	_ui.draw_rect(Rect2(s.position.x + 10, y, s.size.x - 20, 1), UI.SLATE)
+	_ui.draw_rect(Rect2(s.position.x + 10, y + 1, s.size.x - 20, 1), Color.BLACK)
+	y += 8
+	for h in HELP:  # two columns
+		var k: int = HELP.find(h)
+		var x := s.position.x + 14 + (k % 2) * 152
+		var yy := y + (k / 2) * 15
+		for cap in h[0].split("|"):
+			x += UI.keycap(_ui, Vector2(x, yy), cap) + 3
+		UI.text(_ui, Vector2(x + 2, yy + 2), h[1], UI.MIST)
+	UI.stripes(_ui, Rect2(s.position.x + 3, s.end.y - 8, s.size.x - 6, 4), UI.YELLOW, Color.BLACK)
 
 
 func _unhandled_input(event: InputEvent) -> void:

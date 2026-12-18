@@ -1,6 +1,7 @@
 extends RefCounted
 ## Oldschool pixel UI kit shared by the HUD (main.gd) and the pause menu (menu.gd): a built-in
-## 5x7 bitmap font, bevelled panels and block bars, all on whole viewport pixels.
+## 5x7 bitmap font, 7x7 icons, riveted frames with title plates, gauges, LCD counters, key caps,
+## hazard stripes and weapon slots, all on whole viewport pixels.
 ## Colours: the Sweetie 16 palette.
 
 const INK := Color("1a1c2c")
@@ -48,53 +49,166 @@ const GLYPHS := {
 }
 
 
+# 7x7 icons, same bit layout as the glyphs
+const ICONS := {
+	"shield": "1111111100000110000011000001010001000101000001000",
+	"hull": "0011100001110011111111111111111111001110000111000",
+	"skull": "0111110111111110010011001001111111101111100101010",
+	"gun": "0000000000100000111000011100001110000111000111110",
+	"spread": "1001001100100101010100101010001110000010000001000",
+	"rocket": "0001000001110000111000011100011111011010111000001",
+	"laser": "1001001010101000111001111111001110001010101001001",
+	"heat": "0001000001100000111000111110111011111000110111110",
+}
+
+
 static func text_width(t: String, s := 1) -> int:
 	return maxi(0, t.length() * (GW + 1) - 1) * s
 
 
-## Draws text with its top-left at pos (whole pixels), scale s, with a 1-px drop shadow.
-static func text(ci: CanvasItem, pos: Vector2, t: String, col: Color, s := 1, shadow := true) -> void:
+## Text with its top-left at pos (whole pixels), scale s, 1-px drop shadow. col2: if set, the
+## lower glyph rows use it (two-tone arcade lettering).
+static func text(ci: CanvasItem, pos: Vector2, t: String, col: Color, s := 1, shadow := true,
+		col2 := Color(0, 0, 0, 0)) -> void:
 	pos = pos.floor()
 	if shadow:
-		_glyphs(ci, pos + Vector2(s, s), t, Color(INK, col.a), s)
-	_glyphs(ci, pos, t, col, s)
+		_bits(ci, pos + Vector2(s, s), t, Color(Color.BLACK, col.a), Color(0, 0, 0, 0), s)
+	_bits(ci, pos, t, col, col2, s)
 
 
-static func text_centered(ci: CanvasItem, cx: float, y: float, t: String, col: Color, s := 1) -> void:
-	text(ci, Vector2(floorf(cx - text_width(t, s) / 2.0), y), t, col, s)
+static func text_centered(ci: CanvasItem, cx: float, y: float, t: String, col: Color, s := 1,
+		col2 := Color(0, 0, 0, 0)) -> void:
+	text(ci, Vector2(floorf(cx - text_width(t, s) / 2.0), y), t, col, s, true, col2)
 
 
-static func _glyphs(ci: CanvasItem, pos: Vector2, t: String, col: Color, s: int) -> void:
+static func _bits(ci: CanvasItem, pos: Vector2, t: String, col: Color, col2: Color, s: int, icon := false) -> void:
 	var x := pos.x
-	for ch in t.to_upper():
-		var g: String = GLYPHS.get(ch, "")
-		for row in GH if g != "" else 0:
+	for ch in ([t] if icon else Array(t.to_upper().split(""))):
+		var g: String = ICONS.get(ch, "") if icon else GLYPHS.get(ch, "")
+		var w := 7 if icon else GW
+		for row in (g.length() / w):
+			var c := col2 if col2.a > 0 and row >= 4 else col
 			var run := -1
-			for c in GW + 1:  # one past the end closes the last run
-				var on := c < GW and g[row * GW + c] == "1"
+			for i in w + 1:  # one past the end closes the last run
+				var on := i < w and g[row * w + i] == "1"
 				if on and run < 0:
-					run = c
+					run = i
 				elif not on and run >= 0:
-					ci.draw_rect(Rect2(x + run * s, pos.y + row * s, (c - run) * s, s), col)
+					ci.draw_rect(Rect2(x + run * s, pos.y + row * s, (i - run) * s, s), c)
 					run = -1
-		x += (GW + 1) * s
+		x += (w + 1) * s
 
 
-## Bevelled box: black outline, light top-left edge, dark bottom-right edge, solid fill.
-static func panel(ci: CanvasItem, r: Rect2, fill := INK, light := STEEL, dark := Color.BLACK) -> void:
+## 7x7 icon from ICONS, with drop shadow.
+static func icon(ci: CanvasItem, pos: Vector2, name: String, col: Color, s := 1) -> void:
+	pos = pos.floor()
+	_bits(ci, pos + Vector2(s, s), name, Color.BLACK, Color(0, 0, 0, 0), s, true)
+	_bits(ci, pos, name, col, Color(0, 0, 0, 0), s, true)
+
+
+## Riveted metal frame around a recessed scanline screen; optional title plate on the top edge
+## and a status LED. Returns the inner screen rect to lay content into.
+static func frame(ci: CanvasItem, r: Rect2, title := "", accent := YELLOW, led := Color(0, 0, 0, 0)) -> Rect2:
 	r = Rect2(r.position.floor(), r.size.floor())
+	var p := r.position
+	var e := r.end
 	ci.draw_rect(r, Color.BLACK)
-	ci.draw_rect(r.grow(-1), dark)
-	ci.draw_rect(Rect2(r.position + Vector2.ONE, r.size - Vector2(3, 3)), light)
-	ci.draw_rect(r.grow(-2), fill)
+	ci.draw_rect(r.grow(-1), SLATE)  # metal band, 4 px
+	ci.draw_rect(Rect2(p + Vector2(1, 1), Vector2(r.size.x - 2, 1)), MIST)
+	ci.draw_rect(Rect2(p + Vector2(1, 1), Vector2(1, r.size.y - 2)), STEEL)
+	ci.draw_rect(Rect2(p.x + 1, e.y - 2, r.size.x - 2, 1), Color("1f2433"))
+	ci.draw_rect(Rect2(e.x - 2, p.y + 1, 1, r.size.y - 2), Color("1f2433"))
+	for c in [p + Vector2(2, 2), Vector2(e.x - 4, p.y + 2), Vector2(p.x + 2, e.y - 4), e - Vector2(4, 4)]:
+		ci.draw_rect(Rect2(c, Vector2(2, 2)), STEEL)  # rivets
+		ci.draw_rect(Rect2(c, Vector2.ONE), WHITE)
+		ci.draw_rect(Rect2(c + Vector2(1, 1), Vector2.ONE), Color.BLACK)
+	for i in 3:  # vent slots, bottom edge
+		ci.draw_rect(Rect2(e.x - 22 + i * 4, e.y - 4, 2, 2), Color.BLACK)
+	var s := r.grow(-5)
+	ci.draw_rect(s.grow(1), Color.BLACK)
+	ci.draw_rect(s, Color("10121e"))
+	for y in range(int(s.position.y), int(s.end.y), 2):  # scanlines
+		ci.draw_rect(Rect2(s.position.x, y, s.size.x, 1), Color(NAVY, 0.28))
+	ci.draw_rect(Rect2(s.position, Vector2(s.size.x, 1)), Color(0, 0, 0, 0.6))  # inner top shadow
+	if title != "":
+		var w := text_width(title) + 10
+		var t := Rect2(p.x + 9, p.y - 4, w, 11)
+		ci.draw_rect(t, Color.BLACK)
+		ci.draw_rect(t.grow(-1), accent)
+		ci.draw_rect(Rect2(t.position + Vector2(1, 1), Vector2(w - 2, 1)), accent.lightened(0.5))
+		ci.draw_rect(Rect2(t.position.x + 1, t.end.y - 2, w - 2, 1), accent.darkened(0.4))
+		text(ci, t.position + Vector2(5, 2), title, INK, 1, false)
+	if led.a > 0:
+		var l := Rect2(e.x - 12, p.y + 1, 4, 3)
+		ci.draw_rect(l.grow(1), Color.BLACK)
+		ci.draw_rect(l, led)
+		ci.draw_rect(Rect2(l.position, Vector2.ONE), Color.WHITE)
+	return s
 
 
-## Row of `n` blocks, the first k*n lit (with a highlight row), the rest dark.
-static func blocks(ci: CanvasItem, pos: Vector2, n: int, k: float, col: Color, bw := 5, bh := 6) -> void:
+## Recessed meter: n shaded blocks, the first k*n lit, unlit ones as a faint ghost, tick ruler below.
+static func gauge(ci: CanvasItem, pos: Vector2, n: int, k: float, col: Color, bw := 5, bh := 6) -> void:
+	pos = pos.floor()
+	var w := n * (bw + 1) + 1
+	ci.draw_rect(Rect2(pos, Vector2(w, bh + 2)), Color.BLACK)
 	var lit := ceili(clampf(k, 0.0, 1.0) * n - 0.001)
 	for i in n:
-		var r := Rect2(pos.floor() + Vector2(i * (bw + 1), 0), Vector2(bw, bh))
-		ci.draw_rect(r, col if i < lit else SLATE)
+		var b := Rect2(pos + Vector2(1 + i * (bw + 1), 1), Vector2(bw, bh))
 		if i < lit:
-			ci.draw_rect(Rect2(r.position, Vector2(bw, 1)), col.lightened(0.45))
-			ci.draw_rect(Rect2(r.position + Vector2(0, bh - 1), Vector2(bw, 1)), col.darkened(0.35))
+			ci.draw_rect(b, col)
+			ci.draw_rect(Rect2(b.position, Vector2(bw, 1)), col.lightened(0.55))
+			ci.draw_rect(Rect2(b.position + Vector2(0, 1), Vector2(1, bh - 1)), col.lightened(0.25))
+			ci.draw_rect(Rect2(b.position.x, b.end.y - 2, bw, 2), col.darkened(0.35))
+		else:
+			ci.draw_rect(b, col.darkened(0.78))
+	for i in n + 1:  # ruler
+		ci.draw_rect(Rect2(pos.x + i * (bw + 1), pos.y + bh + 3, 1, 2 if i % 4 == 0 else 1), STEEL)
+
+
+## Seven-segment-style counter: unlit "8"s behind the digits.
+static func lcd(ci: CanvasItem, pos: Vector2, digits: String, col: Color, s := 2, col2 := Color(0, 0, 0, 0)) -> void:
+	text(ci, pos, "8".repeat(digits.length()), Color(col, 0.1), s, false)
+	text(ci, pos, digits, col, s, true, col2)
+
+
+## Little 3D keyboard key with a label.
+static func keycap(ci: CanvasItem, pos: Vector2, label: String, lit := false) -> int:
+	pos = pos.floor()
+	var w := text_width(label) + 6
+	var face := YELLOW if lit else MIST
+	ci.draw_rect(Rect2(pos, Vector2(w, 11)), Color.BLACK)
+	ci.draw_rect(Rect2(pos + Vector2(1, 1), Vector2(w - 2, 8)), face)
+	ci.draw_rect(Rect2(pos + Vector2(1, 1), Vector2(w - 2, 1)), face.lightened(0.5))
+	ci.draw_rect(Rect2(pos + Vector2(1, 9), Vector2(w - 2, 1)), face.darkened(0.5))
+	text(ci, pos + Vector2(3, 1), label, INK, 1, false)
+	return w
+
+
+## Corner brackets around r (selection marker).
+static func brackets(ci: CanvasItem, r: Rect2, col: Color, arm := 4) -> void:
+	r = Rect2(r.position.floor(), r.size.floor())
+	for c in [[r.position, 1, 1], [Vector2(r.end.x - 1, r.position.y), -1, 1],
+			[Vector2(r.position.x, r.end.y - 1), 1, -1], [r.end - Vector2.ONE, -1, -1]]:
+		var o: Vector2 = c[0]
+		ci.draw_rect(Rect2(o.x if c[1] > 0 else o.x - arm + 1, o.y, arm, 1), col)
+		ci.draw_rect(Rect2(o.x, o.y if c[2] > 0 else o.y - arm + 1, 1, arm), col)
+
+
+## Diagonal hazard stripes filling r.
+static func stripes(ci: CanvasItem, r: Rect2, a: Color, b: Color, w := 3) -> void:
+	r = Rect2(r.position.floor(), r.size.floor())
+	ci.draw_rect(r, b)
+	for y in int(r.size.y):
+		for x in int(r.size.x):
+			if int((x + y) / w) % 2 == 0:
+				ci.draw_rect(Rect2(r.position + Vector2(x, y), Vector2.ONE), a)
+
+
+## Recessed slot (weapon bay); lit = selected.
+static func slot(ci: CanvasItem, r: Rect2, lit: bool, col: Color) -> void:
+	r = Rect2(r.position.floor(), r.size.floor())
+	ci.draw_rect(r, Color.BLACK)
+	ci.draw_rect(r.grow(-1), Color(col, 0.22) if lit else Color("191b29"))
+	ci.draw_rect(Rect2(r.position + Vector2(1, r.size.y - 2), Vector2(r.size.x - 2, 1)), Color(STEEL, 0.6))
+	if lit:
+		ci.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 1)), col)

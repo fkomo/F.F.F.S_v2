@@ -641,76 +641,88 @@ func _draw() -> void:
 			draw_line(b.pos - d * 1.0, b.pos + d, Color("e84a3c"), 2.0)
 
 
-## Oldschool corner HUD (pixui.gd font + bevelled panels): shield + hull (top left), kills (top
-## right), primary (bottom left), secondary with rocket pips or laser heat (bottom right).
+## Oldschool cockpit HUD (pixui.gd): riveted frames with title plates, icon gauges, an LCD kill
+## counter, weapon bays with key caps; rocket rack or laser heat in the secondary frame.
 const UI := preload("res://pixui.gd")
+const ICON := {"Gun": "gun", "Spread": "spread", "Rocket": "rocket", "Laser": "laser"}
 
 
-## Weapon picker row: the selected name is drawn inverted on its own colour.
-func _hud_options(pos: Vector2, idx: Array, sel: int) -> float:
+## Weapon bays in a row; the selected one is lit, bracketed and its key cap glows.
+func _hud_bays(pos: Vector2, idx: Array, sel: int, keys: Array, bw := 74) -> float:
 	var x := pos.x
-	for i in idx:
-		var name: String = WEAPONS[i].name.to_upper()
-		var w := UI.text_width(name) + 4
-		if i == sel:
-			hud.draw_rect(Rect2(x - 2, pos.y - 2, w, 11), WEAPONS[i].color)
-			UI.text(hud, Vector2(x, pos.y), name, UI.INK, 1, false)
-		else:
-			UI.text(hud, Vector2(x, pos.y), name, UI.STEEL)
-		x += w + 6
+	for j in idx.size():
+		var w: Dictionary = WEAPONS[idx[j]]
+		var on: bool = idx[j] == sel
+		var r := Rect2(x, pos.y, bw, 25)
+		UI.slot(hud, r, on, w.color)
+		UI.icon(hud, r.position + Vector2(4, 4), ICON[w.name], w.color if on else UI.STEEL)
+		UI.text(hud, r.position + Vector2(15, 4), w.name.to_upper(), UI.WHITE if on else UI.STEEL)
+		if keys[j] != "":
+			UI.keycap(hud, r.position + Vector2(4, 13), keys[j], on)
+		if on:
+			UI.brackets(hud, r.grow(2), w.color.lightened(0.3))
+		x += bw + 5
 	return x
 
 
 func _draw_hud() -> void:
-	var M := 6.0
 	var alive := _alive()
 	var blink := fmod(time, 0.4) < 0.2
-	# top left: shield + hull
-	var r := Rect2(M, M, 132, 32)
-	UI.panel(hud, r)
 	var sh: float = player.shield / player.SHIELD_MAX if alive else 0.0
 	var hull: float = player.integrity() if alive else 0.0  # cockpit / core, whichever is closest to failing
-	UI.text(hud, r.position + Vector2(7, 7), "SHIELD", UI.MIST)
-	UI.blocks(hud, r.position + Vector2(52, 7), 12, sh, UI.CYAN)
-	UI.text(hud, r.position + Vector2(7, 18), "HULL", UI.MIST)
-	var hc := UI.GREEN if hull > 0.5 else (UI.YELLOW if hull > 0.25 else UI.RED)
-	if hull > 0.25 or blink:
-		UI.blocks(hud, r.position + Vector2(52, 18), 12, hull, hc)
 
-	# top right: kills, arcade style
-	r = Rect2(VIEW.x - M - 116, M, 116, 32)
-	UI.panel(hud, r)
-	UI.text(hud, r.position + Vector2(7, 13), "KILLS", UI.MIST)
-	var ks := "%05d" % kills
-	UI.text(hud, Vector2(r.end.x - 7 - UI.text_width(ks, 2), r.position.y + 9), ks, UI.YELLOW, 2)
+	# top left: status
+	var hc := UI.GREEN if hull > 0.5 else (UI.YELLOW if hull > 0.25 else UI.RED)
+	var s := UI.frame(hud, Rect2(6, 9, 172, 46), "STATUS", UI.CYAN, hc if hull > 0.25 or blink else UI.SLATE)
+	for row in 2:
+		var y := s.position.y + 4 + row * 17
+		var k := sh if row == 0 else hull
+		var col := UI.CYAN if row == 0 else hc
+		UI.icon(hud, Vector2(s.position.x + 4, y), "shield" if row == 0 else "hull", col)
+		if row == 0 or hull > 0.25 or blink:
+			UI.gauge(hud, Vector2(s.position.x + 15, y - 1), 16, k, col, 5, 6)
+		UI.text(hud, Vector2(s.end.x - 26, y), "%3d" % roundi(k * 100), col)
+
+	# top right: kills
+	s = UI.frame(hud, Rect2(VIEW.x - 6 - 132, 9, 132, 46), "KILLS", UI.YELLOW)
+	UI.icon(hud, s.position + Vector2(5, 9), "skull", UI.MIST, 2)
+	UI.lcd(hud, Vector2(s.end.x - 5 - UI.text_width("00000", 3), s.position.y + 7), "%05d" % kills, UI.YELLOW, 3, UI.ORANGE)
 
 	# bottom left: primary
-	r = Rect2(M, VIEW.y - M - 34, 150, 34)
-	UI.panel(hud, r)
-	UI.text(hud, r.position + Vector2(7, 6), "LMB  1/2", UI.STEEL)
-	_hud_options(r.position + Vector2(9, 19), PRIMARY, primary)
+	s = UI.frame(hud, Rect2(6, VIEW.y - 6 - 46, 172, 46), "PRIMARY  LMB", WEAPONS[primary].color)
+	_hud_bays(s.position + Vector2(4, 5), PRIMARY, primary, ["1", "2"])
 
 	# bottom right: secondary
-	r = Rect2(VIEW.x - M - 190, VIEW.y - M - 34, 190, 34)
-	UI.panel(hud, r)
-	UI.text(hud, r.position + Vector2(7, 6), "RMB  WHEEL", UI.STEEL)
-	var x := _hud_options(r.position + Vector2(9, 19), SECONDARY, secondary) + 2
-	if secondary == ROCKET_W:
-		for i in ROCKETS_MAX:  # one pip per rocket
-			var c := UI.WHITE if i < rockets else UI.SLATE
-			hud.draw_rect(Rect2(x + i * 3, r.position.y + 18, 2, 6), c)
+	var w: Dictionary = WEAPONS[secondary]
+	s = UI.frame(hud, Rect2(VIEW.x - 6 - 252, VIEW.y - 6 - 46, 252, 46), "SECONDARY  RMB", w.color,
+		UI.RED if (overheated or (secondary == ROCKET_W and rockets == 0)) and blink else Color(0, 0, 0, 0))
+	var x := _hud_bays(s.position + Vector2(4, 5), SECONDARY, secondary, ["", ""], 62)
+	var tray := Rect2(x, s.position.y + 5, s.end.x - 4 - x, 25)
+	UI.slot(hud, tray, false, w.color)
+	if secondary == ROCKET_W:  # rocket rack: one little rocket per round
+		for i in ROCKETS_MAX:
+			var rp := tray.position + Vector2(3 + (i % 10) * 6, 3 + (i / 10) * 10)
 			if i < rockets:
-				hud.draw_rect(Rect2(x + i * 3, r.position.y + 18, 2, 1), UI.RED)  # warhead
-		if rockets == 0 and blink:
-			UI.text(hud, Vector2(x, r.position.y + 6), "EMPTY", UI.RED)
+				hud.draw_rect(Rect2(rp + Vector2(1, 0), Vector2(1, 1)), UI.RED)
+				hud.draw_rect(Rect2(rp + Vector2(0, 1), Vector2(3, 5)), UI.WHITE)
+				hud.draw_rect(Rect2(rp + Vector2(2, 1), Vector2(1, 5)), UI.MIST)
+				hud.draw_rect(Rect2(rp + Vector2(0, 6), Vector2(3, 1)), UI.STEEL)
+			else:
+				hud.draw_rect(Rect2(rp + Vector2(0, 1), Vector2(3, 6)), Color(UI.SLATE, 0.6))
 	else:
+		var heat_col := UI.ORANGE if heat < 0.7 else UI.RED
+		UI.icon(hud, tray.position + Vector2(3, 4), "heat", heat_col if heat > 0.05 else UI.STEEL)
 		if not overheated or blink:
-			UI.blocks(hud, Vector2(x, r.position.y + 18), 10, heat, UI.ORANGE if heat < 0.7 else UI.RED, 5, 6)
-		UI.text(hud, Vector2(x, r.position.y + 6), "OVERHEAT" if overheated else "HEAT", UI.RED if overheated else UI.STEEL)
+			UI.gauge(hud, tray.position + Vector2(13, 3), 7, heat, heat_col, 4, 6)
+		UI.text(hud, tray.position + Vector2(13, 15), "OVERHEAT" if overheated else "HEAT", UI.RED if overheated else UI.STEEL)
 
 	if not alive:
-		r = Rect2(VIEW.x / 2 - 150, VIEW.y / 2 - 34, 300, 68)
-		UI.panel(hud, r, UI.INK, UI.RED)
-		UI.text_centered(hud, r.get_center().x, r.position.y + 14, "SHIP DESTROYED", UI.RED, 3)
-		if blink:
-			UI.text_centered(hud, r.get_center().x, r.position.y + 46, "CLICK TO RESTART", UI.MIST)
+		s = UI.frame(hud, Rect2(VIEW.x / 2 - 160, VIEW.y / 2 - 40, 320, 82), "MAYDAY", UI.RED, UI.RED if blink else UI.SLATE)
+		UI.stripes(hud, Rect2(s.position.x + 4, s.position.y + 4, s.size.x - 8, 4), UI.YELLOW, Color.BLACK)
+		UI.text_centered(hud, s.get_center().x, s.position.y + 16, "SHIP DESTROYED", UI.ORANGE, 3, UI.RED)
+		var cap := "LMB"
+		var lw := UI.text_width("  RESTART") + UI.text_width(cap) + 6
+		var lx := floorf(s.get_center().x - lw / 2.0)
+		UI.keycap(hud, Vector2(lx, s.position.y + 48), cap, blink)
+		UI.text(hud, Vector2(lx + UI.text_width(cap) + 6, s.position.y + 50), "  RESTART", UI.MIST)
+		UI.stripes(hud, Rect2(s.position.x + 4, s.end.y - 8, s.size.x - 8, 4), UI.YELLOW, Color.BLACK)
