@@ -15,6 +15,10 @@ const VIEW := Vector2(960, 540)
 const ENEMY_TYPES := ["res://enemies/war_halo/war_halo.json", "res://enemies/warden/warden.json",
 	"res://enemies/hammer/hammer.json", "res://enemies/strider/strider.json", "res://enemies/kite/kite.json"]
 const PLAYER_DEF := "res://player/player.json"
+const BOSS := "res://enemies/crescent/crescent.json"
+const BOSS_AFTER := 10  # kills: then no more enemies, and the boss comes once the sky is clear
+const BOSS_Y := 140.0  # where the boss hovers
+const BOSS_SHIELD := 120.0
 const LASER_W := 3  # weapon index of the beam
 const PRIMARY := [0, 1]  # LMB, keys 1 / 2
 const SECONDARY := [2, 3]  # RMB, wheel toggles
@@ -53,6 +57,11 @@ var overheated := false
 var rockets := ROCKETS_START
 var pickups := []  # rocket crates, each: {pos, vel, amount}
 var kills := 0
+var wave_kills := 0  # kills since the last boss
+var boss: Node2D  # the boss while it fights
+var boss_fight := false
+var _boss_task := -1  # WorkerThreadPool task building the next boss
+var _boss_next: Node2D
 var hud: Node2D  # on its own CanvasLayer: screen shake doesn't move it
 var bullets := []  # player shots, each: {pos, vel, energy, w}
 var enemy_bullets := []  # each: {pos, vel, energy}
@@ -185,12 +194,7 @@ func _process(delta: float) -> void:
 	_separate()
 	_update_pickups(delta)
 
-	spawn_t -= delta
-	if spawn_t <= 0.0:
-		spawn_t = SPAWN_EVERY
-		var x := _free_spawn_x()
-		if not is_nan(x):  # no room up top: skip this one
-			spawn_enemy(ENEMY_TYPES.pick_random(), Vector2(x, -70.0))
+	_spawning(delta)
 
 	for b in blasts:
 		b[2] += delta
@@ -200,6 +204,38 @@ func _process(delta: float) -> void:
 	fx.queue_redraw()
 	scar_layer.queue_redraw()
 	hud.queue_redraw()
+
+
+## Waves of enemies until BOSS_AFTER kills; then nothing new until the sky is clear, the boss comes
+## and stays until it goes down, and the waves start over.
+func _spawning(delta: float) -> void:
+	if boss_fight:
+		if is_instance_valid(boss):
+			return
+		boss_fight = false  # a freed node doesn't compare equal to null, hence the flag
+		boss = null
+		wave_kills = 0
+	if wave_kills >= BOSS_AFTER:
+		if _boss_task < 0:  # building it takes ~0.3 s: do it off the main thread while the sky clears
+			_boss_task = WorkerThreadPool.add_task(func(): _boss_next = Enemy.new(BOSS))
+		if WorkerThreadPool.is_task_completed(_boss_task) and get_tree().get_nodes_in_group("enemies").is_empty():
+			WorkerThreadPool.wait_for_task_completion(_boss_task)
+			_boss_task = -1
+			boss = _add_enemy(_boss_next, Vector2(VIEW.x / 2.0, -_boss_next.H / 2.0))
+			boss_fight = true
+			boss.hover_y = BOSS_Y
+			boss.speed = 70.0
+			boss.fire_interval = Vector2(1.8, 3.0)
+			boss.shield_max = BOSS_SHIELD
+			boss.shield = BOSS_SHIELD
+			Sfx.play("shield_down", boss.position, 4.0)
+		return
+	spawn_t -= delta
+	if spawn_t <= 0.0:
+		spawn_t = SPAWN_EVERY
+		var x := _free_spawn_x()
+		if not is_nan(x):  # no room up top: skip this one
+			spawn_enemy(ENEMY_TYPES.pick_random(), Vector2(x, -70.0))
 
 
 ## Shots leave from the player's surviving guns (lose a wing, lose its gun).
@@ -231,6 +267,7 @@ func _fire_rocket() -> bool:
 
 func _on_enemy_destroyed(pos: Vector2) -> void:
 	kills += 1
+	wave_kills += 1
 	if randf() < AMMO_DROP:
 		pickups.append({"pos": pos, "vel": Vector2(randf_range(-20, 20), 45),
 			"amount": randi_range(AMMO_PER_CRATE.x, AMMO_PER_CRATE.y)})
@@ -447,12 +484,16 @@ func _fire_laser(delta: float) -> bool:
 
 
 func spawn_enemy(def_path: String, pos: Vector2) -> Node2D:
-	var e := Enemy.new(def_path)
-	e.position = pos
+	var e := _add_enemy(Enemy.new(def_path), pos)
 	e.speed = randf_range(25.0, 45.0)
+	return e
+
+
+func _add_enemy(e: Node2D, pos: Vector2) -> Node2D:
+	e.position = pos
 	e.shoot.connect(_on_enemy_shoot)
 	e.destroyed.connect(_on_enemy_destroyed)
-	e.crashed.connect(func(p: Vector2): _on_crash(p, 1.0, e.texture, e.rotation, e.scale.x))
+	e.crashed.connect(func(p: Vector2): _on_crash(p, clampf(e.W / 120.0, 1.0, 2.5), e.texture, e.rotation, e.scale.x))
 	e.add_to_group("enemies")
 	_add_body(e)
 	return e

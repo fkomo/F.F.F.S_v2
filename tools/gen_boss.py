@@ -131,23 +131,24 @@ def build():
     m1 = [c.part("main_l1", parent="spine", lift=.25), c.part("main_r1", parent="spine", lift=.25)]
     m2 = [c.part("main_l2", parent="main_l1", lift=.25), c.part("main_r2", parent="main_r1", lift=.25)]
     hn = [c.part("claw_l", parent="main_l2"), c.part("claw_r", parent="main_r2")]
-    EU = (0.2, 0.48, 0.76)
+    SPLIT = 0.48  # main arc: inner / outer segment boundary (u)
+    EU = (0.22, 0.5, 0.78)
     eng = []
     for s in "lr":
         for k, u in enumerate(EU):
-            eng.append(c.part("engine_%s%d" % (s, k), parent=("main_%s1" if u < 0.6 else "main_%s2") % s, thrust=1 / 6))
+            eng.append(c.part("engine_%s%d" % (s, k), parent=("main_%s1" if u < SPLIT else "main_%s2") % s, thrust=1 / 6))
     TU = (0.36, 0.64)
     tk = []
     for s in "lr":
         for u in TU:
-            tk.append(c.part("tank_%s%d" % (s, TU.index(u)), parent=("main_%s1" if u < 0.6 else "main_%s2") % s, explosive=22))
+            tk.append(c.part("tank_%s%d" % (s, TU.index(u)), parent=("main_%s1" if u < SPLIT else "main_%s2") % s, explosive=22))
     gc = c.part("bridge", parent="spine")
     g1 = [c.part("guns_l1", parent="main_l1"), c.part("guns_r1", parent="main_r1")]
     g2 = [c.part("guns_l2", parent="main_l2"), c.part("guns_r2", parent="main_r2")]
     ck = c.part("cockpit", parent="bridge", critical=.5)
     tur = [c.part("turret_%d" % i, parent=p) for i, p in enumerate(("guns_l1", "guns_l2", "guns_r1", "guns_r2", "bridge"))]
     tips = [c.part("claw_gun_l", parent="claw_l"), c.part("claw_gun_r", parent="claw_r")]
-    lip = [c.part("lip_l", parent="guns_l1", armor=5), c.part("lip_r", parent="guns_r1", armor=5)]
+    lip = [c.part("lip_%s%d" % (s, k), parent="guns_%s%d" % (s, k), armor=5) for s in "lr" for k in (1, 2)]
     cp = [c.part("claw_plate_l", parent="claw_l", armor=6), c.part("claw_plate_r", parent="claw_r", armor=6)]
     nose = c.part("bridge_plate", parent="bridge", armor=6)
 
@@ -159,7 +160,7 @@ def build():
         for t in (-3.0, 3.0):
             c.add("line", [at(r_a, a, t), at(r_b, a, t)], "steel", 2.5, 1, "flat", width=3)
         rm = (r_a + r_b) / 2
-        c.add("line", [at(r_a + 2, a, -3), at(r_b - 2, a, 3)], "gunmetal", 2, 1, "flat", width=1)
+        c.add("line", [at(r_a + 2, a, -3), at(r_b - 2, a, 3)], "gunmetal", 2, 1, "flat", width=2)
     for u in (-0.04, 0.04):  # twin central pylons
         a = ang_g(u)
         c.add("line", [at(g_out(a) - 3, a), at(m_in(a) + 3, a)], "gunmetal", 3, 2, width=7)
@@ -228,10 +229,11 @@ def build():
         mid = (ua + ub) / 2
         mat = "gunmetal" if abs(mid) < 0.1 else "steel"
         c.add("poly", band(lambda x: g_in(x) + 4, lambda x: g_out(x) - 3, a + 2.2, b - 1.6, 8), mat, 1.5, 2, solid=False)
-    for sgn in (-1, 1):  # turret sponsons bulging forward
-        for u in (0.44, 0.81):
+    for side, sgn in ((0, -1), (1, 1)):  # turret sponsons bulging forward
+        for u, part in ((0.44, g1[side]), (0.81, g2[side])):
             a = ang_g(sgn * u)
             c.add("poly", capsule(g_in(a) + 3, a, 11, 8), "steel", 4, 3, "dome")
+            post.append(("poly", capsule(g_in(a) + 3, a, 12, 9), part))
     for sgn in (-1, 1):
         for u in lin(0.3, 0.95, 10):
             a = ang_g(sgn * u)
@@ -244,24 +246,22 @@ def build():
         def rng(u0, u1, f=ang_m):
             a, b = sorted((f(sgn * u0), f(sgn * u1)))
             return a, b
-        a, b = rng(0.2, 0.6)
+        a, b = rng(0.2, SPLIT)
         c.assign("poly", band(lambda x: m_in(x) - 3, lambda x: m_out(x) + 30, a, b, 20), m1[side])
-        a, b = rng(0.6, 1.05)
+        a, b = rng(SPLIT, 1.05)
         c.assign("poly", band(lambda x: m_in(x) - 3, lambda x: m_out(x) + 30, a, b, 20), m2[side])
         a, b = rng(0.25, 0.62, ang_g)
         c.assign("poly", band(lambda x: g_in(x) - 3, lambda x: g_out(x) + 1, a, b, 12), g1[side])
         a, b = rng(0.62, 1.05, ang_g)
         c.assign("poly", band(lambda x: g_in(x) - 3, lambda x: g_out(x) + 1, a, b, 12), g2[side])
-        for u in SU:  # each girder belongs to the gun module it holds up
-            if sgn * u <= 0:
-                continue
-            a = ang_g(u)
-            part = g1[side] if abs(u) < 0.62 else g2[side]
-            c.assign("line", [at(g_out(a) - 1, a), at(m_in(a) + 2, a)], part, width=9)
+        # the gap between the arcs (girders, braces, pipes) belongs to the gun module it holds up
+        for u0, u1, part in ((0.25, 0.62, g1[side]), (0.62, 1.05, g2[side])):
+            a, b = rng(u0, u1, ang_g)
+            c.assign("poly", band(lambda x: g_out(x) - 1, lambda x: m_in(x) + 2, a, b, 12), part)
         poly, _ = claw(side)
         c.assign("poly", poly, hn[side])
     a, b = ang_g(-0.25), ang_g(0.25)
-    c.assign("poly", band(lambda x: g_in(x) - 3, lambda x: g_out(x) + 1, a, b, 12), gc)
+    c.assign("poly", band(lambda x: g_in(x) - 3, lambda x: m_in(x) + 2, a, b, 12), gc)
     for u in (-0.04, 0.04):
         a = ang_g(u)
         c.assign("line", [at(g_out(a), a), at(m_in(a) + 2, a)], gc, width=8)
@@ -289,10 +289,11 @@ def build():
 
     # ---- armor: gun arc front lip, claw plates, bridge nose
     for side, sgn in ((0, -1), (1, 1)):
-        a, b = sorted((ang_g(sgn * 0.27), ang_g(sgn * 0.98)))
-        g = band(lambda x: g_in(x) - 1, lambda x: g_in(x) + 6, a, b, 16)
-        c.add("poly", g, "steel", 1.5, 2, solid=False)
-        post.append(("poly", g, lip[side]))
+        for k, (u0, u1) in enumerate(((0.27, 0.62), (0.62, 0.98))):  # one plate per gun module
+            a, b = sorted((ang_g(sgn * u0), ang_g(sgn * u1)))
+            g = band(lambda x: g_in(x) - 1, lambda x: g_in(x) + 6, a, b, 10)
+            c.add("poly", g, "steel", 1.5, 2, solid=False)
+            post.append(("poly", g, lip[side * 2 + k]))
         poly, pts = claw(side)
         n = len(poly) // 2
         cl = poly[3:n - 3] + poly[n + 3:2 * n - 3]
@@ -341,6 +342,12 @@ def build():
 
     for kind, g, p in post:
         c.assign(kind, g, p)
+    for _ in range(2):  # shave 1-px slivers: pixels touching the ship only by a corner fall off in game
+        thin = [(x, y) for y in range(H) for x in range(W) if c.S[y][x] and sum(
+            1 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+            if 0 <= x + dx < W and 0 <= y + dy < H and c.S[y + dy][x + dx]) <= 1]
+        for x, y in thin:
+            c.S[y][x], c.P[y][x], c.M[y][x], c.H[y][x] = False, 0, None, 0.0
     return c, guns
 
 

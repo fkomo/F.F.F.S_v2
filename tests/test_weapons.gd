@@ -26,9 +26,12 @@ func _initialize() -> void:
 
 
 var done := false
+var boss_frames := -1  # >= 0: waiting (over real frames) for the boss built on a worker thread
 
 
 func _process(_d: float) -> bool:
+	if boss_frames >= 0:
+		return _boss_check()
 	if done:
 		return false
 	done = true  # run once, after main is inside the tree
@@ -298,6 +301,37 @@ func _process(_d: float) -> bool:
 	assert(sfx.volume == 0.0 and AudioServer.is_bus_mute(0), "volume off mutes")
 	menu._set_volume(vol0)  # leave the player's saved setting as it was
 	assert(not AudioServer.is_bus_mute(0) or vol0 == 0.0)
+
+	# boss: after BOSS_AFTER kills no new waves; once the sky is clear the boss comes, hovers at
+	# BOSS_Y without flying past, and the waves start over once it is gone
+	for x in main.get_tree().get_nodes_in_group("enemies"):
+		x.free()
+	main.wave_kills = main.BOSS_AFTER
+	main.set_process(false)
+	boss_frames = 0
+	return false
+
+
+## The boss is built on a worker thread that needs the main loop running, so this part polls.
+func _boss_check() -> bool:
+	main.set_process(false)
+	main._spawning(1.0 / 60)
+	boss_frames += 1
+	if not main.boss_fight:
+		assert(boss_frames < 600, "boss arrives once the sky is clear")
+		return false
+	assert(main.boss.load_error == "", main.boss.load_error)
+	assert(main.get_tree().get_nodes_in_group("enemies").size() == 1, "no wave enemies with it")
+	var bs = main.boss
+	assert(bs.shield_max == main.BOSS_SHIELD and bs.gun_positions().size() >= 8, "boss: big shield, many guns")
+	for k in 60 * 20:
+		bs._tick(1.0 / 60)
+	assert(is_instance_valid(bs) and absf(bs.position.y - main.BOSS_Y) < 2.0, "boss hovers, doesn't fly past")
+	main._spawning(1.0)
+	assert(main.get_tree().get_nodes_in_group("enemies").size() == 1, "nothing else while the boss fights")
+	bs.free()
+	main._spawning(1.0)
+	assert(not main.boss_fight and main.wave_kills == 0, "boss gone: waves start over")
 
 	print("weapon tests OK")
 	quit()

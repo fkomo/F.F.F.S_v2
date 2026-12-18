@@ -1,0 +1,262 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			201,
+			157
+		],
+		[
+			206,
+			157
+		],
+		[
+			140,
+			181
+		],
+		[
+			145,
+			181
+		],
+		[
+			353,
+			157
+		],
+		[
+			358,
+			157
+		],
+		[
+			414,
+			181
+		],
+		[
+			419,
+			181
+		],
+		[
+			277,
+			175
+		],
+		[
+			282,
+			175
+		],
+		[
+			29,
+			232
+		],
+		[
+			530,
+			232
+		]
+	],
+	"parts": [
+		{
+			"name": "spine",
+			"color": "#ffffff"
+		},
+		{
+			"name": "main_l1",
+			"parent": "spine",
+			"lift": 0.25,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "main_r1",
+			"parent": "spine",
+			"lift": 0.25,
+			"color": "#b44cff"
+		},
+		{
+			"name": "main_l2",
+			"parent": "main_l1",
+			"lift": 0.25,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "main_r2",
+			"parent": "main_r1",
+			"lift": 0.25,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "claw_l",
+			"parent": "main_l2",
+			"color": "#ff0089"
+		},
+		{
+			"name": "claw_r",
+			"parent": "main_r2",
+			"color": "#78ff4c"
+		},
+		{
+			"name": "engine_l0",
+			"parent": "main_l1",
+			"thrust": 0.16666666666666666,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "engine_l1",
+			"parent": "main_l2",
+			"thrust": 0.16666666666666666,
+			"color": "#ff884c"
+		},
+		{
+			"name": "engine_l2",
+			"parent": "main_l2",
+			"thrust": 0.16666666666666666,
+			"color": "#00ff9f"
+		},
+		{
+			"name": "engine_r0",
+			"parent": "main_r1",
+			"thrust": 0.16666666666666666,
+			"color": "#f04cff"
+		},
+		{
+			"name": "engine_r1",
+			"parent": "main_r2",
+			"thrust": 0.16666666666666666,
+			"color": "#c9ff00"
+		},
+		{
+			"name": "engine_r2",
+			"parent": "main_r2",
+			"thrust": 0.16666666666666666,
+			"color": "#4ca5ff"
+		},
+		{
+			"name": "tank_l0",
+			"parent": "main_l1",
+			"explosive": 22,
+			"color": "#ff0034"
+		},
+		{
+			"name": "tank_l1",
+			"parent": "main_l2",
+			"explosive": 22,
+			"color": "#4cff5b"
+		},
+		{
+			"name": "tank_r0",
+			"parent": "main_r1",
+			"explosive": 22,
+			"color": "#6000ff"
+		},
+		{
+			"name": "tank_r1",
+			"parent": "main_r2",
+			"explosive": 22,
+			"color": "#ffc34c"
+		},
+		{
+			"name": "bridge",
+			"parent": "spine",
+			"color": "#00fff4"
+		},
+		{
+			"name": "guns_l1",
+			"parent": "main_l1",
+			"color": "#ff4cd1"
+		},
+		{
+			"name": "guns_r1",
+			"parent": "main_r1",
+			"color": "#74ff00"
+		},
+		{
+			"name": "guns_l2",
+			"parent": "main_l2",
+			"color": "#4c69ff"
+		},
+		{
+			"name": "guns_r2",
+			"parent": "main_r2",
+			"color": "#ff2000"
+		},
+		{
+			"name": "cockpit",
+			"parent": "bridge",
+			"critical": 0.5,
+			"color": "#4cff97"
+		},
+		{
+			"name": "turret_0",
+			"parent": "guns_l1",
+			"color": "#b500ff"
+		},
+		{
+			"name": "turret_1",
+			"parent": "guns_l2",
+			"color": "#feff4c"
+		},
+		{
+			"name": "turret_2",
+			"parent": "guns_r1",
+			"color": "#00b3ff"
+		},
+		{
+			"name": "turret_3",
+			"parent": "guns_r2",
+			"color": "#ff4c96"
+		},
+		{
+			"name": "turret_4",
+			"parent": "bridge",
+			"color": "#1eff00"
+		},
+		{
+			"name": "claw_gun_l",
+			"parent": "claw_l",
+			"color": "#6a4cff"
+		},
+		{
+			"name": "claw_gun_r",
+			"parent": "claw_r",
+			"color": "#ff7500"
+		},
+		{
+			"name": "lip_l1",
+			"parent": "guns_l1",
+			"armor": 5,
+			"color": "#4cffd3"
+		},
+		{
+			"name": "lip_l2",
+			"parent": "guns_l2",
+			"armor": 5,
+			"color": "#ff00f3"
+		},
+		{
+			"name": "lip_r1",
+			"parent": "guns_r1",
+			"armor": 5,
+			"color": "#c2ff4c"
+		},
+		{
+			"name": "lip_r2",
+			"parent": "guns_r2",
+			"armor": 5,
+			"color": "#005eff"
+		},
+		{
+			"name": "claw_plate_l",
+			"parent": "claw_l",
+			"armor": 6,
+			"color": "#ff4c5a"
+		},
+		{
+			"name": "claw_plate_r",
+			"parent": "claw_r",
+			"armor": 6,
+			"color": "#00ff36"
+		},
+		{
+			"name": "bridge_plate",
+			"parent": "bridge",
+			"armor": 6,
+			"color": "#a64cff"
+		}
+	]
+}

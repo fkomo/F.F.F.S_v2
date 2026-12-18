@@ -218,7 +218,40 @@ Design rules:
 - Falling ships and debris shrink to 60 % as they come down and meet the shadow on impact.
 - **Design rule**: a clean silhouette makes a clean shadow. Thin details vanish in it.
 
-## 11. Pipeline
+## 11. Bosses
+
+The boss is an ordinary enemy body with `hover_y` set (`enemy.gd`), so every mechanic above
+applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.py`,
+`enemies/crescent/`):
+
+- **What it is:** a 560 x 250 px ship (~10x a normal enemy's area) made of 37 parts, with 12
+  guns, 4 fuel tanks and 7 % armor.
+- **How you take it apart:** each half of its main arc tears off in two stages, the outer one
+  taking the claw. Each gun module hangs on its own girders, so cutting them drops it. The
+  canopy is the weak point (critical), and losing all four tanks brings it down.
+
+**When it comes** (`main._spawning`):
+
+- After `BOSS_AFTER` (10) kills, no new enemies spawn.
+- Once the sky is clear, the boss comes down to `BOSS_Y` and sweeps side to side. It never flies
+  past; it stays until it is brought down (or the player dies).
+- When it is gone, the waves start over.
+- It gets a shield of `BOSS_SHIELD` (120) and fires every 1.8 to 3 s.
+- It is built on a worker thread while the sky clears, because loading it takes ~0.3 s.
+
+**Design rules for big ships:**
+
+- **Width:** keep it under the screen width minus some room to sweep (960 px screen). Big ships
+  bank less (`enemy.gd` scales the bank by 120 / width).
+- **Thin connections** (girders, struts) are great weak points, but each one cut through costs
+  a full structure check. It takes ~20 ms on the boss, because ordinary hits take a fast path
+  (`destructible._holes_local`).
+- **Loose pixels:** nothing may touch the ship only by a corner. `gen_boss.py` shaves 1-px
+  slivers, and the damage test checks the boss too.
+- **Shield outline:** it is only rebuilt when 60+ px tear off (`FIELD_REBUILD`). On the boss a
+  rebuild costs ~150 ms, so a tank blowing there is a visible hitch.
+
+## 12. Pipeline
 
 1. Design in `tools/gen_ships.py` (hard-surface renderer `tools/hs.py`).
    - Use `c.part()` for parts with their properties.
@@ -235,7 +268,7 @@ Design rules:
    - nothing dropping off when intact;
    - plates holding for exactly `armor` hits.
 
-## 12. Checklist for a new enemy
+## 13. Checklist for a new enemy
 
 - [ ] Nose at the bottom, light from the top-left, size fits its role.
 - [ ] Core plus a clear skeleton. Narrow joints where tear-offs should happen.

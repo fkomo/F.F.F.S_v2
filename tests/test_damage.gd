@@ -77,7 +77,7 @@ func _initialize() -> void:
 	assert("parent" in e.load_error, "unknown parent should be reported")
 
 	# every enemy type: loads, shooting a turret silences it, losing half the lift parts -> it falls
-	for path in load("res://main.gd").ENEMY_TYPES:
+	for path in load("res://main.gd").ENEMY_TYPES + [load("res://main.gd").BOSS]:
 		var u := make(path)
 		assert(u.load_error == "", path + ": " + u.load_error)
 		var guns: int = u.gun_positions().size()
@@ -98,7 +98,7 @@ func _initialize() -> void:
 
 	# every enemy type: plates stay under the cap, and an undamaged resolve drops nothing (a plate
 	# must never cut a joint between other parts)
-	for path in load("res://main.gd").ENEMY_TYPES:
+	for path in load("res://main.gd").ENEMY_TYPES + [load("res://main.gd").BOSS]:
 		var u := make(path)
 		var plated := 0
 		var solid := 0
@@ -137,6 +137,39 @@ func _initialize() -> void:
 	f.close()
 	e = make("user://armored.json")
 	assert("armored" in e.load_error, "over-armored ship refused: " + e.load_error)
+
+	# the resolve() fast path: holes the hull can route around skip the full flood, but cutting a
+	# bar through one pixel per frame still drops the far end on the frame it comes loose
+	var bar_spr := Image.create(24, 9, false, Image.FORMAT_RGBA8)
+	var bar_msk := Image.create(24, 9, false, Image.FORMAT_RGBA8)
+	for y in 9:
+		for x in 24:
+			if x < 8 or (y >= 3 and y <= 5):
+				bar_spr.set_pixel(x, y, Color.GRAY)
+				bar_msk.set_pixel(x, y, Color.WHITE)
+	bar_spr.save_png("user://bar_sprite.png")
+	bar_msk.save_png("user://bar_mask.png")
+	f = FileAccess.open("user://bar.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"sprite": "user://bar_sprite.png", "mask": "user://bar_mask.png",
+		"parts": [{"name": "hull", "color": "#ffffff"}]}))
+	f.close()
+	var bar := make("user://bar.json")
+	assert(bar.load_error == "", bar.load_error)
+	var bar_drops := []
+	bar.debris.connect(func(img, _p, _v, _r): bar_drops.append(img.get_used_rect().get_area()))
+	bar.dirty = true
+	bar.resolve()  # the first resolve is always a full one
+	cut(bar, [4 * 24 + 2])  # a hole inside the hull block: routes around, nothing falls
+	bar.resolve()
+	assert(bar_drops.is_empty() and bar._flooded, "a hole the hull routes around drops nothing")
+	for y in [3, 4]:
+		cut(bar, [y * 24 + 15])
+		bar.resolve()
+		assert(bar_drops.is_empty(), "bar still hangs on by a pixel")
+	cut(bar, [5 * 24 + 15])
+	bar.resolve()
+	assert(bar_drops.size() == 1 and bar_drops[0] >= 3 * 8, "the cut-off end falls: %s" % [bar_drops])
+	bar.free()
 
 	# a big ship with two fuel tanks: one blowing is not the end, and leaves the other intact
 	var spr := Image.create(80, 30, false, Image.FORMAT_RGBA8)

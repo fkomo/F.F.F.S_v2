@@ -35,6 +35,10 @@ signal tank_blew(source: Node2D, pos: Vector2, radius: float, size: int)  # a ta
 signal destroyed(pos: Vector2)  # blown apart or crashed
 
 const JOINT_BREAK := 0.3
+const FIELD_REBUILD := 60  # px torn off before the shield is re-shaped (it costs ~150 ms on the boss)
+const LOCAL := 6  # px around fresh holes searched for a way round them
+const LOCAL_HOLES := 600  # more fresh holes than this (blasts): skip the fast path
+const LOCAL_AREA := 8000  # nor when one window around a cluster of holes grows past this many px
 const SHADOW := Vector2(26, 44)  # shadow offset on the ground at full altitude
 const GROUND_SCALE := 0.6  # apparent size of something lying on the ground
 const SHADOW_Z := -8  # above crash sites, below debris and ships
@@ -98,6 +102,9 @@ static var _fields := {}
 var _lift0 := 0.0
 var _thrust0 := 0.0
 var _seen := PackedByteArray()
+var _holes := PackedInt32Array()  # pixels cleared since the last resolve()
+var _holds_last := []  # joint state at the last full flood
+var _flooded := false
 
 
 func _init(def_path: String) -> void:
@@ -406,8 +413,10 @@ func integrity() -> float:
 
 
 ## Recomputes structure after damage: tank blasts, severed pieces drop, or the whole thing blows up.
-## shortcut: full-grid flood fill per damaged frame (~10k px in GDScript); move to C#/GDExtension or
-## per-part dirty regions if many big enemies get hit at once.
+## The full-grid flood only runs when a joint broke, after a blast, or when the pixels around this
+## frame's holes can't reach each other close by (see _holes_local); ordinary hits skip it.
+## shortcut: the full flood still costs ~30 ms on the 560x250 boss; move to C#/GDExtension if
+## bodies grow further or many big ones get cut apart at once.
 func resolve() -> void:
 	var blew := true
 	while blew:  # one tank's crater may reach the next
@@ -430,6 +439,9 @@ func resolve() -> void:
 				alive += 1
 		holds.append(not dying and (p == 0 or alive >= JOINT_BREAK * joints[p].size()))
 
+	if not dying and _flooded and holds == _holds_last and _holes_local(holds):
+		_holes.clear()
+		return
 	_seen.fill(0)
 	var pieces := []
 	var best := -1
@@ -447,11 +459,16 @@ func resolve() -> void:
 			best = pieces.size()
 		pieces.append(piece)
 
+	var lost := 0
 	for k in pieces.size():
 		if dying or k != best:
+			lost += pieces[k].size()
 			_drop(pieces[k], 90.0 if dying else 40.0)
-	if pieces.size() > 1 and not dying and shield_max > 0.0:
+	if lost >= FIELD_REBUILD and not dying and shield_max > 0.0:  # crumbs don't reshape the shield
 		_field = _build_field()
+	_flooded = true
+	_holds_last = holds
+	_holes.clear()
 	if dying:
 		exploded.emit(global_position, 20.0)
 		destroyed.emit(global_position)
@@ -465,6 +482,86 @@ func _explode(c: Vector2, r: int) -> void:
 				_damage(x, y, 2)
 	_scorch(c, r, SCORCH + 2)
 	exploded.emit(to_global(c - Vector2(W, H) / 2.0), float(r))
+
+
+## Fast path for resolve(): the ship was one piece after the last full flood, so it still is if, around
+## every cluster of fresh holes, the surviving pixels next to the holes reach each other within a
+## small window (clusters whose windows touch are merged, so each window is checked on its own).
+## false = can't tell cheaply, do the full flood.
+func _holes_local(holds: Array) -> bool:
+	if _holes.size() > LOCAL_HOLES:
+		return false
+	var boxes: Array[Rect2i] = []
+	for i in _holes:
+		boxes.append(Rect2i(i % W - LOCAL, i / W - LOCAL, 2 * LOCAL + 1, 2 * LOCAL + 1))
+	var merged := true
+	while merged:
+		merged = false
+		var out: Array[Rect2i] = []
+		for b in boxes:
+			var joined := false
+			for k in out.size():
+				if out[k].grow(1).intersects(b):
+					out[k] = out[k].merge(b)
+					joined = true
+					merged = true
+					break
+			if not joined:
+				out.append(b)
+		boxes = out
+	var grid := Rect2i(0, 0, W, H)
+	for b in boxes:
+		b = b.intersection(grid)
+		if b.get_area() > LOCAL_AREA or not _reconnects(b, holds):
+			return false
+	return true
+
+
+## Surviving 4-neighbours of the holes inside box all reach each other without leaving it?
+func _reconnects(box: Rect2i, holds: Array) -> bool:
+	var edge := PackedInt32Array()
+	for i in _holes:
+		var x := i % W
+		var y := i / W
+		if not box.has_point(Vector2i(x, y)):
+			continue
+		for o in N4:
+			var nx: int = x + o.x
+			var ny: int = y + o.y
+			if box.has_point(Vector2i(nx, ny)) and part[ny * W + nx] != 0:
+				edge.append(ny * W + nx)
+	if edge.size() < 2:
+		return true
+	var seen := PackedByteArray()
+	seen.resize(box.get_area())
+	var bw := box.size.x
+	var q := PackedInt32Array([edge[0]])
+	seen[(edge[0] / W - box.position.y) * bw + edge[0] % W - box.position.x] = 1
+	var k := 0
+	while k < q.size():
+		var i := q[k]
+		k += 1
+		var p := part[i] - 1
+		var x := i % W
+		var y := i / W
+		for o in N4:
+			var nx: int = x + o.x
+			var ny: int = y + o.y
+			if not box.has_point(Vector2i(nx, ny)):
+				continue
+			var n := ny * W + nx
+			var s := (ny - box.position.y) * bw + nx - box.position.x
+			if seen[s] or part[n] == 0:
+				continue
+			var r := part[n] - 1
+			if r != p and not ((skeleton[r] == p and holds[r]) or (skeleton[p] == r and holds[p])):
+				continue
+			seen[s] = 1
+			q.append(n)
+	for i in edge:
+		if not seen[(i / W - box.position.y) * bw + i % W - box.position.x]:
+			return false
+	return true
 
 
 ## Connected pixels from start; crossing between parts only along intact skeleton joints.
@@ -620,6 +717,7 @@ func _clear(x: int, y: int) -> void:
 	if p < 0:
 		return
 	part[y * W + x] = 0
+	_holes.append(y * W + x)
 	count[p] -= 1
 	img.set_pixel(x, y, Color.TRANSPARENT)
 
