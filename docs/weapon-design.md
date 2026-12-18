@@ -114,6 +114,8 @@ Then, when the enemy updates:
   - their **force** is the square root of the tank's pixel count;
   - force drives the fireball, a shock ring that pushes and dents nearby ships, and hot
     fragments that hole other ships;
+  - the hull around the tank shatters into pieces; some are thrown through the air and smash
+    into other ships, the rest fall;
   - all of that is free extra damage. **Hitting tanks in a crowd is the highest-value play.**
 - **Ramming**: overlapping pixels grind away on both ships. With the player's shield up, only the
   enemy loses pixels and the shield drains 0.4 per pixel ground away.

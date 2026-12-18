@@ -229,6 +229,20 @@ func _process(_d: float) -> bool:
 	t1.free()
 	t2.free()
 
+	# a thrown hull chunk still in the air smashes into a ship in its way, then drops
+	var tgt = plane_at(700)
+	var chunk_img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	chunk_img.fill(Color.GRAY)
+	main.flying.clear()
+	main._on_fragment(chunk_img, tgt.position - Vector2(tgt.W, 0), Vector2(500, 0), 0.0, 1.0, -1)
+	var fl = main.flying[0].d
+	var px4 := pixels(tgt)
+	for k in 40:
+		fl._process(1.0 / 60)
+		main._move_flying()
+	assert(pixels(tgt) < px4 and not fl.airborne(), "chunk holed the plane and fell")
+	tgt.free()
+
 	# a gun round on armor: stops dead, the plate barely marked
 	var ar = main.spawn_enemy("res://enemies/strider/strider.json", Vector2(480, 200))
 	ar.speed = 0

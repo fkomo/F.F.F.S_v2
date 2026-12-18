@@ -91,6 +91,13 @@ Design rules:
     - shoves it `22 x force` px/s and turns it a little;
     - drains its shield by `3 x force`;
     - blasts the part the shield can't soak into its near side as a dent.
+  - **The hull shatters**: everything (but plates) out to `1.7 x r` from the tank breaks into
+    real pieces of the ship (wedges with wavy cracks, inner and outer band). About **55 %** are
+    thrown clear: they fly out at full height for 0.3 to 0.7 s at 160 to 320 px/s, smash into
+    the first other ship in their way (a hole sized by the piece, or a shield hit), then fall.
+    The rest just drop. All of them crash on the ground like debris (`FRACTURE`, `FLY_OFF`,
+    `_fracture()` in `destructible.gd`). A ship that should keep flying after losing a tank
+    needs more hull than that radius around it.
   - **Shrapnel**: `1.4 x force` hot fragments of the ship's own hull fly out at
     `240 + 13 x force` px/s. Each one holes the first ship it meets, the player included (their
     shield takes it if it is up), then drops to the ground. Fragments never hit their own ship.

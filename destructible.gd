@@ -29,6 +29,7 @@ extends Sprite2D
 ## Smoke: damaged spots (`smoke`) that main.gd trails smoke from, thicker the more hits they took.
 
 signal debris(img: Image, pos: Vector2, vel: Vector2, rot: float)
+signal fragment(img: Image, pos: Vector2, vel: Vector2, rot: float, air: float)  # thrown by a tank: air = s aloft
 signal exploded(pos: Vector2, radius: float)
 signal tank_blew(source: Node2D, pos: Vector2, radius: float, size: int)  # a tank went up; size: its pixels
 signal destroyed(pos: Vector2)  # blown apart or crashed
@@ -42,6 +43,8 @@ const FLASH_TIME := 0.3
 const SMOKE_SPOTS := 10
 const SCORCH := 3  # px of charred hull around every hole
 const CHAR := Color(0.07, 0.05, 0.04)
+const FRACTURE := 1.7  # a blown tank shatters the hull out to this x its crater radius
+const FLY_OFF := 0.55  # share of those pieces thrown clear through the air (the rest drop)
 const MAX_ARMOR := 0.35  # share of a ship's pixels that may be plated
 const PLATE_DARK := Color(0.36, 0.4, 0.47)  # plate steel ramp, dark to light
 const PLATE_LIGHT := Color(0.78, 0.82, 0.87)
@@ -415,6 +418,7 @@ func resolve() -> void:
 				explosive[p] = 0
 				blew = true
 				_explode(centroid[p], r)
+				_fracture(centroid[p], r)
 				tank_blew.emit(self, to_global(centroid[p] - Vector2(W, H) / 2.0), float(r), total[p])
 
 	var dying := integrity() <= 0.0
@@ -491,7 +495,7 @@ func _flood(start: int, holds: Array) -> PackedInt32Array:
 
 
 ## Cuts pixels out into a separate debris image and emits it.
-func _drop(px: PackedInt32Array, power: float) -> void:
+func _drop(px: PackedInt32Array, power: float, throw := Vector2.ZERO, air := -1.0) -> void:
 	var lo := Vector2i(W, H)
 	var hi := Vector2i(-1, -1)
 	for i in px:
@@ -506,8 +510,49 @@ func _drop(px: PackedInt32Array, power: float) -> void:
 		chunk.set_pixel(x - lo.x, y - lo.y, img.get_pixel(x, y))
 		_clear(x, y)
 	var local := Vector2(lo) + Vector2(size) / 2.0 - Vector2(W, H) / 2.0
+	if air >= 0.0:  # a tank fragment: thrown along `throw`
+		fragment.emit(chunk, to_global(local), throw + velocity, rotation, air)
+		return
 	var vel := local.rotated(rotation).normalized() * randf_range(0.5, 1.0) * power + velocity
 	debris.emit(chunk, to_global(local), vel, rotation)
+
+
+## A tank just blew a crater of radius r at sprite pixel c: the hull around it, out to FRACTURE x r,
+## shatters into chunks (wedges around the crater, split into an inner and an outer band, with
+## wavy cracks). FLY_OFF of them are thrown clear through the air, the rest drop. Plates hold.
+func _fracture(c: Vector2, r: float) -> void:
+	var reach := r * FRACTURE
+	var n := randi_range(5, 8)
+	var a0 := randf() * TAU
+	var buckets := {}
+	for y in range(int(c.y - reach), int(c.y + reach) + 1):
+		for x in range(int(c.x - reach), int(c.x + reach) + 1):
+			var p := _part_at(x, y)
+			if p < 0 or armor[p] > 0:
+				continue
+			var off := Vector2(x, y) - c
+			var d := off.length()
+			if d > reach * (0.85 + 0.15 * sin(off.angle() * 5.0 + a0)):  # ragged outer edge
+				continue
+			var a := fposmod(off.angle() - a0 + 0.3 * sin(d * 0.45 + a0), TAU)  # wavy cracks
+			var key := int(a / TAU * n) * 2 + (1 if d > (r + reach) * 0.5 else 0)
+			if not buckets.has(key):
+				buckets[key] = []
+			buckets[key].append(y * W + x)
+	for key in buckets:
+		var px := PackedInt32Array(buckets[key])
+		if px.size() < 3:  # crumbs burn away
+			for i in px:
+				_clear(i % W, i / W)
+			continue
+		var mid := Vector2.ZERO
+		for i in px:
+			mid += Vector2(i % W, i / W)
+		var dir := (mid / px.size() - c).normalized().rotated(rotation)
+		if randf() < FLY_OFF:
+			_drop(px, 0.0, dir * randf_range(160.0, 320.0), randf_range(0.3, 0.7))
+		else:
+			_drop(px, 0.0, dir * randf_range(25.0, 70.0), 0.0)
 
 
 ## Clears loose specks of a few pixels that only touch the ship diagonally (art leftovers);

@@ -171,5 +171,22 @@ func _initialize() -> void:
 	big._tick(1.0 / 60)
 	assert(big.falling, "out of fuel: it goes down")
 
+	# a tank blowing shatters the hull around it: real pieces of the ship, some thrown clear
+	# through the air, some just dropping
+	seed(3)
+	var hb := make("res://enemies/hammer/hammer.json")
+	var frags := []
+	hb.fragment.connect(func(img, _p, v, _r, air): frags.append([img.get_used_rect().get_area(), v.length(), air]))
+	var bay := -1
+	for p in hb.skeleton.size():
+		if hb.explosive[p] > 0:
+			bay = p
+	hb.hit(hb.centroid[bay] + Vector2(0.5, 0.5) - Vector2(hb.W, hb.H) / 2.0, 0)
+	hb.resolve()
+	assert(frags.size() >= 6, "hull shattered into pieces: %d" % frags.size())
+	assert(frags.any(func(f): return f[2] > 0.0 and f[1] > 150.0), "some pieces fly off")
+	assert(frags.any(func(f): return f[2] == 0.0 and f[1] < 100.0), "some just drop")
+	hb.free()
+
 	print("damage tests OK")
 	quit()

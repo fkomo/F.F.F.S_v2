@@ -92,6 +92,7 @@ const SHOCK_PUSH := 22.0  # px/s shove at point blank, x force
 const SHOCK_SHIELD := 3.0  # shield drain at point blank, x force
 const SHRAPNEL := 1.4  # flying fragments, x force
 const SHRAPNEL_SPEED := Vector2(240.0, 13.0)  # px/s: base + x force
+var flying := []  # tank fragments still aloft: {d: Debris, src: ship id, prev: last position}
 var shrapnel := []  # tank fragments in the air: {pos, vel, t, life, color, size, src}
 const AIR_SPEED := 70.0  # px/s the air streams down the screen past flying ships (smoke trails)
 const MAX_PARTICLES := 1200
@@ -179,6 +180,7 @@ func _process(delta: float) -> void:
 	_move_bullets(delta)
 	_move_enemy_bullets(delta)
 	_move_shrapnel(delta)
+	_move_flying()
 	_rams()
 	_separate()
 	_update_pickups(delta)
@@ -462,10 +464,54 @@ func _add_body(b: Node2D) -> void:
 	b.debris.connect(_on_debris)
 	b.exploded.connect(_explosion)
 	b.tank_blew.connect(_shockwave)
+	b.fragment.connect(_on_fragment.bind(b.get_instance_id()))
 	add_child(b)
 
 
-func _on_debris(img: Image, pos: Vector2, vel: Vector2, rot: float) -> void:
+## A tank fragment (see destructible._fracture): debris that may first fly clear through the air.
+func _on_fragment(img: Image, pos: Vector2, vel: Vector2, rot: float, air: float, src: int) -> void:
+	var d := _on_debris(img, pos, vel, rot)
+	d.air = air
+	if air > 0.0:
+		flying.append({"d": d, "src": src, "prev": pos})
+
+
+## Thrown fragments still aloft smash into any ship but their own on the way (1 px steps along the
+## path since last frame): a hole sized by the chunk, or a shield hit; the chunk then drops.
+func _move_flying() -> void:
+	var bodies := get_tree().get_nodes_in_group("bodies")
+	for f in flying:
+		var d: Node2D = f.d
+		if not is_instance_valid(d) or not d.airborne():
+			f.done = true
+			continue
+		var path: Vector2 = d.position - f.prev
+		var steps := maxi(1, ceili(path.length()))
+		for s in steps:
+			var q: Vector2 = f.prev + path * float(s + 1) / steps
+			for b in bodies:
+				if b.get_instance_id() == f.src or b.is_queued_for_deletion():
+					continue
+				var hit := false
+				if b.shield_covers(q):
+					b.shield_hit(q, 4.0 + d.size)
+					hit = true
+				elif b.hit(b.to_local(q), clampi(int(d.size / 6.0), 1, 4)):
+					_hit_fx(q, path.normalized(), Color(1.0, 0.6, 0.2), b.color_at(b.to_local(q)), 4)
+					Sfx.play("hit", q)
+					hit = true
+				if hit:
+					d.drop_now()
+					d.vel *= 0.25
+					f.done = true
+					break
+			if f.get("done", false):
+				break
+		f.prev = d.position
+	flying = flying.filter(func(f): return not f.get("done", false))
+
+
+func _on_debris(img: Image, pos: Vector2, vel: Vector2, rot: float) -> Node2D:
 	var d := Debris.new()
 	d.texture = ImageTexture.create_from_image(img)
 	d.position = pos
@@ -478,6 +524,7 @@ func _on_debris(img: Image, pos: Vector2, vel: Vector2, rot: float) -> void:
 		if size >= 4.0:  # specks vanish without a trace
 			_on_crash(p, clampf(size / 60.0, 0.12, 0.7), d.texture, d.rotation, d.scale.x))
 	add_child(d)
+	return d
 
 
 func _rnd(r: float) -> Vector2:
