@@ -1,4 +1,5 @@
-"""Crescent boss variations (run: python tools/crescent_sketches.py -> docs/sketches/crescent_variants.png).
+"""Crescent boss variations: python tools/crescent_sketches.py [a|d] -> docs/sketches/crescent_variants.png
+(first round) or crescent_d_variants.png (twin-arc round, the default).
 One configurable builder; the drawing helpers, canvas size (560x250) and sheet parts come from
 boss_sketches.py. Front = bottom: the horns point at the player."""
 import os
@@ -13,13 +14,23 @@ from boss_sketches import Cv, turret, tank, slab, mx, sym, mask, W, H, C, REPO
 
 def crescent(CY=390, r0=300, r1=380, half=42, tip=(34, 236), mat="teal", trim="crimson", glow="ember",
              n_eng=3, tanks=(244, 258), fork=False, twin=None, pods=None, segments=0, spear=False,
-             hub="pod", hub_mat="gunmetal", plates="horns"):
+             hub="pod", hub_mat="gunmetal", plates="horns", inner=None, cmd="hub", horns_on="outer"):
     """CY/r0/r1/half: the arc (centre below the sprite, inner/outer radius, half its span in
     degrees). tip: the left horn's point. tanks: angles (left side, mirrored) along the arc.
     fork: horns split in two prongs. twin: (r0, r1) of a second, inner gun arc tied on by struts.
     pods: radius of engine nacelles hung behind the arc on pylons (tanks move into them).
     segments: the arc is cut into this many blocks per side, chained by narrow bridges.
-    spear: a long spine with a cannon reaching forward between the horns."""
+    spear: a long spine with a cannon reaching forward between the horns.
+    inner: extra arcs in front of the main one, outermost first, each a dict: r0, r1, half, cy,
+    struts / guns / tanks (degrees from the centre line, mirrored), mat. Each hangs on the arc
+    behind it by its struts plus a centre strut (or the keel). cmd: where the command module sits:
+    "hub" (the centre pod), "outer" / "inner" (set into the main / first inner arc) or "keel" (a
+    spine tying all arcs together). horns_on: "outer" or "inner" (the horns grow from the first
+    inner arc)."""
+    if twin:
+        inner = [dict(r0=twin[0], r1=twin[1])]
+    inner = [dict(dict(half=half - 8, cy=CY, struts=(half - 28, half - 12), guns=(half - 22,), tanks=(), mat=hub_mat), **a)
+             for a in (inner or [])]
     c = Cv()
     a0, a1 = 270 - half, 270 + half
     c.part("hub")
@@ -32,7 +43,9 @@ def crescent(CY=390, r0=300, r1=380, half=42, tip=(34, 236), mat="teal", trim="c
             seg.append(c.part(n, parent=prev, lift=0.5 / nseg))
             prev = n
     outer_l, outer_r = "wing_l%d" % (nseg - 1), "wing_r%d" % (nseg - 1)
-    hn = [c.part("horn_l", parent=outer_l), c.part("horn_r", parent=outer_r)]
+    arcs = [[c.part("arc%d_l" % k, parent="hub"), c.part("arc%d_r" % k, parent="hub")] for k in range(len(inner))]
+    hpar = ("arc0_l", "arc0_r") if horns_on == "inner" and inner else (outer_l, outer_r)
+    hn = [c.part("horn_l", parent=hpar[0]), c.part("horn_r", parent=hpar[1])]
     ne = n_eng * 2
     eng_parent = (lambda i: "pod_%d" % i) if pods else (lambda i: "wing_l0" if i < n_eng else "wing_r0")
     pod_parts = [c.part("pod_%d" % i, parent=("wing_l0" if i < n_eng else "wing_r0"), thrust=1 / ne) for i in range(ne)] if pods else []
@@ -43,10 +56,15 @@ def crescent(CY=390, r0=300, r1=380, half=42, tip=(34, 236), mat="teal", trim="c
     tu = c.part("turret", parent="hub")
     tips = [c.part("tip_%d" % i, parent=("horn_l" if i % 2 == 0 else "horn_r")) for i in range(4 if fork else 2)]
     pl = [c.part("plate_l", parent="horn_l", armor=5), c.part("plate_r", parent="horn_r", armor=5)]
-    ga = [c.part("gunarc_l", parent="hub"), c.part("gunarc_r", parent="hub")] if twin else []
+    itk = [[c.part("tank_a%d_%d" % (k, i), parent="arc%d_%s" % (k, "lr"[i % 2]), explosive=20) for i in range(len(a["tanks"]) * 2)]
+           for k, a in enumerate(inner)]
 
     # --- shapes
-    po, pi = pol(C, CY, r1, a0), pol(C, CY, r0, a0)
+    if horns_on == "inner" and inner:
+        f = inner[0]
+        po, pi = pol(C, f["cy"], f["r1"], 270 - f["half"]), pol(C, f["cy"], f["r0"], 270 - f["half"])
+    else:
+        po, pi = pol(C, CY, r1, a0), pol(C, CY, r0, a0)
     if pods:
         for k in range(n_eng):
             a = a0 + 8 + k * (half - 14) / max(1, n_eng - 1)
@@ -63,11 +81,18 @@ def crescent(CY=390, r0=300, r1=380, half=42, tip=(34, 236), mat="teal", trim="c
         horns = [[po, tip, pi]]
     for hp in horns:
         c.add("poly", hp, mat, 4, 6, mirror=True)
-    if twin:
-        q0, q1 = twin
-        c.add("poly", arc_poly(q0, q1, a0 + 8, a1 - 8, C, CY, 24), hub_mat, 4, 7)
-        for a in (a0 + 14, a0 + 30, 540 - a0 - 30, 540 - a0 - 14):
-            c.add("line", [pol(C, CY, q1 - 2, a), pol(C, CY, r0 + 4, a)], "steel", 3, 2, width=8)
+    back = (CY, r0)  # the arc each inner arc hangs from: (centre y, inner radius)
+    for f in inner:
+        c.add("poly", arc_poly(f["r0"], f["r1"], 270 - f["half"], 270 + f["half"], C, f["cy"], 24), f["mat"], 4, 7)
+        for d in tuple(f["struts"]) + (() if cmd == "keel" else (0,)):
+            for a in {270 - d, 270 + d}:
+                c.add("line", [pol(C, f["cy"], f["r1"] - 2, a), pol(C, back[0], back[1] + 4, a)], "steel", 3, 2, width=8)
+        for a in range(int(270 - f["half"]) + 3, int(270 + f["half"]), 6):
+            c.groove([pol(C, f["cy"], f["r0"] + 3, a), pol(C, f["cy"], f["r1"] - 3, a)], 0.7)
+        back = (f["cy"], f["r0"])
+    if cmd == "keel":
+        yk = (inner[-1]["cy"] - inner[-1]["r0"] + 8) if inner else CY - r0 + 40
+        c.add("poly", sym([(C, CY - r1 + 10), (C - 16, CY - r1 + 20), (C - 13, yk - 6), (C, yk + 6)]), hub_mat, 5, 6)
     top = CY - r0
     if hub == "pod":
         c.add("poly", sym([(C, top - 16), (C - 44, top), (C - 48, top + 50), (C, top + 78)]), hub_mat, 4, 10)
@@ -106,9 +131,14 @@ def crescent(CY=390, r0=300, r1=380, half=42, tip=(34, 236), mat="teal", trim="c
             else:
                 g = arc_poly(r0 - 4, r1 + 4, 270 + lo, 270 + hi, C, CY, 8)
             c.assign("poly", g, seg[s * nseg + k])
-    if twin:
-        c.assign("rect", (0, 0, C - 70, H), ga[0])
-        c.assign("rect", (C + 70, 0, W, H), ga[1])
+    back = (CY, r0)
+    for k, f in enumerate(inner):
+        for side, sg in ((0, -1), (1, 1)):
+            c.assign("poly", arc_poly(f["r0"] - 3, f["r1"] + 3, 270 + sg * 8, 270 + sg * (f["half"] + 4), C, f["cy"], 10), arcs[k][side])
+            for d in f["struts"]:
+                a = 270 + sg * d
+                c.assign("line", [pol(C, f["cy"], f["r1"] - 2, a), pol(C, back[0], back[1] + 3, a)], arcs[k][side], width=9)
+        back = (f["cy"], f["r0"])
     for i, hp in enumerate(horns):
         c.assign("poly", hp, hn[0])
         c.assign("poly", c._mirror("poly", hp), hn[1])
@@ -133,8 +163,8 @@ def crescent(CY=390, r0=300, r1=380, half=42, tip=(34, 236), mat="teal", trim="c
     if plates == "horns":
         for i, hp in enumerate(horns):
             g = [hp[0], hp[1], hp[2]]
-            inner = [(g[0][0] * .7 + g[1][0] * .3, g[0][1] * .7 + g[1][1] * .3), (g[2][0] * .7 + g[1][0] * .3, g[2][1] * .7 + g[1][1] * .3)]
-            band = [inner[0], g[1], inner[1]]
+            edge = [(g[0][0] * .7 + g[1][0] * .3, g[0][1] * .7 + g[1][1] * .3), (g[2][0] * .7 + g[1][0] * .3, g[2][1] * .7 + g[1][1] * .3)]
+            band = [edge[0], g[1], edge[1]]
             slab(c, "poly", band, pl[0])
             slab(c, "poly", c._mirror("poly", band), pl[1])
     elif plates == "leading":
@@ -148,16 +178,34 @@ def crescent(CY=390, r0=300, r1=380, half=42, tip=(34, 236), mat="teal", trim="c
             x = t[0] if side == 0 else mx(t[0])
             turret(c, x + (4 if side == 0 else -4), t[1] - 30, 7, "gold", tips[k + side], length=18)
         k += 2
-    if twin:
-        for a in (a0 + 22, 540 - a0 - 22):
-            x, y = pol(C, CY, (twin[0] + twin[1]) / 2, a)
-            turret(c, x, y, 7, "steel", ga[0 if a < 270 else 1], length=16)
+    for k, f in enumerate(inner):
+        rm = (f["r0"] + f["r1"]) / 2
+        for i, d in enumerate(f["tanks"]):
+            for side, sg in ((0, -1), (1, 1)):
+                tank(c, *pol(C, f["cy"], rm, 270 + sg * d), 11, 8, glow, itk[k][i * 2 + side])
+        for d in f["guns"]:
+            for side, sg in ((0, -1), (1, 1)):
+                x, y = pol(C, f["cy"], rm, 270 + sg * d)
+                turret(c, x, y, 7, "steel", arcs[k][side], length=16)
     if hub == "ring":
         c.add("ellipse", box(C, top + 34, 30), hub_mat, 4, 10, "dome", solid=True)
-    cy = top + 34 if not spear else top + 40
-    c.add("ellipse", box(C, cy, 13, 17), "glass", 4, 6, "dome", solid=False)
-    c.post.append(("ellipse", box(C, cy, 14, 18), ck))
-    turret(c, C, cy + 26 if not spear else 210, 10, "steel", tu, length=22 if not spear else 30)
+    if cmd == "hub":
+        cy = top + 34 if not spear else top + 40
+        c.add("ellipse", box(C, cy, 13, 17), "glass", 4, 6, "dome", solid=False)
+        c.post.append(("ellipse", box(C, cy, 14, 18), ck))
+        turret(c, C, cy + 26 if not spear else 210, 10, "steel", tu, length=22 if not spear else 30)
+        return c.finish()
+    last = inner[-1] if inner else dict(cy=CY, r0=r0, r1=r1)
+    if cmd == "outer":
+        cy = CY - (r0 + r1) / 2
+    elif cmd == "inner":
+        cy = inner[0]["cy"] - (inner[0]["r0"] + inner[0]["r1"]) / 2
+    else:  # keel: between the main arc and the first inner one
+        cy = (CY - r0 + (inner[0]["cy"] - inner[0]["r1"] if inner else CY - r0 + 60)) / 2
+    c.add("ellipse", box(C, cy, 14, 10), "glass", 4, 5, "dome", solid=False)
+    c.post.append(("ellipse", box(C, cy, 15, 11), ck))
+    ty = last["cy"] - (last["r0"] + last["r1"]) / 2 if cmd != "inner" or len(inner) > 1 else CY - (r0 + r1) / 2
+    turret(c, C, ty + (8 if cmd == "keel" else 0), 10, "steel", tu, length=22)
     return c.finish()
 
 
@@ -179,8 +227,33 @@ VARIANTS = [
 ]
 
 
-def build(i):
-    name, kw = VARIANTS[i]
+D = dict(CY=400, r0=340, r1=384, half=42, tip=(40, 230), mat="violet", trim="crimson", glow="magenta",
+         tanks=(240, 256), hub="none", hub_mat="gunmetal")
+VARIANTS_D = [
+    ("D1  No pod: command set into the main arc", dict(D, cmd="outer", inner=[dict(r0=278, r1=308)])),
+    ("D2  Keel spine ties both arcs", dict(D, mat="teal", trim="gold", glow="acid", cmd="keel",
+                                          inner=[dict(r0=276, r1=306, struts=(26,))])),
+    ("D3  Horns grow from the gun arc", dict(D, mat="steel", trim="crimson", glow="ember", half=34, tip=(30, 242),
+                                             horns_on="inner", cmd="outer", tanks=(244, 258),
+                                             inner=[dict(r0=270, r1=302, half=46, struts=(14, 32), guns=(24, 40))])),
+    ("D4  Ladder: many thin struts, close arcs", dict(D, mat="gunmetal", trim="teal", glow="plasma", hub_mat="steel", cmd="inner",
+                                                     inner=[dict(r0=300, r1=328, struts=(8, 18, 28), guns=(13, 33))])),
+    ("D5  Three arcs: engines, fuel, guns", dict(D, mat="ivory", trim="crimson", glow="ember", tanks=(), cmd="outer",
+                                                inner=[dict(r0=300, r1=326, tanks=(14, 30), guns=(), struts=(22,)),
+                                                       dict(r0=246, r1=270, half=32, struts=(10, 24), guns=(6, 20))])),
+    ("D6  Fuel up front on a long-strut arc", dict(D, mat="obsidian", trim="crimson", glow="red", tanks=(), cmd="keel", hub_mat="steel",
+                                                  inner=[dict(r0=236, r1=266, half=34, struts=(30,), tanks=(10, 24), guns=(17, 31))])),
+    ("D7  Flat gun bar under the arc", dict(D, mat="gold", trim="crimson", glow="plasma", hub_mat="obsidian", cmd="outer",
+                                           inner=[dict(r0=520, r1=548, half=17, cy=700, struts=(7, 14), guns=(3, 10, 16))])),
+    ("D8  Forked horns, command in the gun arc", dict(D, mat="steel", trim="gold", glow="acid", fork=True, tip=(36, 240), cmd="inner",
+                                                     inner=[dict(r0=280, r1=310, guns=(14, 30))])),
+]
+SETS = {"a": (VARIANTS, "crescent_variants.png"), "d": (VARIANTS_D, "crescent_d_variants.png")}
+
+
+def build(args):
+    which, i = args
+    name, kw = SETS[which][0][i]
     c = crescent(**kw)
     spr = c.render()
     solid = sum(1 for y in range(H) for x in range(W) if c.S[y][x])
@@ -191,8 +264,10 @@ def build(i):
 
 
 if __name__ == "__main__":
-    with Pool(len(VARIANTS)) as pool:
-        res = pool.map(build, range(len(VARIANTS)))
+    which = sys.argv[1] if len(sys.argv) > 1 else "d"  # variant set: a (first round) or d (twin-arc round)
+    variants, out = SETS[which]
+    with Pool(len(variants)) as pool:
+        res = pool.map(build, [(which, i) for i in range(len(variants))])
     cw, ch = W + W // 2 + 40, H + 30
     sheet = Image.new("RGBA", (cw * 2, ch * ((len(res) + 1) // 2)), (30, 36, 28, 255))
     d = ImageDraw.Draw(sheet)
@@ -207,5 +282,5 @@ if __name__ == "__main__":
         for gx, gy in guns:
             d.rectangle((x + W + 20 + gx / 2 - 1, y + 16 + gy / 2 - 1, x + W + 20 + gx / 2 + 1, y + 16 + gy / 2 + 1), outline=(255, 40, 40))
         d.text((x + W + 20, y + 24 + H // 2), "tanks = checker, plates = grey,\nguns = red", fill=(150, 160, 140))
-    sheet.save(sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "docs", "sketches", "crescent_variants.png"))
+    sheet.save(os.path.join(REPO, "docs", "sketches", out))
     print("sheet written")
