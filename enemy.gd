@@ -1,7 +1,7 @@
 extends "res://destructible.gd"
 ## Enemy plane (nose points down). Flies on its surviving lift/thrust: lopsided damage banks it
 ## toward the weak side; too little lift and it stalls, spins down (shrinks, top-down view) and
-## crashes. Fires from its surviving guns. Carries a weaker, slower-charging forcefield than the
+## crashes; it also goes down once every fuel tank it carried has blown. Fires from its surviving guns. Carries a weaker, slower-charging forcefield than the
 ## player's; it collapses when the plane stalls.
 
 signal shoot(pos: Vector2)
@@ -53,7 +53,7 @@ func _fly(delta: float) -> void:
 		return
 
 	var f := flight()
-	if f.x < STALL:
+	if f.x < STALL or out_of_fuel():
 		falling = true
 		intangible = true  # it is below the bullets now
 		shield = 0.0

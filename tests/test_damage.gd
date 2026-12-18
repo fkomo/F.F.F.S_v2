@@ -163,6 +163,13 @@ func _initialize() -> void:
 	big.resolve()
 	assert(blown == [64], "tank A went up, reporting its size")
 	assert(not big.is_queued_for_deletion() and big.explosive[2] > 0, "ship survives, tank B still armed")
+	big._tick(1.0 / 60)
+	assert(not big.falling, "one tank left: still flying")
+	big.hit(Vector2(35.5, 0.5), 0)
+	big.resolve()
+	assert(blown.size() == 2 and big.out_of_fuel(), "both tanks gone")
+	big._tick(1.0 / 60)
+	assert(big.falling, "out of fuel: it goes down")
 
 	print("damage tests OK")
 	quit()

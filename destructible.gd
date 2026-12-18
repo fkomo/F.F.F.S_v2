@@ -20,7 +20,8 @@ extends Sprite2D
 ##   (shot away, or gone with its part)
 ## - bodies that touch grind each other: overlapping pixels are destroyed on both (collide())
 ##
-## flight() sums the surviving lift/thrust of parts for the subclass to fly with.
+## flight() sums the surviving lift/thrust of parts for the subclass to fly with; out_of_fuel()
+## says a ship that had tanks has lost every one (enemy.gd then stalls it).
 ##
 ## Height: `altitude` 1 = flying, 0 = on the ground. Lower things look smaller (top-down
 ## perspective, GROUND_SCALE at 0) and sit closer to their shadow, which is always ground-sized.
@@ -67,7 +68,8 @@ var explosive := PackedInt32Array()  # explosion radius in px, 0 = not explosive
 var armor := PackedInt32Array()  # per part: hits each pixel takes, 0 = plain hull
 var hp := PackedByteArray()  # per pixel: hits left on armor pixels
 var last_armored := false  # the last hit() landed on a plate (main picks ricochet effects)
-var critical := PackedFloat32Array()  # per part: dies below this fraction left, 0 = not critical
+var critical := PackedFloat32Array()
+var _tank0 := []  # per part: was a tank at load  # per part: dies below this fraction left, 0 = not critical
 var side := PackedFloat32Array()  # -1 left of centre, +1 right
 var centroid := PackedVector2Array()
 var joints := []  # per part: Array of pixel indices touching the parent
@@ -293,6 +295,16 @@ func flight() -> Vector3:
 		th += thrust[p] * h
 		turn += (lift[p] - lift[p] * h + 0.5 * (thrust[p] - thrust[p] * h)) * -side[p]
 	return Vector3(l / _lift0 if _lift0 > 0.0 else 1.0, th / _thrust0 if _thrust0 > 0.0 else 1.0, turn)
+
+
+## True once a ship that carried fuel tanks has had all of them blow.
+func out_of_fuel() -> bool:
+	var had := false
+	for p in skeleton.size():
+		if explosive[p] > 0:
+			return false
+		had = had or _tank0[p]
+	return had
 
 
 ## World positions of guns that still work.
@@ -609,6 +621,7 @@ func _load(def_path: String) -> String:
 		lift.append(float(d.get("lift", 0.0)))
 		thrust.append(float(d.get("thrust", 0.0)))
 		explosive.append(int(d.get("explosive", 0)))
+		_tank0.append(explosive[p] > 0)
 		armor.append(clampi(int(d.get("armor", 0)), 0, 255))
 		if armor[p] > 0 and (p == 0 or d.has("critical")):
 			return "part \"%s\": the core and critical parts can't be armored" % d.name

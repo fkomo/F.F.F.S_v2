@@ -56,7 +56,8 @@ Design rules:
 - Flight uses what is left of each part (pixels left / pixels at start).
   - Lost **thrust** slows the ship.
   - Lopsided losses **bank** it toward the weak side.
-- Below **60 % lift** the ship **stalls** (`STALL`, `enemy.gd`). It then:
+- Below **60 % lift**, or once all its fuel tanks have blown (section 5), the ship **stalls**
+  (`STALL`, `enemy.gd`). It then:
   - becomes intangible (bullets pass over it) and its shield collapses;
   - spins, sinks toward ground size and meets its shadow over **2 s**, on a gravity curve;
   - crashes. The crash makes a splash on water, a dust cloud on sand, or a fire with a crater
@@ -79,6 +80,8 @@ Design rules:
   - Whether the ship then dies is decided by the normal rules in section 3. **A tank is not an
     automatic kill.** Big ships survive losing one; a small ship whose core sits in the crater
     does not.
+  - **Once every tank a ship carried has blown, it is out of fuel**: it stalls and goes down
+    like a ship that lost its lift (`out_of_fuel()`, `enemy.gd`), even with its hull intact.
 - **Outside the ship**
   - Its **force** is `sqrt(tank pixels)`: a bigger tank part hits harder, whatever `r` is.
   - The **fireball** has radius `max(r, force) x 1.4`.
@@ -232,7 +235,7 @@ Design rules:
 - [ ] Lift spread over 2+ parts; losing half of them makes it fall.
 - [ ] At least 4 guns, the first on a non-core part, on parts worth shooting off.
 - [ ] Tanks sized for the blast you want. For big ships, decide whether one tank kills or only
-      wounds, and whether tanks chain.
+      wounds, and whether tanks chain. Remember: losing the last tank always brings it down.
 - [ ] Plates (optional) under 35 %, never on the core or critical parts, with an open line to the
       weak point and no joint cut.
 - [ ] Shield values decided (default or boss).
