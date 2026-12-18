@@ -78,3 +78,67 @@ Rules:
 The 13x13 icons are letter maps (`ICON13` in `tools/weapon_sketches.py`, one Sweetie 16 letter per
 pixel; saw and gravity are generated). They can move to `pixui.gd` as strings once a weapon is
 built. Regenerate parts with `python tools/weapon_sketches.py crates icons` (or `weapons`).
+
+## 5. Open points
+
+Not settled above, or in conflict with the current code. Each has a **proposed default**: edit it
+here if you want something else. Tick = confirmed. The last column is what it blocks.
+
+| OK | Question | Proposed default | Blocks |
+|---|---|---|---|
+| [ ] | **Case sources.** 3.2 only lists ammo, so nothing drops weapon or tier cases | one roll per kill: 50 % ammo, 6 % weapon case, 4 % tier case, else nothing. Boss: always one tier case | B3, B4 |
+| [ ] | Starting loadout | Gun T1 + Rocket T1 (as today) | A3 |
+| [ ] | Which weapon a case holds | random among the weapons already built, either slot | B3 |
+| [ ] | Tier of a swapped-out weapon | the dropped case remembers its tier, lasts 4 s, can't be picked up in its first 0.5 s | B3 |
+| [ ] | Ammo box amount; weapons without ammo | 25 % of each carried weapon's maximum. Gun, Laser, Railgun, Arc, Saw and Harpoon need none, so a box does nothing for them | B2 |
+| [ ] | Ammo maximums | Rocket 20, Flak 20, Gravity 4, Flamer 100 fuel (10 s of fire) | B2 |
+| [ ] | Flamer out of fuel | a primary must never be dead: fuel also refills slowly when not firing | F1 |
+| [ ] | **Flak range.** The sheet says "bursts at the cursor", but the ship flies *to* the cursor | proximity fuse (30 px from an enemy), else bursts after 220 px | D1 |
+| [ ] | **Ships ramming ships** (Harpoon, Gravity). Today only the player rams, and `_separate()` pushes enemies apart | add enemy-enemy `collide()`, only for ships being pulled; `_separate()` skips those | E1 |
+| [ ] | Boss vs Harpoon / Gravity | the boss isn't moved; a hook can still tear off its parts | E1 |
+
+## 6. Implementation checklist
+
+Top to bottom: each phase builds on the ones before. Numbers on the sheets are starting values.
+
+A weapon is ticked when:
+- T1, T2 and T3 work, and shield, plate and hull each react as they should;
+- it has its sound, HUD icon, `KIND` word and throttle readout;
+- `tests/test_weapons.gd` covers each tier plus a shield and a plate, and all test suites pass;
+- it has been played, and `weapon-design.md` is updated.
+
+### Phase A: foundation
+- [ ] **A1** Remove Spread: `WEAPONS`, `ICON`, `KIND`, its sound and test. Look weapons up by name, not index (`ROCKET_W`, `LASER_W` and the tests use indices)
+- [ ] **A2** `tiers` in `WEAPONS`, plus one function that merges the base entry with the current tier
+- [ ] **A3** Generic slots: each weapon brings its own fire function and throttle (ammo / heat / charge / reload), replacing the rocket-or-laser branches in `_process` and `_draw_hud`
+- [ ] **A4** 13x13 colour icons in `pixui.gd`, used by the HUD
+
+### Phase B: crates
+- [ ] **B1** Style A crates drawn in game (case, tier case, ammo box), with glow and pickup toast
+- [ ] **B2** Ammo box refills every carried weapon that uses ammo
+- [ ] **B3** Weapon case: new weapon at T1, +1 tier if held, the old one drops behind
+- [ ] **B4** Tier case: primary and secondary; nothing at T3
+
+### Phase C: tiers for the current weapons
+- [ ] **C1** Gun: single, double, arc of 5
+- [ ] **C2** Rocket: dumbfire, salvo, homing swarm
+- [ ] **C3** Laser: beam, lance, prism
+
+### Phase D: new weapons on existing systems
+- [ ] **D1** Flak: burst, big burst, cluster (its shrapnel must not hit the player)
+- [ ] **D2** Railgun: slug, shock trail, trident (needs charge input; plates cost energy instead of stopping it)
+- [ ] **D3** Arc: zap, chain, storm (needs a gun stun on enemies)
+- [ ] **D4** Saw: disc, twin, orbit
+
+### Phase E: pulling ships
+- [ ] **E1** Pull force on ships and ship-to-ship rams; measure the frame time (`collide()` scans every pixel of a ship)
+- [ ] **E2** Harpoon: hook, tether, chain
+- [ ] **E3** Gravity: well, maw, mirror
+
+### Phase F: fire
+- [ ] **F1** Burning pixels in `destructible.gd`: spread, plates don't burn, tanks cook off; measure the frame time on the boss
+- [ ] **F2** Flamer: torch, blowtorch, napalm
+
+### Phase G: finish
+- [ ] **G1** Balance pass over all 10 weapons: drop rates, ammo, shield drain per second
+- [ ] **G2** `README.md`, `CLAUDE.md` and `weapon-design.md` match the game
