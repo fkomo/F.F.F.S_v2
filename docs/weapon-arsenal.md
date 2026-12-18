@@ -44,6 +44,9 @@ Notes:
 
 ### 3.1 Three kinds
 
+Look: **style A, armored case** (`crates_style_a.png`): a riveted steel case about 21x23 px, colour bands
+top and bottom, the 13x13 icon in a dark window. The ammo box is the olive variant with stencil stripes.
+
 | Kind | Looks | Gives | Frequency |
 |---|---|---|---|
 | **Weapon case** | armored case, weapon-colour bands, the weapon's icon | the weapon at T1, or **+1 tier** if you already hold it | rare |
