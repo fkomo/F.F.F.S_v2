@@ -10,11 +10,11 @@ like the current ground, with real ship sprites on top to judge how well the act
 ## Scenes
 
 ### 1. Above the clouds: `sketches/scene_clouds.png`
-- Much higher altitude: the current terrain, at about a third of the size, washed into blue haze,
-  shows only through gaps in the cloud deck.
-- Cloud deck: big soft masses, four dithered tones (shadowed blue-grey up to white), lit on the
-  top-left faces; the deck's own shadow falls on the far ground below. High see-through cirrus
-  streaks along the flight direction.
+- Higher altitude: the current terrain at about a third of the size under light blue haze, mostly
+  visible between smallish clouds.
+- Clouds: soft masses of moderate size, four dithered tones (shadowed blue-grey up to white), lit on
+  the top-left faces; each cloud's shadow falls on the ground below. Faint high cirrus streaks along
+  the flight direction.
 - Ships cast their shadow on the cloud tops, close under them and bluish, not on the ground.
 - Crashes: whatever falls sinks into the clouds and vanishes (a puff of cloud), no crash site.
 
@@ -23,29 +23,29 @@ like the current ground, with real ship sprites on top to judge how well the act
   smooth gradients; faint dust lanes.
 - Stars in three layers (dim specks, bright pixels, a few crosses), tinted blue / white / warm;
   they could scroll at different speeds for parallax.
-- A big banded gas giant half off one edge, limb-darkened, with a storm; a small cratered moon.
+- No planet: it pulled the eye from the action.
 - Asteroids: a far belt of specks and a few big lumpy rocks, background only for now.
 - No ground: no ship shadows, debris drifts and fades instead of falling and crashing.
 
 ### 3. Alien city: `sketches/scene_alien_city.png`
-- Highly urbanised, high-tech: a rotated hex grid of blocks; each block one of stepped hex
-  towers, domes, rings around a glowing well, clusters of pods, low decks, or a park of dark teal
-  alien growth with bioluminescent specks.
-- Huge glass arcology domes spanning many blocks, ribbed, with a glowing cyan rim.
-- Dark trench lanes between blocks with energy rails and traffic lights; two grand avenues with
-  magenta centre lines.
-- Palette: cold indigo / violet metal, light in cyan, magenta and acid green. Darker than the Earth
-  ground so the ships still read.
-- Towers cast shadows to the bottom-right by height; crashes leave burning holes in roofs.
+- Highly urbanised but organic: curved blocks of uneven size (Voronoi on warped coordinates),
+  separated by dark streets; inside each block, rectangular buildings on a straight grid turned its
+  own way, flat roofs of different heights with cast shadows.
+- Little detail on purpose, so ships read: two muted slate-violet roof tones, no surface patterns,
+  only a few beacons and glowing wells. Taller in the dense core.
+- Patches of dark teal alien growth with rare glowing specks fill gaps and the fringe.
+- One winding canal of cyan light is the only strong colour.
+- Crashes leave burning holes in roofs.
 
 ### 4. Alien wastes (outskirts): `sketches/scene_alien_wastes.png`
-- Uninhabitable reddish land: rust plains, ochre highlands, raised mesas with stepped terraces and
-  dark cliffs on the shaded side, pale pinkish salt flats with cracks, dune stripes.
-- Even-width canyons with a lit wall and a dark drop; glowing orange lava / energy fissures.
-- Turquoise acid pools with stained shores, violet and teal crystal clusters: the only cold
-  colours on the ground.
-- Craters of all sizes with lit inner rims and ejecta.
-- Outskirts: a few lonely dome outposts with blinking lights, linked by a track.
+- Nothing like the Earth ground: no elevation map, no water. Reddish, uninhabitable.
+- Cracked crust: plates of crimson, maroon and rust split by dark cracks; violet light seeps from
+  some cracks.
+- Rose sand seas with long curving wind ridges, drifting over the crust edges.
+- Black glass flows, violet-black with glints.
+- Terraced ring formations with a dark glowing core: alien, natural or not.
+- Pale bone ridges winding across, casting shadows.
+- Outskirts: a couple of lonely outposts with dim red lights.
 - Ship shadows tinted dark red.
 
 ## Open questions
