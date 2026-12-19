@@ -103,8 +103,7 @@ static func icon(ci: CanvasItem, pos: Vector2, name: String, col: Color, s := 1)
 
 
 # 13x13 colour icons by weapon name (and for crates), one PAL13 letter per pixel, "." = clear, X / x =
-# the colour passed to icon13 and a darker shade of it. The icons of weapons
-# not built yet are in ICON13 in tools/weapon_sketches.py, in the same format.
+# the colour passed to icon13 and a darker shade of it.
 const PAL13 := {"k": INK, "t": STEEL, "m": MIST, "w": WHITE, "y": YELLOW, "o": ORANGE, "r": RED,
 	"c": CYAN, "b": BLUE, "u": Color("b8742a"),
 	"e": Color("4a5a3a"), "h": Color("6b7d52"), "d": Color("33402a"),
@@ -122,8 +121,8 @@ const ICONS13 := {
 	"Flamer": ["......k......", ".....krk.....", ".....kok.....", "....korok....", "...kroyork...",
 		"..kroyyyork..", "..kroywyork..", ".kroyywyyork.", ".kroywwwyork.", ".kroywwwyork.",
 		"..kroywyork..", "...krooork...", "....kkkkk...."],
-	"Railgun": ["......w......", ".....bwb.....", "..kk.bwb.kk..", "..km..b..mk..", "..km.c.c.mk..",
-		"..kmc.b.cmk..", "..km.c.c.mk..", "..kmc.b.cmk..", "..km.c.c.mk..", "..kmt.b.tmk..",
+	"Railgun": ["......w......", ".....PwP.....", "..kk.PwP.kk..", "..km..P..mk..", "..km.v.v.mk..",
+		"..kmv.P.vmk..", "..km.v.v.mk..", "..kmv.P.vmk..", "..km.v.v.mk..", "..kmt.P.tmk..",
 		"..kmtkkktmk..", "..ktttttttk..", "...kkkkkkk..."],
 	"Arc": ["......kkkk...", ".c...kwcck...", "....kwcck....", "...kwcck.....", "..kwcckkkk...",
 		"..kwwwwcck...", "...kkkwcck...", ".....kwck....", "....kwck.....", "...kwck......",
@@ -131,12 +130,6 @@ const ICONS13 := {
 	"Flak": ["o.....y.....o", ".o....y....o.", "..y...o...y..", "....kkkkk....", "...krooork...",
 		"..kroyyyork..", "yo.koywyok.oy", "..kroyyyork..", "...krooork...", "....kkkkk....",
 		"..y...o...y..", ".o....y....o.", "o.....y.....o"],
-	"Saw": ["...kkkwwk....", "..kwwwwwwkk..", ".kwwwwwmmwwk.", ".kwwwwmmmmwwk", "kmwwtttttmtmk",
-		"mmwwtykytttmk", "mmwmtkkktttmm", "kmmmtykytttmm", "kmmmtttttttmk", "kmmmmtttttmk.",
-		".kmmtttttmmk.", "..kkmmmmmmk..", "....kmmkkk..."],
-	"Harpoon": ["......k......", ".....kwk.....", "....kwmtk....", "...kwmmmtk...", "..kmtkmkttk..",
-		".kmk.kmk.ktk.", ".kk..kmk..kk.", ".....kmk.....", ".....kok.....", ".....kuk.....",
-		".....kmk.....", "......o......", "....oo......."],
 	"Gravity": ["...kkPppk....", "..kPPpkk.....", ".kPPpkkkkkk..", "kPPpkkpppppk.", "kPPpkwwwvvPpk",
 		"pPPpwkkkwvPpk", "pPPpwkkkwpPPp", "kpPvwkkkwpPPp", "kpPvvwwwkpPPk", ".kpppppkkpPPk",
 		"..kkkkkkpPPk.", ".....kkpPPk..", "....kppPkk..."],

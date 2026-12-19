@@ -475,6 +475,23 @@ func _process(_d: float) -> bool:
 	for n in sfx.NAMES:
 		assert(sfx.streams[n] is AudioStreamWAV, n)
 	assert(sfx.streams["laser"].loop_mode == AudioStreamWAV.LOOP_FORWARD, "laser hum loops")
+	# cheat wheel: picks any weapon for its slot with full ammo, further clicks cycle its tier
+	var cheat = main.get_children().filter(func(ch): return ch.has_method("weapon_at"))[0]
+	var slots0: Array = main.slots.duplicate(true)
+	var ammo0: Dictionary = main.ammo.duplicate()
+	assert(cheat.weapon_at(cheat.CENTER) == -1 and cheat.weapon_at(cheat.CENTER + Vector2(0, -130)) == 0, "hub is nothing, the top is the first")
+	for wn in main.WEAPONS:
+		if main.slots[main.WEAPONS[wn].slot].weapon == wn:
+			continue
+		for want in [1, 2, 3, 1]:
+			cheat.pick(wn)
+			var got: Dictionary = main.slots[main.WEAPONS[wn].slot]
+			assert(got.weapon == wn and got.tier == want, "%s at tier %d" % [wn, want])
+		assert(main.ammo.get(wn, 0) == main.WEAPONS[wn].get("ammo_max", 0), "full ammo")
+	assert(main.ammo.keys().all(func(n): return main.slots.any(func(sl): return sl.weapon == n)), "ammo only for carried weapons")
+	main.slots.assign(slots0)
+	main.ammo = ammo0
+
 	# volume: menu row steps it in tenths and drives the master bus; 0 mutes
 	var vol0: float = sfx.volume
 	var menu = main.get_children().filter(func(ch): return ch.has_method("_step_volume"))[0]
@@ -503,7 +520,7 @@ func clear_sky() -> void:
 		x.free()
 	for x in main.get_tree().get_nodes_in_group("debris"):
 		x.free()
-	for list in [main.bullets, main.enemy_bullets, main.shrapnel, main.saws, main.cables, main.wells, main.flying]:
+	for list in [main.bullets, main.enemy_bullets, main.shrapnel, main.wells, main.flying]:
 		list.clear()
 	main.player.position = Vector2(480, 440)
 	main.player.rotation = 0.0
@@ -514,8 +531,6 @@ func run(s: float) -> void:
 	for k in ceili(s * 60):
 		main._move_bullets(1.0 / 60)
 		main._move_shrapnel(1.0 / 60)
-		main._move_saws(1.0 / 60)
-		main._move_cables(1.0 / 60)
 		main._move_wells(1.0 / 60)
 		main._crashes_between(1.0 / 60)
 		main._separate()
@@ -557,19 +572,19 @@ func _arsenal() -> void:
 	var me := pixels(main.player)
 	var shield0: float = main.player.shield
 	main._go_off({"pos": main.player.position + Vector2(0, -40), "vel": Vector2(0, -320), "energy": 1, "w": tier("Flak", 2), "gone": 0.0})
-	assert(main.shrapnel.size() == 18, "bigger burst")
+	assert(main.shrapnel.size() == 32, "bigger burst")
 	run(1.0)
 	assert(pixels(main.player) == me and main.player.shield == shield0, "own fragments spare the player")
 	main._fire(tier("Flak", 1))
 	run(0.5)
 	assert(main.bullets.size() == 1, "still flying")
 	run(0.25)
-	assert(main.bullets.is_empty() and main.shrapnel.size() == 12, "bursts at its range in empty sky")
+	assert(main.bullets.is_empty() and main.shrapnel.size() == 20, "bursts at its range in empty sky")
 	clear_sky()
 	main._go_off({"pos": Vector2(480, 300), "vel": Vector2(0, -320), "energy": 1, "w": tier("Flak", 3), "gone": 0.0})
 	assert(main.bullets.size() == 3 and main.shrapnel.is_empty(), "cluster splits first")
 	run(0.3)
-	assert(main.shrapnel.size() == 36, "then bursts three times")
+	assert(main.shrapnel.size() == 48, "then bursts three times")
 
 	# railgun: charge and let go; pierces a line of ships and plates, stops at a shield
 	clear_sky()
@@ -608,7 +623,7 @@ func _arsenal() -> void:
 	# arc: drains shields, silences guns on bare hull, chains on at higher tiers, has a short reach
 	clear_sky()
 	e = plane_at(480)
-	main.player.position = Vector2(480, 440)
+	main.player.position = Vector2(480, 520)
 	main._fire_arc(tier("Arc", 1), 0.1)
 	assert(e.stun <= 0.0 and main.arcs.size() == 1, "out of reach: it fizzles")
 	main.player.position = Vector2(480, 290)
@@ -642,53 +657,6 @@ func _arsenal() -> void:
 	main._impact([pl[0]], pl[1], tier("Arc", 1), Vector2.UP)
 	assert(pixels(pl[0]) >= hull0 - 1, "a plate only gets a dent")
 
-	# saw: grinds a groove, limited discs, bounces off plates, shields and screen edges; tier 3 circles first
-	for t in [1, 2]:
-		clear_sky()
-		var sw := {"weapon": "Saw", "tier": t, "cooldown": 0.0}
-		for k in 4:
-			sw.cooldown = 0.0
-			main._trigger(sw, 0.0)
-		assert(main.saws.size() == t, "%d disc(s) out at most" % t)
-	clear_sky()
-	e = plane_at(480)
-	main.player.position = Vector2(455, 300)
-	main._fire_saw(tier("Saw", 1), 0.0)
-	run(1.5)
-	assert(full - pixels(e) > 80, "grinds a groove")
-	run(4.0)
-	assert(main.saws.is_empty(), "gone after its time")
-	clear_sky()
-	main._fire_saw(tier("Saw", 1), 0.0)
-	main.saws[0].pos = Vector2(480, 8)
-	run(0.1)
-	assert(main.saws[0].vel.y > 0.0 and main.saws[0].bounces == 2, "bounces off the screen edge")
-	clear_sky()
-	e = plane_at(480)
-	e.shield = e.shield_max
-	main._fire_saw(tier("Saw", 1), 0.0)
-	main.saws[0].pos = Vector2(480, 260)
-	run(0.5)
-	assert(main.saws[0].vel.y > 0.0 and pixels(e) == full and is_equal_approx(e.shield, e.shield_max - 12.0), "bounces off a shield once")
-	clear_sky()
-	pl = plated(480)
-	hull0 = pixels(pl[0])
-	main._fire_saw(tier("Saw", 1), 0.0)
-	main.saws[0].pos = pl[1] + Vector2(0, 4)
-	run(0.05)
-	assert(main.saws[0].bounces == 2 and pixels(pl[0]) >= hull0 - 1, "bounces off a plate")
-	clear_sky()
-	var orb := {"weapon": "Saw", "tier": 3, "cooldown": 0.0}
-	main._trigger(orb, 0.0)
-	assert(main.saws.size() == 2 and main.saws.all(func(s): return s.orbit > 0.0), "both discs circle the ship")
-	main._move_saws(1.0 / 60)
-	main.enemy_bullets = [{"pos": main.saws[0].pos, "vel": Vector2(0, 1), "energy": 3}]
-	main._move_saws(0.001)
-	assert(main.enemy_bullets[0].energy == 0, "and eat enemy shots")
-	orb.cooldown = 0.0
-	main._trigger(orb, 0.0)
-	assert(main.saws.all(func(s): return s.orbit == 0.0 and s.vel.y < 0.0), "the next pull flings them")
-
 	# ships being pulled ram each other; the boss stays put; others are still kept apart
 	clear_sky()
 	var a = plane_at(400)
@@ -712,52 +680,6 @@ func _arsenal() -> void:
 	var still: Vector2 = a.position
 	main._pull(a, Vector2(900, 150), 110.0, 1.0)
 	assert(a.position == still, "the boss is too heavy")
-
-	# harpoon: tears off the part it hooks; a tether drags two ships together; a chain hooks a whole line
-	clear_sky()
-	e = plane_at(480)
-	var wing: int = e.part_at(Vector2(-35, 0))
-	for x in range(-60, -10):  # a pixel column of a part that isn't the core
-		if e.part_at(Vector2(x, 0)) > 0:
-			wing = e.part_at(Vector2(x, 0))
-			main.bullets = [{"pos": e.to_global(Vector2(x, 0)), "vel": Vector2(0, -520), "energy": 1, "w": tier("Harpoon", 1), "gone": 0.0}]
-			break
-	main._move_bullets(0.002)
-	assert(main.bullets.is_empty() and main.cables.size() == 1 and wing > 0, "hooked")
-	assert(not main._hook_ready(tier("Harpoon", 1)) and main._hook_ready(tier("Harpoon", 2)), "one cable; a tether takes a second hook")
-	run(main.cables[0].t + 0.05)
-	e.resolve()
-	assert(e.count[wing] == 0 and main.cables.is_empty(), "part torn off")
-	clear_sky()
-	e = plane_at(480)
-	e.shield = e.shield_max
-	main.bullets = [{"pos": Vector2(480, 300), "vel": Vector2(0, -520), "energy": 1, "w": tier("Harpoon", 1), "gone": 0.0}]
-	run(0.5)
-	assert(main.cables.is_empty() and main.bullets.is_empty() and e.shield < e.shield_max, "a shield stops the hook")
-	clear_sky()
-	pl = plated(480)
-	main.bullets = [{"pos": pl[1] + Vector2(0, 3), "vel": Vector2(0, -520), "energy": 1, "w": tier("Harpoon", 1), "gone": 0.0}]
-	run(0.05)
-	assert(main.cables.size() == 1, "it sticks in plates")
-	clear_sky()
-	a = plane_at(300)
-	b = plane_at(600)
-	for s in [a, b]:
-		main.bullets = [{"pos": s.position + Vector2(0, 2), "vel": Vector2(0, -520), "energy": 1, "w": tier("Harpoon", 2), "gone": 0.0}]
-		main._move_bullets(0.01)
-	assert(main.cables[0].hooks.size() == 2, "tethered")
-	gap = a.position.distance_to(b.position)
-	run(0.5)
-	assert(a.position.distance_to(b.position) < gap - 100.0, "dragged together")
-	b.free()
-	main._move_cables(0.01)
-	assert(main.cables[0].hooks.size() == 1, "a lost ship frees its hook")
-	clear_sky()
-	for y in [300, 170, 40]:
-		main.spawn_enemy(PLANE, Vector2(480, y)).shield = 0.0
-	main.bullets = [{"pos": Vector2(480, 420), "vel": Vector2(0, -520), "energy": 1, "w": tier("Harpoon", 3), "gone": 0.0}]
-	run(1.0)
-	assert(main.cables[0].hooks.size() == 3, "chain through the line")
 
 	# gravity: the orb opens a well that pulls ships in and ends in a blast; the mirror throws shots back
 	for t in [1, 2, 3]:

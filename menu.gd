@@ -21,8 +21,8 @@ const ITEMS := ["RESUME", "VOLUME", "RESTART", "EXIT GAME"]
 const VOL_ROW := 1
 const VOL_STEPS := 10
 # key caps + what they do; "|" separates caps in one row
-const HELP := [["MOUSE", "FLY"], ["LMB", "PRIMARY"], ["RMB", "SECONDARY"], ["ESC", "RESUME"]]
-const BOX := Rect2(313, 135, 334, 234)
+const HELP := [["MOUSE", "FLY"], ["LMB", "PRIMARY"], ["RMB", "SECONDARY"], ["ESC", "RESUME"], ["Q", "HOLD: CHEATS"]]
+const BOX := Rect2(313, 135, 334, 249)
 const ROW0 := 208  # y of the first item plate
 const ROW_H := 24
 
@@ -179,7 +179,7 @@ func open() -> void:
 func close() -> void:
 	visible = false
 	get_tree().paused = false
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN
 
 
 func _restart() -> void:

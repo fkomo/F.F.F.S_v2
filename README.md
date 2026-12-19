@@ -17,10 +17,11 @@ destroyed.
 
 | Input | Action |
 |---|---|
-| Mouse | fly: the ship follows the cursor |
+| Mouse | fly: the ship follows the cursor, which stays inside the window until you pause |
 | Left mouse button | fire the primary weapon |
 | Right mouse button | fire the secondary weapon |
 | Esc | pause menu: resume, volume, restart, exit |
+| Q (hold) | cheat wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over) |
 
 ![The Crescent boss](docs/screens/boss.png)
 
@@ -62,11 +63,9 @@ You carry one primary and one secondary weapon, and can fire both at once.
 | Rocket | secondary | blowing out big chunks | limited ammo; ammo boxes hold more |
 | Laser | secondary | burning through anything, armor included | overheats, then has to cool down completely |
 | Flamer | primary | setting the hull on fire; fire finds fuel tanks | short range, fuel, doesn't burn armor |
-| Flak | secondary | groups: the shell bursts into fragments | limited ammo, weak against one tough ship |
+| Flak | secondary | groups: the shell blows up beside a ship and sprays fragments | limited ammo |
 | Railgun | secondary | a shot through a whole line of ships, armor included | hold to charge, let go to fire; shields stop it |
-| Arc | secondary | draining shields and silencing guns; aims itself | short range, overheats, barely hurts the hull |
-| Saw | secondary | grinding parts off | slow disc, bounces off armor, one out at a time |
-| Harpoon | secondary | hooking a part and ripping it off | one target at a time |
+| Arc | secondary | draining shields and silencing guns; aims itself | medium range, overheats, barely hurts the hull |
 | Gravity | secondary | pulling ships into each other | very little ammo |
 
 You start with the gun and the rocket. Destroyed enemies sometimes drop a crate; fly over it to open it:
@@ -86,8 +85,6 @@ You start with the gun and the rocket. Destroyed enemies sometimes drop a crate;
 | Flak | a bigger burst | splits into three shells first |
 | Railgun | its wake tears the hull too | three shots at full charge |
 | Arc | jumps to two more ships | jumps five times, even through wreckage |
-| Saw | two discs | two discs circle your ship and block shots; fire again to fling them |
-| Harpoon | hook two ships and drag them together | hooks every ship in a line |
 | Gravity | stronger and longer | swallows enemy shots and throws them back |
 
 ## Running and changing the game

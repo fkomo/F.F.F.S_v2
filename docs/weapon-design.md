@@ -35,11 +35,10 @@ One dictionary per weapon:
 | `heat_time` | optional throttle: seconds of continuous fire until it overheats |
 | `cost`, `regen` | optional, with `ammo`: rounds per pull (default 1); rounds per second that come back while it isn't firing |
 | `charge`, `full` | optional throttle: seconds to hold. Letting go fires it: from half charge one weaker shot, at full charge with the overrides in `full` |
-| `discs` | optional throttle: how many can be out at once (Saw) |
 | `range`, `fuse` | optional: px a shot flies, and px from an enemy's shield or hull; at either, or on contact, it goes off (`_go_off`) |
 | `burst`, `burst_life`, `cluster` | Flak: fragments, how long they fly, and shells it splits into first |
-| `well`, `reach`, `pull`, `end_blast`, `mirror` | Gravity: seconds a well lasts, px it reaches, px/s it drags at its centre, radius of the last blast, px in which it swallows enemy shots |
-| `hook`, `reel`, `pull`, `pins` | Harpoon: hooks per cable, seconds until the part rips, px/s ships are dragged together, and whether one hook goes on through a line of ships |
+| `end_blast` | Flak and Gravity: radius of the crater blown into every ship next to the burst or the closing well (`_blast_near`) |
+| `well`, `reach`, `pull`, `mirror` | Gravity: seconds a well lasts, px it reaches, px/s it drags at its centre, px in which it swallows enemy shots |
 | `flame`, `flame_r`, `flame_spread` | Flamer: seconds the hull burns, radius set alight, and chance per 0.1 s that a burning pixel lights a neighbour |
 | `plate_cost`, `wake` | Railgun: energy a plate pixel costs instead of stopping the slug, and px to either side its trail tears |
 | `jitter` | optional: random extra angle per shot, rad |
@@ -64,14 +63,12 @@ One dictionary per weapon:
 | Weapon | Slot | Rate | Speed | Energy | Crater | Special | Shield drain |
 |---|---|---|---|---|---|---|---|
 | Gun | primary | 16 /s | 760 | 12 | 1 | fires from the nose gun | 4 |
-| Rocket | secondary | 2.5 /s | 140 → 560 (+900/s²) | 1 | 0 | blast 42, smoke trail, limited ammo | 40 |
+| Rocket | secondary | 2.5 /s | 140 → 560 (+900/s²) | 1 | 0 | blast 38, smoke trail, limited ammo | 32 |
 | Laser | secondary | beam | instant | 400 px/s | 1 | overheats, hitscan along the ship's heading | 90 /s |
 | Flamer | primary | 10 /s | 260 | 1 | 0 | 3 flames, range 95, burns 1.2 s in a 3 px radius | 4 per flame |
-| Flak | secondary | 1.5 /s | 320 | 1 | 3 per fragment | bursts into 12 fragments, limited ammo | 12 per hit |
+| Flak | secondary | 2 /s | 420 | 1 | 4 per fragment | blast 18 into ships next to the burst, 20 fragments, limited ammo | 12 per hit |
 | Railgun | secondary | 0.8 s charge | 2400 | 200 | 1 | a plate pixel costs 5 energy instead of stopping it | 60 |
-| Arc | secondary | beam | instant | 30 px/s | 1 | range 120, aims itself, stuns guns 1 s, overheats | 120 /s |
-| Saw | secondary | 1 disc out | 200 (80 while cutting) | - | 3 | 4 s or 3 bounces | 12 per bounce |
-| Harpoon | secondary | 1 per 1.5 s | 520 | 1 | 1 | rips the hooked part off | 20 |
+| Arc | secondary | beam | instant | 30 px/s | 1 | range 260, aims itself, stuns guns 1 s, overheats | 120 /s |
 | Gravity | secondary | 1 /s | 240 | 1 | 0 | well of 2 s, reach 150, last blast 12; limited ammo | 20 |
 
 The table shows tier 1. Higher tiers change the pattern; everything not listed stays the same:
@@ -79,14 +76,12 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 | Weapon | Tier 2 | Tier 3 |
 |---|---|---|
 | Gun | **double**: two parallel streams from the wing guns | **arc**: five streams fanned over 0.56 rad, energy 10 |
-| Rocket | **salvo**: two rockets from the wing guns for one round of ammo | **swarm**: four small rockets fanned over 1.6 rad for one round, homing 2.5 rad/s, blast 22, shield drain 12 each |
+| Rocket | **salvo**: two rockets from the wing guns for one round of ammo | **swarm**: four small rockets fanned over 1.6 rad for one round, homing 2.5 rad/s, blast 20, shield drain 10 each |
 | Laser | **lance**: drawn 3 px wide, crater 2, overheats after 1.67 s instead of 2.5 s | **prism**: splits on the hull into three cutters (0 and ±0.7 rad), 40 px long |
 | Flamer | **blowtorch**: wider cone of four, range 125 instead of 95, the fire spreads | **napalm**: lobbed blobs, range 190, burn 2.5 s in an 8 px radius and spread; 3 fuel each |
-| Flak | **big burst**: 18 fragments that fly further | **cluster**: splits into three shells, each bursting into 12 |
+| Flak | **big burst**: blast 25, 32 fragments that fly further | **cluster**: splits into three shells, each with a blast of 16 and 16 fragments |
 | Railgun | **shock trail**: also tears the hull about 4 px to either side | **trident**: full charge fires three slugs over 0.3 rad |
 | Arc | **chain**: jumps to 2 more ships | **storm**: 5 jumps, also through falling debris |
-| Saw | **twin**: two discs out | **orbit**: both discs circle the ship for up to 6 s, grinding and eating enemy shots; the next pull flings them |
-| Harpoon | **tether**: a second hook on another ship drags the two together | **chain**: one hook pins up to 4 ships on its line and drags them together |
 | Gravity | **maw**: 3 s, reach 210, pulls harder | **mirror**: also swallows enemy shots within 70 px and throws them back at the end |
 
 **Roles**
@@ -96,16 +91,14 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
   have to hold it on target and it overheats.
 - **Flamer**: sets the hull burning. Each burning pixel goes when its time is up, so damage comes late
   but reaches tanks and joints. Plates don't burn, and its range is short.
-- **Flak**: a shell that bursts 16 px from a ship or after 220 px. Best in the middle of a group; a single
-  ship catches only a few fragments. Your own ship is safe from them.
+- **Flak**: a shell that bursts 16 px from a ship, on contact, or after 300 px. The burst blows a crater into
+  every ship within 30 px (`BLAST_REACH`), then its fragments hole whatever is around. Best in the middle of
+  a group. Your own ship is safe from it.
 - **Railgun**: hold to charge, let go to fire. The slug goes through every ship in line and through
   plates. Any shield stops it.
-- **Arc**: aims itself at the nearest ship within 120 px. It drains shields fast and
+- **Arc**: aims itself at the nearest ship within 260 px, and higher tiers jump on up to 120 px
+  from hull to hull (`ARC_HOP`). It drains shields fast and
   silences the guns of a ship without a shield for 1 s, but hardly hurts the hull.
-- **Saw**: a slow disc that grinds a groove. It bounces off plates, shields and screen edges, three times
-  or for 4 s.
-- **Harpoon**: hooks a part and rips it off after about a second; the thicker the joint, the longer. In the
-  core it only tears a hole. One cable at a time.
 - **Gravity**: an orb that opens a well near a ship or after 200 px. Ships in it are dragged together and
   grind each other down, then a small blast finishes it.
 
@@ -113,12 +106,13 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 
 - One weapon per slot at a time, no switching; `slots` in `main.gd` holds each slot's `weapon`, `tier`
   (1-3) and `cooldown`. What each tier does is in section 3.
-- The game starts with Gun and Rocket, both at tier 1. Other weapons and tiers come from crates (below).
+- The game starts with Gun and Rocket, both at tier 1. Other weapons and tiers come from crates (below),
+  or from the cheat wheel (hold Q, `cheat.gd`), which gives any weapon at any tier with full ammo.
 - **Primary** is LMB, **secondary** RMB. Each slot has its own cooldown (`1 / rate`), so both fire together.
 - `_trigger()` runs every frame a slot's button is held. It checks the throttles the weapon has in the
   table (cooldown, ammo, heat), charges for the shot and calls the weapon's `fire` method.
 - **Rocket, Flak and Gravity** use ammo:
-  - Rocket and Flak start with 6 and hold 20, Gravity starts with 2 and holds 4 (`ammo`, `ammo_max`; what is left is in `main.ammo`, which
+  - Rocket starts with 6 and Flak with 8, both hold 20; Gravity starts with 2 and holds 4 (`ammo`, `ammo_max`; what is left is in `main.ammo`, which
     only lists carried weapons);
   - ammo boxes refill them.
 - **Fuel** (Flamer): 100, one per pull, so 10 s of fire. It comes back at 5 /s once you stop firing for
@@ -180,9 +174,9 @@ Then, when the enemy updates:
 
 ## 7. Explosions caused by weapons
 
-- **Rocket blast** (`blast`, radius 42; 22 for the tier 3 swarm): a crater with a ragged edge (75 to 100 % of the radius
+- **Rocket blast** (`blast`, radius 38; 20 for the tier 3 swarm): a crater with a ragged edge (75 to 100 % of the radius
   per pixel), a charred ring 5 px wide around it, and a smoke spot as heavy as four hits.
-  - Blast area grows with radius squared: radius 42 removes about 2x the pixels of radius 30.
+  - Blast area grows with radius squared: radius 38 removes about 1.6x the pixels of radius 30.
 - **Fuel tanks** set off by any weapon:
   - their **force** is the square root of the tank's pixel count;
   - force drives the fireball, a shock ring that pushes and dents nearby ships, and hot
@@ -190,9 +184,9 @@ Then, when the enemy updates:
   - the hull around the tank shatters into pieces; some are thrown through the air and smash
     into other ships, the rest fall;
   - all of that is free extra damage. **Hitting tanks in a crowd is the highest-value play.**
-- **Pulled ships** (`_pull`, `_crashes_between`): ships dragged by a cable or a well ram each other, and
+- **Pulled ships** (`_pull`, `_crashes_between`): ships dragged by a gravity well ram each other, and
   overlapping pixels grind away on both. If one has its shield up, only the other loses pixels; if both
-  do, both shields drain 40 /s. The boss is too heavy to be dragged, but a hook still tears off its parts.
+  do, both shields drain 40 /s. The boss is too heavy to be dragged.
 - **Fire** (`destructible.ignite`, `_burn`): burning pixels flicker in the sprite and go when their time is
   up, like any other hole, so fire cuts joints and sets off tanks. At most 600 px burn per ship.
 - **Ramming**: overlapping pixels grind away on both ships. With the player's shield up, only the
@@ -217,11 +211,22 @@ The player should be able to tell, without the HUD, what each shot did:
 
 | Event | Visual | Sound |
 |---|---|---|
-| fire | muzzle flash in the weapon colour (bigger for pellets / rocket), tracer | `sound` |
+| fire | muzzle flash in the weapon colour (bigger for pellets / rocket), tracer; fire, lightning, railgun and gravity have their own look (`weapon_fx.gd`) | `sound` |
 | hull hit | sparks back out of the hole, chip of hull colour, flash, char, smoke spot | `hit` (rate limited) |
 | plate hit | white glancing sparks, flash, no hole | `ricochet` |
 | shield hit | cyan / pink sparks on the field edge, impact ring on the shield | `shield` |
 | blast | fireball, white core, ring, smoke, screen shake | `boom` / `boom_big` |
+
+**Special looks** (`weapon_fx.gd`, fed by `_move_flames` and `_update_distort` in `main.gd`):
+- **Flamer**: some 900 flames a second, white at the nozzle, then yellow, orange and red, ending in wisps of
+  smoke. They splash off hull and shields but are only for show; the invisible `flame` shots do the burning.
+  Burning hull gives off flames too.
+- **Arc**: jagged bolts with side branches and a claw of forks at each strike, redrawn 20 times a second.
+- **Railgun**: purple. The slug leaves a discharge that hangs for 0.5 s: a fading core, two strands unwinding
+  round it and shock rings, while `distort.gdshader` makes the air along it ripple and its colours split.
+- **Gravity**: a wormhole. Spiral arms run into a bright turning rim round a black throat, with matter
+  streaking in; the shader swirls ships and ground toward it. The mirror adds a ring of glass shards with the
+  swallowed shots circling inside.
 
 Rapid sounds are rate limited per name (`GAP` in `sfx.gd`) so 16 rounds a second don't turn
 into noise.
@@ -233,11 +238,11 @@ into noise.
    Every weapon needs `fire`, and at least one throttle if it is a secondary.
 2. **Slot**: decide primary (LMB) or secondary (RMB) and set `slot`.
    Weapon cases then drop it on their own. The HUD shows a secondary's ammo as a rocket rack (up to
-   20 rounds) and its heat as a bar; fuel, charge and reload have bars
+   20 rounds) and its heat as a bar; fuel and charge have bars
    too. Another kind of throttle needs a check in `_trigger` and a readout in `_hud_throttle`.
 3. **HUD**:
    - a 13 x 13 icon under the weapon's name in `pixui.gd` `ICONS13` (drawn as text;
-     `ICON13` in `tools/weapon_sketches.py` has the same format), and a type word in `KIND`;
+     the format is explained above the table), and a type word in `KIND`;
    - a name the bold font can spell;
    - layout and style rules: [`ui-design.md`](ui-design.md) section 9.
 4. **Sound**: a new `Sfx` name means a new entry in `tools/gen_sfx.py` (add it **last**, so the
@@ -247,7 +252,7 @@ into noise.
    - Anything the table can't express (a chain, charge-up) gets its own function next to
      `_fire_laser` or `_fire_arc`, named in the weapon's `fire`. A shot that does something at its range or
      near a ship goes in `_go_off`; something that stays in play gets its own list and `_move_...`
-     function, like the saws, cables and wells.
+     function, like the wells.
    - It must still resolve damage through `_impact()`, so shields, plates, ricochets and effects
      all work, and it must check `_shield_at()` first.
 6. **Tests** (`tests/test_weapons.gd`): fire it at the test plane (`plane_at`, shield off) and
@@ -264,10 +269,10 @@ into noise.
   (gun). Low energy over many pellets means surface stripping. Don't give one weapon
   both.
 - **Shield drain per second** should be comparable across weapons (gun 64/s,
-  laser 90/s, rocket 100/s at full rate, all at tier 1). Higher tiers with every shot on target: gun 128
-  and 320/s, rocket 200 and 120/s, laser unchanged. Simulated against a still ship, the later weapons drain: Flamer
-  80 to 95/s, Arc 86/s (cooling included), Flak 64 / 102 / 234, Railgun 70 / 70 / 190. Saw, Harpoon and
-  Gravity stay under 30/s: they need the primary to open the shield. Enemy shields are 40, the boss's is 500 and the player's is 100.
+  laser 90/s, rocket 80/s at full rate, all at tier 1). Higher tiers with every shot on target: gun 128
+  and 320/s, rocket 160 and 100/s, laser unchanged. Simulated against a still ship, the later weapons drain: Flamer
+  80 to 95/s, Arc 86/s (cooling included), Flak 172 / 260 / 510 (while its ammo
+  lasts), Railgun 70 / 70 / 190. Gravity stays under 30/s: it needs the primary to open the shield. Enemy shields are 40, the boss's is 500 and the player's is 100.
 - **Ammo and heat are the throttles.** A stronger weapon needs a harder throttle, not just a
   higher number.
 - **Projectiles step 1 px.** Very fast or very many projectiles cost CPU per step. Keep the sum

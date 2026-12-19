@@ -8,9 +8,16 @@ Which document to read before a change, and which to update after it.
 | [`technical.md`](technical.md) | running, tests, generators, code structure |
 | [`enemy-design.md`](enemy-design.md) | how ships take damage, fly, explode and shield; enemies and the boss; new-enemy checklist |
 | [`weapon-design.md`](weapon-design.md) | the weapons in the game, how shots meet shields / plates / hull, enemy fire; new-weapon checklist |
-| [`weapon-arsenal.md`](weapon-arsenal.md) | the **plan** for more weapons, tiers and crates, with its step-by-step checklist |
-| [`ui-design.md`](ui-design.md) | HUD and pause menu: style rules, colours, layout, states; UI checklist |
+| [`ui-design.md`](ui-design.md) | HUD, pause menu and cheat wheel: style rules, colours, layout, states; UI checklist |
 | [`enemies/README.md`](../enemies/README.md) | file format of a ship (sprite, part mask, json) |
+
+These hold the design rules and describe the game **as it is now**. Everything new or not built yet is in
+`docs/todo/`, and only there:
+
+| Document | Covers |
+|---|---|
+| [`todo/weapon-arsenal.md`](todo/weapon-arsenal.md) | accepted **plan** for seven more weapons, mostly for the sides and back, with its step-by-step checklist |
+| [`todo/mechanics-ideas.md`](todo/mechanics-ideas.md) | undecided **ideas** for new moves, power-ups, repair and enemies |
 
 ## What to read and what to update
 
@@ -20,8 +27,8 @@ Read the documents in the row before starting. After the change, check the same 
 |---|---|
 | Damage, joints, tanks, plates, shields (`destructible.gd`) | `enemy-design.md`, `weapon-design.md`, `technical.md` section 3 |
 | An enemy, the boss, waves or spawning | `enemy-design.md`, `enemies/README.md` |
-| A weapon, ammo, heat, crates or enemy fire | `weapon-design.md`, `weapon-arsenal.md` (tick its step), `ui-design.md` for the HUD part |
-| HUD, menu, fonts, icons or colours (`pixui.gd`, `menu.gd`) | `ui-design.md`, `docs/screens/` |
+| A weapon, ammo, heat, crates or enemy fire | `weapon-design.md`, `ui-design.md` for the HUD part |
+| HUD, menu, fonts, icons or colours (`pixui.gd`, `menu.gd`, `cheat.gd`) | `ui-design.md`, `docs/screens/` |
 | Controls | `README.md`, `ui-design.md` section 8, `weapon-design.md` section 4, `HELP` in `menu.gd` |
 | The player ship (`player.gd`, `player/`) | `README.md`, `weapon-design.md` sections 5 and 8, `enemies/README.md` |
 | The ship file format | `enemies/README.md`, `enemy-design.md` |
@@ -29,6 +36,8 @@ Read the documents in the row before starting. After the change, check the same 
 | Sounds | `weapon-design.md` sections 9 and 10, `technical.md` |
 | Tools, tests, commands or files added, moved or removed | `technical.md` |
 | Anything a player would notice | also `README.md` |
+| Something planned in `docs/todo/` | its document there: tick the step |
+| A new plan or idea, nothing built | only `docs/todo/` |
 | A document added, renamed or removed | this index |
 
 ## Keeping documents true
@@ -42,5 +51,6 @@ After every change, before calling it done:
 4. Check the comments at the top of the scripts you changed.
 5. If the game looks different, retake the affected pictures in `docs/screens/`.
 
-Plans belong in `weapon-arsenal.md` only. Every other document describes the game as it is now.
+Plans, ideas and open questions belong in `docs/todo/` only; add a file there if none fits. Once something is
+built, tick its step there and describe it in the design documents. Delete a plan when all of it is built.
 Pictures in `docs/sketches/` are old concept art and don't have to match the game.

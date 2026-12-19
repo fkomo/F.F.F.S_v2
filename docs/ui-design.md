@@ -8,6 +8,7 @@ How the HUD and the pause menu look, why, and what a new UI element has to follo
 | `pixui.gd` | the UI kit: colours, fonts, icons, frames, gauges, tier stars. Both screens draw only with it |
 | `main.gd` | `_draw_hud()` (layout of every HUD frame), `_hud_weapon()` (the weapon block), `KIND`, pickup messages (`toast`) |
 | `menu.gd` | the Esc pause menu: layout, backdrop shader, input |
+| `cheat.gd` | the cheat wheel (hold Q) |
 
 Numbers are the current values in those files, in **viewport pixels** (the 960 x 540 screen, shown
 at 2x in the 1920 x 1080 window).
@@ -116,10 +117,10 @@ An ammo box is common, so it only shows a line of small yellow text in the same 
 
 The strip shows a readout for **the throttle that weapon has** in `WEAPONS` (`_hud_throttle`), in either
 slot. A weapon without one, the Gun, shows its type word from `KIND`.
-- **Ammo up to 20, or discs** (Rocket, Flak, Gravity, Saw): a rack of little rounds in rows of ten, spent
+- **Ammo up to 20** (Rocket, Flak, Gravity): a rack of little rounds in rows of ten, spent
   ones dark, plus the count.
-- **Fuel, charge, reload** (Flamer, Railgun, Harpoon): 10 segments in the weapon's colour with a number or
-  a word: CHARGE / READY, RELOAD / READY / HOOKED. Fuel under 20 % turns red.
+- **Fuel, charge** (Flamer, Railgun): 10 segments in the weapon's colour with a number or
+  a word: CHARGE / READY. Fuel under 20 % turns red.
 - **Heat** (Laser, Arc): heat icon, 12 segments and a percentage; OVERHEAT while it is locked.
 
 ## 6. Tier badge
@@ -158,9 +159,10 @@ together.
 
 ![Pause menu](screens/menu.png)
 
-- **Esc** opens it and pauses the game. The frozen game shows through as a 4 x 4 px mosaic, darkened,
+- **Esc** opens it and pauses the game. The mouse is kept inside the window while playing and can only
+  leave it while this menu is open. The frozen game shows through as a 4 x 4 px mosaic, darkened,
   tinted navy and scanlined.
-- One 334 x 234 frame in blue: PAUSED, four buttons (192 x 19, 24 px apart), then the controls.
+- One 334 x 249 frame in blue: PAUSED, four buttons (192 x 19, 24 px apart), then the controls.
 - The selected button is lit blue with white text and two nudging yellow cursors, so the selection
   doesn't rely on colour alone.
 - Everything works with both mouse and keyboard: hover / click, or Up / Down and Enter / Space. Volume
@@ -169,11 +171,16 @@ together.
 - The controls list (`HELP`) is the **only** place that names LMB and RMB during play. Update it
   whenever controls change.
 
+**Cheat wheel** (`cheat.gd`): holding Q pauses the game and shows every weapon of `WEAPONS` as a wedge with its
+icon, name and three tier pips. Primaries are yellow, secondaries cyan; carried ones have a coloured outline.
+The wedge under the cursor is lit, and the hub says what a click does. Letting go of Q, or the window losing
+focus, resumes. New weapons appear on their own. Esc does nothing while it is open.
+
 ## 9. Adding something
 
 **A weapon**
-1. Add its 13 x 13 icon to `ICONS13` under the weapon's name (`ICON13` in `tools/weapon_sketches.py` has
-   the same format).
+1. Add its 13 x 13 icon to `ICONS13` under the weapon's name (the format is
+   explained above the table).
 2. Add a type word to `KIND`.
 3. Every throttle in the table already has a readout. A new kind, or another look, needs its own branch
    in `_hud_throttle`. It gets the strip only: 134 x 19 px.

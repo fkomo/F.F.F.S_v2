@@ -42,7 +42,7 @@ Sketch tools, not used by the game; they draw into `docs/sketches/`:
 
 | Tool | Draws |
 |---|---|
-| `tools/weapon_sketches.py` | weapon, crate and icon sheets for [`weapon-arsenal.md`](weapon-arsenal.md) |
+| `tools/weapon_sketches.py` | sheets of the planned weapons in [`weapon-arsenal.md`](todo/weapon-arsenal.md) |
 | `tools/boss_sketches.py`, `tools/crescent_sketches.py` | boss concepts |
 | `tools/talon.py` | the Talon, a shelved player ship |
 
@@ -74,7 +74,7 @@ Sketch tools, not used by the game; they draw into `docs/sketches/`:
   small loose crumbs drop without it, `_crumbs`). Ordinary hits skip it. On the boss it costs ~30 ms,
   the main perf risk (marked `shortcut:`). The shield outline is rebuilt only when 60+ px tear off,
   on a worker thread for big bodies. `ignite()` / `_burn()` burn hull pixels, at most `FIRE_MAX` per
-  body; `tear()` rips a part off.
+  body.
 - **`enemy.gd`** flies down using `flight()`, banks toward lost lift, stalls/falls below 60% lift
   (becomes `intangible`, then crashes), and emits `shoot` from surviving guns. With `hover_y` set
   (the boss) it comes down to that height and sweeps side to side instead of flying past. It also
@@ -87,8 +87,7 @@ Sketch tools, not used by the game; they draw into `docs/sketches/`:
   switching; `slots` holds each one's weapon, tier and cooldown), weapons table `WEAPONS`
   (data-driven: `_trigger` checks the throttles an entry has, then calls the method in its `fire`:
   `_fire` for projectiles (steered by `_home`, ending in `_go_off`), `_fire_laser` / `_ray` for the beam,
-  `_fire_arc`, `_fire_saw`; `_release` fires what was charged; what stays in play lives in `saws`,
-  `cables` and `wells`, each with its `_move_...`; `_tiered` merges a tier's overrides),
+  `_fire_arc`; `_release` fires what was charged; gravity wells stay in play in `wells` (`_move_wells`); `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
   crates (`_crate`, `_open`: ammo, weapon swap, tier up), spawning (waves, then the boss: `_spawning`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
@@ -101,6 +100,12 @@ Sketch tools, not used by the game; they draw into `docs/sketches/`:
   `tools/gen_sfx.py` and `NAMES`.
 - **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree;
   drawn by hand (no Controls) over a mosaic + scanline backdrop shader.
+- **`weapon_fx.gd`**: how fire, lightning, railgun shots and wells are drawn. Static functions that draw on
+  the canvas they are given, so a stand-in can record them without a window.
+- **`distort.gdshader`**: bends ships and ground around wells and along railgun shots, below the `fx` layer.
+  `main._update_distort` feeds it and hides it when nothing bends. Headless runs report its compile errors.
+- **`cheat.gd`**: cheat wheel, also a CanvasLayer that pauses the tree; open while Q is held, changes
+  `main.slots` and `main.ammo` directly.
 - **`pixui.gd`**: the oldschool UI kit for HUD and menu: built-in 5x7 bitmap font (`GLYPHS`, add
   missing characters there) plus a bold proportional 9-px `BIG` font for headings, 7x7 `ICONS`,
   13x13 colour `ICONS13` for the weapons and crates, `crate()`,

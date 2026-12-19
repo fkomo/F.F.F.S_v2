@@ -481,13 +481,6 @@ func hit(local: Vector2, crater := 1) -> bool:
 	return true
 
 
-## Rips part p off: clears what is left of its joint, so resolve() drops it with all it carries.
-func tear(p: int) -> void:
-	for i in joints[p]:
-		_clear(i % W, i / W)
-	dirty = true
-
-
 ## Part index at a local position, -1 if there is no solid pixel.
 func part_at(local: Vector2) -> int:
 	return _part_at(int(floor(local.x + W / 2.0)), int(floor(local.y + H / 2.0)))

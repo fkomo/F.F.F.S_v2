@@ -176,7 +176,7 @@ Design rules:
   | Weapon | Shield drain |
   |---|---|
   | Gun | 4 per round |
-  | Rocket | 40 |
+  | Rocket | 32 |
   | Laser | 90 per s |
   | Shockwave | `3 x force` |
   | Shrapnel | 6 |
@@ -194,7 +194,7 @@ Design rules:
 - A gun fires while more than half of the 3 x 3 pixels around its muzzle are intact, so a gun
   dies when it is shot away or its part is lost.
 - Enemies fire bursts from all working guns every 1.2 to 2.6 s.
-- An Arc hit on bare hull silences all of a ship's guns for 1 s (`stun`). A ship dragged by a Harpoon or
+- An Arc hit on bare hull silences all of a ship's guns for 1 s (`stun`). A ship dragged by
   Gravity (`pulled`) rams others instead of keeping its distance; the boss can't be dragged.
 - **Design rules**
   - At least **4 guns** (checked by the tests), and the **first gun on a non-core part**.

@@ -200,12 +200,6 @@ SOUNDS = {
         (env(noise(0.05), 0.0, 1.0, 1.5), 0.8, 0),
         (env(lowpass(noise(0.5), 0.5, 0.03), 0.01, 1.0, 1.6), 0.5, 0)), 24, 2),
     "arc": arc_loop,
-    "saw": lambda: crush(mix(
-        (env(tone(0.3, 900, 1500, "saw", vib=0.1, vib_hz=45), 0.01, 1.0, 1.2), 0.5, 0),
-        (env(noise(0.2), 0.0, 1.0, 1.8), 0.25, 0)), 20, 2),
-    "harpoon": lambda: crush(mix(
-        (env(tone(0.12, 180, 60, "square"), 0.001, 1.0, 1.6), 0.8, 0),
-        (env(tone(0.35, 1400, 700, "square", 0.2, vib=0.15, vib_hz=40), 0.02, 1.0, 1.0), 0.25, 0.05)), 20, 2),
     "gravity": gravity_loop,
     "flamer": flamer_loop,
 }
