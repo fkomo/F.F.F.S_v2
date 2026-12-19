@@ -1,6 +1,6 @@
 """The Crescent boss (detailed take on sketch D4): a tapering main arc carrying engines and fuel,
 a close gun arc hung under it on a ladder of thin girders, curved armored claws at the tips.
-Run: python tools/gen_boss.py          -> docs/sketches/crescent_boss.png (preview)
+Run: python tools/gen_boss.py          -> docs/todo/sketches/crescent_boss.png (preview)
      python tools/gen_boss.py <folder> -> also writes the game files (sprite.png, parts.png, json)
 Front = bottom. 560x250 (~10x the area of a 120x120 enemy)."""
 import math
@@ -409,7 +409,7 @@ def preview(c, guns, path):
 
 if __name__ == "__main__":
     c, guns = build()
-    preview(c, guns, os.path.join(ROOT, "docs", "sketches", "crescent_boss.png"))
+    preview(c, guns, os.path.join(ROOT, "docs", "todo", "sketches", "crescent_boss.png"))
     if len(sys.argv) > 1:
         c.save(sys.argv[1], "crescent", guns)
         import json

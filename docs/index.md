@@ -17,8 +17,9 @@ These hold the design rules and describe the game **as it is now**. Everything n
 
 | Document | Covers |
 |---|---|
-| [`todo/weapon-arsenal.md`](todo/weapon-arsenal.md) | accepted **plan** for six more weapons, mostly for the sides and back, with its step-by-step checklist |
 | [`todo/mechanics-ideas.md`](todo/mechanics-ideas.md) | undecided **ideas** for new moves, power-ups, repair and enemies |
+| [`todo/ships.md`](todo/ships.md) | ships **picked** to be built, in order: the Talon first |
+| [`todo/enemy-ideas.md`](todo/enemy-ideas.md) | **designs to choose from** for a cargo ship, two alien fighters and a shield bearer |
 
 ## What to read and what to update
 
@@ -55,6 +56,6 @@ After every change, before calling it done:
 
 Plans, ideas and open questions belong in `docs/todo/` only; add a file there if none fits. Once something is
 built, tick its step there and describe it in the design documents. Delete a plan when all of it is built.
-Pictures in `docs/sketches/` are old concept art and don't have to match the game. `docs/weapons/` holds the
+Pictures in `docs/todo/sketches/` are concept art, old and new, and don't have to match the game. `docs/weapons/` holds the
 sketch every weapon must have (`weapon-design.md` section 10); don't delete one while its weapon exists.
 `docs/mechanics/` does the same for mechanics (`game-design.md` section 1).

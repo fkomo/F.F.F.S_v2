@@ -1,4 +1,4 @@
-"""Boss concept sheet (run: python tools/boss_sketches.py -> docs/sketches/boss_concepts_2.png) in the hard-surface style (tools/hs.py). 560x250 (~10x the area of a 120x120
+"""Boss concept sheet (run: python tools/boss_sketches.py -> docs/todo/sketches/boss_concepts_2.png) in the hard-surface style (tools/hs.py). 560x250 (~10x the area of a 120x120
 enemy, stretched wide), front = bottom. Round 2: purely mechanical. Every boss carries several fuel tanks (glowing), armor plates and many guns."""
 import colorsys
 import os
@@ -554,5 +554,5 @@ if __name__ == "__main__":
             sd.rectangle((x + W + 20 + gx / 2 - 1, y + 16 + gy / 2 - 1, x + W + 20 + gx / 2 + 1, y + 16 + gy / 2 + 1), outline=(255, 40, 40))
         sheet.alpha_composite(ref, (x + W + 20 + 10, y + 16 + H // 2 + 6))
         d.text((x + W + 160, y + 16 + H // 2 + 50), "normal enemy, same scale", fill=(150, 160, 140))
-    sheet.save(sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "docs", "sketches", "boss_concepts_2.png"))
+    sheet.save(sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "docs", "todo", "sketches", "boss_concepts_2.png"))
     print("sheet written")

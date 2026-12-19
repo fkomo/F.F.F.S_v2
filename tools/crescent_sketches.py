@@ -1,4 +1,4 @@
-"""Crescent boss variations: python tools/crescent_sketches.py [a|d] -> docs/sketches/crescent_variants.png
+"""Crescent boss variations: python tools/crescent_sketches.py [a|d] -> docs/todo/sketches/crescent_variants.png
 (first round) or crescent_d_variants.png (twin-arc round, the default).
 One configurable builder; the drawing helpers, canvas size (560x250) and sheet parts come from
 boss_sketches.py. Front = bottom: the horns point at the player."""
@@ -282,5 +282,5 @@ if __name__ == "__main__":
         for gx, gy in guns:
             d.rectangle((x + W + 20 + gx / 2 - 1, y + 16 + gy / 2 - 1, x + W + 20 + gx / 2 + 1, y + 16 + gy / 2 + 1), outline=(255, 40, 40))
         d.text((x + W + 20, y + 24 + H // 2), "tanks = checker, plates = grey,\nguns = red", fill=(150, 160, 140))
-    sheet.save(os.path.join(REPO, "docs", "sketches", out))
+    sheet.save(os.path.join(REPO, "docs", "todo", "sketches", out))
     print("sheet written")

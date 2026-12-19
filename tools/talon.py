@@ -1,7 +1,7 @@
-"""Talon: shelved player-ship concept (flying wing, hard-surface style, 64x64, nose up).
+"""Talon: player ship planned in docs/todo/ships.md (flying wing, hard-surface style, 64x64, nose up).
 Same part set as player/player.json, so it can replace the player ship later.
 
-Run:  python tools/talon.py            -> docs/sketches/talon.png (preview only)
+Run:  python tools/talon.py            -> docs/todo/sketches/talon.png (preview only)
       python tools/talon.py <folder>   -> sprite.png, parts.png, talon.json in <folder>
 """
 import os
@@ -54,7 +54,7 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         c.save(sys.argv[1], "talon", [(C, 4), (3, 44), (60, 44)])  # first gun = laser nose gun
     else:
-        out = os.path.join(ROOT, "docs", "sketches", "talon.png")
+        out = os.path.join(ROOT, "docs", "todo", "sketches", "talon.png")
         os.makedirs(os.path.dirname(out), exist_ok=True)
         c.render().resize((256, 256), Image.NEAREST).save(out)
         print("wrote", out)
