@@ -118,6 +118,31 @@ def laser_loop():
     return crush(x, 32, 2)
 
 
+def arc_loop():
+    """Seamless loop: mains hum with random crackle."""
+    a = tone(0.5, 100, 100, "saw")
+    b = tone(0.5, 1800, 1800, "square", 0.2)
+    gate = [rnd.random() < 0.35 for _ in range(25)]
+    return crush([a[i] * 0.5 + (b[i] * 0.5 + rnd.uniform(-1, 1) * 0.6) * gate[i * 25 // len(a)] for i in range(len(a))], 20, 2)
+
+
+def gravity_loop():
+    """Seamless loop: two low tones beating slowly."""
+    a, b = tone(1.0, 55, 55, "tri"), tone(1.0, 58, 58, "sine")
+    return crush([a[i] * 0.6 + b[i] * 0.6 for i in range(len(a))], 40, 2)
+
+
+def flamer_loop():
+    """Roaring noise; its end fades into its start so the loop has no seam."""
+    x = lowpass(noise(0.7), 0.22)
+    k = n(0.2)
+    body = x[k:]
+    for i in range(k):
+        j = len(body) - k + i
+        body[j] = body[j] * (1 - i / k) + x[i] * (i / k)
+    return crush(body, 40, 2)
+
+
 SOUNDS = {
     "gun": lambda: crush(mix(
         (env(tone(0.07, 1100, 260, "square", 0.25), 0.001, 1.0, 1.5), 0.6, 0),
@@ -167,6 +192,22 @@ SOUNDS = {
         (env(tone(0.2, 3400, 1300, "sine", vib=0.04, vib_hz=70), 0.0, 1.0, 1.6), 0.6, 0),
         (env(tone(0.12, 2600, 2500, "square", 0.3), 0.0, 1.0, 3.0), 0.2, 0),
         (env(noise(0.012), 0.0, 1.0, 1.0), 0.6, 0)), 32, 2),
+    "flak": lambda: crush(mix(
+        (env(tone(0.16, 220, 70, "square", 0.4), 0.001, 1.0, 1.8), 0.7, 0),
+        (env(lowpass(noise(0.14), 0.4, 0.1), 0.0, 1.0, 2.0), 0.8, 0)), 24, 2),
+    "railgun": lambda: crush(mix(
+        (env(tone(0.5, 2600, 90, "saw"), 0.001, 1.0, 1.8), 0.7, 0),
+        (env(noise(0.05), 0.0, 1.0, 1.5), 0.8, 0),
+        (env(lowpass(noise(0.5), 0.5, 0.03), 0.01, 1.0, 1.6), 0.5, 0)), 24, 2),
+    "arc": arc_loop,
+    "saw": lambda: crush(mix(
+        (env(tone(0.3, 900, 1500, "saw", vib=0.1, vib_hz=45), 0.01, 1.0, 1.2), 0.5, 0),
+        (env(noise(0.2), 0.0, 1.0, 1.8), 0.25, 0)), 20, 2),
+    "harpoon": lambda: crush(mix(
+        (env(tone(0.12, 180, 60, "square"), 0.001, 1.0, 1.6), 0.8, 0),
+        (env(tone(0.35, 1400, 700, "square", 0.2, vib=0.15, vib_hz=40), 0.02, 1.0, 1.0), 0.25, 0.05)), 20, 2),
+    "gravity": gravity_loop,
+    "flamer": flamer_loop,
 }
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ How the HUD and the pause menu look, why, and what a new UI element has to follo
 | File | What it holds |
 |---|---|
 | `pixui.gd` | the UI kit: colours, fonts, icons, frames, gauges, tier stars. Both screens draw only with it |
-| `main.gd` | `_draw_hud()` (layout of every HUD frame), `_hud_weapon()` (the weapon block), `ICON`, `KIND` |
+| `main.gd` | `_draw_hud()` (layout of every HUD frame), `_hud_weapon()` (the weapon block), `KIND`, pickup messages (`toast`) |
 | `menu.gd` | the Esc pause menu: layout, backdrop shader, input |
 
 Numbers are the current values in those files, in **viewport pixels** (the 960 x 540 screen, shown
@@ -26,8 +26,8 @@ at 2x in the 1920 x 1080 window).
    on the top edge is decoration and stays empty.
 5. **Text never touches or crosses a border.** Keep at least 4 px to the edge of the content area.
    Key caps are the exception, at 2 px or more.
-6. **Corners are for information, the middle is for playing.** Only the boss bar (top centre) and
-   the death panel leave the corners.
+6. **Corners are for information, the middle is for playing.** Only the boss bar and the
+   short pickup message (both top centre) and the death panel leave the corners.
 
 ## 2. Colours
 
@@ -44,7 +44,7 @@ glass (`10121e`).
 | `BLUE` | `41a6f6` | 7.1 | menu frame and selected button |
 | `ORANGE` | `ef7d57` | 6.9 | wave progress, boss hull, laser heat, lower half of yellow lettering |
 | `STEEL` | `566c86` | 3.4 | secondary labels (KINETIC, WAVE), unselected menu items |
-| `RED` | `b13e53` | 3.3 | danger: hull at 25 % or less, boss, overheat, no rockets |
+| `RED` | `b13e53` | 3.3 | danger: hull at 25 % or less, boss, overheat, no ammo |
 | `SLATE` | `333c57` | 1.7 | lines, empty cells, lamp off. Too dark for text on its own |
 | `NAVY`, `INK` | `29366f`, `1a1c2c` | - | scanlines; text on light key caps |
 
@@ -59,7 +59,8 @@ glass (`10121e`).
 | Small | `text()` | 5 x 7, 6 px per letter | A-Z 0-9 `: / . - ! > < + , ( ) ' %` | values, labels, help |
 | Bold | `big()` | 9 high, width varies | A-Z 0-9 `- . : ! < >` | weapon names, buttons, titles |
 | Counter | `lcd()` | bold, 2x by default | as bold | kills; unlit 8s glow behind the digits |
-| Icon | `icon()` | 7 x 7 | `ICONS` | shield, hull, skull, gun, rocket, laser, heat |
+| Icon | `icon()` | 7 x 7 | `ICONS` | shield, hull, skull, heat |
+| Weapon icon | `icon13()` | 13 x 13 | `ICONS13`, one palette letter per pixel (`PAL13`) | weapons, tier case, ammo box; has its own colours and dark outline |
 
 - A character missing from a font raises no error, it just isn't drawn. Add it to `GLYPHS` or `BIG`.
 - Scale by whole numbers: 1x in rows, 2x for the kill counter, skull, weapon icons and death title,
@@ -87,6 +88,7 @@ cut, and an optional status lamp in the top rim. Leave at least 4 px free above 
 | `slot()` | recessed plate: weapon icon well, menu buttons. Lit = filled with the colour |
 | `gauge()` | bar of `n` segments, `n * (bw + 1) + 3` px wide, with a tick ruler below. Any value above 0 lights at least one segment |
 | `keycap()` | keyboard / mouse key, 13 px high; returns its width |
+| `crate()` | armored case, 21 x 23: steel with two colour bands and a 13 x 13 icon in a dark window; the ammo box is olive with stencil stripes. Drawn in the world, not on the HUD |
 | `stripes()` | hazard stripes, only on full-stop panels (pause, death) |
 
 ## 5. HUD layout
@@ -100,19 +102,25 @@ Every frame sits 6 px from the screen edge and is 58 px high, which leaves 42 px
 | Boss | top centre, boss fight only | 346 | red | boss hull and shield: icon, 40 segments, number |
 | Primary | bottom left | 182 | weapon | weapon block, type word |
 | Secondary | bottom right | 232 | weapon | weapon block, ammo readout |
+| Pickup | top centre (under the boss bar), 2 s after a weapon or tier case | 232 | weapon | weapon block, what happened (TIER UP, ROCKET DROPPED) |
 | Death | middle, 88 high | 326 | red | SHIP DESTROYED, LMB RESTART |
 
 Two-row frames (status, boss) put their rows 20 px apart, the first 7 px down, with a divider between.
 
+An ammo box is common, so it only shows a line of small yellow text in the same place (ROCKET +5).
+
 **Weapon block** (`_hud_weapon`), left to right:
-- a 34 x 34 icon well in the weapon's colour, with the icon at 2x;
+- a 34 x 34 icon well in the weapon's colour, with the 13 x 13 icon at 2x;
 - the name in bold, and under it a free strip, which the function returns;
 - the 28 x 34 tier badge.
 
-The strip shows the type word from `KIND` for a primary. For a secondary it shows **that weapon's own
-ammo readout**:
-- **Rocket**: 20 little rockets in two rows, spent ones dark, plus the count.
-- **Laser**: heat icon, 12 segments and a percentage; OVERHEAT while it is locked.
+The strip shows a readout for **the throttle that weapon has** in `WEAPONS` (`_hud_throttle`), in either
+slot. A weapon without one, the Gun, shows its type word from `KIND`.
+- **Ammo up to 20, or discs** (Rocket, Flak, Gravity, Saw): a rack of little rounds in rows of ten, spent
+  ones dark, plus the count.
+- **Fuel, charge, reload** (Flamer, Railgun, Harpoon): 10 segments in the weapon's colour with a number or
+  a word: CHARGE / READY, RELOAD / READY / HOOKED. Fuel under 20 % turns red.
+- **Heat** (Laser, Arc): heat icon, 12 segments and a percentage; OVERHEAT while it is locked.
 
 ## 6. Tier badge
 
@@ -125,8 +133,8 @@ metal, the shape and the motion all step up:
 | 2 | silver | big star and two small ones | a twinkle hops between the stars |
 | 3 | gold | big star in a green laurel | twinkle, plus a pulsing gold glow |
 
-The tiers are display only for now: `primary_tier` and `secondary_tier` don't change the weapons yet.
-Use the same badge anywhere else a tier appears (crates, upgrade messages).
+What each tier does is in [`weapon-design.md`](weapon-design.md) section 3.
+The pickup message uses the same badge; use it anywhere else a tier appears.
 
 ## 7. States and motion
 
@@ -137,9 +145,10 @@ Motion means "look here", so a healthy ship's HUD is still apart from the tier b
 | hull at 50 % or less | hull bar, number and lamp turn yellow |
 | hull at 25 % or less | they turn red; the bar and lamp blink |
 | boss fight | boss frame appears; WAVE becomes a blinking BOSS with a full red bar |
-| no rockets | count and lamp blink red |
+| no ammo in the secondary | count and lamp blink red |
 | laser heat at 70 % or more | heat bar turns red |
 | laser overheated | OVERHEAT in red; bar and lamp blink |
+| crate on the ground | glow and ring in its colour, blinking frame; a swapped-out weapon's ring runs down over its 4 s |
 | ship destroyed | death panel; its lamp and LMB key blink |
 
 HUD blinking is 0.2 s on, 0.2 s off (`blink` in `_draw_hud`). Use that one flag, so everything blinks
@@ -163,10 +172,12 @@ together.
 ## 9. Adding something
 
 **A weapon**
-1. Draw a 7 x 7 icon in `ICONS` and map it in `ICON`. Pick a name the bold font can spell.
-2. Primary: add a type word to `KIND`.
-3. Secondary: add a readout branch in `_draw_hud`, next to the rocket and laser ones. It gets the strip
-   only: 134 x 19 px. Show how much is left, and make "empty" blink red with the lamp.
+1. Add its 13 x 13 icon to `ICONS13` under the weapon's name (`ICON13` in `tools/weapon_sketches.py` has
+   the same format).
+2. Add a type word to `KIND`.
+3. Every throttle in the table already has a readout. A new kind, or another look, needs its own branch
+   in `_hud_throttle`. It gets the strip only: 134 x 19 px.
+   Show how much is left, and make "empty" blink red with the lamp.
 
 **A HUD frame**
 1. Ask first whether it fits in a frame that is already there.

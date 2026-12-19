@@ -56,13 +56,13 @@ func _process(_d: float) -> bool:
 	before = pixels(e)
 	main.player.position.x = 162  # nose gun under the left wing, away from the fuel tank
 	for f in 2:
-		main._fire_laser(1.0 / 60)
+		main._fire_laser(main.WEAPONS.Laser, 1.0 / 60)
 	assert(main.laser_hit and main.laser_end.y > 102 and main.laser_end.y < 198, "beam stops inside the plane, not at the screen top")
 	assert(before - pixels(e) >= 10, "beam burns pixels")
 
 	# a banked ship aims the beam along its heading, not straight up
 	main.player.rotation = 0.3
-	main._fire_laser(1.0 / 60)
+	main._fire_laser(main.WEAPONS.Laser, 1.0 / 60)
 	var d: Vector2 = main.laser_end - main.laser_from
 	assert(absf(d.angle() - (Vector2.UP.rotated(0.3)).angle()) < 0.02, "beam follows ship angle")
 	main.bullets.clear()
@@ -71,14 +71,114 @@ func _process(_d: float) -> bool:
 	main.bullets.clear()
 	main.player.rotation = 0.0
 
-	# laser overheats after HEAT_TIME of use, then only fires again once fully cooled
+	# tiers: each one's overrides replace keys of the base entry, which stays as it was
+	var tw := {"rate": 1.0, "energy": 5, "tiers": [{}, {"rate": 2.0}, {"pellets": 3}]}
+	assert(main._tiered(tw, 1).rate == 1.0 and main._tiered(tw, 2).rate == 2.0 and main._tiered(tw, 2).energy == 5, "tier 2 overrides")
+	assert(main._tiered(tw, 3).pellets == 3 and main._tiered(tw, 3).rate == 1.0 and tw.rate == 1.0, "tiers don't stack")
+	for wn in main.WEAPONS:
+		var wp: Dictionary = main.WEAPONS[wn]
+		assert(wp.name == wn and main.has_method(wp.fire) and main.KIND.has(wn), wn)
+		assert(not wp.has("tiers") or wp.tiers.size() == 3, wn)
+
+	# gun tiers: one stream from the nose, two from the wings, a fan of five
+	var gt := []
+	for tier in [1, 2, 3]:
+		main.bullets.clear()
+		main._fire(main._tiered(main.WEAPONS.Gun, tier))
+		gt.append(main.bullets.duplicate())
+	assert(gt.map(func(x): return x.size()) == [1, 2, 5], "1, 2, 5 streams")
+	assert(gt[0][0].pos == main.player.gun_positions()[0], "tier 1: the nose gun")
+	assert(gt[1][0].vel == gt[1][1].vel and gt[1][0].pos.x < main.player.position.x and gt[1][1].pos.x > main.player.position.x, "tier 2: parallel, both wings")
+	assert(gt[2][0].energy == 10 and gt[2][0].vel.x < 0 and gt[2][4].vel.x > 0, "tier 3: shallower fan")
+	var keep: PackedByteArray = main.player.part.duplicate()  # shoot guns off, then put them back
+	for shot_off in [[1], [1, 2], [0, 1]]:
+		for g in shot_off:
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					main.player.part[int(main.player.guns[g].y + dy) * main.player.W + int(main.player.guns[g].x + dx)] = 0
+		main.bullets.clear()
+		main._fire(main._tiered(main.WEAPONS.Gun, 2))
+		assert(main.bullets.size() == 1, "lose a wing, lose a stream; never silent while a gun is left")
+		main._fire(main.WEAPONS.Gun)
+		assert(main.bullets.size() == 2, "nose gone: another gun takes over")
+		main.player.part = keep.duplicate()
+
+	# rocket tiers: a pair from the wings for one round; a swarm of small homing ones
+	var r3: Dictionary = main._tiered(main.WEAPONS.Rocket, 3)
+	var rs := {"weapon": "Rocket", "tier": 2, "cooldown": 0.0}
+	main.bullets.clear()
+	main.ammo.Rocket = 5
+	assert(main._trigger(rs, 0.0) and main.bullets.size() == 2 and main.ammo.Rocket == 4, "salvo: two rockets, one round")
+	main.bullets.clear()
+	main._fire(r3)
+	assert(main.bullets.size() == 4 and r3.blast < main.WEAPONS.Rocket.blast, "swarm of 4 smaller ones")
+	main.bullets.clear()
+	var ship_l = plane_at(330)
+	var ship_r = plane_at(630)
+	var lpx := pixels(ship_l)
+	var rpx := pixels(ship_r)
+	main.player.position = Vector2(480, 440)
+	main._fire(r3)
+	for k in 150:
+		main._move_bullets(1.0 / 60)
+	assert(pixels(ship_l) < lpx and pixels(ship_r) < rpx, "the swarm spreads over both ships")
+	main.bullets = [{"pos": Vector2(480, 300), "vel": Vector2(0, 200), "energy": 1, "w": r3}]
+	main._home(main.bullets[0], [ship_l, ship_r], 0.1)
+	assert(main.bullets[0].vel == Vector2(0, 200), "doesn't turn back for ships behind it")
+	main.bullets.clear()
+	ship_l.free()
+	ship_r.free()
+
+	# laser tiers: the lance cuts a wider slot and heats faster; the prism splits inside the hull
+	var burnt := []
+	for tier in [1, 2, 3]:
+		var lw: Dictionary = main._tiered(main.WEAPONS.Laser, tier)
+		var pl = plane_at(180)
+		var full := pixels(pl)
+		main.player.position = Vector2(162, 440)  # under the left wing
+		main._laser_acc = 0.0
+		for k in 2:  # few enough not to burn right through the wing
+			main._fire_laser(lw, 1.0 / 60)
+		burnt.append(full - pixels(pl))
+		assert(main.laser_cuts.size() == (3 if tier == 3 else 0), "only the prism splits")
+		for q in main.laser_cuts:
+			assert(q.distance_to(main.laser_end) <= lw.reach + 1.0, "cutters are short")
+		pl.shield = 10.0
+		full = pixels(pl)
+		main._fire_laser(lw, 1.0 / 60)
+		assert(pl.shield < 10.0 and pixels(pl) == full and main.laser_cuts.is_empty(), "a shield stops it, unsplit")
+		pl.free()
+	assert(burnt[1] > burnt[0] * 1.5 and burnt[2] > burnt[0] * 1.5, "higher tiers burn more")
+	assert(main._tiered(main.WEAPONS.Laser, 2).heat_time < main.WEAPONS.Laser.heat_time, "the lance heats faster")
+	# every tier against a plate: gun rounds bounce, rockets and beams wear it down
+	var sv = main.spawn_enemy("res://enemies/strider/strider.json", Vector2(480, 200))
+	sv.speed = 0
+	sv.shield = 0.0
+	var pi := -1
+	for i in sv.W * sv.H:
+		if sv.part[i] > 0 and sv.armor[sv.part[i] - 1] > 0:
+			pi = i
+			break
+	var plate_at: Vector2 = sv.to_global(Vector2(pi % sv.W, pi / sv.W) + Vector2(0.5, 0.5) - Vector2(sv.W, sv.H) / 2.0)
+	for wn in main.WEAPONS:
+		for tier in [1, 2, 3]:
+			var hp0: int = sv.hp[pi]
+			if sv.part[pi] == 0:
+				break
+			assert(main._impact([sv], plate_at, main._tiered(main.WEAPONS[wn], tier), Vector2.UP) == main.HIT_PLATE, wn)
+			assert(sv.part[pi] == 0 or sv.hp[pi] < hp0, "plate worn")
+	sv.free()
+	main.player.position = Vector2(162, 440)
+
+	# laser overheats after its heat_time of use, then only fires again once fully cooled
 	e.free()
 	main.heat = 0.0
+	var laser := {"weapon": "Laser", "tier": 1, "cooldown": 0.0}
 	var t := 0.0
-	while main._fire_laser(1.0 / 60):
+	while main._trigger(laser, 1.0 / 60):
 		t += 1.0 / 60
-	assert(absf(t - main.HEAT_TIME) < 0.05, "overheats after HEAT_TIME s")
-	assert(not main._fire_laser(1.0 / 60), "no beam while overheated")
+	assert(absf(t - main.WEAPONS.Laser.heat_time) < 0.05, "overheats after heat_time s")
+	assert(not main._trigger(laser, 1.0 / 60), "no beam while overheated")
 	main._process(0.5)  # not firing: cools
 	assert(main.overheated and main.heat < 1.0, "still locked while cooling")
 	for i in 4:
@@ -87,20 +187,98 @@ func _process(_d: float) -> bool:
 
 	# rockets: limited ammo, crates from destroyed enemies refill it (capped)
 	main.bullets.clear()
-	main.rockets = 1
-	assert(main._fire_rocket() and main.rockets == 0 and main.bullets.size() == 1, "fires and spends one")
-	assert(not main._fire_rocket(), "empty: no rocket")
+	var rack: Dictionary = main.slots[main.SECONDARY]
+	main.ammo.Rocket = 2
+	rack.cooldown = 0.0
+	assert(main._trigger(rack, 0.0) and main.ammo.Rocket == 1 and main.bullets.size() == 1, "fires and spends one")
+	assert(not main._trigger(rack, 0.0) and main.ammo.Rocket == 1, "cooling down: no rocket, none spent")
+	assert(main._trigger(main.slots[main.PRIMARY], 0.0), "the gun has its own cooldown")
+	rack.cooldown = 0.0
+	main.ammo.Rocket = 0
+	assert(not main._trigger(rack, 0.0), "empty: no rocket")
 	seed(1)
-	for i in 40:
+	var kinds := {"ammo": 0, "weapon": 0, "tier": 0}
+	for i in 2000:
 		main._on_enemy_destroyed(Vector2(100, 100))
-	assert(main.pickups.size() > 5 and main.pickups.size() < 35, "some enemies drop crates")
-	main.pickups = [{"pos": main.player.position, "vel": Vector2.ZERO, "amount": 3}]
+	for c in main.pickups:
+		kinds[c.kind] += 1
+	assert(absf(kinds.ammo / 2000.0 - main.AMMO_DROP) < 0.05, "half the kills drop ammo")
+	assert(absf(kinds.weapon / 2000.0 - main.WEAPON_DROP) < 0.02 and absf(kinds.tier / 2000.0 - main.TIER_DROP) < 0.02, "cases are rare")
+	main.pickups.clear()
+	main.boss_fight = true
+	for i in 10:
+		main._on_enemy_destroyed(Vector2(100, 100))
+	main.boss_fight = false
+	assert(main.pickups.size() == 10 and main.pickups.all(func(c): return c.kind == "tier"), "the boss always drops a tier case")
+
+	# secondary at tier 3: its tier cases become cases with another secondary; the primary's stay
+	main.pickups.clear()
+	rack.tier = 3
+	main.boss_fight = true
+	for i in 200:
+		main._on_enemy_destroyed(Vector2(100, 100))
+	main.boss_fight = false
+	rack.tier = 1
+	var swaps: Array = main.pickups.filter(func(c): return c.kind == "weapon")
+	assert(swaps.size() > 50 and swaps.size() < 150, "about half are weapon cases")
+	assert(swaps.all(func(c): return c.weapon != "Rocket" and main.WEAPONS[c.weapon].slot == main.SECONDARY and c.tier == 1 \
+		and c.rounds == main.WEAPONS[c.weapon].get("ammo", 0)), "never the carried one")
+	assert(main.pickups.all(func(c): return c.kind == "weapon" or c.slot == main.PRIMARY), "no useless secondary tier case")
+
+	# ammo box: a quarter of the maximum, capped; left alone when nothing needs it
+	var here: Vector2 = main.player.position
+	main.pickups = [main._crate("ammo", here)]
 	main._update_pickups(0.0)
-	assert(main.rockets == 3 and main.pickups.is_empty(), "flying over a crate collects it")
-	main.rockets = main.ROCKETS_MAX - 1
-	main.pickups = [{"pos": main.player.position, "vel": Vector2.ZERO, "amount": 3}]
+	assert(main.ammo.Rocket == 5 and main.pickups.is_empty(), "flying over a box collects it")
+	main.ammo.Rocket = main.WEAPONS.Rocket.ammo_max - 1
+	main.pickups = [main._crate("ammo", here), main._crate("ammo", here)]
 	main._update_pickups(0.0)
-	assert(main.rockets == main.ROCKETS_MAX and main.pickups[0].amount == 2, "capped, rest stays")
+	assert(main.ammo.Rocket == main.WEAPONS.Rocket.ammo_max and main.pickups.size() == 1, "capped, the second box stays")
+
+	# weapon case: a new weapon takes its slot; the old one drops out of reach with its tier and rounds
+	main.ammo.Rocket = 3
+	rack.tier = 2
+	var wc: Dictionary = main._crate("weapon", here)
+	wc.weapon = "Laser"
+	main.pickups = [wc]
+	main._update_pickups(0.0)
+	assert(rack.weapon == "Laser" and rack.tier == 1 and not main.ammo.has("Rocket"), "laser at tier 1")
+	assert(main.pickups.size() == 1 and main.pickups[0].weapon == "Rocket", "rocket dropped")
+	main.pickups.append(main._crate("ammo", here))
+	main._update_pickups(0.0)
+	assert(main.pickups.size() == 2, "no carried weapon uses ammo: the box stays")
+	main.pickups.pop_back()
+	for i in 10:
+		main._update_pickups(0.1)
+	assert(rack.weapon == "Laser", "staying put doesn't swap back")
+	main.pickups[0].pos = here
+	main._update_pickups(0.0)
+	assert(rack.weapon == "Rocket" and rack.tier == 2 and main.ammo.Rocket == 3, "undone: same tier and rounds")
+	main.pickups[0].pos = here
+	main._update_pickups(0.1)
+	assert(rack.weapon == "Rocket", "a fresh drop can't be picked up at once")
+	main._update_pickups(main.SWAP_TIME)
+	assert(main.pickups.is_empty(), "and is gone after SWAP_TIME")
+	main.player.position = Vector2(950, 530)  # in the corner the drop still lands on screen, out of reach
+	main._swap(rack, {"weapon": "Laser", "tier": 1, "rounds": 0})
+	var dp: Vector2 = main.pickups[0].pos
+	assert(Rect2(Vector2.ZERO, main.VIEW).has_point(dp) and dp.distance_to(main.player.position) > main.PICKUP_R, "drop on screen")
+	main.player.position = here
+	main._swap(rack, {"weapon": "Rocket", "tier": 2, "rounds": 3})
+
+	# the same weapon again, or a tier case: one tier up, nothing more at the top
+	wc = main._crate("weapon", here)
+	wc.weapon = "Rocket"
+	main.pickups = [wc]
+	main._update_pickups(0.0)
+	assert(rack.tier == 3 and main.ammo.Rocket == 3 and main.pickups.is_empty(), "same weapon: tier up")
+	for want in [2, 3, 3]:
+		main.pickups = [main._crate("tier", here)]
+		main._update_pickups(0.0)
+		assert(main.slots[main.PRIMARY].tier == want and rack.tier == 3 and main.pickups.is_empty(), "tier case upgrades its slot only")
+	assert(main.toast.weapon == "Gun", "says what it did")
+	main._process(main.TOAST_TIME)
+	assert(main.toast.is_empty(), "message goes away")
 
 	# enemies never overlap: separation pushes them apart, spawning avoids occupied spots
 	for e2 in main.get_tree().get_nodes_in_group("enemies"):
@@ -151,6 +329,12 @@ func _process(_d: float) -> bool:
 	for ch in main.UI.GLYPHS:  # HUD font: every glyph is a full 5x7 bitmap
 		assert(main.UI.GLYPHS[ch].length() == 35 and main.UI.GLYPHS[ch].count("0") + main.UI.GLYPHS[ch].count("1") == 35, ch)
 	assert(main.UI.text_width("AB") == 11, "5 px glyphs, 1 px gap")
+	assert(main.WEAPONS.keys().all(func(n): return main.UI.ICONS13.has(n)), "every weapon has an icon")
+	for wn in main.UI.ICONS13:  # full 13x13 in known colours
+		var ic: Array = main.UI.ICONS13[wn]
+		assert(ic.size() == 13 and ic.all(func(r): return r.length() == 13), wn)
+		for ch in "".join(ic):
+			assert(ch in ".Xx" or main.UI.PAL13.has(ch), wn + ch)
 	for ch in main.UI.BIG:  # bold font: 9 rows of one width each
 		var g: Array = main.UI.BIG[ch]
 		assert(g.size() == main.UI.BH and g.all(func(r): return r.length() == g[0].length()), ch)
@@ -302,6 +486,8 @@ func _process(_d: float) -> bool:
 	menu._set_volume(vol0)  # leave the player's saved setting as it was
 	assert(not AudioServer.is_bus_mute(0) or vol0 == 0.0)
 
+	_arsenal()
+
 	# boss: after BOSS_AFTER kills no new waves; once the sky is clear the boss comes, hovers at
 	# BOSS_Y without flying past, and the waves start over once it is gone
 	for x in main.get_tree().get_nodes_in_group("enemies"):
@@ -310,6 +496,352 @@ func _process(_d: float) -> bool:
 	main.set_process(false)
 	boss_frames = 0
 	return false
+
+
+func clear_sky() -> void:
+	for x in main.get_tree().get_nodes_in_group("enemies"):
+		x.free()
+	for x in main.get_tree().get_nodes_in_group("debris"):
+		x.free()
+	for list in [main.bullets, main.enemy_bullets, main.shrapnel, main.saws, main.cables, main.wells, main.flying]:
+		list.clear()
+	main.player.position = Vector2(480, 440)
+	main.player.rotation = 0.0
+
+
+## Moves everything the weapons use by s seconds, ships and player standing still.
+func run(s: float) -> void:
+	for k in ceili(s * 60):
+		main._move_bullets(1.0 / 60)
+		main._move_shrapnel(1.0 / 60)
+		main._move_saws(1.0 / 60)
+		main._move_cables(1.0 / 60)
+		main._move_wells(1.0 / 60)
+		main._crashes_between(1.0 / 60)
+		main._separate()
+
+
+func tier(w: String, t: int) -> Dictionary:
+	return main._tiered(main.WEAPONS[w], t)
+
+
+## A plated ship facing down at x, and the lowest plate pixel on its outline (global position).
+func plated(x: float) -> Array:
+	var e = main.spawn_enemy("res://enemies/strider/strider.json", Vector2(x, 150))
+	e.speed = 0
+	e.shield = 0.0
+	for i in range(e.W * e.H - 1, -1, -1):
+		if e.part[i] > 0 and e.armor[e.part[i] - 1] > 0 and (i + e.W >= e.W * e.H or e.part[i + e.W] == 0):
+			return [e, e.to_global(Vector2(i % e.W, i / e.W) + Vector2(0.5, 0.5) - Vector2(e.W, e.H) / 2.0), i]
+	assert(false, "no plate")
+	return []
+
+
+## The weapons of phases D to F: every tier on hull, then a shield and a plate.
+func _arsenal() -> void:
+	seed(11)
+	var none := Vector2.ZERO
+
+	# flak: bursts near a ship or at its range; fragments hole ships but never the player
+	clear_sky()
+	var e = plane_at(480)
+	var full := pixels(e)
+	for t in [1, 2, 3]:
+		clear_sky()
+		e = plane_at(480)
+		main.player.position = Vector2(480, 330)
+		main._fire(tier("Flak", t))
+		run(1.5)
+		assert(main.bullets.is_empty() and main.shrapnel.is_empty() and pixels(e) < full, "flak %d holes a ship" % t)
+	clear_sky()
+	var me := pixels(main.player)
+	var shield0: float = main.player.shield
+	main._go_off({"pos": main.player.position + Vector2(0, -40), "vel": Vector2(0, -320), "energy": 1, "w": tier("Flak", 2), "gone": 0.0})
+	assert(main.shrapnel.size() == 18, "bigger burst")
+	run(1.0)
+	assert(pixels(main.player) == me and main.player.shield == shield0, "own fragments spare the player")
+	main._fire(tier("Flak", 1))
+	run(0.5)
+	assert(main.bullets.size() == 1, "still flying")
+	run(0.25)
+	assert(main.bullets.is_empty() and main.shrapnel.size() == 12, "bursts at its range in empty sky")
+	clear_sky()
+	main._go_off({"pos": Vector2(480, 300), "vel": Vector2(0, -320), "energy": 1, "w": tier("Flak", 3), "gone": 0.0})
+	assert(main.bullets.size() == 3 and main.shrapnel.is_empty(), "cluster splits first")
+	run(0.3)
+	assert(main.shrapnel.size() == 36, "then bursts three times")
+
+	# railgun: charge and let go; pierces a line of ships and plates, stops at a shield
+	clear_sky()
+	var rail := {"weapon": "Railgun", "tier": 1, "cooldown": 0.0}
+	assert(not main._trigger(rail, 0.3), "only charges while held")
+	main._release(rail)
+	assert(main.bullets.is_empty() and rail.charge == 0.0, "let go too early: nothing")
+	main._trigger(rail, 0.5)
+	main._release(rail)
+	assert(main.bullets.size() == 1 and main.bullets[0].energy < 200, "half charge: a weaker slug")
+	for t in [1, 2, 3]:
+		main.bullets.clear()
+		rail.tier = t
+		main._trigger(rail, 5.0)
+		main._release(rail)
+		assert(main.bullets.size() == (3 if t == 3 else 1) and main.bullets[0].energy == 200, "full charge")
+	var lost := []
+	for t in [1, 2]:
+		clear_sky()
+		var near = plane_at(480)
+		var far = main.spawn_enemy(PLANE, Vector2(480, 40))
+		for s in [near, far]:
+			s.shield = 0.0
+			s.explosive.fill(0)
+		main.bullets = [{"pos": Vector2(470, 300), "vel": Vector2(0, -2400), "energy": 200, "w": tier("Railgun", t), "gone": 0.0}]
+		run(0.3)
+		assert(pixels(near) < full and pixels(far) < full, "goes through both ships")
+		lost.append(full - pixels(near))
+	assert(lost[1] > lost[0], "the shock trail tears out more")
+	clear_sky()
+	var pl := plated(480)
+	main.bullets = [{"pos": pl[1] + Vector2(0, 5), "vel": Vector2(0, -2400), "energy": 200, "w": tier("Railgun", 1), "gone": 0.0}]
+	main._move_bullets(0.005)
+	assert(pl[0].part[pl[2]] == 0 and main.bullets.size() == 1 and main.bullets[0].energy <= 195, "through a plate, for 5 energy")
+
+	# arc: drains shields, silences guns on bare hull, chains on at higher tiers, has a short reach
+	clear_sky()
+	e = plane_at(480)
+	main.player.position = Vector2(480, 440)
+	main._fire_arc(tier("Arc", 1), 0.1)
+	assert(e.stun <= 0.0 and main.arcs.size() == 1, "out of reach: it fizzles")
+	main.player.position = Vector2(480, 290)
+	e.shield = e.shield_max
+	main._fire_arc(tier("Arc", 1), 0.1)
+	assert(is_equal_approx(e.shield, e.shield_max - 12.0) and pixels(e) == full and e.stun <= 0.0, "120 shield per s, hull spared")
+	e.shield = 0.0
+	for k in 120:
+		main._fire_arc(tier("Arc", 1), 1.0 / 60)
+	assert(e.stun == 1.0 and pixels(e) < full and pixels(e) > full * 0.7, "scorches the hull, silences the guns")
+	var shots := [0]
+	e.shoot.connect(func(_p): shots[0] += 1)
+	e._fire_t = 0.0
+	e._fly(0.1)
+	assert(shots[0] == 0, "stunned guns hold fire")
+	e.stun = 0.0
+	e._fly(0.1)
+	assert(shots[0] > 0, "and fire again afterwards")
+	for t in [1, 2, 3]:
+		clear_sky()
+		main.player.position = Vector2(160, 290)
+		var row := []
+		for i in 6:
+			row.append(plane_at(160 + i * 140))
+		main.arcs.clear()
+		main._fire_arc(tier("Arc", t), 1.0 / 60)
+		assert(row.filter(func(s): return s.stun > 0.0).size() == [1, 3, 6][t - 1], "chains through %d" % [1, 3, 6][t - 1])
+	clear_sky()
+	pl = plated(480)
+	var hull0 := pixels(pl[0])
+	main._impact([pl[0]], pl[1], tier("Arc", 1), Vector2.UP)
+	assert(pixels(pl[0]) >= hull0 - 1, "a plate only gets a dent")
+
+	# saw: grinds a groove, limited discs, bounces off plates, shields and screen edges; tier 3 circles first
+	for t in [1, 2]:
+		clear_sky()
+		var sw := {"weapon": "Saw", "tier": t, "cooldown": 0.0}
+		for k in 4:
+			sw.cooldown = 0.0
+			main._trigger(sw, 0.0)
+		assert(main.saws.size() == t, "%d disc(s) out at most" % t)
+	clear_sky()
+	e = plane_at(480)
+	main.player.position = Vector2(455, 300)
+	main._fire_saw(tier("Saw", 1), 0.0)
+	run(1.5)
+	assert(full - pixels(e) > 80, "grinds a groove")
+	run(4.0)
+	assert(main.saws.is_empty(), "gone after its time")
+	clear_sky()
+	main._fire_saw(tier("Saw", 1), 0.0)
+	main.saws[0].pos = Vector2(480, 8)
+	run(0.1)
+	assert(main.saws[0].vel.y > 0.0 and main.saws[0].bounces == 2, "bounces off the screen edge")
+	clear_sky()
+	e = plane_at(480)
+	e.shield = e.shield_max
+	main._fire_saw(tier("Saw", 1), 0.0)
+	main.saws[0].pos = Vector2(480, 260)
+	run(0.5)
+	assert(main.saws[0].vel.y > 0.0 and pixels(e) == full and is_equal_approx(e.shield, e.shield_max - 12.0), "bounces off a shield once")
+	clear_sky()
+	pl = plated(480)
+	hull0 = pixels(pl[0])
+	main._fire_saw(tier("Saw", 1), 0.0)
+	main.saws[0].pos = pl[1] + Vector2(0, 4)
+	run(0.05)
+	assert(main.saws[0].bounces == 2 and pixels(pl[0]) >= hull0 - 1, "bounces off a plate")
+	clear_sky()
+	var orb := {"weapon": "Saw", "tier": 3, "cooldown": 0.0}
+	main._trigger(orb, 0.0)
+	assert(main.saws.size() == 2 and main.saws.all(func(s): return s.orbit > 0.0), "both discs circle the ship")
+	main._move_saws(1.0 / 60)
+	main.enemy_bullets = [{"pos": main.saws[0].pos, "vel": Vector2(0, 1), "energy": 3}]
+	main._move_saws(0.001)
+	assert(main.enemy_bullets[0].energy == 0, "and eat enemy shots")
+	orb.cooldown = 0.0
+	main._trigger(orb, 0.0)
+	assert(main.saws.all(func(s): return s.orbit == 0.0 and s.vel.y < 0.0), "the next pull flings them")
+
+	# ships being pulled ram each other; the boss stays put; others are still kept apart
+	clear_sky()
+	var a = plane_at(400)
+	var b = plane_at(560)
+	for k in 90:
+		main._pull(a, Vector2(480, 150), 110.0, 1.0 / 60)
+		main._pull(b, Vector2(480, 150), 110.0, 1.0 / 60)
+		main._crashes_between(1.0 / 60)
+		main._separate()
+	assert(pixels(a) < full and pixels(b) < full, "both ground down")
+	a.shield = 40.0
+	b.shield = 40.0
+	main._crashes_between(0.1)
+	assert(a.shield < 40.0 and b.shield < 40.0, "shields take it first")
+	var gap: float = a.position.distance_to(b.position)
+	a.pulled = 0.5
+	b.pulled = 0.5
+	main._separate()
+	assert(a.position.distance_to(b.position) - gap <= 4.01, "let go: they drift apart, no jump")
+	a.hover_y = 150.0
+	var still: Vector2 = a.position
+	main._pull(a, Vector2(900, 150), 110.0, 1.0)
+	assert(a.position == still, "the boss is too heavy")
+
+	# harpoon: tears off the part it hooks; a tether drags two ships together; a chain hooks a whole line
+	clear_sky()
+	e = plane_at(480)
+	var wing: int = e.part_at(Vector2(-35, 0))
+	for x in range(-60, -10):  # a pixel column of a part that isn't the core
+		if e.part_at(Vector2(x, 0)) > 0:
+			wing = e.part_at(Vector2(x, 0))
+			main.bullets = [{"pos": e.to_global(Vector2(x, 0)), "vel": Vector2(0, -520), "energy": 1, "w": tier("Harpoon", 1), "gone": 0.0}]
+			break
+	main._move_bullets(0.002)
+	assert(main.bullets.is_empty() and main.cables.size() == 1 and wing > 0, "hooked")
+	assert(not main._hook_ready(tier("Harpoon", 1)) and main._hook_ready(tier("Harpoon", 2)), "one cable; a tether takes a second hook")
+	run(main.cables[0].t + 0.05)
+	e.resolve()
+	assert(e.count[wing] == 0 and main.cables.is_empty(), "part torn off")
+	clear_sky()
+	e = plane_at(480)
+	e.shield = e.shield_max
+	main.bullets = [{"pos": Vector2(480, 300), "vel": Vector2(0, -520), "energy": 1, "w": tier("Harpoon", 1), "gone": 0.0}]
+	run(0.5)
+	assert(main.cables.is_empty() and main.bullets.is_empty() and e.shield < e.shield_max, "a shield stops the hook")
+	clear_sky()
+	pl = plated(480)
+	main.bullets = [{"pos": pl[1] + Vector2(0, 3), "vel": Vector2(0, -520), "energy": 1, "w": tier("Harpoon", 1), "gone": 0.0}]
+	run(0.05)
+	assert(main.cables.size() == 1, "it sticks in plates")
+	clear_sky()
+	a = plane_at(300)
+	b = plane_at(600)
+	for s in [a, b]:
+		main.bullets = [{"pos": s.position + Vector2(0, 2), "vel": Vector2(0, -520), "energy": 1, "w": tier("Harpoon", 2), "gone": 0.0}]
+		main._move_bullets(0.01)
+	assert(main.cables[0].hooks.size() == 2, "tethered")
+	gap = a.position.distance_to(b.position)
+	run(0.5)
+	assert(a.position.distance_to(b.position) < gap - 100.0, "dragged together")
+	b.free()
+	main._move_cables(0.01)
+	assert(main.cables[0].hooks.size() == 1, "a lost ship frees its hook")
+	clear_sky()
+	for y in [300, 170, 40]:
+		main.spawn_enemy(PLANE, Vector2(480, y)).shield = 0.0
+	main.bullets = [{"pos": Vector2(480, 420), "vel": Vector2(0, -520), "energy": 1, "w": tier("Harpoon", 3), "gone": 0.0}]
+	run(1.0)
+	assert(main.cables[0].hooks.size() == 3, "chain through the line")
+
+	# gravity: the orb opens a well that pulls ships in and ends in a blast; the mirror throws shots back
+	for t in [1, 2, 3]:
+		clear_sky()
+		a = plane_at(400)
+		b = plane_at(560)
+		main.wells = [{"pos": Vector2(480, 150), "t": tier("Gravity", t).well, "w": tier("Gravity", t), "eaten": 0}]
+		main.enemy_bullets = [{"pos": Vector2(480, 190), "vel": none, "energy": 3}]
+		run(tier("Gravity", t).well + 0.05)
+		assert(pixels(a) < full and pixels(b) < full and main.wells.is_empty(), "ships wrecked in well %d" % t)
+		assert((main.enemy_bullets[0].energy == 0) == (t == 3), "only the mirror eats shots")
+	clear_sky()
+	main._fire(tier("Gravity", 1))
+	run(1.0)
+	assert(main.wells.size() == 1 and main.bullets.is_empty(), "the orb stops and opens")
+	clear_sky()
+	a = plane_at(480)
+	a.shield = a.shield_max
+	main.wells = [{"pos": Vector2(480, 215), "t": 0.001, "w": tier("Gravity", 3), "eaten": 4}]
+	main._move_wells(0.01)
+	assert(pixels(a) == full and a.shield < a.shield_max and main.bullets.size() == 4, "a shield takes the blast; four shots go back")
+
+	# flamer: sets hull alight, plates don't burn, shields stop it, fire spreads from tier 2; fuel comes back
+	var burnt := []
+	for t in [1, 2, 3]:
+		clear_sky()
+		e = plane_at(480)
+		e.explosive.fill(0)
+		main.player.position = Vector2(480, 290)
+		for k in 6:
+			main._fire(tier("Flamer", t))
+		run(1.0)
+		assert(main.bullets.is_empty() and e.fire.size() > 5 and pixels(e) == full, "alight, not holed yet (%d)" % t)
+		for k in 80:
+			e._burn(e.FIRE_TICK)
+		assert(e.fire.is_empty() and pixels(e) < full, "burned away and went out")
+		burnt.append(full - pixels(e))
+	e = plane_at(700)
+	e.ignite(Vector2.ZERO, 2, 2.0, 0.0)
+	var lit: int = e.fire.size()
+	for k in 10:
+		e._burn(e.FIRE_TICK)
+	assert(e.fire.size() <= lit, "tier 1 fire doesn't spread")
+	e.ignite(Vector2(0, 0), 4, 5.0, 0.3)
+	lit = e.fire.size()
+	for k in 10:
+		e._burn(e.FIRE_TICK)
+	assert(e.fire.size() > lit and e.fire.size() <= e.FIRE_MAX, "spreading fire grows, up to a limit")
+	clear_sky()
+	e = plane_at(480)
+	var tank := -1
+	for p in e.skeleton.size():
+		if e.explosive[p] > 0:
+			tank = p
+	var blew := []
+	e.tank_blew.connect(func(_s, _p, _r, _n): blew.append(1))
+	e.ignite(e.centroid[tank] - Vector2(e.W, e.H) / 2.0, 3, 1.0, 0.0)
+	for k in 12:
+		e._burn(e.FIRE_TICK)
+	e.resolve()
+	assert(blew.size() == 1, "fire cooks off a tank")
+	clear_sky()
+	pl = plated(480)
+	pl[0].ignite(pl[0].to_local(pl[1]), 0, 2.0, 0.0)
+	assert(pl[0].fire.is_empty(), "plates don't burn")
+	clear_sky()
+	e = plane_at(480)
+	e.shield = e.shield_max
+	main.player.position = Vector2(480, 290)
+	main._fire(tier("Flamer", 1))
+	run(1.0)
+	assert(e.fire.is_empty() and e.shield < e.shield_max, "a shield keeps the fire off")
+	var fl := {"weapon": "Flamer", "tier": 3, "cooldown": 0.0}
+	main.ammo["Flamer"] = 4.0
+	assert(main._trigger(fl, 0.0) and main.ammo.Flamer == 1.0, "napalm costs 3")
+	fl.cooldown = 0.0
+	assert(not main._trigger(fl, 0.0), "not enough fuel")
+	fl.cooldown = -0.5
+	main._refuel(fl, 1.0)
+	assert(main.ammo.Flamer == 6.0, "fuel comes back")
+	main._refuel(fl, 1000.0)
+	assert(main.ammo.Flamer == main.WEAPONS.Flamer.ammo_max, "up to the maximum")
+	main.ammo.erase("Flamer")
+	clear_sky()
 
 
 ## The boss is built on a worker thread that needs the main loop running, so this part polls.

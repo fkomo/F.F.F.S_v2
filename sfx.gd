@@ -10,13 +10,16 @@ const VOICES := 24
 const CENTER := Vector2(480, 270)
 const NAMES := ["gun", "rocket", "laser", "overheat", "enemy_shot", "hit", "hit_player",
 	"shield", "shield_down", "boom", "boom_big", "splash", "thud", "pickup", "menu_move",
-	"menu_select", "game_over", "ricochet"]
+	"menu_select", "game_over", "ricochet", "flak", "railgun", "arc", "saw", "harpoon", "gravity",
+	"flamer"]
+const LOOPS := ["laser", "arc", "gravity", "flamer"]  # these hum on while their weapon works
 const VOLUME := {"gun": -12.0, "rocket": -5.0, "laser": -10.0, "overheat": -6.0,
 	"enemy_shot": -13.0, "hit": -15.0, "hit_player": -5.0, "shield": -9.0, "shield_down": -4.0,
 	"boom": -4.0, "boom_big": -1.0, "splash": -5.0, "thud": -6.0, "pickup": -5.0,
-	"menu_move": -8.0, "menu_select": -6.0, "game_over": -3.0, "ricochet": -11.0}
+	"menu_move": -8.0, "menu_select": -6.0, "game_over": -3.0, "ricochet": -11.0,
+	"flak": -6.0, "railgun": -4.0, "arc": -10.0, "saw": -8.0, "harpoon": -6.0, "gravity": -8.0, "flamer": -10.0}
 const GAP := {"hit": 0.035, "enemy_shot": 0.06, "shield": 0.05, "boom": 0.04, "boom_big": 0.08,
-	"splash": 0.08, "thud": 0.05, "hit_player": 0.05, "ricochet": 0.05}  # s before the same sound may start again
+	"splash": 0.08, "thud": 0.05, "hit_player": 0.05, "ricochet": 0.05, "saw": 0.1}  # s before the same sound may start again
 
 var volume := 0.8
 var streams := {}
@@ -33,9 +36,10 @@ func _ready() -> void:
 	set_volume(cfg.get_value("audio", "volume", volume), false)
 	for n in NAMES:
 		streams[n] = load("res://sfx/%s.wav" % n)
-	var hum: AudioStreamWAV = streams["laser"]
-	hum.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	hum.loop_end = int(hum.get_length() * hum.mix_rate)
+	for n in LOOPS:
+		var hum: AudioStreamWAV = streams[n]
+		hum.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		hum.loop_end = int(hum.get_length() * hum.mix_rate)
 	for i in VOICES:
 		var p := AudioStreamPlayer2D.new()
 		p.max_distance = 4000.0
@@ -70,7 +74,7 @@ func play(name: String, pos := CENTER, db := 0.0, pitch_var := 0.07) -> void:
 	p.play()
 
 
-## Starts / stops a looping sound (the laser hum) and keeps it at pos.
+## Starts / stops a looping sound (one of LOOPS) and keeps it at pos.
 func loop(name: String, on: bool, pos := CENTER) -> void:
 	if not _loops.has(name):
 		var p := AudioStreamPlayer2D.new()

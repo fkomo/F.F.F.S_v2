@@ -16,6 +16,8 @@ var speed := 40.0
 var hover_y := NAN  # set: stay at this height and sweep side to side (the boss)
 var falling := false
 var fire_interval := Vector2(1.2, 2.6)  # random seconds between bursts
+var stun := 0.0  # s its guns stay silent (Arc)
+var pulled := 0.0  # s since a cable or a gravity well dragged it, counting down from 1 (main._pull)
 var _spin := 0.0
 var _fall_t := 0.0
 var _fire_t := 1.0
@@ -85,8 +87,10 @@ func _fly(delta: float) -> void:
 		velocity = (Vector2(tx, hover_y) - position).limit_length(pace)
 	position += velocity * delta
 
+	stun -= delta
+	pulled -= delta
 	_fire_t -= delta
-	if _fire_t <= 0.0 and position.y > 0:
+	if _fire_t <= 0.0 and stun <= 0.0 and position.y > 0:
 		_fire_t = randf_range(fire_interval.x, fire_interval.y)
 		for g in gun_positions():
 			shoot.emit(g)

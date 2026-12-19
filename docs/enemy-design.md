@@ -194,6 +194,8 @@ Design rules:
 - A gun fires while more than half of the 3 x 3 pixels around its muzzle are intact, so a gun
   dies when it is shot away or its part is lost.
 - Enemies fire bursts from all working guns every 1.2 to 2.6 s.
+- An Arc hit on bare hull silences all of a ship's guns for 1 s (`stun`). A ship dragged by a Harpoon or
+  Gravity (`pulled`) rams others instead of keeping its distance; the boss can't be dragged.
 - **Design rules**
   - At least **4 guns** (checked by the tests), and the **first gun on a non-core part**.
   - Put guns on parts the player wants to tear off anyway (wing tips, turrets), so damage
@@ -265,13 +267,13 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
   bank less (`enemy.gd` scales the bank by 120 / width).
 - **Thin connections** (girders, struts) are great weak points, but each one cut through costs
   a full structure check. It takes ~20 ms on the boss, because ordinary hits take a fast path
-  (`destructible._holes_local`).
+  (`destructible._still_whole`).
 - **Armor rings:** a plate that surrounds a part cuts it off from its parent (parts connect only
   along skeleton joints). Parent the enclosed part to the plate, as the cockpit is to its frame.
 - **Loose pixels:** nothing may touch the ship only by a corner. `gen_boss.py` shaves 1-px
   slivers, and the damage test checks the boss too.
 - **Shield outline:** it is only rebuilt when 60+ px tear off (`FIELD_REBUILD`). On the boss a
-  rebuild costs ~150 ms, so a tank blowing there is a visible hitch.
+  rebuild takes ~150 ms, so it runs on a worker thread and the old outline stays until it is done.
 
 ## 12. Pipeline
 

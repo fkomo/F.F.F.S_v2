@@ -171,7 +171,8 @@ func open() -> void:
 	_t = 0.0
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	Sfx.loop("laser", false)  # the hum would keep going: Sfx runs while paused
+	for n in Sfx.LOOPS:  # they would keep going: Sfx runs while paused
+		Sfx.loop(n, false)
 	Sfx.play("menu_select")
 
 

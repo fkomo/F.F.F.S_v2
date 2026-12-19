@@ -59,11 +59,36 @@ You carry one primary and one secondary weapon, and can fire both at once.
 | Weapon | Slot | Good at | Limit |
 |---|---|---|---|
 | Gun | primary | precise cuts through joints, picking off guns | bounces off armor |
-| Rocket | secondary | blowing out big chunks | limited ammo; destroyed enemies sometimes drop crates with more |
+| Rocket | secondary | blowing out big chunks | limited ammo; ammo boxes hold more |
 | Laser | secondary | burning through anything, armor included | overheats, then has to cool down completely |
+| Flamer | primary | setting the hull on fire; fire finds fuel tanks | short range, fuel, doesn't burn armor |
+| Flak | secondary | groups: the shell bursts into fragments | limited ammo, weak against one tough ship |
+| Railgun | secondary | a shot through a whole line of ships, armor included | hold to charge, let go to fire; shields stop it |
+| Arc | secondary | draining shields and silencing guns; aims itself | short range, overheats, barely hurts the hull |
+| Saw | secondary | grinding parts off | slow disc, bounces off armor, one out at a time |
+| Harpoon | secondary | hooking a part and ripping it off | one target at a time |
+| Gravity | secondary | pulling ships into each other | very little ammo |
 
-You start with the gun and the rocket. The laser works, but there is no way to pick it up in the game
-yet. More weapons, upgrade tiers and weapon crates are [planned](docs/weapon-arsenal.md).
+You start with the gun and the rocket. Destroyed enemies sometimes drop a crate; fly over it to open it:
+
+- **Ammo box** (olive, common): ammo for the weapons you carry.
+- **Weapon case** (rare): a new weapon. It replaces the one in the same slot, which drops beside you for
+  four seconds in case you want it back. If you already carry that weapon, it goes up a tier.
+- **Tier case** (rare, and always from the boss): raises your primary (yellow) or secondary (cyan) by a
+  tier, up to three. Once your secondary is at tier three, you get a different secondary weapon instead.
+
+| Weapon | Tier 2 | Tier 3 |
+|---|---|---|
+| Gun | two streams, one from each wing | a fan of five |
+| Rocket | two rockets at once for the price of one | four small rockets that seek out enemies |
+| Laser | a wide, deep cut, but it overheats sooner | splits inside the target into three short beams |
+| Flamer | wider, longer flame; the fire spreads | throws blobs of napalm that set a big patch on fire |
+| Flak | a bigger burst | splits into three shells first |
+| Railgun | its wake tears the hull too | three shots at full charge |
+| Arc | jumps to two more ships | jumps five times, even through wreckage |
+| Saw | two discs | two discs circle your ship and block shots; fire again to fling them |
+| Harpoon | hook two ships and drag them together | hooks every ship in a line |
+| Gravity | stronger and longer | swallows enemy shots and throws them back |
 
 ## Running and changing the game
 

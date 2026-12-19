@@ -26,6 +26,7 @@ extends Sprite2D
 ## Height: `altitude` 1 = flying, 0 = on the ground. Lower things look smaller (top-down
 ## perspective, GROUND_SCALE at 0) and sit closer to their shadow, which is always ground-sized.
 ## Shield: an optional forcefield following the hull outline (SHIELD_GAP px out), see shield_covers().
+## Fire: ignite() sets hull pixels burning; each burns away after a while and may light its neighbours.
 ## Smoke: damaged spots (`smoke`) that main.gd trails smoke from, thicker the more hits they took.
 
 signal debris(img: Image, pos: Vector2, vel: Vector2, rot: float)
@@ -54,6 +55,13 @@ const MAX_HULL := 3  # tougher plain hull would make plates pointless
 const PLATE_DARK := Color(0.36, 0.4, 0.47)  # plate steel ramp, dark to light
 const PLATE_LIGHT := Color(0.78, 0.82, 0.87)
 const CORE_DEATH := 0.45
+const CRUMB := 400  # px: a piece cut loose that is smaller than this is found without a full flood
+const DETOUR := 6000  # px searched for the way round a groove before paying for a full flood
+const BIG_BODY := 40000  # px of sprite: bodies this big rebuild their shield shape on a worker thread
+const FIRE_TICK := 0.1  # s between burning steps
+const FIRE_MAX := 600  # burning px per body
+const FIRE_STEP := 0.3  # s less burning for each pixel the fire has spread
+const FLAMES := [Color("ffcd75"), Color("ef7d57"), Color("f4f4f4"), Color("b13e53")]
 const N4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const JOINT_REACH := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 	Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]
@@ -107,6 +115,11 @@ var _seen := PackedByteArray()
 var _holes := PackedInt32Array()  # pixels cleared since the last resolve()
 var _holds_last := []  # joint state at the last full flood
 var _flooded := false
+var _field_task := -1  # WorkerThreadPool task rebuilding the shield shape
+var _field_new := []  # its result
+var fire := {}  # burning pixels: index -> s left
+var _fire_spread := 0.0  # chance per step that a burning pixel lights a neighbour
+var _burn_t := 0.0
 
 
 func _init(def_path: String) -> void:
@@ -123,7 +136,7 @@ func _init(def_path: String) -> void:
 	burn.resize(W * H)
 	shadow = make_shadow(self)
 	if not _fields.has(def_path):
-		_fields[def_path] = _build_field()
+		_fields[def_path] = _build_field(part, W, H)
 	_field = _fields[def_path]
 	lift_to(self, shadow, altitude)
 
@@ -149,7 +162,7 @@ static func lift_to(owner: Node2D, s: Sprite2D, h: float) -> void:
 ## Forcefield shape: every cell within SHIELD_GAP px of the hull (3-4 chamfer distance), drawn as
 ## a bright rim over a faint scanlined fill. Shared per ship type until a piece tears off; then
 ## resolve() rebuilds it for that ship alone, so the field hugs what is left.
-func _build_field() -> Array:
+static func _build_field(part: PackedByteArray, W: int, H: int) -> Array:
 	var g := SHIELD_GAP
 	var fw := W + 2 * g
 	var fh := H + 2 * g
@@ -190,6 +203,25 @@ func _build_field() -> Array:
 				a = (0.1 + 0.3 * v / reach) * (1.0 if y % 2 else 0.55)  # scanlined fill, brighter outward
 			im.set_pixel(x, y, Color(1, 1, 1, a))
 	return [mask, ImageTexture.create_from_image(im), fw, fh]
+
+
+## The shield shape after a piece tore off. On a big body that takes ~150 ms, so it is built in the
+## background and the old shape stays until it is done.
+func _reshape_field() -> void:
+	if W * H < BIG_BODY:
+		_field = _build_field(part, W, H)
+	elif _field_task < 0:
+		var copy := part.duplicate()
+		var out := _field_new
+		var w := W
+		var h := H
+		_field_task = WorkerThreadPool.add_task(func(): out.append(_build_field(copy, w, h)))
+
+
+func _exit_tree() -> void:
+	if _field_task >= 0:  # a task must be collected before its data goes
+		WorkerThreadPool.wait_for_task_completion(_field_task)
+		_field_task = -1
 
 
 ## True if the shield is up and global point p lies inside it.
@@ -242,6 +274,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _field_task >= 0 and WorkerThreadPool.is_task_completed(_field_task):
+		WorkerThreadPool.wait_for_task_completion(_field_task)
+		_field_task = -1
+		_field = _field_new.pop_back()
+	if not fire.is_empty():
+		_burn(delta)
 	if dirty:
 		dirty = false
 		resolve()
@@ -252,6 +290,52 @@ func _process(delta: float) -> void:
 		position += knock * delta
 		knock = knock.move_toward(Vector2.ZERO, maxf(knock.length() * 4.0, 60.0) * delta)
 	lift_to(self, shadow, altitude)
+
+
+## Sets plain hull within r px of a local position burning for `secs`; plates don't burn. spread: chance
+## per FIRE_TICK that a burning pixel lights a neighbour.
+func ignite(local: Vector2, r: int, secs: float, spread: float) -> void:
+	_fire_spread = maxf(_fire_spread, spread)
+	var c := (local + Vector2(W, H) / 2.0).floor()
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if dx * dx + dy * dy <= r * r:
+				_light(int(c.x) + dx, int(c.y) + dy, secs * randf_range(0.7, 1.0))
+
+
+func _light(x: int, y: int, secs: float) -> void:
+	var p := _part_at(x, y)
+	if p >= 0 and armor[p] == 0 and not fire.has(y * W + x) and fire.size() < FIRE_MAX:
+		fire[y * W + x] = secs
+
+
+## One burning step every FIRE_TICK: burning pixels flicker (drawn into the sprite itself), light
+## neighbours, and go when their time is up. That sets off tanks and cuts joints like any other hole.
+func _burn(delta: float) -> void:
+	_burn_t += delta
+	if _burn_t < FIRE_TICK:
+		return
+	_burn_t = 0.0
+	for i in fire.keys():
+		var x: int = i % W
+		var y: int = i / W
+		if part[i] == 0:  # shot away or torn off
+			fire.erase(i)
+			continue
+		fire[i] -= FIRE_TICK
+		if fire[i] <= 0.0:
+			fire.erase(i)
+			_damage(x, y, MAX_HULL)
+			if randf() < 0.15:
+				_add_smoke(Vector2(x, y))
+			continue
+		img.set_pixel(x, y, FLAMES.pick_random())
+		if randf() < _fire_spread:
+			var o: Vector2i = N4.pick_random()
+			_light(x + o.x, y + o.y, fire[i] - FIRE_STEP)
+	if fire.is_empty():
+		_fire_spread = 0.0
+	dirty = true
 
 
 ## Damage at sprite pixel v: heats the smoke spot it falls in, or starts a new one.
@@ -320,9 +404,9 @@ func out_of_fuel() -> bool:
 
 
 ## World positions of guns that still work.
-func gun_positions() -> PackedVector2Array:
+func gun_positions(first := 0) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	for g in guns.size():
+	for g in range(first, guns.size()):
 		if _gun_solid(guns[g]) * 2 > gun_px[g]:
 			out.append(to_global(guns[g] + Vector2(0.5, 0.5) - Vector2(W, H) / 2.0))
 	return out
@@ -347,9 +431,16 @@ func collide(o: Node2D, protect_self := false) -> Array:
 	var ohalf := Vector2(o.W, o.H) / 2.0
 	var n := 0
 	var sum := Vector2.ZERO
-	for i in W * H:
-		if part[i] == 0:
-			continue
+	# only our pixels inside the other sprite's box can touch it
+	var box := Rect2i((xf.affine_inverse() * Rect2(-ohalf, ohalf * 2.0)).grow(1.0))
+	box.position += Vector2i(half)
+	box = box.intersection(Rect2i(0, 0, W, H))
+	var idx := PackedInt32Array()
+	for y in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			if part[y * W + x] != 0:
+				idx.append(y * W + x)
+	for i in idx:
 		var lp := Vector2(i % W, i / W) + Vector2(0.5, 0.5) - half
 		var q: Vector2 = xf * lp + ohalf
 		if o._part_at(int(floor(q.x)), int(floor(q.y))) < 0:
@@ -390,6 +481,18 @@ func hit(local: Vector2, crater := 1) -> bool:
 	return true
 
 
+## Rips part p off: clears what is left of its joint, so resolve() drops it with all it carries.
+func tear(p: int) -> void:
+	for i in joints[p]:
+		_clear(i % W, i / W)
+	dirty = true
+
+
+## Part index at a local position, -1 if there is no solid pixel.
+func part_at(local: Vector2) -> int:
+	return _part_at(int(floor(local.x + W / 2.0)), int(floor(local.y + H / 2.0)))
+
+
 ## Colour of the solid pixel at a local position (transparent if none), for hit effects.
 func color_at(local: Vector2) -> Color:
 	var x := int(floor(local.x + W / 2.0))
@@ -415,8 +518,8 @@ func integrity() -> float:
 
 
 ## Recomputes structure after damage: tank blasts, severed pieces drop, or the whole thing blows up.
-## The full-grid flood only runs when a joint broke, after a blast, or when the pixels around this
-## frame's holes can't reach each other close by (see _holes_local); ordinary hits skip it.
+## The full-grid flood only runs when a joint broke, after a blast, or when this frame's holes may have
+## split the ship in two (see _still_whole and _crumbs); ordinary hits and small crumbs skip it.
 ## shortcut: the full flood still costs ~30 ms on the 560x250 boss; move to C#/GDExtension if
 ## bodies grow further or many big ones get cut apart at once.
 func resolve() -> void:
@@ -441,7 +544,7 @@ func resolve() -> void:
 				alive += 1
 		holds.append(not dying and (p == 0 or alive >= JOINT_BREAK * joints[p].size()))
 
-	if not dying and _flooded and holds == _holds_last and _holes_local(holds):
+	if not dying and _flooded and holds == _holds_last and _still_whole(holds):
 		_holes.clear()
 		return
 	_seen.fill(0)
@@ -467,7 +570,7 @@ func resolve() -> void:
 			lost += pieces[k].size()
 			_drop(pieces[k], 90.0 if dying else 40.0)
 	if lost >= FIELD_REBUILD and not dying and shield_max > 0.0:  # crumbs don't reshape the shield
-		_field = _build_field()
+		_reshape_field()
 	_flooded = true
 	_holds_last = holds
 	_holes.clear()
@@ -488,9 +591,9 @@ func _explode(c: Vector2, r: int) -> void:
 
 ## Fast path for resolve(): the ship was one piece after the last full flood, so it still is if, around
 ## every cluster of fresh holes, the surviving pixels next to the holes reach each other within a
-## small window (clusters whose windows touch are merged, so each window is checked on its own).
-## false = can't tell cheaply, do the full flood.
-func _holes_local(holds: Array) -> bool:
+## small window, or are crumbs that drop (clusters whose windows touch are merged, so each window is
+## checked on its own). false = can't tell cheaply, do the full flood.
+func _still_whole(holds: Array) -> bool:
 	if _holes.size() > LOCAL_HOLES:
 		return false
 	var boxes: Array[Rect2i] = []
@@ -514,9 +617,76 @@ func _holes_local(holds: Array) -> bool:
 	var grid := Rect2i(0, 0, W, H)
 	for b in boxes:
 		b = b.intersection(grid)
-		if b.get_area() > LOCAL_AREA or not _reconnects(b, holds):
+		if (b.get_area() > LOCAL_AREA or not _reconnects(b, holds)) and not _crumbs(b, holds):
 			return false
 	return true
+
+
+## Second fast path, for one cluster of holes: floods CRUMB px from each pixel beside them. A flood that ends
+## sooner is a crumb cut loose and drops; the first that goes on is the ship, and any other must run into
+## it within DETOUR px. false = the ship itself may be in two: do the full flood.
+func _crumbs(box: Rect2i, holds: Array) -> bool:
+	var alive := 0
+	for c in count:
+		alive += c
+	if alive < CRUMB * 4:  # too small a ship to tell crumb from hull
+		return false
+	_seen.fill(0)
+	var loose := []
+	var body := false
+	for i in _holes:
+		if not box.has_point(Vector2i(i % W, i / W)):
+			continue
+		for o in N4:
+			var x: int = i % W + o.x
+			var y: int = i / W + o.y
+			if x < 0 or y < 0 or x >= W or y >= H or part[y * W + x] == 0 or _seen[y * W + x]:
+				continue
+			var r := _flood_some(y * W + x, holds, DETOUR if body else CRUMB)
+			if r[0] == 0 and r[1].size() < CRUMB:
+				loose.append(r[1])
+			elif r[0] < 2:
+				if body:
+					return false
+				body = true
+	for px in loose:
+		_drop(px, 40.0)
+	return true
+
+
+## Flood from start that stops early. Marks the ship's pixels 2 in _seen, crumbs 1. Returns [0, pixels] for
+## a loose piece, [1, ...] after `limit` px, [2, ...] when it met pixels already known to be ship.
+func _flood_some(start: int, holds: Array, limit: int) -> Array:
+	var out := PackedInt32Array([start])
+	_seen[start] = 1
+	var kind := 0
+	var k := 0
+	while k < out.size() and kind == 0:
+		var i := out[k]
+		k += 1
+		var p := part[i] - 1
+		for o in N4:
+			var nx: int = i % W + o.x
+			var ny: int = i / W + o.y
+			if nx < 0 or ny < 0 or nx >= W or ny >= H:
+				continue
+			var n := ny * W + nx
+			if part[n] == 0 or _seen[n] == 1:
+				continue
+			var q := part[n] - 1
+			if q != p and not ((skeleton[q] == p and holds[q]) or (skeleton[p] == q and holds[p])):
+				continue
+			if _seen[n] == 2:
+				kind = 2
+				break
+			_seen[n] = 1
+			out.append(n)
+		if kind == 0 and out.size() >= limit:
+			kind = 1
+	if kind > 0:
+		for i in out:
+			_seen[i] = 2
+	return [kind, out]
 
 
 ## Surviving 4-neighbours of the holes inside box all reach each other without leaving it?

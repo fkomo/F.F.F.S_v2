@@ -70,9 +70,11 @@ Sketch tools, not used by the game; they draw into `docs/sketches/`:
   `MAX_ARMOR`; `hit()` sets `last_armored` so `main._impact` plays a ricochet. All pixel damage goes
   through `_damage()`. `collide()` is pixel-exact overlap between two bodies. Subclasses implement
   `_tick(delta)`. The flood fill scans the whole grid, but only when a joint broke, after a blast,
-  or when the pixels around this frame's holes can't reach each other locally (`_holes_local`);
-  ordinary hits skip it. The shield outline is rebuilt only when 60+ px tear off. Both are the perf
-  risks on big bodies (marked `shortcut:`).
+  or when the pixels around a cluster of fresh holes can't reach each other nearby (`_still_whole`;
+  small loose crumbs drop without it, `_crumbs`). Ordinary hits skip it. On the boss it costs ~30 ms,
+  the main perf risk (marked `shortcut:`). The shield outline is rebuilt only when 60+ px tear off,
+  on a worker thread for big bodies. `ignite()` / `_burn()` burn hull pixels, at most `FIRE_MAX` per
+  body; `tear()` rips a part off.
 - **`enemy.gd`** flies down using `flight()`, banks toward lost lift, stalls/falls below 60% lift
   (becomes `intangible`, then crashes), and emits `shoot` from surviving guns. With `hover_y` set
   (the boss) it comes down to that height and sweeps side to side instead of flying past. It also
@@ -82,15 +84,18 @@ Sketch tools, not used by the game; they draw into `docs/sketches/`:
   shield; with the shield up, shots and rams drain it instead of hull pixels. Enemies get a weaker
   shield (`enemy.SHIELD`); each weapon's `shield` value is its drain on it.
 - **`main.gd`** is the whole game loop: input (LMB primary, RMB secondary; one weapon per slot, no
-  switching; `primary_tier`/`secondary_tier` 1-3 shown on the HUD), weapons table `WEAPONS`
-  (projectiles are data-driven; the rocket adds ammo in `_fire_rocket`, the laser has its own
-  `_fire_laser`), projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, laser
-  heat, rocket ammo and crate pickups, spawning (waves, then the boss: `_spawning`) + enemy
+  switching; `slots` holds each one's weapon, tier and cooldown), weapons table `WEAPONS`
+  (data-driven: `_trigger` checks the throttles an entry has, then calls the method in its `fire`:
+  `_fire` for projectiles (steered by `_home`, ending in `_go_off`), `_fire_laser` / `_ray` for the beam,
+  `_fire_arc`, `_fire_saw`; `_release` fires what was charged; what stays in play lives in `saws`,
+  `cables` and `wells`, each with its `_move_...`; `_tiered` merges a tier's overrides),
+  projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
+  crates (`_crate`, `_open`: ammo, weapon swap, tier up), spawning (waves, then the boss: `_spawning`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
-  its own CanvasLayer. Tests call its private methods directly (`_fire`, `_fire_laser`,
-  `_fire_rocket`, `_impact`, `_separate`, `_update_pickups`...).
+  its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,
+  `_fire_laser`, `_impact`, `_separate`, `_update_pickups`...).
 - **`sfx.gd`** (autoload `Sfx`): `play(name, pos, db)` from a pool of AudioStreamPlayer2D (pans by
-  position), per-sound `GAP` rate limits, `loop()` for the laser hum. Runs while paused.
+  position), per-sound `GAP` rate limits, `loop()` for the weapons in `LOOPS` that hum on. Runs while paused.
   `set_volume()` drives the Master bus and saves to `user://settings.cfg`; the pause menu has a
   VOLUME row for it. Weapons name their sound in `WEAPONS` (`sound`). New sounds: add to
   `tools/gen_sfx.py` and `NAMES`.
@@ -98,6 +103,7 @@ Sketch tools, not used by the game; they draw into `docs/sketches/`:
   drawn by hand (no Controls) over a mosaic + scanline backdrop shader.
 - **`pixui.gd`**: the oldschool UI kit for HUD and menu: built-in 5x7 bitmap font (`GLYPHS`, add
   missing characters there) plus a bold proportional 9-px `BIG` font for headings, 7x7 `ICONS`,
+  13x13 colour `ICONS13` for the weapons and crates, `crate()`,
   `shape()` (cut corners / slants on the pixel grid), blade `frame()`s (chamfered, double accent
   outline), tier `insignia()` stars, gauges, key caps; Sweetie 16.
 - **`debris.gd`**: a torn-off piece: falls, shrinks, meets its shadow and crashes (`landed`).

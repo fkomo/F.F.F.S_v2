@@ -1,6 +1,6 @@
 extends RefCounted
 ## Oldschool pixel UI kit shared by the HUD (main.gd) and the pause menu (menu.gd): a built-in
-## 5x7 bitmap font, bold 9-px BIG font, 7x7 icons, cut-corner/slanted shapes, blade frames, tier stars,
+## 5x7 bitmap font, bold 9-px BIG font, 7x7 icons, 13x13 weapon icons, cut-corner/slanted shapes, blade frames, tier stars,
 ## gauges, LCD counters, key caps, hazard stripes and weapon slots, all on whole viewport pixels.
 ## Colours: the Sweetie 16 palette.
 
@@ -54,9 +54,6 @@ const ICONS := {
 	"shield": "1111111100000110000011000001010001000101000001000",
 	"hull": "0011100001110011111111111111111111001110000111000",
 	"skull": "0111110111111110010011001001111111101111100101010",
-	"gun": "0000000000100000111000011100001110000111000111110",
-	"rocket": "0001000001110000111000011100011111011010111000001",
-	"laser": "1001001010101000111001111111001110001010101001001",
 	"heat": "0001000001100000111000111110111011111000110111110",
 }
 
@@ -103,6 +100,88 @@ static func icon(ci: CanvasItem, pos: Vector2, name: String, col: Color, s := 1)
 	pos = pos.floor()
 	_bits(ci, pos + Vector2(s, s), name, Color.BLACK, Color(0, 0, 0, 0), s, true)
 	_bits(ci, pos, name, col, Color(0, 0, 0, 0), s, true)
+
+
+# 13x13 colour icons by weapon name (and for crates), one PAL13 letter per pixel, "." = clear, X / x =
+# the colour passed to icon13 and a darker shade of it. The icons of weapons
+# not built yet are in ICON13 in tools/weapon_sketches.py, in the same format.
+const PAL13 := {"k": INK, "t": STEEL, "m": MIST, "w": WHITE, "y": YELLOW, "o": ORANGE, "r": RED,
+	"c": CYAN, "b": BLUE, "u": Color("b8742a"),
+	"e": Color("4a5a3a"), "h": Color("6b7d52"), "d": Color("33402a"),
+	"n": NAVY, "s": SLATE, "g": GREEN, "p": Color("5d275d"), "P": Color("b55cff"), "v": Color("e0b0ff")}
+const ICONS13 := {
+	"Gun": ["......k......", ".....kok.....", "....kwork....", "....kwork....", "....kwork....",
+		"...kkkkkkk...", "...kwyyyok...", "...kwyyyok...", "...kwyyyok...", "...kwyyuok...",
+		"...kkkkkkk...", "...kuoooukk..", "...kkkkkkk..."],
+	"Rocket": ["......k......", ".....krk.....", ".....krk.....", "....krrrk....", "....kwmtk....",
+		"....kwbtk....", "....kwmtk....", "...kkwmtkk...", "..krkwmtkrk..", ".krrkwmtkrrk.",
+		".kkkkkkkkkkk.", ".....yoy.....", "......o......"],
+	"Laser": ["..c...w...c..", "...c.cwc.c...", ".....cwc.....", ".....cwc.....", ".....cwc.....",
+		".....cwc.....", "....kcwck....", "...kkmwmkk...", "..ktmcwcmtk..", "..ktbcccbtk..",
+		"..ktmbbbmtk..", "..ktttttttk..", "...kkkkkkk..."],
+	"Flamer": ["......k......", ".....krk.....", ".....kok.....", "....korok....", "...kroyork...",
+		"..kroyyyork..", "..kroywyork..", ".kroyywyyork.", ".kroywwwyork.", ".kroywwwyork.",
+		"..kroywyork..", "...krooork...", "....kkkkk...."],
+	"Railgun": ["......w......", ".....bwb.....", "..kk.bwb.kk..", "..km..b..mk..", "..km.c.c.mk..",
+		"..kmc.b.cmk..", "..km.c.c.mk..", "..kmc.b.cmk..", "..km.c.c.mk..", "..kmt.b.tmk..",
+		"..kmtkkktmk..", "..ktttttttk..", "...kkkkkkk..."],
+	"Arc": ["......kkkk...", ".c...kwcck...", "....kwcck....", "...kwcck.....", "..kwcckkkk...",
+		"..kwwwwcck...", "...kkkwcck...", ".....kwck....", "....kwck.....", "...kwck......",
+		"..kwck...c...", "..kck........", "..kk........."],
+	"Flak": ["o.....y.....o", ".o....y....o.", "..y...o...y..", "....kkkkk....", "...krooork...",
+		"..kroyyyork..", "yo.koywyok.oy", "..kroyyyork..", "...krooork...", "....kkkkk....",
+		"..y...o...y..", ".o....y....o.", "o.....y.....o"],
+	"Saw": ["...kkkwwk....", "..kwwwwwwkk..", ".kwwwwwmmwwk.", ".kwwwwmmmmwwk", "kmwwtttttmtmk",
+		"mmwwtykytttmk", "mmwmtkkktttmm", "kmmmtykytttmm", "kmmmtttttttmk", "kmmmmtttttmk.",
+		".kmmtttttmmk.", "..kkmmmmmmk..", "....kmmkkk..."],
+	"Harpoon": ["......k......", ".....kwk.....", "....kwmtk....", "...kwmmmtk...", "..kmtkmkttk..",
+		".kmk.kmk.ktk.", ".kk..kmk..kk.", ".....kmk.....", ".....kok.....", ".....kuk.....",
+		".....kmk.....", "......o......", "....oo......."],
+	"Gravity": ["...kkPppk....", "..kPPpkk.....", ".kPPpkkkkkk..", "kPPpkkpppppk.", "kPPpkwwwvvPpk",
+		"pPPpwkkkwvPpk", "pPPpwkkkwpPPp", "kpPvwkkkwpPPp", "kpPvvwwwkpPPk", ".kpppppkkpPPk",
+		"..kkkkkkpPPk.", ".....kkpPPk..", "....kppPkk..."],
+	"tier": ["......k......", ".....kXk.....", "....kXwXk....", "...kXXwXXk...", "..kXXkkkXXk..",
+		".kXxk...kxXk.", ".kkk.kXk.kkk.", "....kXwXk....", "...kXXwXXk...", "..kXXkkkXXk..",
+		".kXxk...kxXk.", ".kkk.....kkk.", "............."],
+	"ammo": ["..k...k...k..", ".kok.kok.kok.", ".kyk.kyk.kyk.", ".kyk.kyk.kyk.", "kkkkkkkkkkkkk",
+		"kheeeeeeeeehk", "kehyeeeeeyhek", "keeekkkkkeeek", "keeekyyykeeek", "keeekkkkkeeek",
+		"keeeeeeeeeeek", "kdddddddddddk", "kkkkkkkkkkkkk"],
+}
+
+
+static func icon13(ci: CanvasItem, pos: Vector2, name: String, s := 1, col := WHITE) -> void:
+	pos = pos.floor()
+	for y in 13:
+		for x in 13:
+			var ch: String = ICONS13[name][y][x]
+			if ch != ".":
+				var c: Color = col if ch == "X" else (col.darkened(0.5) if ch == "x" else PAL13[ch])
+				ci.draw_rect(Rect2(pos + Vector2(x, y) * s, Vector2(s, s)), c)
+
+
+## Armored case centred on p, 21x23: riveted steel, bands in col, an ICONS13 icon in a dark window.
+## The ammo box is olive with stencil stripes. lit: blink frame around it.
+static func crate(ci: CanvasItem, p: Vector2, name: String, col: Color, lit: bool) -> void:
+	p = p.floor() - Vector2(10, 11)
+	var olive := name == "ammo"
+	var edge := Color("2e3824") if olive else Color("2a2f3a")
+	ci.draw_rect(Rect2(p + Vector2(4, 8), Vector2(21, 23)), Color(0, 0, 0, 0.3))  # shadow
+	ci.draw_rect(Rect2(p + Vector2(0, 1), Vector2(21, 21)), INK)
+	ci.draw_rect(Rect2(p + Vector2(1, 0), Vector2(19, 23)), INK)
+	ci.draw_rect(Rect2(p + Vector2(1, 1), Vector2(19, 21)), Color("4a5a3a") if olive else Color("4d5866"))
+	ci.draw_rect(Rect2(p + Vector2(1, 20), Vector2(19, 2)), edge)
+	ci.draw_rect(Rect2(p + Vector2(1, 1), Vector2(19, 3)), col)
+	ci.draw_rect(Rect2(p + Vector2(1, 18), Vector2(19, 2)), col)
+	ci.draw_rect(Rect2(p + Vector2(1, 4), Vector2(19, 1)), edge)
+	ci.draw_rect(Rect2(p + Vector2(3, 5), Vector2(15, 13)), Color("10121e"))
+	if olive:
+		for x in range(1, 19, 4):
+			ci.draw_rect(Rect2(p + Vector2(x, 1), Vector2(2, 3)), YELLOW)
+	for r in [Vector2(2, 2), Vector2(18, 2), Vector2(2, 19), Vector2(18, 19)]:  # rivets
+		ci.draw_rect(Rect2(p + r, Vector2.ONE), INK)
+	icon13(ci, p + Vector2(4, 5), name, 1, col)
+	if lit:
+		ci.draw_rect(Rect2(p - Vector2(0.5, 0.5), Vector2(22, 24)), col, false, 1.0)
 
 
 # Bold 9-px font for headings, menu items, weapon names and counters: 2-px stems, rounded

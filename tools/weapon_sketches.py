@@ -690,8 +690,8 @@ def weapon_sheet(i, w):
 
 
 # --- 13x13 icons ---------------------------------------------------------------------------------
-# One letter per pixel (Sweetie 16 plus a few in-between shades), '.' = clear. The same strings can
-# move to pixui.gd as they are once a weapon is built.
+# One letter per pixel (Sweetie 16 plus a few in-between shades), '.' = clear. The strings
+# are copied to ICONS13 in pixui.gd once a weapon is built.
 PAL = {"k": INK, "n": hexc("29366f"), "s": SLATE, "t": STEEL, "m": MIST, "w": WHITE, "y": YELLOW,
        "o": ORANGE, "r": RED, "g": GREEN, "G": hexc("38b764"), "c": CYAN, "b": BLUE, "B": hexc("3b5dc9"),
        "p": hexc("5d275d"), "P": hexc("b55cff"), "v": hexc("e0b0ff"), "e": hexc("4a5a3a"), "h": hexc("6b7d52"),

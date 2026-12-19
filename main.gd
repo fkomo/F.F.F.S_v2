@@ -1,7 +1,7 @@
 extends Node2D
 ## Game loop: player ship (flies toward the mouse; LMB fires the primary, RMB the secondary: one
-## weapon per slot, no switching; the laser overheats), scrolling terrain,
-## shots both ways, enemy spawner, debris, explosions, rocket ammo drops, game over + restart,
+## weapon per slot, no switching; see WEAPONS), scrolling terrain,
+## shots both ways, enemy spawner, debris, explosions, crates (ammo, weapons, tiers), game over + restart,
 ## Esc pause menu (menu.gd).
 ## Effects: particles (sparks, chips, smoke), muzzle flashes, tracers, explosions and the laser are
 ## drawn here; glowing ones on an additive layer (fx), the rest normally.
@@ -20,39 +20,89 @@ const BOSS_AFTER := 10  # kills: then no more enemies, and the boss comes once t
 const BOSS_Y := 140.0  # where the boss hovers
 const BOSS_SHIELD := 500.0
 const BOSS_SHIELD_REGEN := 30.0  # per s, after 2 s without hits
-const HEAT_TIME := 2.5  # s of continuous beam until it overheats
-const COOL_RATE := 0.6  # heat lost per s when not firing (overheated: must cool to 0)
+const COOL_RATE := 0.6  # heat lost per s when the weapon is not firing (overheated: must cool to 0)
 const SCROLL_SPEED := 22.0  # ground px/s
 const SPAWN_EVERY := 3.0  # s
 const ENEMY_GAP := 0.9  # enemies keep this * (sum of half-widths) apart
-const ROCKETS_START := 6
-const ROCKETS_MAX := 20
-const AMMO_DROP := 0.5  # chance a destroyed enemy drops a rocket crate
-const AMMO_PER_CRATE := Vector2i(2, 4)
+# What a destroyed enemy drops, one roll per kill (the boss: always a tier case). A tier
+# case for a secondary already at tier 3 becomes a weapon case with another secondary
+const AMMO_DROP := 0.5
+const WEAPON_DROP := 0.06
+const TIER_DROP := 0.04
+const AMMO_BOX := 0.25  # an ammo box holds this share of each weapon's ammo_max
+const SWAP_TIME := 4.0  # s the case of a swapped-out weapon lasts
+const SWAP_WAIT := 0.5  # s before it can be picked up
+const SWAP_DIST := 48.0  # px beside the ship, clear of PICKUP_R
+const TOAST_TIME := 2.0  # s a pickup message shows
 const PICKUP_R := 26.0  # px from the ship's centre
 
 # rate: shots/s, energy: solid pixels a shot chews through, crater: hole radius per pixel hit,
-# pellets/spread: shots per trigger fanned over that angle (rad), blast: explodes on first contact,
+# pellets/spread: shots per trigger fanned over that angle (rad), wings: fires from all wing guns
+# instead of the nose, homing: turns toward enemies at up to that many rad/s, blast: explodes on first contact,
 # shield: drain on an enemy forcefield per shot (laser: per s); a shielded hit stops the shot,
 # sound: Sfx name played per trigger pull (the laser's loops while the beam is on)
+# slot: which one it goes in
+# fire: method called with (weapon, delta) when the trigger is held and the throttle allows it
+# Throttles, any mix (see _trigger): rate; ammo / ammo_max: rounds at the start and at most, one per
+# pull (or `cost`), regen: rounds/s that come back while it isn't firing; heat_time: s of continuous fire
+# until it overheats; charge: s to hold before letting go fires it (_release); discs: how many can be
+# out (_fire_saw); hook: hooks on one cable (_hook_on)
+# range: px a shot flies, fuse: px from an enemy's shield or hull; at either, or on contact, it goes off (_go_off): burst / cluster
+# (Flak) or well (Gravity)
+# Beam: power, width (drawn), split / reach (see _fire_laser)
+# tiers: optional [{}, {}, {}], what each tier overrides in the entry (see _tiered)
 const WEAPONS := {
-	"Gun": {"name": "Gun", "rate": 16.0, "speed": 760.0, "energy": 12, "crater": 1, "shield": 4.0, "sound": "gun", "color": Color("ffe066")},
-	"Rocket": {"name": "Rocket", "rate": 2.5, "speed": 140.0, "accel": 900.0, "max_speed": 560.0, "energy": 1,
+	"Gun": {"name": "Gun", "slot": PRIMARY, "fire": "_fire", "rate": 16.0, "speed": 760.0, "energy": 12, "crater": 1, "shield": 4.0, "sound": "gun", "color": Color("ffe066"),
+		"tiers": [{}, {"wings": true}, {"pellets": 5, "spread": 0.56, "energy": 10}]},
+	"Rocket": {"name": "Rocket", "slot": SECONDARY, "fire": "_fire", "rate": 2.5, "ammo": 6, "ammo_max": 20, "speed": 140.0, "accel": 900.0, "max_speed": 560.0, "energy": 1,
 		"crater": 0, "blast": 42, "shield": 40.0, "sound": "rocket",  # radius 42: 2x the pixels of 30
-		"color": Color("dfe6e9")},
-	"Laser": {"name": "Laser", "power": 400.0, "crater": 1, "shield": 90.0, "sound": "laser", "color": Color("7efff5")},  # power: px chewed / s
+		"color": Color("dfe6e9"),
+		"tiers": [{}, {"wings": true}, {"pellets": 4, "spread": 1.6, "homing": 2.5, "blast": 22, "shield": 12.0}]},
+	"Laser": {"name": "Laser", "slot": SECONDARY, "fire": "_fire_laser", "heat_time": 2.5, "power": 400.0, "crater": 1, "shield": 90.0, "sound": "laser", "color": Color("7efff5"),  # power: px chewed / s
+		"tiers": [{}, {"width": 3.0, "crater": 2, "heat_time": 2.5 / 1.5}, {"split": [-0.7, 0.0, 0.7], "reach": 40.0}]},
+	"Flamer": {"name": "Flamer", "slot": PRIMARY, "fire": "_fire", "rate": 10.0, "ammo": 100, "ammo_max": 100, "regen": 5.0,
+		"speed": 260.0, "range": 95.0, "pellets": 3, "spread": 0.2, "jitter": 0.12, "energy": 1, "crater": 0,
+		"flame": 1.2, "flame_r": 3, "flame_spread": 0.0, "shield": 4.0, "sound": "flamer", "color": Color("ef7d57"),
+		"tiers": [{}, {"range": 125.0, "spread": 0.45, "pellets": 4, "flame_r": 4, "flame_spread": 0.08, "shield": 3.5},
+			{"rate": 3.0, "cost": 3, "pellets": 1, "spread": 0.0, "jitter": 0.2, "range": 190.0, "flame": 2.5,
+				"flame_r": 8, "flame_spread": 0.05, "shield": 35.0}]},
+	"Flak": {"name": "Flak", "slot": SECONDARY, "fire": "_fire", "rate": 1.5, "ammo": 6, "ammo_max": 20, "speed": 320.0,
+		"energy": 1, "crater": 1, "fuse": 16.0, "range": 220.0, "burst": 12, "burst_life": 0.35, "shield": 12.0,
+		"sound": "flak", "color": Color("ffb35c"),
+		"tiers": [{}, {"burst": 18, "burst_life": 0.5}, {"cluster": 3}]},
+	"Railgun": {"name": "Railgun", "slot": SECONDARY, "fire": "_fire", "charge": 0.8, "speed": 2400.0, "energy": 200,
+		"crater": 1, "plate_cost": 5, "shield": 60.0, "sound": "railgun", "color": Color("41a6f6"),
+		"tiers": [{}, {"wake": 4.0}, {"full": {"pellets": 3, "spread": 0.3}}]},
+	"Arc": {"name": "Arc", "slot": SECONDARY, "fire": "_fire_arc", "heat_time": 3.0, "power": 30.0, "crater": 1,
+		"reach": 120.0, "stun": 1.0, "shield": 120.0, "sound": "arc", "color": Color("9be7ff"),
+		"tiers": [{}, {"jumps": 2}, {"jumps": 5, "debris": true}]},
+	"Saw": {"name": "Saw", "slot": SECONDARY, "fire": "_fire_saw", "rate": 2.0, "discs": 1, "speed": 200.0, "crater": 3,
+		"life": 4.0, "bounces": 3, "shield": 12.0, "sound": "saw", "color": Color("c0cbdc"),
+		"tiers": [{}, {"discs": 2}, {"discs": 2, "orbit": 6.0}]},
+	"Harpoon": {"name": "Harpoon", "slot": SECONDARY, "fire": "_fire", "rate": 1.0 / 1.5, "speed": 520.0, "energy": 1,
+		"crater": 1, "hook": 1, "reel": 0.8, "pull": 150.0, "shield": 20.0, "sound": "harpoon", "color": Color("94b0c2"),
+		"tiers": [{}, {"hook": 2, "reel": 3.0}, {"hook": 4, "pins": true, "reel": 2.5}]},
+	"Gravity": {"name": "Gravity", "slot": SECONDARY, "fire": "_fire", "rate": 1.0, "ammo": 2, "ammo_max": 4, "speed": 240.0,
+		"energy": 1, "crater": 0, "fuse": 8.0, "range": 200.0, "well": 2.0, "reach": 150.0, "pull": 110.0, "end_blast": 12,
+		"shield": 20.0, "sound": "gravity", "color": Color("b55cff"),
+		"tiers": [{}, {"well": 3.0, "reach": 210.0, "pull": 140.0}, {"mirror": 70.0}]},
 }
+# enemy shots a Gravity mirror throws back
+const SPAT := {"crater": 2, "shield": 10.0, "color": Color("b55cff")}
 const ENEMY_SHOT := {"speed": 240.0, "energy": 3, "crater": 1, "aim_error": 0.12, "color": Color("ff4d6d")}
 
 var player: Node2D
-var primary := "Gun"  # key into WEAPONS
-var secondary := "Rocket"
-var primary_tier := 1  # 1..3, shown on the HUD
-var secondary_tier := 1
-var heat := 0.0  # laser, 0..1
+# One weapon per slot. weapon: key into WEAPONS, tier: 1..3, cooldown: s until it can fire again
+var slots: Array[Dictionary] = [{"weapon": "Gun", "tier": 1, "cooldown": 0.0}, {"weapon": "Rocket", "tier": 1, "cooldown": 0.0}]
+const PRIMARY := 0  # index into slots
+const SECONDARY := 1
+const TRIGGERS := [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]
+var ammo := {"Rocket": WEAPONS.Rocket.ammo}  # rounds left, only for carried weapons that use ammo
+var heat := 0.0  # 0..1, of the one weapon with a heat_time
+var heating := false  # it fired this frame
 var overheated := false
-var rockets := ROCKETS_START
-var pickups := []  # rocket crates, each: {pos, vel, amount}
+var pickups := []  # crates, see _crate
+var toast := {}  # last pickup message: {text, t: s left}, plus weapon and tier unless it was ammo
 var kills := 0
 var wave_kills := 0  # kills since the last boss
 var boss: Node2D  # the boss while it fights
@@ -62,17 +112,21 @@ var _boss_next: Node2D
 var hud: Node2D  # on its own CanvasLayer: screen shake doesn't move it
 var bullets := []  # player shots, each: {pos, vel, energy, w}
 var enemy_bullets := []  # each: {pos, vel, energy}
-var cooldown := 0.0  # primary
-var cooldown2 := 0.0  # secondary
 var spawn_t := 1.0
-var gun := 0
 var time := 0.0
 var ground: ColorRect
 var blasts := []  # each: [pos: Vector2, radius: float, age: float]
 var laser_from := Vector2.ZERO
 var laser_end := Vector2.ZERO  # where the beam stops this frame
 var laser_on := false
-var laser_hit := false  # beam ends on a hull (not off screen)
+var laser_hit := false  # beam ends on a hull or shield (not off screen)
+var laser_width := 1.0
+var arcs := []  # this frame's lightning, each: [from, to]
+var saws := []  # discs out, each: {pos, vel, w, t: s left, bounces, orbit: s left round the ship, ang, cut}
+var cables := []  # harpoon cables, each: {hooks: [{e, part, at: local position}], t: s left, w}
+var wells := []  # gravity wells, each: {pos, t: s left, w, eaten: enemy shots swallowed}
+var loops := {}  # looping weapon sounds: name -> [time it stops, position]
+var laser_cuts := []  # ends of the cutters a split beam throws from laser_end
 var _laser_acc := 0.0
 var particles := []  # each: {pos, vel, life, t, color, size, drag, grow, glow}
 var muzzles := []  # muzzle / impact flashes, each: [pos, dir, age, color, size]
@@ -90,6 +144,11 @@ const ROOFS := [Color("8a3b2e"), Color("6e4a35"), Color("4d5866"), Color("7a6a4a
 const MAX_SCARS := 80
 const SLICK_TIME := 12.0  # s an oil slick takes to fade
 const SMOKE_TIME := 7.0  # s a big wreck keeps smoking
+const ARC_HOP := 60.0  # px a bolt jumps from hull to hull
+const SAW_ORBIT := 46.0  # px from the ship's centre
+const PULLING := 0.9  # Enemy.pulled above this: being dragged right now
+const SHIELD_GRIND := 40.0  # drain per s on two shielded ships pressed together
+const WELL_BLAST_R := 30.0  # px from a well's centre its last blast reaches
 const HIT_HULL := 1
 const HIT_PLATE := 2
 # Fuel tanks: their force is sqrt(tank pixels), so a bigger tank throws everything further
@@ -159,32 +218,41 @@ func _alive() -> bool:
 func _process(delta: float) -> void:
 	time += delta
 	laser_on = false
-	cooldown -= delta
-	cooldown2 -= delta
-	var lasering := false
+	arcs.clear()
+	heating = false
+	for s in slots:
+		s.cooldown -= delta
 	if _alive():
 		player.target = get_global_mouse_position()
-		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and cooldown <= 0.0:
-			cooldown = 1.0 / WEAPONS[primary].rate
-			_fire(WEAPONS[primary])
-		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-			if secondary == "Laser":
-				lasering = _fire_laser(delta)
-			elif cooldown2 <= 0.0:
-				_fire_rocket()
-	Sfx.loop("laser", laser_on, laser_from)
-	if not lasering:
+		for i in slots.size():
+			if Input.is_mouse_button_pressed(TRIGGERS[i]):
+				_trigger(slots[i], delta)
+			else:
+				_release(slots[i])
+			_refuel(slots[i], delta)
+	for n in Sfx.LOOPS:
+		var l: Array = loops.get(n, [0.0, Vector2.ZERO])
+		Sfx.loop(n, l[0] > time, l[1])
+	if not heating:
 		heat = maxf(0.0, heat - COOL_RATE * delta)
 		overheated = overheated and heat > 0.0
 	ground.material.set_shader_parameter("scroll", time * SCROLL_SPEED)
 
 	_move_bullets(delta)
+	_move_saws(delta)
+	_move_cables(delta)
+	_move_wells(delta)
 	_move_enemy_bullets(delta)
 	_move_shrapnel(delta)
 	_move_flying()
 	_rams()
+	_crashes_between(delta)
 	_separate()
 	_update_pickups(delta)
+	if not toast.is_empty():
+		toast.t -= delta
+		if toast.t <= 0.0:
+			toast = {}
 
 	_spawning(delta)
 
@@ -232,55 +300,210 @@ func _spawning(delta: float) -> void:
 			spawn_enemy(ENEMY_TYPES.pick_random(), Vector2(x, -70.0))
 
 
-## Shots leave from the player's surviving guns (lose a wing, lose its gun).
-func _fire(w: Dictionary) -> void:
-	var guns: PackedVector2Array = player.gun_positions()
-	if guns.is_empty():
+## A WEAPONS entry at a tier: the base entry with that tier's overrides on top.
+func _tiered(w: Dictionary, tier: int) -> Dictionary:
+	return w.merged(w.tiers[tier - 1], true) if w.has("tiers") else w
+
+
+func _slot_weapon(slot: Dictionary) -> Dictionary:
+	return _tiered(WEAPONS[slot.weapon], slot.tier)
+
+
+## One frame with a slot's trigger held: fires its weapon if every throttle it has (cooldown, ammo,
+## heat) and a surviving gun allow it, and pays for the shot. At full heat the weapon locks until it
+## has cooled right down. Returns true if it fired.
+func _trigger(slot: Dictionary, delta: float) -> bool:
+	var w := _slot_weapon(slot)
+	if slot.cooldown > 0.0 or player.gun_positions().is_empty():
+		return false
+	if (w.has("ammo_max") and ammo[w.name] < w.get("cost", 1)) or (w.has("heat_time") and overheated):
+		return false
+	if w.has("charge"):  # fires on release
+		slot.charge = minf(1.0, slot.get("charge", 0.0) + delta / w.charge)
+		return false
+	if (w.has("discs") and not _saw_ready(w)) or (w.has("hook") and not _hook_ready(w)):
+		return false
+	if w.has("rate"):
+		slot.cooldown = 1.0 / w.rate
+	if w.has("ammo_max"):
+		ammo[w.name] -= w.get("cost", 1)
+	if w.has("heat_time"):
+		heating = true
+		heat = minf(1.0, heat + delta / w.heat_time)
+		overheated = heat >= 1.0
+		if overheated:
+			Sfx.play("overheat", player.position)
+	call(w.fire, w, delta)
+	return true
+
+
+## Letting go of the trigger fires a weapon that charges: from half charge one weaker shot, at full
+## charge the whole one (with the overrides in `full`).
+func _release(slot: Dictionary) -> void:
+	var k: float = slot.get("charge", 0.0)
+	slot.charge = 0.0
+	if k < 0.5 or player.gun_positions().is_empty():
 		return
+	var w := _slot_weapon(slot)
+	_fire(w.merged(w.get("full", {}) if k >= 1.0 else {"energy": int(w.energy * k)}, true))
+	shake = minf(shake + 2.0 * k, 6.0)
+
+
+## Fuel comes back while its weapon isn't firing, so a primary is never dead for good.
+func _refuel(slot: Dictionary, delta: float) -> void:
+	var w := _slot_weapon(slot)
+	if w.has("regen") and slot.cooldown < -0.3:
+		ammo[w.name] = minf(w.ammo_max, ammo[w.name] + w.regen * delta)
+
+
+## Plays a weapon's sound; the ones in Sfx.LOOPS keep going while this is called at least every 0.15 s.
+func _weapon_sound(w: Dictionary, pos: Vector2) -> void:
+	if Sfx.LOOPS.has(w.sound):
+		loops[w.sound] = [time + 0.15, pos]
+	else:
+		Sfx.play(w.sound, pos)
+
+
+## Shots leave from the nose gun, or with `wings` from every surviving wing gun at once (lose a wing,
+## lose its stream). If those are gone, the first gun still working takes over.
+func _fire(w: Dictionary, _delta := 0.0) -> void:
+	var guns := PackedVector2Array()
+	if w.has("wings"):
+		guns = player.gun_positions(1)
+	if guns.is_empty():
+		guns = player.gun_positions().slice(0, 1)
 	var n: int = w.get("pellets", 1)
 	var spread: float = w.get("spread", 0.0)
-	var from := guns[0] if n > 1 else guns[gun % guns.size()]
-	gun += 1
-	for i in n:
-		var a := 0.0 if n == 1 else lerpf(-spread / 2, spread / 2, float(i) / (n - 1))
-		var vel := Vector2(0, -w.speed).rotated(player.rotation + a)
-		bullets.append({"pos": from, "vel": vel, "energy": w.energy, "w": w})
-	_muzzle(from, Vector2.UP.rotated(player.rotation), w.color, 7.0 if n > 1 or w.has("blast") else 5.0)
-	Sfx.play(w.sound, from)
+	for from in guns:
+		for i in n:
+			var a := 0.0 if n == 1 else lerpf(-spread / 2, spread / 2, float(i) / (n - 1))
+			if w.has("jitter"):
+				a += randf_range(-w.jitter, w.jitter)
+			var vel := Vector2(0, -w.speed).rotated(player.rotation + a)
+			bullets.append({"pos": from, "vel": vel, "energy": w.energy, "w": w, "gone": 0.0})
+		_muzzle(from, Vector2.UP.rotated(player.rotation), w.color, 7.0 if n > 1 or w.has("blast") else 5.0)
+	_weapon_sound(w, guns[0])
 
 
-## Secondary rocket: limited ammo. Returns true if one left.
-func _fire_rocket() -> bool:
-	if rockets <= 0 or player.gun_positions().is_empty():
-		return false
-	rockets -= 1
-	cooldown2 = 1.0 / WEAPONS.Rocket.rate
-	_fire(WEAPONS.Rocket)
-	return true
+## Turns a homing shot toward the enemy closest to straight ahead of it, at most `homing` rad/s. Shots
+## fanned out this way pick different ships; one with nothing ahead flies straight on.
+func _home(b: Dictionary, enemies: Array, delta: float) -> void:
+	var best := PI / 2
+	var turn := 0.0
+	for e in enemies:
+		if e.intangible or not _on_screen(e.position):
+			continue
+		var off: float = b.vel.angle_to(e.position - b.pos)
+		if absf(off) < best:
+			best = absf(off)
+			turn = off
+	b.vel = b.vel.rotated(clampf(turn, -b.w.homing * delta, b.w.homing * delta))
 
 
 func _on_enemy_destroyed(pos: Vector2) -> void:
 	kills += 1
 	wave_kills += 1
-	if randf() < AMMO_DROP:
-		pickups.append({"pos": pos, "vel": Vector2(randf_range(-20, 20), 45),
-			"amount": randi_range(AMMO_PER_CRATE.x, AMMO_PER_CRATE.y)})
+	var roll := randf()
+	var c := {}
+	if boss_fight or (roll >= AMMO_DROP + WEAPON_DROP and roll < AMMO_DROP + WEAPON_DROP + TIER_DROP):
+		c = _crate("tier", pos)
+		c.slot = randi() % slots.size()
+		if c.slot == SECONDARY and slots[SECONDARY].tier >= 3:  # nothing left to raise: another secondary instead
+			c = _weapon_case(WEAPONS.keys().filter(func(n): return WEAPONS[n].slot == SECONDARY and n != slots[SECONDARY].weapon), pos)
+	elif roll < AMMO_DROP:
+		c = _crate("ammo", pos)
+	elif roll < AMMO_DROP + WEAPON_DROP:
+		c = _weapon_case(WEAPONS.keys(), pos)
+	if not c.is_empty():
+		pickups.append(c)
 
 
-## Crates drift down; flying over one collects it (only up to ROCKETS_MAX, the rest stays).
+## A case with one of the named weapons at tier 1, with its starting ammo.
+func _weapon_case(names: Array, pos: Vector2) -> Dictionary:
+	var c := _crate("weapon", pos)
+	c.weapon = names.pick_random()
+	c.rounds = WEAPONS[c.weapon].get("ammo", 0)
+	return c
+
+
+## A crate at pos, within reach of the player. kind: "ammo", "weapon" (weapon, tier and rounds say what
+## is inside) or "tier" (upgrades the weapon in slot). wait: s until it can be picked up, left: s it
+## lasts.
+func _crate(kind: String, pos: Vector2) -> Dictionary:
+	return {"kind": kind, "pos": Vector2(clampf(pos.x, 20.0, VIEW.x - 20.0), pos.y), "vel": Vector2(randf_range(-20, 20), 45),
+		"weapon": "", "tier": 1, "rounds": 0, "slot": PRIMARY, "wait": 0.0, "left": INF}
+
+
+## Gives the player what is in a crate. Returns false if they can't use it (ammo full): it stays.
+func _open(c: Dictionary) -> bool:
+	match c.kind:
+		"ammo":
+			var got := PackedStringArray()
+			for n in ammo:
+				var top: int = WEAPONS[n].ammo_max
+				var add := mini(ceili(top * AMMO_BOX), int(top - ammo[n]))
+				if add > 0:
+					ammo[n] += add
+					got.append("%s +%d" % [n, add])
+			if got.is_empty():
+				return false
+			toast = {"text": ", ".join(got), "t": TOAST_TIME}
+		"tier":
+			_tier_up(slots[c.slot])
+		"weapon":
+			var slot: Dictionary = slots[WEAPONS[c.weapon].slot]
+			if slot.weapon == c.weapon:
+				_tier_up(slot)
+			else:
+				_swap(slot, c)
+	return true
+
+
+func _tier_up(slot: Dictionary) -> void:
+	toast = {"text": "ALREADY AT TOP TIER" if slot.tier >= 3 else "TIER UP", "t": TOAST_TIME}
+	slot.tier = mini(slot.tier + 1, 3)
+	toast.merge({"weapon": slot.weapon, "tier": slot.tier})
+
+
+## Puts the weapon in case c into the slot. The old one drops beside the ship (on the side with more
+## room) in a case that remembers its tier and rounds, so the swap can be undone for SWAP_TIME.
+func _swap(slot: Dictionary, c: Dictionary) -> void:
+	var old: String = slot.weapon
+	var at: Vector2 = player.position + Vector2(SWAP_DIST if player.position.x < VIEW.x / 2 else -SWAP_DIST, 20)
+	var drop := _crate("weapon", Vector2(at.x, minf(at.y, VIEW.y - 60.0)))
+	drop.merge({"vel": Vector2(0, 10), "weapon": old, "tier": slot.tier, "rounds": ammo.get(old, 0),
+		"wait": SWAP_WAIT, "left": SWAP_TIME}, true)
+	pickups.append(drop)
+	ammo.erase(old)
+	if WEAPONS[c.weapon].has("ammo_max"):
+		ammo[c.weapon] = c.rounds
+	slot.weapon = c.weapon
+	slot.tier = c.tier
+	slot.charge = 0.0
+	toast = {"text": "%s DROPPED" % old, "t": TOAST_TIME, "weapon": slot.weapon, "tier": slot.tier}
+
+
+func _crate_color(c: Dictionary) -> Color:
+	match c.kind:
+		"weapon": return WEAPONS[c.weapon].color
+		"tier": return UI.YELLOW if c.slot == PRIMARY else UI.CYAN
+	return Color("6b7d52")
+
+
+## Crates drift down; flying over one opens it.
 func _update_pickups(delta: float) -> void:
-	for c in pickups:
+	for c in pickups.duplicate():  # a swap adds one
 		c.pos += c.vel * delta
 		c.vel.x = move_toward(c.vel.x, 0.0, delta * 20.0)
-		if _alive() and c.pos.distance_to(player.position) < PICKUP_R and rockets < ROCKETS_MAX:
-			var take: int = mini(c.amount, ROCKETS_MAX - rockets)
-			rockets += take
-			c.amount -= take
+		c.wait -= delta
+		c.left -= delta
+		if c.wait <= 0.0 and c.left > 0.0 and _alive() and c.pos.distance_to(player.position) < PICKUP_R and _open(c):
+			c.left = 0.0
 			Sfx.play("pickup", c.pos)
-			_muzzle(c.pos, Vector2.UP, Color("ffe066"), 9.0)
+			_muzzle(c.pos, Vector2.UP, _crate_color(c), 9.0)
 			for i in 8:
-				_spark(c.pos, Vector2.from_angle(i * TAU / 8) * 90.0, 0.3, Color("ffe066"))
-	pickups = pickups.filter(func(c): return c.amount > 0 and c.pos.y < VIEW.y + 20)
+				_spark(c.pos, Vector2.from_angle(i * TAU / 8) * 90.0, 0.3, _crate_color(c))
+	pickups = pickups.filter(func(c): return c.left > 0.0 and c.pos.y < VIEW.y + 20)
 
 
 ## Pixel-perfect impact: damages whatever enemy pixel is at p. Returns 0 for a miss, HIT_HULL, or
@@ -290,6 +513,11 @@ func _impact(enemies: Array, p: Vector2, w: Dictionary, dir := Vector2.ZERO) -> 
 	for e in enemies:
 		var local: Vector2 = e.to_local(p)
 		var c: Color = e.color_at(local)
+		if w.has("flame"):  # sets the hull alight instead of holing it
+			if c.a > 0.0 and not e.intangible:
+				e.ignite(local, w.flame_r, w.flame, w.flame_spread)
+				return HIT_HULL
+			continue
 		if e.hit(local, w.crater):
 			var plate: bool = e.last_armored
 			if w.has("blast"):
@@ -328,7 +556,12 @@ func _on_screen(p: Vector2) -> bool:
 ## Bullets move 1 px per step so they can't tunnel through thin parts.
 func _move_bullets(delta: float) -> void:
 	var enemies := get_tree().get_nodes_in_group("enemies")
-	for b in bullets:
+	for b in bullets.duplicate():  # a cluster shell adds some
+		if b.w.has("fuse") and _near_enemy(enemies, b.pos, b.w.fuse):
+			_go_off(b)
+			continue
+		if b.w.has("homing"):
+			_home(b, enemies, delta)
 		if b.w.has("accel"):
 			b.vel = b.vel.normalized() * minf(b.vel.length() + b.w.accel * delta, b.w.max_speed)
 			var back: Vector2 = b.pos - b.vel.normalized() * 4.0
@@ -347,12 +580,345 @@ func _move_bullets(delta: float) -> void:
 					_explosion(b.pos, 6.0)
 				b.energy = 0
 				break
+			if b.w.has("hook"):
+				if _hook_on(enemies, b):
+					break
+				continue
 			var got := _impact(enemies, b.pos, b.w, b.vel.normalized())
 			if got:
-				b.energy = 0 if got == HIT_PLATE else b.energy - 1  # plates stop a shot dead
+				if got == HIT_HULL:
+					b.energy -= 1
+					if b.w.has("wake"):  # pocks the hull on either side of its path
+						var off: Vector2 = b.vel.normalized().orthogonal() * b.w.wake * randf_range(0.6, 1.2)
+						for p in [b.pos + off, b.pos - off]:
+							if randf() < 0.4:
+								_impact(enemies, p, b.w)
+				elif b.w.has("plate_cost"):  # punches through, for a price
+					b.energy -= b.w.plate_cost
+					for k in b.w.plate_cost - 1:
+						if not _impact(enemies, b.pos, b.w):
+							break
+				else:  # plates stop a shot dead
+					b.energy = 0
 				if b.energy <= 0:
 					break
+		if b.w.has("range"):
+			b.gone += b.vel.length() * delta
+			if b.gone >= b.w.range if b.energy > 0 else b.w.has("fuse"):  # a fuse also works on contact
+				_go_off(b)
 	bullets = bullets.filter(func(b): return b.energy > 0 and _on_screen(b.pos))
+
+
+## True within d px of an enemy's shield or hull.
+func _near_enemy(enemies: Array, p: Vector2, d: float) -> bool:
+	for e in enemies:
+		if not e.intangible and (e.to_local(p).abs() - Vector2(e.W, e.H) / 2.0).max(Vector2.ZERO).length() < d + e.SHIELD_GAP \
+				and _edge(e, p).distance_to(p) < d:
+			return true
+	return false
+
+
+## A shot reaching its range or its fuse: Flak bursts (a cluster shell into smaller shells first),
+## Gravity opens a well, flames just die.
+func _go_off(b: Dictionary) -> void:
+	var w: Dictionary = b.w
+	b.energy = 0
+	if w.get("cluster", 0) > 0:
+		var small := w.merged({"cluster": 0, "range": 80.0, "fuse": 6.0}, true)
+		for i in w.cluster:
+			bullets.append({"pos": b.pos, "vel": b.vel.rotated(lerpf(-0.8, 0.8, float(i) / (w.cluster - 1))),
+				"energy": 1, "w": small, "gone": 0.0})
+		_muzzle(b.pos, b.vel.normalized(), w.color, 8.0)
+	elif w.has("burst"):
+		_explosion(b.pos, 8.0)
+		for i in w.burst:  # src: the player's own fragments pass through the player
+			var a: float = TAU * (i + randf_range(-0.3, 0.3)) / w.burst
+			shrapnel.append({"pos": b.pos, "vel": Vector2.from_angle(a) * randf_range(250, 330), "t": 0.0,
+				"life": w.burst_life * randf_range(0.8, 1.1), "color": w.color, "size": 1,
+				"src": player.get_instance_id() if _alive() else 0, "crater": 3, "shield": w.shield})
+	elif w.has("well"):
+		wells.append({"pos": b.pos, "t": w.well, "w": w, "eaten": 0})
+
+
+## Where a line from p toward ship e first meets its shield or hull (its centre if neither).
+func _edge(e: Node2D, p: Vector2) -> Vector2:
+	var to: Vector2 = e.position - p
+	var dir := to.normalized()
+	var d := maxf(0.0, to.length() - maxf(e.W, e.H) * 0.75)
+	while d < to.length():
+		var q := p + dir * d
+		if e.shield_covers(q) or e.part_at(e.to_local(q)) >= 0:
+			return q
+		d += 1.0
+	return e.position
+
+
+## Arc: lightning to the nearest ship in reach of the nose gun, then `jumps` times on to the nearest
+## ship (or, with `debris`, falling wreckage) within ARC_HOP of that one's hull, 70 % as strong each
+## time. Drains shields fast; on bare hull it only scorches, but silences the guns.
+func _fire_arc(w: Dictionary, delta: float) -> void:
+	var nodes := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
+	var from: Vector2 = player.gun_positions()[0]
+	_weapon_sound(w, from)
+	var reach: float = w.reach
+	var k := 1.0
+	for j in 1 + w.get("jumps", 0):
+		if j == 1 and w.has("debris"):
+			nodes += get_tree().get_nodes_in_group("debris")
+		var best: Node2D = null
+		var at := Vector2.ZERO
+		var best_d := reach
+		for e in nodes:
+			var wreck: bool = e is Debris
+			if from.distance_to(e.position) - (0.0 if wreck else maxf(e.W, e.H) * 0.75) > best_d:
+				continue
+			var q: Vector2 = e.position if wreck else _edge(e, from)
+			if from.distance_to(q) < best_d:
+				best_d = from.distance_to(q)
+				best = e
+				at = q
+		if best == null:
+			break
+		arcs.append([from, at])
+		nodes.erase(best)
+		from = best.position
+		reach = ARC_HOP
+		if best is Debris:
+			continue
+		reach += maxf(best.W, best.H) / 2.0
+		if best.shield_covers(at):
+			best.shield_hit(at, w.shield * k * delta)
+			Sfx.play("shield", at, -6.0)
+		else:
+			best.stun = w.stun
+			if randf() < w.power * k * delta:
+				_impact([best], _edge(best, at + _rnd(14.0)), w, (at - player.position).normalized())
+		k *= 0.7
+	if arcs.is_empty():  # nothing in reach: it fizzles off the nose
+		var a: float = player.rotation + randf_range(-0.6, 0.6)
+		arcs.append([from, from + Vector2.UP.rotated(a) * randf_range(15.0, 35.0)])
+
+
+## Saw: can it fire? Either a disc is still aboard, or (tier 3) discs circling the ship can be flung.
+func _saw_ready(w: Dictionary) -> bool:
+	return saws.size() < w.discs or saws.any(func(s): return s.orbit > 0.0)
+
+
+## Sends out a disc. With `orbit` all of them first circle the ship, and the next pull flings them.
+func _fire_saw(w: Dictionary, _delta: float) -> void:
+	var from: Vector2 = player.gun_positions()[0]
+	_weapon_sound(w, from)
+	var circling := saws.filter(func(s): return s.orbit > 0.0)
+	if not circling.is_empty():
+		for s in circling:
+			_fling(s)
+		return
+	for i in w.discs - saws.size() if w.has("orbit") else 1:
+		saws.append({"pos": from, "vel": Vector2(0, -w.speed).rotated(player.rotation), "w": w, "t": w.life,
+			"bounces": w.bounces, "orbit": w.get("orbit", 0.0), "ang": TAU * i / w.discs - PI / 2, "cut": false})
+
+
+func _fling(s: Dictionary) -> void:
+	s.orbit = 0.0
+	s.vel = Vector2(0, -s.w.speed).rotated(player.rotation if _alive() else 0.0)
+
+
+## Discs grind what they touch, slowly, and bounce off screen edges, plates and shields. A circling one
+## also eats enemy shots.
+func _move_saws(delta: float) -> void:
+	var enemies := get_tree().get_nodes_in_group("enemies")
+	for s in saws:
+		if s.orbit > 0.0:
+			s.orbit -= delta
+			if s.orbit <= 0.0 or not _alive():
+				_fling(s)
+				continue
+			s.ang += 6.0 * delta
+			s.pos = player.position + Vector2.from_angle(s.ang) * SAW_ORBIT
+			for b in enemy_bullets:
+				if b.pos.distance_to(s.pos) < 12.0:
+					b.energy = 0
+					_hit_fx(b.pos, b.vel.normalized(), ENEMY_SHOT.color, Color.TRANSPARENT)
+			var held := _shield_at(enemies, s.pos)
+			if held:
+				held.shield_hit(s.pos, s.w.shield * 4.0 * delta)
+			else:
+				_impact(enemies, s.pos, s.w, Vector2.from_angle(s.ang + PI / 2))
+			continue
+		s.t -= delta
+		var steps := maxi(1, ceili(s.w.speed * (0.4 if s.cut else 1.0) * delta))
+		s.cut = false
+		for i in steps:
+			var dir: Vector2 = s.vel.normalized()
+			s.pos += dir
+			var edge := Vector2.ZERO  # points back onto the screen
+			if s.pos.x < 6.0 or s.pos.x > VIEW.x - 6.0:
+				edge.x = signf(VIEW.x / 2 - s.pos.x)
+			if s.pos.y < 6.0 or s.pos.y > VIEW.y - 6.0:
+				edge.y = signf(VIEW.y / 2 - s.pos.y)
+			if edge != Vector2.ZERO:
+				_bounce(s, edge.normalized())
+				continue
+			var sh := _shield_at(enemies, s.pos)
+			if sh:
+				if _bounce(s, (s.pos - sh.position).normalized()):
+					sh.shield_hit(s.pos, s.w.shield)
+					_hit_fx(s.pos, dir, sh.shield_color, Color.TRANSPARENT)
+					Sfx.play("shield", s.pos, -3.0)
+				continue
+			for e in enemies:
+				var got := _impact([e], s.pos, s.w, dir)
+				if got == HIT_PLATE:
+					_bounce(s, (s.pos - e.position).normalized())
+				elif got == HIT_HULL:
+					s.cut = true
+	saws = saws.filter(func(s): return s.t > 0.0 and s.bounces >= 0)
+
+
+## Reflects a disc off a surface with normal n; false if it was leaving it already.
+func _bounce(s: Dictionary, n: Vector2) -> bool:
+	if s.vel.dot(n) >= 0.0:
+		return false
+	s.vel = s.vel.bounce(n)
+	s.bounces -= 1
+	_weapon_sound(s.w, s.pos)
+	return true
+
+
+## Harpoon: one cable at a time; a tether takes a second hook while its first is still alone.
+func _hook_ready(w: Dictionary) -> bool:
+	if bullets.any(func(b): return b.w.has("hook")):
+		return false
+	return cables.is_empty() or (w.hook > 1 and not w.has("pins") and cables[0].hooks.size() < w.hook)
+
+
+## Harpoon hook b in a ship? It sticks in the part it hits. With `pins` it goes on and hooks every ship
+## on its line once. Returns true if the hook stops here.
+func _hook_on(enemies: Array, b: Dictionary) -> bool:
+	for e in enemies:
+		var at: Vector2 = e.to_local(b.pos)
+		var p: int = -1 if e.intangible else e.part_at(at)
+		if p < 0 or b.get("pinned", []).has(e):
+			continue
+		if cables.is_empty():
+			cables.append({"hooks": [], "t": 0.0, "w": b.w})
+		var c: Dictionary = cables[0]
+		c.hooks.append({"e": e, "part": p, "at": at})
+		c.t = b.w.reel + e.joints[p].size() / 60.0  # a thick joint takes longer to rip
+		_impact([e], b.pos, b.w, b.vel.normalized())
+		Sfx.play("thud", b.pos)
+		if not b.w.has("pins") or c.hooks.size() >= b.w.hook:
+			b.energy = 0
+			return true
+		b.pinned = b.get("pinned", []) + [e]
+	return false
+
+
+func _hook_holds(h: Dictionary) -> bool:
+	return is_instance_valid(h.e) and not h.e.is_queued_for_deletion() and not h.e.intangible and h.e.count[h.part] > 0
+
+
+## Cables: several hooks drag their ships into each other; when the time is up every hooked part is torn
+## off (a hook in the core rips out a hole).
+func _move_cables(delta: float) -> void:
+	for c in cables:
+		c.t -= delta
+		c.hooks = c.hooks.filter(func(h): return _hook_holds(h))
+		if c.hooks.size() > 1:
+			var mid := Vector2.ZERO
+			for h in c.hooks:
+				mid += h.e.position / c.hooks.size()
+			for h in c.hooks:
+				_pull(h.e, mid, c.w.pull, delta)
+		if c.t > 0.0:
+			continue
+		for h in c.hooks:
+			var p: Vector2 = h.e.to_global(h.at)
+			if h.part == 0:
+				h.e.blast(h.at, 8)
+			else:
+				h.e.tear(h.part)
+			for i in 12:
+				_spark(p, _rnd(220.0), randf_range(0.2, 0.5), Color("ffcd75"))
+			Sfx.play("thud", p, 4.0)
+	cables = cables.filter(func(c): return c.t > 0.0 and not c.hooks.is_empty())
+
+
+## Drags a ship toward a point. The boss is too heavy.
+func _pull(e: Node2D, to: Vector2, speed: float, delta: float) -> void:
+	if is_nan(e.hover_y):
+		e.position += (to - e.position).limit_length(speed * delta)
+		e.pulled = 1.0
+
+
+## Gravity wells pull ships and debris in and end in a small blast. A mirror also swallows enemy shots and
+## throws them back when it ends.
+func _move_wells(delta: float) -> void:
+	var enemies := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
+	for g in wells:
+		var w: Dictionary = g.w
+		g.t -= delta
+		_weapon_sound(w, g.pos)
+		for e in enemies:
+			var d: float = e.position.distance_to(g.pos)
+			if d < w.reach:
+				_pull(e, g.pos, w.pull * (1.0 - 0.6 * d / w.reach), delta)
+		for d in get_tree().get_nodes_in_group("debris"):
+			if d.position.distance_to(g.pos) < w.reach:
+				d.vel += d.position.direction_to(g.pos) * 400.0 * delta
+		if w.has("mirror"):
+			for b in enemy_bullets:
+				if b.energy > 0 and b.pos.distance_to(g.pos) < w.mirror:
+					b.energy = 0
+					g.eaten += 1
+					_spark(b.pos, (g.pos - b.pos) * 4.0, 0.25, ENEMY_SHOT.color, 1.0, 0.0)
+		if g.t > 0.0:
+			continue
+		_explosion(g.pos, 14.0)
+		for e in enemies:
+			var q := _edge(e, g.pos)
+			if q.distance_to(g.pos) > WELL_BLAST_R:
+				continue
+			if e.shield_covers(q):
+				e.shield_hit(q, w.shield)
+			else:
+				e.blast(e.to_local(q), w.end_blast)
+		for i in g.eaten:
+			var dir := Vector2.UP
+			if not enemies.is_empty():
+				dir = g.pos.direction_to(enemies[i % enemies.size()].position)
+			bullets.append({"pos": g.pos, "vel": dir.rotated(randf_range(-0.1, 0.1)) * 420.0, "energy": 6,
+				"w": SPAT, "gone": 0.0})
+	wells = wells.filter(func(g): return g.t > 0.0)
+
+
+## Ships being pulled ram each other: overlapping hull grinds away on both. A shield that is up takes it
+## for its ship instead.
+func _crashes_between(delta: float) -> void:
+	var es := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
+	for i in es.size():
+		for j in range(i + 1, es.size()):
+			var a: Node2D = es[i]
+			var b: Node2D = es[j]
+			var d := a.position.distance_to(b.position)
+			if maxf(a.pulled, b.pulled) < PULLING or d > (a.W + b.W) * 0.71 \
+					or a.is_queued_for_deletion() or b.is_queued_for_deletion():
+				continue
+			if a.shield > 0.0 and b.shield > 0.0:
+				if d < (a.W + b.W) * 0.45:
+					a.shield_hit((a.position + b.position) / 2.0, SHIELD_GRIND * delta)
+					b.shield_hit((a.position + b.position) / 2.0, SHIELD_GRIND * delta)
+				continue
+			if b.shield > 0.0:  # a is the one that may be protected
+				var t := a
+				a = b
+				b = t
+			var r: Array = a.collide(b, a.shield > 0.0)
+			if r[0] > 0:
+				if a.shield > 0.0:
+					a.shield_hit(r[1], Player.SHIELD_RAM * r[0])
+				_hit_fx(r[1], Vector2.UP, Color("ffcd75"), Color.TRANSPARENT, 4)
+				Sfx.play("hit", r[1], 4.0)
 
 
 ## Enemy shots: the shield bubble absorbs them; with the shield down they chew hull pixels.
@@ -401,11 +967,16 @@ func _separate() -> void:
 		for j in range(i + 1, es.size()):
 			var a: Node2D = es[i]
 			var b: Node2D = es[j]
+			var dragged := maxf(a.pulled, b.pulled)
+			if dragged >= PULLING:  # meant to collide, see _crashes_between
+				continue
 			var min_d: float = (a.W + b.W) * 0.5 * ENEMY_GAP
 			var d := a.position - b.position
 			var l := d.length()
 			if l < min_d:
 				var push := (d / l if l > 0.01 else Vector2.RIGHT) * (min_d - l) * 0.5
+				if dragged > 0.0:  # just let go: drift apart instead of jumping
+					push = push.limit_length(2.0)
 				a.position += push
 				b.position -= push
 
@@ -430,51 +1001,52 @@ func _on_enemy_shoot(from: Vector2) -> void:
 	Sfx.play("enemy_shot", from)
 
 
-## Hitscan beam from the nose gun along the ship's heading; burns `power` px/s, so sweeping it slices parts off.
-## Heats up while held; at full heat it shuts off until it has cooled right down.
-## Returns true if the beam fired this frame.
-func _fire_laser(delta: float) -> bool:
-	var guns: PackedVector2Array = player.gun_positions()
-	if guns.is_empty() or overheated:
-		return false
-	heat = minf(1.0, heat + delta / HEAT_TIME)
-	overheated = heat >= 1.0
-	if overheated:
-		Sfx.play("overheat", player.position)
-	var w: Dictionary = WEAPONS.Laser
+## Hitscan beam from the nose gun along the ship's heading; burns `power` px/s, so sweeping it slices
+## parts off. With `split` (angles) it only marks the first hull pixel it meets, and a cutter `reach`
+## px long burns on from there at each angle.
+func _fire_laser(w: Dictionary, delta: float) -> void:
 	var enemies := get_tree().get_nodes_in_group("enemies")
 	_laser_acc += w.power * delta
+	var burn := maxi(1, int(_laser_acc))
+	_laser_acc = maxf(0.0, _laser_acc - burn)
 	var dir := Vector2.UP.rotated(player.rotation)
-	laser_from = guns[0]
+	laser_from = player.gun_positions()[0]
+	_weapon_sound(w, laser_from)
 	laser_on = true
-	laser_hit = false
-	var p := laser_from
-	while _on_screen(p):  # 1 px steps, like bullets
+	laser_width = w.get("width", 1.0)
+	laser_cuts.clear()
+	var r := _ray(enemies, w, laser_from, dir, INF, 1 if w.has("split") else burn, delta)
+	laser_end = r.end
+	laser_hit = r.on != ""
+	if r.on != "hull":
+		return
+	_hit_fx(laser_end - dir, dir, w.color, Color.TRANSPARENT, 2)
+	for angle in w.get("split", []):
+		var d := dir.rotated(angle)
+		var cut := _ray(enemies, w, laser_end, d, w.reach, burn, delta)
+		laser_cuts.append(cut.end)
+		if cut.on == "hull":
+			_hit_fx(cut.end - d, d, w.color, Color.TRANSPARENT, 1)
+
+
+## Follows a beam from p in 1 px steps, like bullets, for up to reach px, until it has burned `burn`
+## pixels or meets a shield. Returns where it ends and on what: "hull", "shield" or "" (nothing).
+func _ray(enemies: Array, w: Dictionary, p: Vector2, dir: Vector2, reach: float, burn: int, delta: float) -> Dictionary:
+	var gone := 0.0
+	while gone < reach and _on_screen(p):
 		var sh := _shield_at(enemies, p)
 		if sh:  # the beam splashes on the forcefield until it gives
 			sh.shield_hit(p, w.shield * delta)
-			laser_hit = true
 			_hit_fx(p - dir, dir, sh.shield_color, Color.TRANSPARENT, 1)
-			break
+			return {"end": p, "on": "shield"}
 		if _impact(enemies, p, w):
-			laser_hit = true
-			_laser_acc -= 1.0
-			if _laser_acc < 1.0:
-				break
+			burn -= 1
+			if burn <= 0:
+				return {"end": p, "on": "hull"}
 		else:
-			laser_hit = false
 			p += dir
-	laser_end = p
-	_laser_acc = minf(_laser_acc, 1.0)  # no banking burn while the beam hits nothing
-	if laser_hit:  # burning: a few sparks per frame at the contact point
-		var tip := p - dir
-		var c := Color.TRANSPARENT
-		for e in enemies:
-			c = e.color_at(e.to_local(p))
-			if c.a > 0:
-				break
-		_hit_fx(tip, dir, w.color, c, 2)
-	return true
+			gone += 1.0
+	return {"end": p, "on": ""}
 
 
 func spawn_enemy(def_path: String, pos: Vector2) -> Node2D:
@@ -555,6 +1127,7 @@ func _on_debris(img: Image, pos: Vector2, vel: Vector2, rot: float) -> Node2D:
 	d.spin = randf_range(-3.0, 3.0)
 	d.z_index = -2
 	d.size = sqrt(img.get_used_rect().get_area())
+	d.add_to_group("debris")
 	d.landed.connect(func(p: Vector2, size: float):
 		if size >= 4.0:  # specks vanish without a trace
 			_on_crash(p, clampf(size / 60.0, 0.12, 0.7), d.texture, d.rotation, d.scale.x))
@@ -675,7 +1248,7 @@ func _move_shrapnel(delta: float) -> void:
 				if b.get_instance_id() == f.src or b.is_queued_for_deletion():
 					continue
 				if b.shield_covers(f.pos):
-					b.shield_hit(f.pos, 6.0)
+					b.shield_hit(f.pos, f.get("shield", 6.0))
 					f.t = INF
 				elif b.hit(b.to_local(f.pos), f.crater):
 					_hit_fx(f.pos, f.vel.normalized(), Color(1.0, 0.6, 0.2), f.color, 2)
@@ -839,6 +1412,17 @@ func _draw_fx() -> void:
 			fx.draw_circle(back, randf_range(1.5, 3.0), Color(1.0, 0.55, 0.15, 0.8))
 			fx.draw_circle(back, 6.0, Color(1.0, 0.4, 0.1, 0.15))
 			continue
+		if w.has("flame"):  # a puff that grows and reddens on its way
+			var k: float = b.gone / w.range
+			fx.draw_circle(head, (1.5 + 4.0 * k) * (2.0 if w.flame_r > 3 else 1.0),
+				Color(1.0, 0.85 - 0.6 * k, 0.4 - 0.3 * k, 0.55 - 0.35 * k))
+			continue
+		if w.has("well"):
+			fx.draw_circle(head, 5.0, Color(w.color, 0.5))
+			fx.draw_circle(head, 2.0, Color.WHITE)
+			continue
+		if w.has("hook"):
+			continue
 		var tail: Vector2 = head - b.vel * 0.03  # tracer length scales with speed
 		fx.draw_line(tail, head, Color(w.color, 0.22), 4.0)
 		fx.draw_line(tail.lerp(head, 0.3), head, Color(w.color, 0.9), 2.0)
@@ -853,13 +1437,39 @@ func _draw_fx() -> void:
 		var c: Color = WEAPONS.Laser.color
 		var a := laser_from
 		var z := laser_end
-		fx.draw_line(a, z, Color(c, randf_range(0.08, 0.16)), 9.0)
-		fx.draw_line(a, z, Color(c, 0.45), 3.0)
-		fx.draw_line(a, z, Color(1, 1, 1, 0.9), 1.0)
+		fx.draw_line(a, z, Color(c, randf_range(0.08, 0.16)), 8.0 + laser_width)
+		fx.draw_line(a, z, Color(c, 0.45), 2.0 + laser_width)
+		fx.draw_line(a, z, Color(1, 1, 1, 0.9), laser_width)
+		for q in laser_cuts:
+			fx.draw_line(z, q, Color(c, 0.45), 3.0)
+			fx.draw_line(z, q, Color(1, 1, 1, 0.9), 1.0)
 		fx.draw_circle(a, randf_range(2.5, 4.0), Color(c, 0.7))
 		if laser_hit:
 			fx.draw_circle(z, randf_range(3.0, 6.0), Color(c, 0.5))
 			fx.draw_circle(z, 2.0, Color.WHITE)
+	for a in arcs:  # a wide faint strand and a thin bright one, jagged anew every frame
+		for strand in 2:
+			var pts := PackedVector2Array([a[0]])
+			var n := maxi(2, int(a[0].distance_to(a[1]) / 9.0))
+			for i in range(1, n):
+				pts.append(a[0].lerp(a[1], float(i) / n) + _rnd(5.0))
+			pts.append(a[1])
+			fx.draw_polyline(pts, Color(WEAPONS.Arc.color, 0.9 if strand else 0.25), 1.0 if strand else 5.0)
+		fx.draw_circle(a[1], randf_range(2.0, 5.0), Color(WEAPONS.Arc.color, 0.6))
+	for g in wells:
+		var k := clampf(minf(g.t, g.w.well - g.t) * 4.0, 0.0, 1.0)  # opens and closes
+		for i in 4:
+			var a := time * 7.0 - i * 0.7
+			fx.draw_arc(g.pos, g.w.reach * (0.14 + 0.09 * i) * k, a, a + 3.5, 24, Color(g.w.color, 0.7 - 0.13 * i), 2.0)
+		fx.draw_circle(g.pos, g.w.reach * 0.22 * k, Color(g.w.color, 0.3))
+		if g.w.has("mirror"):
+			fx.draw_arc(g.pos, g.w.mirror * k, 0, TAU, 40, Color(1, 1, 1, 0.35), 1.0)
+	for s in slots:
+		var c: float = s.get("charge", 0.0)
+		if c > 0.0 and _alive() and not player.gun_positions().is_empty():  # a glow gathers on the nose
+			var at: Vector2 = player.gun_positions()[0]
+			fx.draw_circle(at, 2.0 + 5.0 * c + (randf() * 2.0 if c >= 1.0 else 0.0), Color(WEAPONS[s.weapon].color, 0.5))
+			fx.draw_circle(at, 1.0 + 2.0 * c, Color.WHITE)
 	for m in muzzles:
 		var k: float = m[2] / MUZZLE_TIME
 		var col: Color = (m[3] as Color).lightened(0.5)
@@ -878,7 +1488,10 @@ func _draw_fx() -> void:
 		fx.draw_line(f.pos, f.pos - f.vel * 0.04, Color(1.0, 0.5, 0.15, 0.7 * heat), 2.0)
 	for c in pickups:  # pulsing glow so crates stand out on any ground
 		var k := 0.5 + 0.5 * sin(time * 6.0)
-		fx.draw_circle(c.pos.floor(), 13.0 + 3.0 * k, Color(1.0, 0.85, 0.3, 0.12 + 0.1 * k))
+		var col := _crate_color(c)
+		fx.draw_circle(c.pos.floor(), 17.0 + 3.0 * k, Color(col, 0.1 + 0.1 * k))
+		var part: float = minf(c.left / SWAP_TIME, 1.0)  # a swapped-out weapon's ring runs down
+		fx.draw_arc(c.pos.floor(), 20.0, -PI / 2, -PI / 2 + TAU * part, 32, Color(col, 0.6), 1.0)
 	for b in blasts:
 		var k: float = b[2] / 0.35
 		var r: float = b[1]
@@ -1017,27 +1630,45 @@ func _draw() -> void:
 			_draw_particle(self, q)
 	for f in shrapnel:
 		draw_rect(Rect2(f.pos.floor() - Vector2.ONE * floorf(f.size / 2.0), Vector2.ONE * f.size), f.color)
-	for c in pickups:  # rocket crate: box with a little rocket, blinking rim
-		var p: Vector2 = c.pos.floor()
-		draw_rect(Rect2(p + Vector2(-4, 0), Vector2(16, 16)), Color(0, 0, 0, 0.3))  # shadow
-		draw_rect(Rect2(p - Vector2(8, 8), Vector2(16, 16)), Color("4a5a3a"))
-		draw_rect(Rect2(p - Vector2(8, 8), Vector2(16, 16)), Color("ffe066") if fmod(time, 0.5) < 0.25 else Color("a08a3a"), false, 1.0)
-		draw_line(p + Vector2(0, -5), p + Vector2(0, 5), Color("dfe6e9"), 2.0)
-		draw_line(p + Vector2(0, -5), p + Vector2(0, -2), Color("e84a3c"), 2.0)
-		draw_line(p + Vector2(-2, 5), p + Vector2(2, 5), Color("8a8f98"), 1.0)  # fins
+	for c in pickups:
+		UI.crate(self, c.pos, c.weapon if c.kind == "weapon" else c.kind, _crate_color(c), fmod(time, 0.5) < 0.25)
 	for b in bullets:
 		if b.w.has("blast"):  # rocket body
 			var d: Vector2 = b.vel.normalized()
 			draw_line(b.pos - d * 4.0, b.pos, Color("8a8f98"), 2.0)
 			draw_line(b.pos - d * 1.0, b.pos + d, Color("e84a3c"), 2.0)
+		elif b.w.has("hook") and _alive():
+			_draw_cable(player.position, b.pos)
+	for c in cables:  # from the ship to the first hook, then hook to hook
+		var pts := [player.position] if _alive() else []
+		for h in c.hooks:
+			if is_instance_valid(h.e):
+				pts.append(h.e.to_global(h.at))
+		for i in range(1, pts.size()):
+			_draw_cable(pts[i - 1], pts[i])
+	for g in wells:
+		draw_circle(g.pos, 6.0, UI.INK)
+	for s in saws:
+		draw_circle(s.pos, 7.0, UI.INK)
+		draw_circle(s.pos, 6.0, Color("8a8f98"))
+		for i in 8:  # raked teeth
+			var a := i * TAU / 8 + time * 25.0
+			draw_line(s.pos + Vector2.from_angle(a) * 5.0, s.pos + Vector2.from_angle(a + 0.35) * 8.5, UI.WHITE, 1.0)
+		draw_circle(s.pos, 1.5, UI.INK)
+
+
+func _draw_cable(from: Vector2, to: Vector2) -> void:
+	draw_line(from, to, UI.INK, 3.0)
+	draw_line(from, to, UI.MIST, 1.0)
+	draw_circle(to, 2.5, UI.WHITE)
 
 
 ## Oldschool cockpit HUD (pixui.gd): blade frames without titles, icon gauges, an LCD kill
 ## counter with boss-wave progress; one weapon per slot (icon well, name, tier badge), and the
-## secondary's own ammo readout (rocket rack, laser heat).
+## secondary's own throttle readout (rocket rack, heat); pickup messages top centre.
 const UI := preload("res://pixui.gd")
-const ICON := {"Gun": "gun", "Rocket": "rocket", "Laser": "laser"}
-const KIND := {"Gun": "KINETIC", "Rocket": "EXPLOSIVE", "Laser": "BEAM"}
+const KIND := {"Gun": "KINETIC", "Rocket": "EXPLOSIVE", "Laser": "BEAM", "Flamer": "INCENDIARY",
+	"Flak": "SHRAPNEL", "Railgun": "PIERCING", "Arc": "ELECTRIC", "Saw": "GRINDER", "Harpoon": "CABLE", "Gravity": "FIELD"}
 
 
 ## Weapon block inside a frame's screen s: icon well on the left, tier badge on the right, name
@@ -1045,12 +1676,51 @@ const KIND := {"Gun": "KINETIC", "Rocket": "EXPLOSIVE", "Laser": "BEAM"}
 func _hud_weapon(s: Rect2, w: Dictionary, tier: int, y: float) -> Rect2:
 	var well := Rect2(s.position + Vector2(4, 4), Vector2(34, 34))
 	UI.slot(hud, well, true, w.color)
-	UI.icon(hud, well.position + Vector2(10, 10), ICON[w.name], w.color.lightened(0.25), 2)
+	UI.icon13(hud, well.position + Vector2(4, 4), w.name, 2)
 	var badge := Rect2(s.end.x - 32, s.position.y + 4, 28, 34)
 	UI.insignia(hud, badge, tier, time)
 	var x := well.end.x + 6
 	UI.big(hud, Vector2(x, s.position.y + y), w.name.to_upper(), UI.WHITE, 1, UI.MIST)
 	return Rect2(x, s.position.y + y + 13, badge.position.x - 6 - x, s.end.y - 4 - (s.position.y + y + 13))
+
+
+## What limits a weapon, in the strip under its name: rounds or discs (a rack of them), heat, fuel, charge
+## or reload (a bar); a weapon without a limit shows its KIND.
+func _hud_throttle(strip: Rect2, w: Dictionary, slot: Dictionary, blink: bool) -> void:
+	if (w.has("ammo_max") and w.ammo_max <= 20) or w.has("discs"):
+		var top: int = w.get("discs", w.get("ammo_max", 0))
+		var left: int = top - saws.size() if w.has("discs") else int(ammo[w.name])
+		var n := "%02d" % maxi(left, 0)
+		UI.text(hud, Vector2(strip.end.x - UI.text_width(n), strip.position.y + 6), n, UI.RED if left <= 0 and blink else UI.WHITE)
+		for i in top:
+			var rp := strip.position + Vector2(i * 6 % 60, 1 + i / 10 * 9)
+			if i < left:
+				hud.draw_rect(Rect2(rp + Vector2(1, 0), Vector2(1, 1)), UI.RED)
+				hud.draw_rect(Rect2(rp + Vector2(0, 1), Vector2(3, 5)), UI.WHITE)
+				hud.draw_rect(Rect2(rp + Vector2(2, 1), Vector2(1, 5)), UI.MIST)
+				hud.draw_rect(Rect2(rp + Vector2(0, 6), Vector2(3, 1)), UI.STEEL)
+			else:
+				hud.draw_rect(Rect2(rp + Vector2(0, 1), Vector2(3, 6)), Color(UI.SLATE, 0.6))
+	elif w.has("heat_time"):
+		var col := UI.ORANGE if heat < 0.7 else UI.RED
+		UI.icon(hud, strip.position + Vector2(0, 2), "heat", col if heat > 0.05 else UI.STEEL)
+		if not overheated or blink:
+			UI.gauge(hud, strip.position + Vector2(10, 1), 12, heat, col, 4, 6)
+		UI.text(hud, strip.position + Vector2(78, 2), "OVERHEAT" if overheated else "%d%%" % roundi(heat * 100),
+			UI.RED if overheated else UI.STEEL)
+	elif w.has("ammo_max") or w.has("charge") or w.has("hook"):
+		var k: float = slot.get("charge", 0.0)
+		var word := "READY" if k >= 1.0 else "CHARGE"
+		if w.has("ammo_max"):
+			k = float(ammo[w.name]) / w.ammo_max
+			word = "%d" % int(ammo[w.name])
+		elif w.has("hook"):
+			k = clampf(1.0 - slot.cooldown * w.rate, 0.0, 1.0)
+			word = "HOOKED" if not cables.is_empty() else ("READY" if k >= 1.0 else "RELOAD")
+		UI.gauge(hud, strip.position + Vector2(0, 1), 10, k, UI.RED if w.has("ammo_max") and k < 0.2 else w.color, 4, 6)
+		UI.text(hud, strip.position + Vector2(58, 2), word, UI.MIST)
+	else:
+		UI.text(hud, strip.position + Vector2(0, 2), KIND[w.name], UI.STEEL)
 
 
 func _draw_hud() -> void:
@@ -1100,34 +1770,27 @@ func _draw_hud() -> void:
 		hud.draw_rect(Rect2(s.position.x + 4, s.position.y + 20, s.size.x - 8, 1), Color.BLACK)
 
 	# bottom left: primary
-	var w: Dictionary = WEAPONS[primary]
+	var w := _slot_weapon(slots[PRIMARY])
 	s = UI.frame(hud, Rect2(6, VIEW.y - 6 - 58, 182, 58), w.color)
-	var strip := _hud_weapon(s, w, primary_tier, 10)
-	UI.text(hud, strip.position + Vector2(0, 2), KIND[w.name], UI.STEEL)
+	var strip := _hud_weapon(s, w, slots[PRIMARY].tier, 10)
+	_hud_throttle(strip, w, slots[PRIMARY], blink)
 
-	# bottom right: secondary, with its own ammo readout
-	w = WEAPONS[secondary]
+	# bottom right: secondary
+	w = _slot_weapon(slots[SECONDARY])
 	s = UI.frame(hud, Rect2(VIEW.x - 6 - 232, VIEW.y - 6 - 58, 232, 58), w.color,
-		UI.RED if (overheated or (secondary == "Rocket" and rockets == 0)) and blink else Color(0, 0, 0, 0))
-	strip = _hud_weapon(s, w, secondary_tier, 6)
-	if secondary == "Rocket":  # rocket rack: one little rocket per round, count on the right
-		var n := "%02d" % rockets
-		UI.text(hud, Vector2(strip.end.x - UI.text_width(n), strip.position.y + 6), n, UI.RED if rockets == 0 and blink else UI.WHITE)
-		for i in ROCKETS_MAX:
-			var rp := strip.position + Vector2(i * 6 % 60, 1 + i / 10 * 9)
-			if i < rockets:
-				hud.draw_rect(Rect2(rp + Vector2(1, 0), Vector2(1, 1)), UI.RED)
-				hud.draw_rect(Rect2(rp + Vector2(0, 1), Vector2(3, 5)), UI.WHITE)
-				hud.draw_rect(Rect2(rp + Vector2(2, 1), Vector2(1, 5)), UI.MIST)
-				hud.draw_rect(Rect2(rp + Vector2(0, 6), Vector2(3, 1)), UI.STEEL)
-			else:
-				hud.draw_rect(Rect2(rp + Vector2(0, 1), Vector2(3, 6)), Color(UI.SLATE, 0.6))
-	else:  # laser heat
-		var heat_col := UI.ORANGE if heat < 0.7 else UI.RED
-		UI.icon(hud, strip.position + Vector2(0, 2), "heat", heat_col if heat > 0.05 else UI.STEEL)
-		if not overheated or blink:
-			UI.gauge(hud, strip.position + Vector2(10, 1), 12, heat, heat_col, 4, 6)
-		UI.text(hud, strip.position + Vector2(78, 2), "OVERHEAT" if overheated else "%d%%" % roundi(heat * 100), UI.RED if overheated else UI.STEEL)
+		UI.RED if ((w.has("heat_time") and overheated) or (w.has("ammo_max") and ammo[w.name] < 1)) and blink else Color(0, 0, 0, 0))
+	strip = _hud_weapon(s, w, slots[SECONDARY].tier, 6)
+	_hud_throttle(strip, w, slots[SECONDARY], blink)
+
+	# top centre, under the boss bar: what the last crate gave (the bottom is where the player flies)
+	var ty := 70.0 if boss_fight else 6.0
+	if toast.has("weapon"):
+		w = WEAPONS[toast.weapon]
+		s = UI.frame(hud, Rect2(VIEW.x / 2 - 116, ty, 232, 58), w.color)
+		strip = _hud_weapon(s, w, toast.tier, 10)
+		UI.text(hud, strip.position + Vector2(0, 2), toast.text, UI.MIST)
+	elif not toast.is_empty():
+		UI.text_centered(hud, VIEW.x / 2, ty + 6, toast.text, UI.YELLOW)
 
 	if not alive:
 		s = UI.frame(hud, Rect2(VIEW.x / 2 - 163, VIEW.y / 2 - 43, 326, 88), UI.RED, UI.RED if blink else UI.SLATE)

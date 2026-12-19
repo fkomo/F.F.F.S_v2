@@ -1,7 +1,7 @@
 # Weapon arsenal plan: weapons, tiers, crates
 
-The plan for the whole game's weapon structure. **Almost none of it is in the game yet**: section 6
-ticks what is done. The weapons in the game and their rules are in
+The plan for the whole game's weapon structure. **All of it is in the game**: section 6 ticks
+what is done. The weapons in the game and their rules are in
 [`weapon-design.md`](weapon-design.md); this extends them.
 Sketches: `docs/sketches/weapons/` (regenerate with `python tools/weapon_sketches.py`).
 
@@ -16,8 +16,8 @@ Every weapon has these layers:
 2. **Tier 1 to 3**: changes the *pattern*, meaning how many shots and where they go. A higher
    tier puts more pixels on target.
 
-In data terms, a `WEAPONS` entry gains `tiers: [{...}, {...}, {...}]` (overrides on the base
-entry).
+In data terms, a `WEAPONS` entry gains `tiers: [{...}, {...}, {...}]` (each one overrides the base
+entry; they don't stack).
 
 ## 2. Weapons
 
@@ -63,7 +63,9 @@ Rules:
 
 | Source | Drops |
 |---|---|
-| Any kill | 50 % ammo box (as today) |
+| Any kill | one roll: 50 % ammo box, 6 % weapon case, 4 % tier case |
+| Boss | always a tier case |
+| Secondary at tier 3 | its tier cases become weapon cases with another secondary |
 
 - **Death** : keep everything until death
 
@@ -77,8 +79,9 @@ Rules:
 | `icons_13.png` | 13x13 colour icons: the 10 weapons, tier up (primary / secondary colour), ammo |
 
 The 13x13 icons are letter maps (`ICON13` in `tools/weapon_sketches.py`, one Sweetie 16 letter per
-pixel; saw and gravity are generated). They can move to `pixui.gd` as strings once a weapon is
-built. Regenerate parts with `python tools/weapon_sketches.py crates icons` (or `weapons`).
+pixel; saw and gravity are generated). Those of built weapons are copied to
+`ICONS13` in `pixui.gd`; copy the others when their weapon is built.
+Regenerate parts with `python tools/weapon_sketches.py crates icons` (or `weapons`).
 
 ## 5. Open points
 
@@ -94,52 +97,52 @@ The last column is the step that uses each.
 | [x] | Ammo box amount; weapons without ammo | 25 % of each carried weapon's maximum. Gun, Laser, Railgun, Arc, Saw and Harpoon need none, so a box does nothing for them | B2 |
 | [x] | Ammo maximums | Rocket 20, Flak 20, Gravity 4, Flamer 100 fuel (10 s of fire) | B2 |
 | [x] | Flamer out of fuel | a primary must never be dead: fuel also refills slowly when not firing | F1 |
-| [x] | **Flak range.** The sheet says "bursts at the cursor", but the ship flies *to* the cursor | proximity fuse (30 px from an enemy), else bursts after 220 px | D1 |
+| [x] | **Flak range.** The sheet says "bursts at the cursor", but the ship flies *to* the cursor | proximity fuse (16 px from an enemy), else bursts after 220 px | D1 |
 | [x] | **Ships ramming ships** (Harpoon, Gravity). Today only the player rams, and `_separate()` pushes enemies apart | add enemy-enemy `collide()`, only for ships being pulled; `_separate()` skips those | E1 |
 | [x] | Boss vs Harpoon / Gravity | the boss isn't moved; a hook can still tear off its parts | E1 |
 
 ## 6. Implementation checklist
 
-Top to bottom: each phase builds on the ones before. Numbers on the sheets are starting values.
+Top to bottom: each phase builds on the ones before. Numbers on the sheets are starting values; the tuned ones are in `weapon-design.md`.
 
 A weapon is ticked when:
 - T1, T2 and T3 work, and shield, plate and hull each react as they should;
 - it has its sound, HUD icon, `KIND` word and throttle readout;
 - `tests/test_weapons.gd` covers each tier plus a shield and a plate, and all test suites pass;
-- it has been played, and `weapon-design.md` is updated.
+- `weapon-design.md` is updated. (D to F were checked by tests and simulation, not yet by playing.)
 
 ### Phase A: foundation
 - [x] **A1** Remove Spread: `WEAPONS`, `ICON`, `KIND`, its sound and test. Look weapons up by name, not index (`ROCKET_W`, `LASER_W` and the tests use indices)
-- [ ] **A2** `tiers` in `WEAPONS`, plus one function that merges the base entry with the current tier
-- [ ] **A3** Generic slots: each weapon brings its own fire function and throttle (ammo / heat / charge / reload), replacing the rocket-or-laser branches in `_process` and `_draw_hud`
-- [ ] **A4** 13x13 colour icons in `pixui.gd`, used by the HUD
+- [x] **A2** `tiers` in `WEAPONS`, plus one function that merges the base entry with the current tier
+- [x] **A3** Generic slots: each weapon brings its own fire function and throttle (rate, ammo and heat so far; charge comes with D2, reload is a slow `rate`), replacing the rocket-or-laser branches in `_process` and `_draw_hud`
+- [x] **A4** 13x13 colour icons in `pixui.gd`, used by the HUD
 
 ### Phase B: crates
-- [ ] **B1** Style A crates drawn in game (case, tier case, ammo box), with glow and pickup toast
-- [ ] **B2** Ammo box refills every carried weapon that uses ammo
-- [ ] **B3** Weapon case: new weapon at T1, +1 tier if held, the old one drops behind
-- [ ] **B4** Tier case: primary and secondary; nothing at T3
+- [x] **B1** Style A crates drawn in game (case, tier case, ammo box), with glow and pickup toast
+- [x] **B2** Ammo box refills every carried weapon that uses ammo
+- [x] **B3** Weapon case: new weapon at T1, +1 tier if held, the old one drops behind
+- [x] **B4** Tier case: primary and secondary; nothing at T3 (a secondary at T3 gets a case with another secondary instead)
 
 ### Phase C: tiers for the current weapons
-- [ ] **C1** Gun: single, double, arc of 5
-- [ ] **C2** Rocket: dumbfire, salvo, homing swarm
-- [ ] **C3** Laser: beam, lance, prism
+- [x] **C1** Gun: single, double, arc of 5
+- [x] **C2** Rocket: dumbfire, salvo, homing swarm
+- [x] **C3** Laser: beam, lance, prism
 
 ### Phase D: new weapons on existing systems
-- [ ] **D1** Flak: burst, big burst, cluster (its shrapnel must not hit the player)
-- [ ] **D2** Railgun: slug, shock trail, trident (needs charge input; plates cost energy instead of stopping it)
-- [ ] **D3** Arc: zap, chain, storm (needs a gun stun on enemies)
-- [ ] **D4** Saw: disc, twin, orbit
+- [x] **D1** Flak: burst, big burst, cluster (its shrapnel must not hit the player)
+- [x] **D2** Railgun: slug, shock trail, trident (needs charge input; plates cost energy instead of stopping it)
+- [x] **D3** Arc: zap, chain, storm (needs a gun stun on enemies)
+- [x] **D4** Saw: disc, twin, orbit
 
 ### Phase E: pulling ships
-- [ ] **E1** Pull force on ships and ship-to-ship rams; measure the frame time (`collide()` scans every pixel of a ship)
-- [ ] **E2** Harpoon: hook, tether, chain
-- [ ] **E3** Gravity: well, maw, mirror
+- [x] **E1** Pull force on ships and ship-to-ship rams; measure the frame time (`collide()` scans every pixel of a ship)
+- [x] **E2** Harpoon: hook, tether, chain
+- [x] **E3** Gravity: well, maw, mirror
 
 ### Phase F: fire
-- [ ] **F1** Burning pixels in `destructible.gd`: spread, plates don't burn, tanks cook off; measure the frame time on the boss
-- [ ] **F2** Flamer: torch, blowtorch, napalm
+- [x] **F1** Burning pixels in `destructible.gd`: spread, plates don't burn, tanks cook off; measure the frame time on the boss
+- [x] **F2** Flamer: torch, blowtorch, napalm
 
 ### Phase G: finish
-- [ ] **G1** Balance pass over all 10 weapons: drop rates, ammo, shield drain per second
-- [ ] **G2** every document in [`index.md`](index.md) matches the game
+- [x] **G1** Balance pass over all 10 weapons: drop rates, ammo, shield drain per second (gun T3 drains up to 320/s), and the ~35 ms hitches when tier 3 weapons cut up the boss
+- [x] **G2** every document in [`index.md`](index.md) matches the game

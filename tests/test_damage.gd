@@ -171,6 +171,40 @@ func _initialize() -> void:
 	assert(bar_drops.size() == 1 and bar_drops[0] >= 3 * 8, "the cut-off end falls: %s" % [bar_drops])
 	bar.free()
 
+	# on a big ship: far-apart holes, a long groove and loose crumbs all skip the full flood; a cut right
+	# through it doesn't, and the far half falls
+	var slab_spr := Image.create(120, 80, false, Image.FORMAT_RGBA8)
+	slab_spr.fill(Color.GRAY)
+	slab_spr.save_png("user://slab.png")
+	slab_spr.fill(Color.WHITE)
+	slab_spr.save_png("user://slab_mask.png")
+	f = FileAccess.open("user://slab.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"sprite": "user://slab.png", "mask": "user://slab_mask.png",
+		"parts": [{"name": "hull", "color": "#ffffff"}]}))
+	f.close()
+	var slab := make("user://slab.json")
+	assert(slab.load_error == "", slab.load_error)
+	var slab_drops := []
+	slab.debris.connect(func(img, _p, _v, _r): slab_drops.append(img.get_used_rect().get_area()))
+	slab.resolve()
+	var groove := range(70).map(func(y): return y * 120 + 60)
+	cut(slab, groove + [40 * 120 + 5, 40 * 120 + 115])
+	assert(slab._still_whole(slab._holds_last), "a groove and two far holes: still one ship")
+	slab.resolve()
+	assert(slab_drops.is_empty(), "and nothing falls")
+	var ring := []
+	for d in range(-4, 5):
+		ring += [(30 - 4) * 120 + 30 + d, (30 + 4) * 120 + 30 + d, (30 + d) * 120 + 30 - 4, (30 + d) * 120 + 30 + 4]
+	cut(slab, ring)
+	assert(slab._still_whole(slab._holds_last) and slab.part[30 * 120 + 30] == 0, "a crumb cut loose goes without a full flood")
+	slab._holes.clear()
+	cut(slab, range(70, 80).map(func(y): return y * 120 + 60))
+	assert(not slab._still_whole(slab._holds_last), "cut in two: needs the full flood")
+	slab_drops.clear()
+	slab.resolve()
+	assert(slab_drops.max() > 4000, "half the ship falls: %s" % [slab_drops])
+	slab.free()
+
 	# "hull": 2 (bosses): a plain hull pixel takes two hits, the first only dents it
 	f = FileAccess.open("user://tough.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify({"sprite": "user://bar_sprite.png", "mask": "user://bar_mask.png", "hull": 2,
