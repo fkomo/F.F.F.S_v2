@@ -1,5 +1,5 @@
-"""Concept sheets for new enemies: three cargo ships, six alien fighters, three shield bearers (sketches only).
-run: python tools/enemy_sketches.py -> docs/todo/sketches/enemies_{cargo,fighters,bearers}.png
+"""Concept sheets for new enemies: big and small cargo ships, alien fighters, shield bearers (sketches only).
+run: python tools/enemy_sketches.py -> docs/todo/sketches/enemies_{cargo,cargo_small,cargo_mix,cargo_cluster,cargo_liner,fighters,bearers}.png
 Real sprites in the hard-surface style with working part masks: a picked one moves to gen_ships.py.
 Front = bottom. Every design is checked: in one piece along its joints, plates within the 35 % cap."""
 import colorsys
@@ -118,6 +118,403 @@ def tanker():
     plate(c, "rail", "rect", (33, 50, 40, 124), mirror=True)
     plate(c, "cowl", "rect", (8, 33, 28, 46), mirror=True)
     return c, []
+
+
+# --- small cargo: about 60 px, no guns, round and soft so they read as harmless -----------------------
+def small(c):
+    """Cuts the canvas down to the 74 x 74 px around its centre."""
+    for k in "SHMP":
+        setattr(c, k, [row[23:97] for row in getattr(c, k)[23:97]])
+    c.w = c.h = 74
+    return c, []
+
+
+def bauble():
+    c = hs.Canvas()
+    c.part("collar")
+    side = pair(c, "float", parent="collar", lift=.5, thrust=.5)
+    globe = c.part("globe", parent="collar")
+    lamp = c.part("lamp", parent="collar", critical=.5)
+    c.add("ellipse", (31, 46, 47, 76), "ivory", 5, 6, "dome", mirror=True)
+    glow(c, "rect", (36, 47, 42, 48), "ember", mirror=True)
+    c.add("ellipse", box(C, 60, 23), "ivory", 5, 4)
+    c.add("ellipse", box(C, 60, 17.5), "obsidian", -2, 1, "flat", solid=False)
+    c.add("ellipse", box(C, 60, 16), "glass", 7, 11, "dome", solid=False)
+    c.add("rect", box(C, 61, 6, 6), "gold", 3, 2, solid=False)
+    c.groove([(54, 61), (65, 61)])
+    c.groove([(C, 55), (C, 66)])
+    c.add("ellipse", box(C, 82, 6, 5), "ivory", 4, 3, "dome")
+    glow(c, "ellipse", box(C, 83, 2.5, 2), "acid")
+    both(c, "rect", (28, 40, 39, 80), side)
+    c.assign("ellipse", box(C, 60, 16.5), globe)
+    c.assign("rect", (52, 79, 67, 92), lamp)
+    plate(c, "rim", "poly", arc_poly(19, 24, 115, 152, cy=60), mirror=True, margin=1)
+    return small(c)
+
+
+def spool():
+    c = hs.Canvas()
+    c.part("axle")
+    disc = pair(c, "disc", parent="axle", lift=.5, thrust=.5)
+    coils = [c.part("coil_%d" % i, parent="axle") for i in range(3)]
+    cab = c.part("cab", parent="axle", critical=.5)
+    c.add("rect", (38, 56, 81, 64), "gunmetal", 3, 3)
+    c.add("rect", (41, 41, 78, 48), "gunmetal", 3, 3)
+    for i, (x, mat) in enumerate(((46, "teal"), (C, "gold"), (73, "teal"))):
+        c.add("rect", (x - 5.5, 44, x + 5.5, 76), mat, 5, 5, "dome")
+        for y in range(47, 76, 4):
+            c.groove([(x - 5, y), (x + 5, y)], 0.8)
+        c.assign("rect", (x - 5.5, 46, x + 5.5, 76), coils[i])
+    c.add("rect", (41, 41, 78, 46), "gunmetal", 3, 2)
+    c.add("rect", (41, 75, 78, 80), "gunmetal", 3, 2)
+    c.add("ellipse", (30, 34, 41, 86), "ivory", 5, 5, "dome", mirror=True)
+    glow(c, "rect", (33, 36, 38, 37), "ember", mirror=True)
+    c.add("ellipse", box(C, 82, 8, 6), "ivory", 4, 4, "dome")
+    c.add("ellipse", box(C, 83, 4, 2.5), "glass", 2, 2, "dome", solid=False)
+    both(c, "rect", (28, 30, 40, 90), disc)
+    c.assign("rect", (50, 78, 69, 92), cab)
+    plate(c, "disc_rim", "rect", (28, 62, 35, 88), mirror=True, margin=1)
+    return small(c)
+
+
+def carousel():
+    c = hs.Canvas()
+    c.part("hub")
+    arm = [c.part("can_%d" % i, parent="hub", lift=1 / 6, thrust=1 / 6) for i in range(6)]
+    lamp = c.part("lamp", parent="hub", critical=.5)
+    for i, p in enumerate(arm):
+        a0 = 30 + i * 60
+        x, y = pol(C, 60, 21, a0)
+        c.add("line", [(C, 60), (x, y)], "gunmetal", 2, 1, "flat", width=5)
+        c.add("ellipse", box(x, y, 8.5), ("teal", "gold", "ivory")[i % 3], 6, 5, "dome")
+        c.add("ellipse", box(x, y, 4), "gunmetal", 1, 1, "flat", solid=False)
+        c.assign("ellipse", box(x, y, 9), p)
+    c.add("ellipse", box(C, 60, 11), "ivory", 6, 5, "dome")
+    c.add("ellipse", box(C, 60, 6), "obsidian", -2, 1, "flat", solid=False)
+    glow(c, "ellipse", box(C, 60, 4), "acid")
+    c.assign("ellipse", box(C, 60, 11), 1)
+    c.assign("ellipse", box(C, 60, 4.5), lamp)
+    for i in (0, 1, 2):  # the three front cans wear caps
+        x, y = pol(C, 60, 21, 30 + i * 60)
+        plate(c, "cap_%d" % i, "poly", arc_poly(4.5, 10, -35 + i * 60, 95 + i * 60, cx=x, cy=y), margin=1)
+    return small(c)
+
+
+def cradle():
+    c = hs.Canvas()
+    c.part("bridge")
+    fl = pair(c, "float", parent="bridge", lift=.5, thrust=.5)
+    crate = c.part("crate", parent="bridge")
+    cab = c.part("cab", parent="bridge", critical=.5)
+    c.add("ellipse", (30, 32, 45, 88), "teal", 7, 7, "dome", mirror=True)
+    for y in (46, 74):
+        c.add("rect", (31, y - 1, 44, y + 1), "ivory", 1, 1, "flat", solid=False, mirror=True)
+    glow(c, "rect", (35, 34, 40, 35), "ember", mirror=True)
+    c.add("rect", (42, 38, 77, 46), "ivory", 3, 3)
+    c.add("rect", (55, 44, 64, 54), "gunmetal", 2, 2)  # the one strap that holds the crate
+    c.add("rect", box(C, 65, 12, 13), "gold", 5, 2)
+    c.groove([(48, 65), (71, 65)])
+    c.groove([(C, 53), (C, 77)])
+    c.add("ellipse", box(C, 41, 6, 5), "ivory", 4, 3, "dome")
+    c.add("ellipse", box(C, 42, 3.5, 2.5), "glass", 2, 2, "dome", solid=False)
+    both(c, "rect", (28, 30, 45, 90), fl)
+    c.assign("rect", box(C, 65, 12.5, 13.5), crate)
+    c.assign("ellipse", box(C, 41, 5, 4), cab)
+    plate(c, "nose_cap", "rect", (28, 76, 46, 90), mirror=True, margin=1)
+    plate(c, "crate_lip", "rect", (46, 74, 73, 80), margin=1)
+    return small(c)
+
+
+def hexpack():
+    c = hs.Canvas()
+    c.part("middle")
+    cells = [c.part("cell_%d" % i, parent="middle", lift=1 / 6, thrust=1 / 6) for i in range(6)]
+    eye = c.part("window", parent="middle", critical=.5)
+    for i in range(6):
+        x, y = pol(C, 60, 19, 30 + i * 60)
+        c.add("poly", [pol(x, y, 11.2, k * 60) for k in range(6)], ("gold", "teal", "ivory")[i % 3], 5, 3)
+        c.add("poly", [pol(x, y, 5.5, k * 60) for k in range(6)], None, -2, 1, "flat", solid=False)
+        c.assign("poly", [pol(x, y, 11.2, k * 60) for k in range(6)], cells[i])
+    for i in (4, 5, 3):
+        glow(c, "ellipse", box(*pol(C, 60, 19, 30 + i * 60), 2), "ember")
+    g = [pol(C, 60, 12, k * 60) for k in range(6)]
+    c.add("poly", g, "gunmetal", 4, 3)
+    c.assign("poly", g, 1)
+    c.add("ellipse", box(C, 60, 5.5), "glass", 4, 4, "dome", solid=False)
+    c.assign("ellipse", box(C, 60, 5.5), eye)
+    for i in (0, 1, 2):
+        x, y = pol(C, 60, 19, 30 + i * 60)
+        plate(c, "face_%d" % i, "poly", arc_poly(6, 13, -30 + i * 60, 90 + i * 60, cx=x, cy=y), margin=1)
+    return small(c)
+
+
+def train():
+    c = hs.Canvas()
+    c.part("tug")
+    fin = pair(c, "fin", parent="tug", lift=.5, thrust=.5)
+    window = c.part("window", parent="tug", critical=.5)
+    car1 = c.part("car_1", parent="tug")
+    car2 = c.part("car_2", parent="car_1")
+    c.add("rect", (57, 38, 62, 76), "gunmetal", 2, 2)  # couplings
+    for (y0, y1), mat, p in (((50, 66), "gold", car1), ((31, 47), "teal", car2)):
+        c.add("rect", (46, y0 + 2, 73, y1 - 2), mat, 5, 3)
+        c.add("rect", (48, y0, 71, y1), mat, 1, 1)
+        for x in (52, C, 67):
+            c.groove([(x, y0 + 3), (x, y1 - 3)])
+    c.assign("rect", (40, 48, 79, 67), car1)
+    c.assign("rect", (40, 29, 79, 47), car2)
+    c.add("ellipse", (33, 68, 48, 84), "ivory", 4, 4, "dome", mirror=True)
+    glow(c, "rect", (38, 69, 43, 70), "ember", mirror=True)
+    c.add("ellipse", box(C, 79, 15, 10.5), "ivory", 6, 7, "dome")
+    c.add("ellipse", box(C, 82, 6, 3.5), "glass", 2, 2, "dome", solid=False)
+    both(c, "rect", (30, 66, 45, 88), fin)
+    c.assign("ellipse", box(C, 82, 6.5, 4), window)
+    plate(c, "side_1", "rect", (44, 50, 50, 66), mirror=True, margin=1)
+    plate(c, "side_2", "rect", (44, 30, 50, 46), mirror=True, margin=1)
+    return small(c)
+
+
+def hexagon(x, y, rad, turn=0):
+    return [pol(x, y, rad, turn + k * 60) for k in range(6)]
+
+
+def globe(c, x, y, rad, box_r, mat, i, parent, h=6):
+    """Glass dome with a crate inside: crack the glass away and the crate comes loose whole."""
+    glass = c.part("globe_%d" % i, parent=parent)
+    crate = c.part("crate_%d" % i, parent="globe_%d" % i)
+    c.add("ellipse", box(x, y, rad + 1.5), "obsidian", -2, 1, "flat", solid=False)
+    c.add("ellipse", box(x, y, rad), "glass", h, rad * .7, "dome", solid=False)
+    c.add("rect", box(x, y, box_r), mat, 3, 2, solid=False)
+    if box_r > 4:
+        c.groove([(x - box_r + 1, y), (x + box_r - 1, y)])
+        c.groove([(x, y - box_r + 1), (x, y + box_r - 1)])
+    c.assign("ellipse", box(x, y, rad + .5), glass)
+    c.assign("rect", box(x, y, box_r), crate)
+
+
+def terrarium():
+    c = hs.Canvas()
+    c.part("frame")
+    pods = [c.part("pod_%d" % i, parent="frame", lift=1 / 4, thrust=1 / 4) for i in range(4)]
+    lamp = c.part("lamp", parent="frame", critical=.5)
+    for i, k in enumerate((0, 180, 240, 300)):
+        x, y = pol(C, 60, 23, k)
+        c.add("poly", hexagon(x, y, 8), "teal", 4, 3)
+        c.assign("poly", hexagon(x, y, 8), pods[i])
+        if k > 180:
+            glow(c, "ellipse", box(x, y - 2, 2), "ember")
+    c.add("poly", hexagon(C, 60, 24), "ivory", 6, 4)
+    c.assign("poly", hexagon(C, 60, 22), 1)
+    globe(c, C, 60, 14.5, 6, "gold", 0, "frame")
+    for k in range(6):
+        c.bolt(*pol(C, 60, 20, k * 60))
+    c.add("poly", hexagon(C, 83, 6.5), "ivory", 4, 3)
+    glow(c, "ellipse", box(C, 83, 2.5), "acid")
+    c.assign("poly", [(52, 80), (67, 80), (67, 92), (52, 92)], lamp)
+    plate(c, "chin", "poly", [(34, 63), (48, 84), (54, 84), (54, 76), (46, 72), (40, 63)], mirror=True, margin=1)
+    return small(c)
+
+
+def trefoil():
+    c = hs.Canvas()
+    c.part("hub")
+    cells = [c.part("cell_%d" % i, parent="hub", lift=1 / 3, thrust=1 / 3) for i in range(3)]
+    lamp = c.part("lamp", parent="hub", critical=.5)
+    mats = ("ivory", "teal", "ivory")
+    spots = [pol(C, 59, 16.5, k) for k in (90, 210, 330)]
+    for (x, y), p, mat in zip(spots, cells, mats):
+        c.add("poly", hexagon(x, y, 15.5), mat, 5, 3)
+        c.assign("poly", hexagon(x, y, 15.5), p)
+    for x, y in spots[1:]:
+        glow(c, "rect", box(x, y - 11.5, 3, .5), "ember")
+    for i, ((x, y), mat) in enumerate(zip(spots, ("gold", "crimson", "gold"))):
+        globe(c, x, y, 9, 4.5, mat, i, "cell_%d" % i)
+    c.add("ellipse", box(C, 59, 6.5), "gunmetal", 4, 3)
+    c.assign("ellipse", box(C, 59, 6.5), 1)
+    glow(c, "ellipse", box(C, 59, 3), "acid")
+    c.assign("ellipse", box(C, 59, 3), lamp)
+    x, y = spots[0]
+    plate(c, "front", "poly", arc_poly(11, 17, 20, 160, cx=x, cy=y), margin=1)
+    for i in (1, 2):
+        x, y = spots[i]
+        a0 = 70 if i == 1 else 20
+        plate(c, "face_%d" % i, "poly", arc_poly(11, 17, a0, a0 + 90, cx=x, cy=y), margin=1)
+    return small(c)
+
+
+def cluster():
+    c = hs.Canvas()
+    c.part("middle")
+    cells = [c.part("cell_%d" % i, parent="middle", lift=1 / 6, thrust=1 / 6) for i in range(6)]
+    lamp = c.part("lamp", parent="middle", critical=.5)
+    spots = [pol(C, 60, 19, 30 + i * 60) for i in range(6)]
+    for i, (x, y) in enumerate(spots):
+        c.add("poly", hexagon(x, y, 11.2), "ivory" if i % 2 else "teal", 5, 3)
+        c.assign("poly", hexagon(x, y, 11.2), cells[i])
+    for i, (x, y) in enumerate(spots):
+        globe(c, x, y, 6.5, 2.5, ("gold", "crimson")[i % 2], i, "cell_%d" % i)
+    c.add("poly", hexagon(C, 60, 11.5), "gunmetal", 4, 3)
+    c.assign("poly", hexagon(C, 60, 11.5), 1)
+    glow(c, "ellipse", box(C, 60, 4), "acid")
+    c.assign("ellipse", box(C, 60, 4.5), lamp)
+    for i in (0, 1, 2):
+        x, y = spots[i]
+        plate(c, "face_%d" % i, "poly", arc_poly(8, 13, -30 + i * 60, 90 + i * 60, cx=x, cy=y), margin=1)
+    return small(c)
+
+
+def hexcell(c, x, y, rad, mat, name, parent, **props):
+    p = c.part(name, parent=parent, **props)
+    c.add("poly", hexagon(x, y, rad), mat, 5, 3)
+    c.assign("poly", hexagon(x, y, rad), p)
+    return p
+
+
+def lamp_hub(c, x, y, rad, r=3.5):
+    """The core: a hex hub with the green lamp, the critical part."""
+    c.add("poly", hexagon(x, y, rad), "gunmetal", 4, 3)
+    c.assign("poly", hexagon(x, y, rad), 1)
+    glow(c, "ellipse", box(x, y, r), "acid")
+    c.assign("ellipse", box(x, y, r + .5), c.part("lamp", parent=c.parts[0]["name"], critical=.5))
+
+
+def face(c, name, x, y, rad, a0, a1, margin=0):
+    plate(c, name, "poly", arc_poly(rad * .66, rad * 1.15, a0 - 15, a1 + 15, cx=x, cy=y), margin=margin)
+
+
+def clear():
+    c = hs.Canvas()
+    c.part("middle")
+    spots = [pol(C, 60, 19.4, 30 + i * 60) for i in range(6)]
+    for i, (x, y) in enumerate(spots):
+        hexcell(c, x, y, 11.4, "ivory", "cell_%d" % i, "middle", lift=1 / 6, thrust=1 / 6)
+    for i, (x, y) in enumerate(spots):
+        globe(c, x, y, 7.6, 3.5, "gold", i, "cell_%d" % i, 3)
+    lamp_hub(c, C, 60, 11.4)
+    for i in (0, 1, 2):
+        face(c, "face_%d" % i, *spots[i], 11.4, i * 60, 60 + i * 60)
+    return small(c)
+
+
+def liner():
+    c = hs.Canvas()
+    c.part("middle")
+    spots = [pol(C, 60, 19.4, k) for k in (30, 150, 210, 330)]
+    for i, (x, y) in enumerate(spots):
+        hexcell(c, x, y, 11.4, "teal", "cell_%d" % i, "middle", lift=1 / 4)
+    x, y = pol(C, 60, 19.4, 270)
+    hexcell(c, x, y, 11.4, "gunmetal", "engine", "middle", thrust=1)
+    for dx in (-5, 0, 5):
+        c.add("rect", (x + dx - 1.5, y - 5, x + dx + 1.5, y + 6), "steel", 2, 1, solid=False)
+        glow(c, "rect", (x + dx - 1, y - 8, x + dx + 1, y - 6), "ember")
+    c.add("poly", hexagon(C, 60, 11.4), "teal", 5, 3)
+    c.assign("poly", hexagon(C, 60, 11.4), 1)
+    fx, fy = pol(C, 60, 19.4, 90)
+    hexcell(c, fx, fy, 11.4, "ivory", "bow", "middle")
+    for i, (x, y) in enumerate(spots):
+        globe(c, x, y, 7.6, 3.5, "gold", i, "cell_%d" % i, 3)
+    globe(c, C, 60, 7.6, 3.5, "crimson", 4, "middle", 3)
+    c.add("ellipse", box(fx, fy + 1, 6, 4), "obsidian", -1, 1, "flat", solid=False)
+    glow(c, "ellipse", box(fx, fy + 1, 4, 2.5), "acid")
+    c.assign("ellipse", box(fx, fy + 1, 4.5, 3), c.part("lamp", parent="bow", critical=.5))
+    for i, a0 in ((0, 0), (1, 120)):
+        face(c, "face_%d" % i, *spots[i], 11.4, a0, a0 + 60)
+    face(c, "bow_lip", fx, fy, 11.4, 60, 120)
+    return small(c)
+
+
+def kernel():
+    c = hs.Canvas()
+    c.part("frame")
+    for i in range(6):
+        x, y = pol(C, 60, 22, 30 + i * 60)
+        props = {} if i in (1, 4) else dict(lift=1 / 4, thrust=1 / 4)
+        hexcell(c, x, y, 8.5, "ivory" if i in (1, 4) else "teal", "cell_%d" % i, "frame", **props)
+        if i != 1:
+            c.add("poly", hexagon(x, y, 4.5), None, -1.5, 1, "flat", solid=False)
+            glow(c, "ellipse", box(x, y, 1.6), "ember")
+    c.add("ellipse", box(C, 60, 18.5), "ivory", 5, 3)
+    c.assign("ellipse", box(C, 60, 18.5), 1)
+    globe(c, C, 60, 14, 6.5, "gold", 0, "frame", 4)
+    x, y = pol(C, 60, 22, 90)
+    glow(c, "ellipse", box(x, y + 2, 2.8), "acid")
+    c.assign("ellipse", box(x, y + 2, 3.3), c.part("lamp", parent="cell_1", critical=.5))
+    for i, a0 in ((0, -10), (2, 100)):
+        face(c, "face_%d" % i, *pol(C, 60, 22, 30 + i * 60), 8.5, a0, a0 + 90)
+    return small(c)
+
+
+def diamond():
+    c = hs.Canvas()
+    c.part("hub")
+    R = 12.6
+    spots = [(C, 60 + R * .866), (C - R * 1.5, 60), (C + R * 1.5, 60), (C, 60 - R * .866)]
+    for i, (x, y) in enumerate(spots):
+        hexcell(c, x, y, R, ("ivory", "teal", "teal", "ivory")[i], "cell_%d" % i, "hub", lift=1 / 4, thrust=1 / 4)
+    for i, (x, y) in enumerate(spots):
+        globe(c, x, y, 8.4, 4.5, "gold" if i in (0, 3) else "crimson", i, "cell_%d" % i, 3)
+    lamp_hub(c, C, 60, 7.5, 2.8)
+    face(c, "front", *spots[0], R, 35, 145)
+    face(c, "face_l", *spots[1], R, 60, 180, 1)  # margin: the rim is its only way to the hub
+    face(c, "face_r", *spots[2], R, 0, 120, 1)
+    return small(c)
+
+
+def loose():
+    c = hs.Canvas()
+    c.part("hub")
+    spots = [pol(C, 60, 20, 90 + i * 72) for i in range(5)]
+    for x, y in spots:
+        c.add("line", [(C, 60), (x, y)], "steel", 2, 1, "flat", width=5)
+    for i, (x, y) in enumerate(spots):
+        hexcell(c, x, y, 10.5, "teal", "cell_%d" % i, "hub", lift=1 / 5, thrust=1 / 5)
+    for i, (x, y) in enumerate(spots):
+        globe(c, x, y, 7, 3.5, "gold", i, "cell_%d" % i, 3)
+    lamp_hub(c, C, 60, 8, 3)
+    face(c, "face_0", *spots[0], 10.5, 45, 135)
+    face(c, "face_1", *spots[1], 10.5, 80, 200)
+    face(c, "face_4", *spots[4], 10.5, -20, 100)
+    return small(c)
+
+
+def plain_liner(hull, box_mat):
+    """The Liner's shape as a working ship: sealed containers, one muted hull, no glass, hardly a light."""
+    c = hs.Canvas()
+    c.part("middle")
+    R = 11  # a touch smaller than the spacing: the cells meet in a clean seam
+    spots = [pol(C, 60, 19.4, k) for k in (30, 150, 210, 330)]
+    rear, bow = pol(C, 60, 19.4, 270), pol(C, 60, 19.4, 90)
+    for i, (x, y) in enumerate(spots):
+        hexcell(c, x, y, R, box_mat, "box_%d" % i, "middle", lift=1 / 4)
+    hexcell(c, *rear, R, hull, "engine", "middle", thrust=1)
+    c.add("poly", hexagon(C, 60, R), hull, 5, 3)
+    c.assign("poly", hexagon(C, 60, R), 1)
+    hexcell(c, *bow, R, hull, "bow", "middle")
+    for x, y in spots + [(C, 60)]:  # one slot each, nothing more
+        c.add("rect", box(x, y, 3.5, 1), None, -1.5, 1, "flat", solid=False)
+    c.assign("poly", hexagon(C, 60, 7), c.part("hold", parent="middle"))
+    x, y = rear
+    c.add("rect", box(x, y - 6.5, 5, 2), "obsidian", -1.5, 1, "flat", solid=False)
+    glow(c, "rect", box(x, y - 7, 3.5, .5), "ember")
+    x, y = bow
+    c.add("rect", box(x, y + 1, 5, 2), "glass", -1, 1, "flat", solid=False)
+    c.assign("rect", box(x, y + 1, 5.5, 2.5), c.part("window", parent="bow", critical=.5))
+    face(c, "face_0", *spots[0], R, -15, 75)
+    face(c, "face_1", *spots[1], R, 105, 195)
+    face(c, "bow_lip", *bow, R, 45, 135)
+    return small(c)
+
+
+def liner_steel():
+    return plain_liner("gunmetal", "steel")
+
+
+def liner_dark():
+    return plain_liner("gunmetal", "obsidian")
+
+
+def liner_bone():
+    return plain_liner("gunmetal", "ivory")
 
 
 # --- fighters: alien machines ---------------------------------------------------------------------
@@ -354,18 +751,39 @@ def gemini():
 # --- sheets --------------------------------------------------------------------------------------
 # file -> (title, colour, [(name, design, shield bearer's field: "bow" / "bubble" / "halves", notes)])
 SHEETS = {
-    "enemies_cargo": ("CARGO SHIP - PICK 1", YELLOW, [
+    "enemies_cargo": ("BIG CARGO SHIPS", YELLOW, [
         ("A MULE", mule, None, ["FOUR PODS ON THIN CLAMPS.", "CUT A CLAMP: THE POD DROPS WHOLE.", "WEAK: GLASS CAB"]),
         ("B BARGE", barge, None, ["FLATBED. CRATES SIT IN THE HULL,", "SO YOU DIG THEM OUT ROW BY ROW.", "WEAK: OFFSET BRIDGE"]),
         ("C TANKER", tanker, None, ["THREE FUEL SPHERES IN A ROW.", "A FLYING BOMB FOR ITS ESCORT.", "WEAK: ANY SPHERE"])]),
-    "enemies_fighters": ("ALIEN FIGHTER - PICK 2", GREEN, [
+    "enemies_cargo_small": ("SMALL CARGO SHIP - PICK 1", YELLOW, [
+        ("A BAUBLE", bauble, None, ["GLASS GLOBE WITH ONE CRATE INSIDE.", "CRACK THE GLOBE, SPARE THE CRATE.", "WEAK: GREEN LAMP"]),
+        ("B SPOOL", spool, None, ["THREE COILS BETWEEN TWO DISCS.", "LOSE A DISC AND IT TIPS OVER.", "WEAK: SMALL CAB"]),
+        ("C CAROUSEL", carousel, None, ["SIX CANS AROUND A HUB, TURNING.", "SNIP THE CANS OFF ONE BY ONE.", "WEAK: GREEN LAMP"]),
+        ("D CRADLE", cradle, None, ["TWO FLOATS WITH A SLUNG CRATE.", "CUT ONE STRAP TO DROP THE CRATE.", "WEAK: CAB AT THE BACK"]),
+        ("E HEXPACK", hexpack, None, ["SIX CELLS PACKED AROUND A WINDOW.", "EVERY CELL IS CARGO.", "WEAK: CENTRE WINDOW"]),
+        ("F TRAIN", train, None, ["ROUND TUG PULLING TWO CARS.", "CUT A COUPLING, THE REST STAYS BACK.", "WEAK: TUG WINDOW"])]),
+    "enemies_cargo_mix": ("HEXPACK MEETS BAUBLE - PICK 1", YELLOW, [
+        ("G TERRARIUM", terrarium, None, ["ONE BIG GLOBE IN A HEX FRAME.", "FOUR SMALL PODS CARRY IT.", "WEAK: GREEN LAMP IN FRONT"]),
+        ("H TREFOIL", trefoil, None, ["THREE HEX CELLS, A GLOBE IN EACH.", "SPARE THE CRATES INSIDE.", "WEAK: GREEN LAMP"]),
+        ("I CLUSTER", cluster, None, ["HEXPACK WITH A GLOBE IN EVERY CELL.", "SIX TINY CRATES.", "WEAK: GREEN LAMP"])]),
+    "enemies_cargo_cluster": ("CLUSTER VARIATIONS - PICK 1", YELLOW, [
+        ("I1 CLEAR", clear, None, ["THE SAME SIX, TIDIED UP: ONE HULL", "COLOR, THIN RIMS, BIGGER CRATES.", "WEAK: GREEN LAMP"]),
+        ("I2 LINER", liner, None, ["LAMP IN FRONT, ENGINE BEHIND.", "FIVE CRATES, ONE IN THE MIDDLE.", "WEAK: LAMP IN THE BOW"]),
+        ("I3 KERNEL", kernel, None, ["ONE BIG CRATE IN THE MIDDLE,", "SMALL CELLS AROUND IT CARRY IT.", "WEAK: LAMP IN THE BOW"]),
+        ("I4 DIAMOND", diamond, None, ["FOUR BIG CELLS INSTEAD OF SIX.", "BIG CRATES, EASY TO AIM AROUND.", "WEAK: LAMP BETWEEN THEM"]),
+        ("I5 LOOSE", loose, None, ["FIVE CELLS ON THIN LINKS, TURNING.", "CUT A LINK: CELL AND CRATE DROP.", "WEAK: GREEN LAMP"])]),
+    "enemies_cargo_liner": ("PLAIN LINER", YELLOW, [
+        ("I2A STEEL", liner_steel, None, ["SEALED CONTAINERS, ALL GRAY.", "FOUR OUTSIDE, ONE IN THE MIDDLE.", "WEAK: BOW WINDOW"]),
+        ("I2B DARK", liner_dark, None, ["DARK CONTAINERS, LIGHTER FRAME.", "FOUR OUTSIDE, ONE IN THE MIDDLE.", "WEAK: BOW WINDOW"]),
+        ("I2C BONE", liner_bone, None, ["PALE CONTAINERS, GRAY FRAME.", "FOUR OUTSIDE, ONE IN THE MIDDLE.", "WEAK: BOW WINDOW"])]),
+    "enemies_fighters": ("ALIEN FIGHTERS", GREEN, [
         ("A RIFT", rift, None, ["SPLIT HULL: TWO BLADES HELD BY", "ONE SMALL HEART. CUT A SIDE OFF.", "WEAK: GREEN EYE"]),
         ("B ECLIPSE", eclipse, None, ["DAGGER THROUGH A HOLLOW RING.", "SHOTS PASS THROUGH THE GAPS.", "WEAK: RED GEM, REAR DRIVE"]),
         ("C PRISM", prism, None, ["CRYSTAL WITH FOUR SHARDS ON", "THIN LINKS. SHARDS SNAP OFF.", "WEAK: HEART, EXPLODES"]),
         ("D TRISKEL", triskel, None, ["NO NOSE: SPINS AS IT FLIES.", "LOSE AN ARM AND IT WOBBLES.", "WEAK: CENTRE EYE"]),
         ("E MONOLITH", monolith, None, ["FIVE SLABS, ALMOST NOT JOINED.", "RODS GO WITH THEIR SLAB.", "WEAK: CENTRE GLYPH"]),
         ("F SKEW", skew, None, ["LOPSIDED: BIG BLADE, SMALL POD.", "EACH SIDE LOST FLIES DIFFERENTLY.", "WEAK: EYE, POD CELL"])]),
-    "enemies_bearers": ("SHIELD BEARER - PICK 1", CYAN, [
+    "enemies_bearers": ("SHIELD BEARERS", CYAN, [
         ("A AEGIS", aegis, "bow", ["PUSHES A WALL AHEAD OF ITS GROUP.", "FIELD COVERS THE FRONT ONLY.", "WEAK: SLOT, FLANKS, REAR"]),
         ("B LANTERN", lantern, "bubble", ["BIG ORB IN AN ARMORED CAGE.", "FIELD COVERS EVERYONE AROUND IT.", "WEAK: OPEN MOUTH, ORB'S NECK"]),
         ("C GEMINI", gemini, "halves", ["TWO TOWERS, HALF A FIELD EACH.", "KILL ONE AND THAT SIDE IS OPEN.", "WEAK: BRIDGE BETWEEN THEM"])]),
@@ -466,11 +884,12 @@ def field(im, kind, cx, cy):
 
 
 def sheet(f, res):
-    """One card per design: the ship at 2x, its parts, its notes, then in the game at true size."""
+    """One card per design: the ship enlarged, its parts, its notes, then in the game at true size."""
     title, col, designs = SHEETS[f]
     CW, TOP, GAME = 310, 30, 210
     body = max(r[0].height for r in res)
-    CH = 22 + body * 2 + 46 + GAME + 12
+    k = 3 if body < 80 else 2  # small ships are shown bigger
+    CH = 22 + body * k + 46 + GAME + 12
     rows = (len(designs) + 2) // 3
     im = Image.new("RGBA", (CW * 3 + 10, TOP + CH * rows), hexc("1a1c2c"))
     d = ImageDraw.Draw(im)
@@ -482,14 +901,14 @@ def sheet(f, res):
         big(d, x, y + 6, name, col)
         text(d, x + 110, y + 9, stats, MIST)
         y += 22
-        d.rectangle((x, y, x + CW - 12, y + body * 2), fill=hexc("22344a"))
-        im.alpha_composite(spr.resize((spr.width * 2, spr.height * 2), Image.NEAREST), (x + 2, y + body - spr.height))
-        small = msk.resize((msk.width // 2, msk.height // 2), Image.NEAREST)
+        d.rectangle((x, y, x + CW - 12, y + body * k), fill=hexc("22344a"))
+        im.alpha_composite(spr.resize((spr.width * k, spr.height * k), Image.NEAREST), (x + 2, y + (body - spr.height) * k // 2))
+        msk = msk if k == 3 else msk.resize((msk.width // 2, msk.height // 2), Image.NEAREST)
         text(d, x + 240, y + 6, "PARTS", MIST)
-        im.alpha_composite(small, (x + 238, y + 18))
-        y += body * 2 + 6
-        for k, t in enumerate(notes):
-            text(d, x, y + k * 11, t, WHITE if k < 2 else col)
+        im.alpha_composite(msk, (x + (222 if k == 3 else 238), y + 18))
+        y += body * k + 6
+        for j, t in enumerate(notes):
+            text(d, x, y + j * 11, t, WHITE if j < 2 else col)
         y += 38
         game = Image.new("RGBA", (CW - 12, GAME))
         g = ground(i + 3).convert("RGBA")

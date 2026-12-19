@@ -18,8 +18,8 @@ These hold the design rules and describe the game **as it is now**. Everything n
 | Document | Covers |
 |---|---|
 | [`todo/mechanics-ideas.md`](todo/mechanics-ideas.md) | undecided **ideas** for new moves, power-ups, repair and enemies |
-| [`todo/ships.md`](todo/ships.md) | ships **picked** to be built, in order: the Talon first |
-| [`todo/enemy-ideas.md`](todo/enemy-ideas.md) | **designs to choose from** for a cargo ship, two alien fighters and a shield bearer |
+| [`todo/ships.md`](todo/ships.md) | ships **picked** to be built, in order: Talon, Lantern, five alien fighters, Liner |
+| [`todo/enemy-ideas.md`](todo/enemy-ideas.md) | the enemy designs the picked ones were **chosen from** |
 
 ## What to read and what to update
 
