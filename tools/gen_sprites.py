@@ -306,7 +306,7 @@ def player_ship():
     cockpit = s.add_part("cockpit", "hull", bevel=3, critical=0.5)  # pilot: shot up -> ship lost
     reactor = s.add_part("reactor", "hull", bevel=2, explosive=8)  # weak spot behind the cockpit
     s.gun(31, 1)  # nose gun first: the laser fires from here
-    s.tail = [31, 61]  # rear weapons: tailgun, mines, wire
+    s.tail = [31, 61]  # rear weapons: tailgun, mines
 
     s.shape(wl, "white", "poly", [(27, 24), (16, 36), (4, 48), (3, 53), (7, 55), (18, 52), (27, 50)], wr)
     s.shape(wl, "metal", "rect", (5, 37, 6, 48), wr)

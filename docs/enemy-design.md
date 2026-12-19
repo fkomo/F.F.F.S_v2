@@ -15,7 +15,7 @@ the current tuning; their source is named so you can check them.
 
 - Enemies fly **down the screen**: the nose is at the **bottom** of the sprite. The player is
   below and shoots **up**, so the bottom edge of a sprite is the face it shows the player.
-- Current enemies are 120 x 120 px on a 960 x 540 screen, except the boss and the Liner (74 x 74, the ship about 60). Smaller reads as a fighter, bigger as
+- Current enemies are 120 x 120 px on a 960 x 540 screen, except the boss, the Lantern (90 x 90, the ship about 76) and the Liner (74 x 74, the ship about 60). Smaller reads as a fighter, bigger as
   a heavy. Mind the screen: a sprite much over ~200 px leaves the player little room.
 - Light comes from the **top-left** (sprites, terrain and buildings all agree). Keep shading
   consistent.
@@ -80,6 +80,8 @@ Design rules:
 
 `"explosive": r` makes a part a **tank**. The first time any of its pixels is hit it goes up:
 
+- **How it shows**: a tank that can still blow has an orange light beating over it that sends out rings, so it reads as the
+  thing to shoot (`Fx.tank`, drawn by `main._draw_fx` on enemies only). It needs no art, and ends when the tank blows.
 - **Inside the ship**
   - It blows a crater of radius `r` around the tank's centre. Plate pixels in the crater take
     2 hits instead of vanishing.
@@ -145,7 +147,7 @@ Design rules:
   | Rocket / tank crater / shockwave | 2 hits per pixel in the blast |
   | Broadside / Tailgun / drones | Like the Gun: 1 hit per shot, and the shot stops |
   | Mines | 2 hits per pixel in the blast |
-  | Wire / Nova | 1 hit per pixel they touch, per cut or ring |
+  | Nova | 1 hit per pixel it touches, per wave |
   | Ramming / shrapnel | 1 hit per pixel |
 
 - **How plates look**
@@ -189,14 +191,15 @@ Design rules:
 - Every enemy has a forcefield that hugs its outline 5 px out.
   - Strength: **40** (the player's is 100).
   - It starts recharging after 3 s without a hit and refills at 10/s (`enemy.gd`).
-  - It is rebuilt to the remaining outline when a part tears off.
+  - It always fits the hull that is left: every hole, torn-off part or regrown pixel changes it too. Only the damaged spot
+    is redone (`_reshape_field`, `destructible.gd`); while the shield is down the changes add up until just before it returns.
   - It collapses when the ship stalls.
 - A shot that hits the shield stops there; the hull takes nothing.
 
   | Weapon | Shield drain |
   |---|---|
   | Gun | 4 per round |
-  | Rocket | 32 |
+  | Rocket | 16 |
   | Laser | 90 per s |
   | Shockwave | `3 x force` |
   | Shrapnel | 6 |
@@ -216,7 +219,6 @@ Design rules:
 - It stops what comes **from outside**: shots, beams, bolts, blasts, rings, fragments and shockwaves. A shot fired
   inside it flies freely, and ships fly in and out, so getting inside is a way around it. A blast, ring or shockwave
   drains it once for each ship it would have reached. Enemy shots pass.
-- A wire stretched across it snaps. With an end inside, it doesn't.
 - It ends for good when less than half of the emitter is left (`EMITTER_DEATH`) or it is cut off, and when the ship
   falls. Losing the emitter doesn't bring the ship down.
 - In code: `_field_at`, `_free_at`, `_cover` and `_soak` in `main.gd`.
@@ -307,8 +309,8 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
   along skeleton joints). Parent the enclosed part to the plate, as the cockpit is to its frame.
 - **Loose pixels:** nothing may touch the ship only by a corner. `gen_boss.py` shaves 1-px
   slivers, and the damage test checks the boss too.
-- **Shield outline:** it is only rebuilt when 60+ px tear off (`FIELD_REBUILD`). On the boss a
-  rebuild takes ~150 ms, so it runs on a worker thread and the old outline stays until it is done.
+- **Shield outline:** redoing more than 3000 px of it at once (`BIG_STALE`) runs on a worker thread, and the old outline
+  stays for the few frames that takes. A single hole costs under 1 ms, also on the boss.
 
 ## 12. Cargo ships
 

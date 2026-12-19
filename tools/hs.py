@@ -41,8 +41,9 @@ def hexc(s):
 
 
 class Canvas:
-    def __init__(self, w=120, h=120):
-        self.w, self.h = w, h
+    def __init__(self, w=120, h=120, zoom=1.0):
+        """zoom: shrinks every shape around the centre; line widths, bevels and grain stay as they are."""
+        self.w, self.h, self.zoom = w, h, zoom
         self.S = [[False] * w for _ in range(h)]
         self.H = [[0.0] * w for _ in range(h)]
         self.M = [[None] * w for _ in range(h)]
@@ -57,6 +58,8 @@ class Canvas:
     def _mask(self, kind, g, width=1):
         im = Image.new("L", (self.w, self.h), 0)
         dr = ImageDraw.Draw(im)
+        if self.zoom != 1.0:
+            g = self.zoomed(g)
         if kind == "poly":
             dr.polygon(g, fill=255)
         elif kind == "ellipse":
@@ -69,6 +72,13 @@ class Canvas:
             dr.ellipse(g, outline=255, width=width)
         px = im.load()
         return [[px[x, y] > 0 for x in range(self.w)] for y in range(self.h)]
+
+    def zoomed(self, g):
+        """A shape (points, or a flat box) as zoom draws it."""
+        mid = (self.w - 1) / 2, (self.h - 1) / 2
+        if not isinstance(g[0], (tuple, list)):
+            return tuple(mid[i % 2] + (v - mid[i % 2]) * self.zoom for i, v in enumerate(g))
+        return [self.zoomed(q) for q in g]
 
     def _dist(self, m):
         """Chamfer distance to the mask edge, inside the mask."""

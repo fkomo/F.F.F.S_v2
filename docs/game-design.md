@@ -39,7 +39,7 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Laser pointer | a line to the first hull, plate or shield ahead | [picture](mechanics/laser-pointer.png) | `weapon-design.md` section 14 |
 | X-ray | shows tanks, joints and critical parts | [picture](mechanics/x-ray.png) | `weapon-design.md` section 14 |
 | Invulnerability | no pixel loss, and rams hurt more | [picture](mechanics/invulnerability.png) | `weapon-design.md` section 14 |
-| Overdrive | shots cost no ammo, heat, fuel or shield | [picture](mechanics/overdrive.png) | `weapon-design.md` section 14 |
+| Overdrive | shots cost no ammo, heat or fuel | [picture](mechanics/overdrive.png) | `weapon-design.md` section 14 |
 | Slow time | enemies and their shots crawl | [picture](mechanics/slow-time.png) | `weapon-design.md` section 14 |
 | Magnet | crates and scrap come to you | [picture](mechanics/magnet.png) | `weapon-design.md` section 14 |
 | Reflector | your shield throws shots back | [picture](mechanics/reflector.png) | `weapon-design.md` section 14 |

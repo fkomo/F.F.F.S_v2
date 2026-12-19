@@ -92,25 +92,25 @@ const PICKUP_R := 26.0  # px from the ship's centre
 # (Flak) or well (Gravity); end_blast: crater it blows into ships next to it (_blast_near)
 # Beam: power, width (drawn), split / reach (see _fire_laser)
 # from: where it leaves the ship: "sides" (wing guns), "tail" or "hull" (needs no gun); default the guns
-# tap: once per pull, however long the trigger is held; drain: player shield it costs, won't fire below that
+# tap: once per pull, however long the trigger is held
 # Mines: string (mines per pull), arm (s), magnet (px it is drawn to a hull from), latch (s stuck on it);
-# Wire: posts, life (s once all are down), trail (s it waits for the next post); Nova: reach, throw, reflect;
+# Nova: reach, throw, reflect;
 # Drones: drones, hits, rebuild (s), blocks, hunt
 # tiers: optional [{}, {}, {}], what each tier overrides in the entry (see _tiered)
 const WEAPONS := {
 	"Gun": {"name": "Gun", "slot": PRIMARY, "fire": "_fire", "rate": 16.0, "speed": 760.0, "energy": 12, "crater": 1, "shield": 4.0, "sound": "gun", "color": Color("ffe066"),
 		"tiers": [{}, {"wings": true}, {"pellets": 5, "spread": 0.56, "energy": 10}]},
 	"Rocket": {"name": "Rocket", "slot": SECONDARY, "fire": "_fire", "rate": 2.5, "ammo": 6, "ammo_max": 20, "speed": 140.0, "accel": 900.0, "max_speed": 560.0, "energy": 1,
-		"crater": 0, "blast": 38, "shield": 32.0, "sound": "rocket",
+		"crater": 0, "blast": 27, "shield": 16.0, "sound": "rocket",
 		"color": Color("dfe6e9"),
-		"tiers": [{}, {"wings": true}, {"pellets": 4, "spread": 1.6, "homing": 2.5, "blast": 20, "shield": 10.0}]},
+		"tiers": [{}, {"wings": true}, {"pellets": 4, "spread": 1.6, "homing": 2.5, "blast": 14, "shield": 5.0}]},
 	"Laser": {"name": "Laser", "slot": SECONDARY, "fire": "_fire_laser", "heat_time": 2.5, "power": 400.0, "crater": 1, "shield": 90.0, "sound": "laser", "color": Color("7efff5"),  # power: px chewed / s
 		"tiers": [{}, {"width": 3.0, "crater": 2, "heat_time": 2.5 / 1.5}, {"split": [-0.7, 0.0, 0.7], "reach": 40.0}]},
 	"Flamer": {"name": "Flamer", "slot": PRIMARY, "fire": "_fire", "rate": 10.0, "ammo": 100, "ammo_max": 100, "regen": 5.0,
-		"speed": 260.0, "range": 95.0, "pellets": 3, "spread": 0.2, "jitter": 0.12, "energy": 1, "crater": 0,
+		"speed": 400.0, "range": 150.0, "pellets": 3, "spread": 0.2, "jitter": 0.12, "energy": 1, "crater": 0,
 		"flame": 1.2, "flame_r": 3, "flame_spread": 0.0, "shield": 4.0, "sound": "flamer", "color": Color("ef7d57"),
-		"tiers": [{}, {"range": 125.0, "spread": 0.45, "pellets": 4, "flame_r": 4, "flame_spread": 0.08, "shield": 3.5},
-			{"rate": 3.0, "cost": 3, "pellets": 1, "spread": 0.0, "jitter": 0.2, "range": 190.0, "flame": 2.5,
+		"tiers": [{}, {"range": 200.0, "spread": 0.45, "pellets": 4, "flame_r": 4, "flame_spread": 0.08, "shield": 3.5},
+			{"rate": 3.0, "cost": 3, "pellets": 1, "spread": 0.0, "jitter": 0.2, "range": 300.0, "flame": 2.5,
 				"flame_r": 8, "flame_spread": 0.05, "shield": 35.0}]},
 	"Flak": {"name": "Flak", "slot": SECONDARY, "fire": "_fire", "rate": 2.0, "ammo": 8, "ammo_max": 20, "speed": 420.0,
 		"energy": 1, "crater": 1, "fuse": 16.0, "range": 300.0, "burst": 20, "burst_life": 0.4, "end_blast": 18,
@@ -119,30 +119,27 @@ const WEAPONS := {
 	"Railgun": {"name": "Railgun", "slot": SECONDARY, "fire": "_fire", "charge": 0.8, "speed": 2400.0, "energy": 200,
 		"crater": 1, "plate_cost": 5, "shield": 60.0, "sound": "railgun", "color": Color("a04bff"),
 		"tiers": [{}, {"wake": 4.0}, {"full": {"pellets": 3, "spread": 0.3}}]},
-	"Arc": {"name": "Arc", "slot": SECONDARY, "fire": "_fire_arc", "heat_time": 3.0, "power": 30.0, "crater": 1,
+	"Arc": {"name": "Arc", "slot": SECONDARY, "fire": "_fire_arc", "heat_time": 3.0, "power": 120.0, "crater": 1,
 		"reach": 260.0, "stun": 1.0, "shield": 120.0, "sound": "arc", "color": Color("9be7ff"),
 		"tiers": [{}, {"jumps": 2}, {"jumps": 5, "debris": true}]},
 	"Gravity": {"name": "Gravity", "slot": SECONDARY, "fire": "_fire", "rate": 1.0, "ammo": 2, "ammo_max": 4, "speed": 240.0,
 		"energy": 1, "crater": 0, "fuse": 8.0, "range": 200.0, "well": 2.0, "reach": 150.0, "pull": 110.0, "end_blast": 12,
 		"shield": 20.0, "sound": "gravity", "color": Color("b55cff"),
 		"tiers": [{}, {"well": 3.0, "reach": 210.0, "pull": 140.0}, {"mirror": 70.0}]},
-	"Broadside": {"name": "Broadside", "slot": SECONDARY, "fire": "_fire_sides", "from": "sides", "rate": 1.0, "speed": 620.0,
-		"energy": 16, "crater": 3, "shield": 40.0, "sound": "broadside", "color": Color("ef7d57"),
-		"tiers": [{}, {"pellets": 3, "energy": 12, "crater": 2, "shield": 22.0},
-			{"pellets": 5, "spread": 0.7, "energy": 12, "crater": 2, "shield": 15.0}]},
+	"Broadside": {"name": "Broadside", "slot": SECONDARY, "fire": "_fire_sides", "from": "sides", "rate": 12.0, "heat_time": 3.0, "speed": 620.0,
+		"energy": 16, "crater": 3, "shield": 5.0, "sound": "broadside", "color": Color("ef7d57"),
+		"tiers": [{}, {"pellets": 3, "energy": 12, "crater": 2, "shield": 3.0},
+			{"pellets": 5, "spread": 0.7, "energy": 12, "crater": 2, "shield": 2.0}]},
 	"Tailgun": {"name": "Tailgun", "slot": SECONDARY, "fire": "_fire_tail", "from": "tail", "rate": 12.0, "heat_time": 3.0,
 		"speed": 700.0, "energy": 10, "crater": 1, "shield": 5.0, "sound": "tailgun", "color": Color("ffcd75"),
 		"tiers": [{}, {"aim": PI / 3}, {"aim": PI / 1.8, "barrels": 2}]},
 	"Mines": {"name": "Mines", "slot": SECONDARY, "fire": "_fire_mines", "from": "tail", "tap": true, "rate": 2.0, "ammo": 4, "ammo_max": 8,
 		"arm": 0.5, "fuse": 16.0, "end_blast": 30, "crater": 0, "shield": 40.0, "sound": "mines", "color": Color("e8505b"),
 		"tiers": [{}, {"string": 4}, {"string": 4, "magnet": 110.0, "latch": 1.2, "end_blast": 20}]},
-	"Wire": {"name": "Wire", "slot": SECONDARY, "fire": "_fire_wire", "from": "tail", "tap": true, "posts": 1, "life": 3.0, "trail": 3.0,
-		"crater": 1, "shield": 30.0, "sound": "wire", "color": Color("a7f070"),
-		"tiers": [{}, {"posts": 2, "life": 5.0}, {"posts": 3, "life": 5.0}]},
-	"Nova": {"name": "Nova", "slot": SECONDARY, "fire": "_fire_nova", "from": "hull", "rate": 1.0, "drain": 40.0, "reach": 85.0,
+	"Nova": {"name": "Nova", "slot": SECONDARY, "fire": "_fire_nova", "from": "hull", "rate": 2.0, "ammo": 6, "ammo_max": 20, "reach": 127.5,
 		"energy": 4, "crater": 1, "shield": 40.0, "sound": "nova", "color": Color("73eff7"),
-		"tiers": [{}, {"reach": 110.0, "throw": 260.0}, {"reach": 110.0, "throw": 260.0, "reflect": true}]},
-	"Drones": {"name": "Drones", "slot": SECONDARY, "fire": "_fire_drones", "from": "hull", "tap": true, "rate": 4.0, "drones": 1, "hits": 2,
+		"tiers": [{}, {"reach": 165.0, "throw": 260.0}, {"reach": 165.0, "throw": 260.0, "reflect": true}]},
+	"Drones": {"name": "Drones", "slot": SECONDARY, "fire": "_fire_drones", "from": "hull", "tap": true, "rate": 8.0, "drones": 1, "hits": 2,
 		"rebuild": 6.0, "reach": 260.0, "speed": 600.0, "energy": 7, "crater": 1, "shield": 3.0, "sound": "drones", "color": Color("73eff7"),
 		"tiers": [{}, {"drones": 2, "blocks": true}, {"drones": 3, "blocks": true, "hunt": true}]},
 }
@@ -191,9 +188,9 @@ var arcs := []  # this frame's lightning, each: [from, to]
 var wells := []  # gravity wells, each: {pos, t: s left, w, eaten: enemy shots swallowed}
 var mines := []  # each: {pos, t: s until armed (or, latched, until it blows), w, ship: hull it sits on, at: local position there}
 var strings := []  # mines still to be dropped, each: {left, t: s to the next, w}
-var wire := {}  # the one that is out: {posts: [positions], t: s left, w, cuts: where each stretch last cut each ship}
 var novas := []  # rings, each: {pos, t, w, met: ships it has reached, held: ships a field kept it from}
-var drones := []  # each: {pos, hits, cool, prey: ship it circles, a: angle on that circle, dir: where it aims}
+var drones := []  # each: {pos, hits, cool, prey: ship it circles, a: angle on that circle, dir: where it aims,
+	# trail: where its exhaust hangs, newest first}
 var drone_t := 0.0  # s the next drone has been under construction
 var drone_tier := 0  # tier the drones were launched at, 0 = not carried
 var drones_out := false  # sent out to circle ships
@@ -225,12 +222,12 @@ const SHIELD_GRIND := 40.0  # drain per s on two shielded ships pressed together
 const BLAST_REACH := 30.0  # px from a flak burst or a closing well to hull its blast still reaches
 const STRING_GAP := 0.15  # s between the mines of a string
 const MAGNET_SPEED := 170.0  # px/s of a mine drawn to a hull
-const SLICE := 14.0  # px a ship moves through the wire before it is cut again: it comes out in strips
 const NOVA_SPEED := 420.0  # px/s the ring grows
 const NOVA_TIME := 0.6  # s it throws ships outward
 const DRONE_PLACES := [Vector2(46, 4), Vector2(-46, 4), Vector2(0, 52)]  # beside and behind the ship
 const DRONE_SPEED := 700.0
 const DRONE_R := 7.0  # px
+const DRONE_TRAIL := 14  # frames of exhaust
 const HIT_HULL := 1
 const HIT_PLATE := 2
 # Fuel tanks: their force is sqrt(tank pixels), so a bigger tank throws everything further
@@ -357,7 +354,6 @@ func _process(delta: float) -> void:
 	_move_bullets(delta)
 	_move_wells(delta)
 	_move_mines(delta)
-	_move_wire(delta)
 	_move_novas(delta)
 	_move_drones(delta)
 	_move_enemy_bullets(delta * Enemy.slow)
@@ -494,7 +490,7 @@ func _aim_end(p: Vector2, dir: Vector2) -> Array:
 
 
 ## One frame with a slot's trigger held: fires its weapon if every throttle it has (cooldown, ammo,
-## heat, shield, wire still out) and a surviving gun allow it, and pays for the shot. At full heat the weapon locks until it
+## heat) and a surviving gun allow it, and pays for the shot. At full heat the weapon locks until it
 ## has cooled right down. Returns true if it fired.
 func _trigger(slot: Dictionary, delta: float) -> bool:
 	var w := _slot_weapon(slot)
@@ -504,10 +500,7 @@ func _trigger(slot: Dictionary, delta: float) -> bool:
 		return false
 	if _outlets(w).is_empty() or (w.has("tap") and slot.get("held", false)):
 		return false
-	if w.has("posts") and _wire_done():
-		return false
-	if not free and ((w.has("drain") and player.shield < w.drain) \
-			or (w.has("ammo_max") and ammo[w.name] < w.get("cost", 1)) or (w.has("heat_time") and overheated)):
+	if not free and ((w.has("ammo_max") and ammo[w.name] < w.get("cost", 1)) or (w.has("heat_time") and overheated)):
 		return false
 	if w.has("charge"):  # fires on release
 		slot.charge = minf(1.0, slot.get("charge", 0.0) + delta / w.charge)
@@ -522,8 +515,6 @@ func _trigger(slot: Dictionary, delta: float) -> bool:
 		overheated = heat >= 1.0
 		if overheated:
 			Sfx.play("overheat", player.position)
-	if w.has("drain") and not free:
-		player.shield_hit(player.position, w.drain)
 	slot.held = true
 	call(w.fire, w, delta)
 	return true
@@ -594,7 +585,7 @@ func _fire_sides(w: Dictionary, _delta := 0.0) -> void:
 			bullets.append({"pos": at, "vel": dir * w.speed, "energy": w.energy, "w": w, "gone": 0.0})
 			_muzzle(at, dir, w.color, 8.0)
 	_weapon_sound(w, player.position)
-	shake = minf(shake + 1.5, 6.0)
+	shake = minf(shake + 0.5, 6.0)
 
 
 ## Ships within `arc` rad of direction dir and `reach` px (to the hull, roughly) of p, nearest first.
@@ -681,106 +672,13 @@ func _move_mines(delta: float) -> void:
 	mines = mines.filter(func(m): return not m.w.is_empty())
 
 
-## All posts of the wire that is out are down: the next one has to wait until it is gone.
-func _wire_done() -> bool:
-	return not wire.is_empty() and wire.posts.size() >= wire.w.posts
-
-
-## Drops a post at the tail. The last one starts the wire's `life`; until then it waits `trail` s for the next.
-func _fire_wire(w: Dictionary, _delta := 0.0) -> void:
-	var at: Vector2 = _outlets(w)[0]
-	if wire.is_empty():
-		wire = {"posts": [], "w": w, "cuts": {}}
-	wire.posts.append(at)
-	wire.t = wire.w.life if _wire_done() else wire.w.trail
-	_weapon_sound(w, at)
-
-
-## The wire's stretches, each [from, to]: post to post (three posts close the triangle), and from the last
-## post to the tail while more are to come or when there is only one.
-func _stretches() -> Array:
-	var out := []
-	if wire.is_empty():
-		return out
-	var p: Array = wire.posts
-	for i in p.size() - 1:
-		out.append([p[i], p[i + 1]])
-	if p.size() == 3:
-		out.append([p[2], p[0]])
-	elif p.size() == 1 or not _wire_done():
-		var tail: PackedVector2Array = player.tail_position() if _alive() else PackedVector2Array()
-		if not tail.is_empty():
-			out.append([p[-1], tail[0]])
-	return out
-
-
-func _move_wire(delta: float) -> void:
-	if wire.is_empty():
-		return
-	wire.t -= delta
-	if wire.t <= 0.0:
-		wire = {}
-		return
-	var lines := _stretches()
-	for k in lines.size():
-		var s: Array = lines[k]
-		var snapped := false
-		for f in get_tree().get_nodes_in_group("bearers"):  # it hangs freely in a field that has one of its ends inside
-			var at := Geometry2D.get_closest_point_to_segment(f.position, s[0], s[1])
-			if f.field_covers(at) and not f.field_covers(s[0]) and not f.field_covers(s[1]):
-				f.field_hit(at, wire.w.shield)
-				Sfx.play("shield", at)
-				snapped = true
-		for e in get_tree().get_nodes_in_group("enemies"):
-			if not snapped and not e.intangible and _moved_through(e, k, s[0], s[1]):
-				snapped = snapped or _cut(e, s[0], s[1], wire.w)
-		if snapped:  # by a shield
-			for i in 30:
-				_spark(s[0].lerp(s[1], randf()), _rnd(120.0), randf_range(0.2, 0.5), wire.w.color)
-			wire = {}
-			return
-
-
-## True if stretch k of the wire (a to b) is near ship e and lies SLICE px from where it last cut it, as the
-## ship sees it; that then becomes its last cut.
-func _moved_through(e: Node2D, k: int, a: Vector2, b: Vector2) -> bool:
-	var half: float = Vector2(e.W, e.H).length() / 2.0 + e.SHIELD_GAP
-	var at := Geometry2D.get_closest_point_to_segment(e.position, a, b)
-	if at.distance_to(e.position) > half:
-		return false
-	var now := [e.to_local(at), (b - a).angle() - e.rotation]
-	var key := [e.get_instance_id(), k]
-	if wire.cuts.has(key):
-		var last: Array = wire.cuts[key]
-		if last[0].distance_to(now[0]) + absf(angle_difference(last[1], now[1])) * half < SLICE:
-			return false
-	wire.cuts[key] = now
-	return true
-
-
-## Cuts ship e along the line from a to b, right through plain hull; plates only get a dent. Returns true if
-## it ran into its shield instead.
-func _cut(e: Node2D, a: Vector2, b: Vector2, w: Dictionary) -> bool:
-	var dir := a.direction_to(b)
-	for i in int(a.distance_to(b)) + 1:
-		var p := a + dir * i
-		if e.shield_covers(p):
-			e.shield_hit(p, w.shield)
-			Sfx.play("shield", p)
-			return true
-		for k in e.hull:
-			if _impact([e], p, w) != HIT_HULL:
-				break
-			if k == 0 and randf() < 0.15:
-				_hit_fx(p, dir.orthogonal(), w.color, Color.TRANSPARENT, 2)
-				Sfx.play("hit", p)
-	return false
-
-
 func _fire_nova(w: Dictionary, _delta := 0.0) -> void:
 	novas.append({"pos": player.position, "t": 0.0, "w": w, "met": [], "held": []})
 	_weapon_sound(w, player.position)
-	shake = minf(shake + 3.0, 6.0)
+	shake = minf(shake + 4.0, 6.0)
+	for i in 48:  # what the wave sweeps along
+		var dir := Vector2.from_angle(randf() * TAU)
+		_spark(player.position + dir * 14.0, dir * w.reach * randf_range(1.2, 3.4), randf_range(0.25, 0.5), w.color.lightened(randf() * 0.7), 1.0, 2.5)
 
 
 ## Px a nova's ring has reached.
@@ -878,19 +776,25 @@ func _move_drones(delta: float) -> void:
 			to = d.prey.position + Vector2.from_angle(d.a) * (maxf(d.prey.W, d.prey.H) / 2.0 + 30.0)
 			to = to.clamp(Vector2(12, 12), VIEW - Vector2(12, 12))
 		d.pos = d.pos.move_toward(to, DRONE_SPEED * delta)
+		for k in d.trail.size():
+			d.trail[k].y += AIR_SPEED * delta
+		d.trail.insert(0, d.pos - d.dir * 6.0)
+		d.trail.resize(mini(d.trail.size(), DRONE_TRAIL))
+		if d.hits < w.hits and randf() < 12.0 * delta:  # the next shot kills it
+			_spark(d.pos, Vector2(0, AIR_SPEED) + _rnd(40.0), randf_range(0.2, 0.5), UI.ORANGE)
 		d.cool -= delta
 		var near: Array = [d.prey] if d.prey != null else _targets(d.pos, Vector2.UP, PI, w.reach)
 		d.dir = Vector2.UP.rotated(player.rotation) if near.is_empty() else d.pos.direction_to(near[0].position)
 		if d.cool <= 0.0 and not near.is_empty():
 			d.cool = 1.0 / w.rate
 			bullets.append({"pos": d.pos + d.dir * 7.0, "vel": d.dir * w.speed, "energy": w.energy, "w": w, "gone": 0.0})
-			_muzzle(d.pos + d.dir * 7.0, d.dir, w.color, 3.0)
+			_muzzle(d.pos + d.dir * 9.0, d.dir, w.color, 5.0)
 			_weapon_sound(w, d.pos)
 
 
 func _add_drone(w: Dictionary) -> void:
 	drones.append({"pos": player.position, "hits": w.hits, "cool": randf() / w.rate, "prey": null,
-		"a": drones.size() * TAU / 3, "dir": Vector2.UP})
+		"a": drones.size() * TAU / 3, "dir": Vector2.UP, "trail": PackedVector2Array()})
 
 
 ## An enemy shot at b.pos against the drones: each shot hurts one drone, and only `blocks` stops it.
@@ -1315,7 +1219,7 @@ func _edge(e: Node2D, p: Vector2) -> Vector2:
 
 ## Arc: lightning to the nearest ship in reach of the nose gun, then `jumps` times on to the nearest
 ## ship (or, with `debris`, falling wreckage) within ARC_HOP of that one's hull, 70 % as strong each
-## time. Drains shields fast; on bare hull it only scorches, but silences the guns.
+## time. Drains shields fast; on bare hull it burns small holes and silences the guns.
 func _fire_arc(w: Dictionary, delta: float) -> void:
 	var nodes := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
 	var from: Vector2 = player.gun_positions()[0]
@@ -1357,7 +1261,7 @@ func _fire_arc(w: Dictionary, delta: float) -> void:
 				break
 		else:
 			best.stun = w.stun
-			if randf() < w.power * k * delta:
+			for i in int(w.power * k * delta + randf()):  # on average that many px
 				_impact([best], _edge(best, at + _rnd(14.0)), w, (at - player.position).normalized())
 		if randf() < 0.5:
 			_spark(at, _rnd(160.0), randf_range(0.1, 0.3), w.color)
@@ -1906,7 +1810,7 @@ func _move_flames(delta: float) -> void:
 	var w := _slot_weapon(slots[PRIMARY])
 	if w.has("flame") and slots[PRIMARY].cooldown > 0.0 and _alive() and not player.gun_positions().is_empty():
 		var from: Vector2 = player.gun_positions()[0]
-		var reach := minf(w.range, 130.0)
+		var reach := minf(w.range, 200.0)
 		for i in int(JET * delta + randf()):
 			var life := randf_range(0.3, 0.5)
 			var a: float = player.rotation + randfn(0.0, 0.08 + w.spread * 0.4)
@@ -1954,8 +1858,13 @@ func _update_distort() -> void:
 	for r in rails:
 		lines.append(Vector4(r.a.x, r.a.y, r.b.pos.x, r.b.pos.y))
 		ks.append(1.0 - r.t / RAIL_TIME)
-	distort.visible = not holes.is_empty() or not lines.is_empty()
-	if distort.visible:  # the shader's arrays are 4 and 6 long; the rest is zero = unused
+	var waves := PackedVector4Array()
+	for g in novas:
+		waves.append(Vector4(g.pos.x, g.pos.y, _nova_r(g), 1.0 - g.t / NOVA_TIME))
+	distort.visible = not holes.is_empty() or not lines.is_empty() or not waves.is_empty()
+	if distort.visible:  # the shader's arrays are 4, 6 and 4 long; the rest is zero = unused
+		waves.resize(4)
+		distort.material.set_shader_parameter("waves", waves)
 		holes.resize(4)
 		lines.resize(6)
 		ks.resize(6)
@@ -2073,13 +1982,10 @@ func _draw_fx() -> void:
 		Fx.well(fx, g.pos, g.w.reach * WELL_LOOK, _well_open(g), g.w.color, time, g.w.get("mirror", 0.0), g.eaten)
 	for m in mines:
 		Fx.mine_light(fx, m.pos, m.w.color, time, m.t <= 0.0, m.ship != null)
-	if not wire.is_empty():
-		for s in _stretches():
-			Fx.wire(fx, s[0], s[1], wire.w.color, time, minf(1.0, wire.t * 2.0))
 	for g in novas:
-		Fx.nova(fx, g.pos, _nova_r(g), g.t / NOVA_TIME, g.w.color, g.w.has("reflect"))
+		Fx.nova(fx, g.pos, g.t * NOVA_SPEED, g.w.reach, g.t / NOVA_TIME, g.w.color, g.w.has("reflect"))
 	for d in drones:
-		fx.draw_circle(d.pos - d.dir * 4.0, randf_range(2.0, 3.5), Color(WEAPONS.Drones.color, 0.5))
+		Fx.drone_glow(fx, d.pos, d.dir, d.trail, WEAPONS.Drones.color, time)
 	for s in slots:
 		if s.get("charge", 0.0) > 0.0 and _alive() and not player.gun_positions().is_empty():
 			Fx.charge(fx, player.gun_positions()[0], s.charge, WEAPONS[s.weapon].color, time)
@@ -2094,6 +2000,10 @@ func _draw_fx() -> void:
 			fx.draw_circle(player.position, 42.0, Color(UI.YELLOW, 0.1))
 			fx.draw_arc(player.position, 42.0, 0, TAU, 40, Color(UI.YELLOW, 0.8), 2.0)
 	for e in get_tree().get_nodes_in_group("enemies"):
+		if not e.intangible:
+			for p in e.skeleton.size():
+				if e.explosive[p] > 0:  # a tank that hasn't blown yet
+					Fx.tank(fx, e.to_global(e.centroid[p] - Vector2(e.W, e.H) / 2.0), sqrt(e.total[p] / PI), time)
 		if e.diving:  # closing brackets: this one is coming for you
 			for i in 4:
 				fx.draw_arc(e.position, 62.0, time * 4.0 + i * PI / 2, time * 4.0 + i * PI / 2 + 0.8, 10, Color(1.0, 0.3, 0.35, 0.9), 2.0)
@@ -2266,10 +2176,8 @@ func _draw() -> void:
 		draw_rect(Rect2(s.pos.floor() - Vector2(1, 1), Vector2(3, 3)), UI.YELLOW if fmod(s.left, 0.6) > 0.12 else UI.WHITE)
 	for m in mines:
 		Fx.mine(self, m.pos.floor())
-	for p in wire.get("posts", []):
-		Fx.post(self, p.floor(), wire.w.color)
 	for d in drones:
-		Fx.drone(self, d.pos, d.dir)
+		Fx.drone(self, d.pos, d.dir, clampf(d.cool * WEAPONS.Drones.rate, 0.0, 1.0))
 	for b in bullets:
 		if b.w.has("blast"):  # rocket body
 			var d: Vector2 = b.vel.normalized()
@@ -2283,7 +2191,7 @@ func _draw() -> void:
 const UI := preload("res://pixui.gd")
 const KIND := {"Gun": "KINETIC", "Rocket": "EXPLOSIVE", "Laser": "BEAM", "Flamer": "INCENDIARY",
 	"Flak": "SHRAPNEL", "Railgun": "PIERCING", "Arc": "ELECTRIC", "Gravity": "FIELD",
-	"Broadside": "BALLISTIC", "Tailgun": "TURRET", "Mines": "PROXIMITY", "Wire": "CUTTING", "Nova": "SHOCKWAVE", "Drones": "WINGMEN"}
+	"Broadside": "BALLISTIC", "Tailgun": "TURRET", "Mines": "PROXIMITY", "Nova": "SHOCKWAVE", "Drones": "WINGMEN"}
 
 
 ## Weapon block inside a frame's screen s: icon well on the left, tier badge on the right, name
@@ -2304,27 +2212,17 @@ func _readout(w: Dictionary, slot: Dictionary) -> Array:
 	if w.has("charge"):
 		var k: float = slot.get("charge", 0.0)
 		return [k, "READY" if k >= 1.0 else "CHARGE"]
-	if w.has("drain"):
-		var k: float = minf(1.0, player.shield / w.drain) if _alive() else 0.0
-		return [k, "READY" if k >= 1.0 else "NO SHIELD"]
-	if w.has("posts"):
-		if wire.is_empty():
-			return [1.0, "READY"]
-		return [wire.t / (wire.w.life if _wire_done() else wire.w.trail), "OUT" if _wire_done() else "POST %d/%d" % [wire.posts.size(), wire.w.posts]]
 	if w.has("drones"):
 		return [(drones.size() + drone_t / w.rebuild) / w.drones, "%d/%d%s" % [drones.size(), w.drones, " OUT" if drones_out else ""]]
 	if w.has("ammo_max"):
 		return [float(ammo[w.name]) / w.ammo_max, "%d" % int(ammo[w.name])]
-	if w.get("rate", INF) <= 1.0:
-		var k := clampf(1.0 - slot.cooldown * w.rate, 0.0, 1.0)
-		return [k, "READY" if k >= 1.0 else "RELOAD"]
 	return []
 
 
-## The secondary can't fire and waiting a moment won't do: overheated, or out of rounds, shield or drones.
+## The secondary can't fire and waiting a moment won't do: overheated, or out of rounds or drones.
 func _spent(w: Dictionary) -> bool:
 	return not _on("OVERDRIVE") and ((w.has("heat_time") and overheated) or (w.has("ammo_max") and ammo[w.name] < 1) \
-		or (w.has("drain") and (not _alive() or player.shield < w.drain)) or (w.has("drones") and drones.is_empty()))
+		or (w.has("drones") and drones.is_empty()))
 
 
 ## What limits a weapon, in the strip under its name: rounds (a rack of them), heat, or whatever
@@ -2356,7 +2254,7 @@ func _hud_throttle(strip: Rect2, w: Dictionary, slot: Dictionary, blink: bool) -
 		if r.is_empty():
 			UI.text(hud, strip.position + Vector2(0, 2), KIND[w.name], UI.STEEL)
 			return
-		var low: bool = w.has("ammo_max") and r[0] < 0.2 or w.has("drain") and r[0] < 1.0
+		var low: bool = w.has("ammo_max") and r[0] < 0.2
 		UI.gauge(hud, strip.position + Vector2(0, 1), 10, r[0], UI.RED if low else w.color, 4, 6)
 		UI.text(hud, strip.position + Vector2(58, 2), r[1], UI.MIST)
 

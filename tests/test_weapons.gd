@@ -774,7 +774,6 @@ func clear_sky() -> void:
 		x.free()
 	for list in [main.bullets, main.enemy_bullets, main.shrapnel, main.wells, main.flying, main.mines, main.strings, main.novas, main.drones]:
 		list.clear()
-	main.wire = {}
 	main.drone_tier = 0
 	main.player.position = Vector2(480, 440)
 	main.player.rotation = 0.0
@@ -787,7 +786,6 @@ func run(s: float) -> void:
 		main._move_shrapnel(1.0 / 60)
 		main._move_wells(1.0 / 60)
 		main._move_mines(1.0 / 60)
-		main._move_wire(1.0 / 60)
 		main._move_novas(1.0 / 60)
 		main._crashes_between(1.0 / 60)
 		main._separate()
@@ -1023,7 +1021,7 @@ func _arsenal() -> void:
 	clear_sky()
 
 
-## Broadside, Tailgun, Mines, Wire, Nova and Drones: every tier on hull, then a shield and a plate.
+## Broadside, Tailgun, Mines, Nova and Drones: every tier on hull, then a shield and a plate.
 func _rear_weapons() -> void:
 	seed(12)
 	var ship = main.player
@@ -1054,6 +1052,8 @@ func _rear_weapons() -> void:
 	for i in ship.W * ship.H:
 		if i % ship.W > 55:
 			ship.part[i] = 0
+	main.heat = 0.0
+	main.overheated = false
 	assert(not main._trigger(slot.call("Broadside", 1), 0.0), "no wing guns: nothing, though the nose gun works")
 	ship.part = keep.duplicate()
 
@@ -1098,7 +1098,7 @@ func _rear_weapons() -> void:
 		for dx in range(-1, 2):
 			ship.part[int(ship.tail.y + dy) * ship.W + int(ship.tail.x + dx)] = 0
 	assert(ship.tail_position().is_empty() and ship.gun_positions().size() == 3, "the tail muzzle dies like a gun, but isn't one")
-	for wn in ["Tailgun", "Mines", "Wire"]:
+	for wn in ["Tailgun", "Mines"]:
 		main.ammo.Mines = 3
 		assert(not main._trigger(slot.call(wn, 1), 0.0), "no tail, no " + wn)
 	ship.part = keep.duplicate()
@@ -1153,56 +1153,13 @@ func _rear_weapons() -> void:
 	run(0.05)
 	assert(pl[0].part[pl[2]] == 0 or pl[0].hp[pl[2]] < hp0, "wears plates")
 
-	# wire: one post and the tail, two posts, a triangle; cuts hull, a shield snaps it, only one out
-	for t in [1, 2, 3]:
-		clear_sky()
-		var ws: Dictionary = slot.call("Wire", t)
-		for p in [Vector2(380, 130), Vector2(580, 130), Vector2(480, 330)].slice(0, t):
-			ship.position = p
-			assert(main._trigger(ws, 0.0), "drops a post")
-			assert(not main._trigger(ws, 0.0), "one per pull")
-			main._release(ws)
-		assert(not main._trigger(ws, 0.0) and main.wire.posts.size() == t, "only one out")
-		assert(main._stretches().size() == [1, 1, 3][t - 1], "stretches")
-		ship.position = Vector2(580, 130) if t == 1 else Vector2(900, 500)
-		e = plane_at(480)
-		whole = pixels(e)
-		run(0.1)
-		assert(pixels(e) < whole - 60, "cut (%d)" % t)
-		var left := pixels(e)
-		run(0.2)
-		assert(pixels(e) == left, "a ship that stays put is cut once")
-		e.position.y += main.SLICE + 1.0
-		run(0.02)
-		assert(pixels(e) < left, "one that moves on is cut again")
-		run(tier("Wire", t).life)
-		assert(main.wire.is_empty() and main._trigger(ws, 0.0), "gone after its time, ready again")
+	# nova: paid in rounds; strips what is in reach; throws ships; turns shots back
 	clear_sky()
-	ship.position = Vector2(380, 130)
-	main._fire_wire(tier("Wire", 2))
-	assert(main._stretches().size() == 1, "runs to the tail until the second post is down")
-	run(3.1)
-	assert(main.wire.is_empty(), "and doesn't wait for ever")
-	main._fire_wire(tier("Wire", 2))
-	ship.position.x = 580
-	main._fire_wire(tier("Wire", 2))
-	e = plane_at(480)
-	e.shield = e.shield_max
-	whole = pixels(e)
-	run(0.05)
-	assert(main.wire.is_empty() and e.shield == e.shield_max - 30.0 and pixels(e) == whole, "a shield snaps it")
-	clear_sky()
-	pl = plated(480)
-	hp0 = pl[0].hp[pl[2]]
-	main._cut(pl[0], pl[1] - Vector2(3, 0), pl[1] + Vector2(3, 0), tier("Wire", 1))
-	assert(pl[0].part[pl[2]] != 0 and pl[0].hp[pl[2]] < hp0, "a plate only gets dented by one pass")
-
-	# nova: paid from the player's shield; strips what is in reach; throws ships; turns shots back
-	clear_sky()
-	ship.shield = 39.0
-	assert(not main._trigger(slot.call("Nova", 1), 0.0), "too little shield")
 	ship.shield = 100.0
-	assert(main._trigger(slot.call("Nova", 1), 0.0) and ship.shield == 60.0, "costs 40")
+	main.ammo.Nova = 1
+	assert(main._trigger(slot.call("Nova", 1), 0.0) and ship.shield == 100.0 and main.ammo.Nova == 0, "costs a round, no shield")
+	assert(not main._trigger(slot.call("Nova", 1), 0.0), "none left")
+	main.ammo.erase("Nova")
 	for t in [1, 2, 3]:
 		clear_sky()
 		e = plane_at(480)
@@ -1324,7 +1281,7 @@ func _field() -> void:
 	for k in 5:
 		main._fire_laser(main.WEAPONS.Laser, 1.0 / 60)
 	assert(lan.field < lan.FIELD and pixels(pal) == whole and main.laser_end.y > 290, "laser stops at the field")
-	# blasts, bolts, rings, the wire and a tank going up
+	# blasts, bolts, rings and a tank going up
 	lan.field = lan.FIELD
 	main._blast_near(Vector2(480, 360), main.WEAPONS.Flak)
 	assert(lan.field < lan.FIELD and pixels(lan) == all, "blast outside")
@@ -1338,10 +1295,6 @@ func _field() -> void:
 	for k in 60:
 		main._move_novas(1.0 / 60)
 	assert(lan.field < lan.FIELD and lan.position == Vector2(480, 200) and pixels(lan) == all, "ring")
-	lan.field = lan.FIELD
-	main.wire = {"posts": [Vector2(300, 300), Vector2(660, 300)], "t": 5.0, "w": main._tiered(main.WEAPONS.Wire, 2), "cuts": {}}
-	main._move_wire(0.01)
-	assert(main.wire.is_empty() and lan.field < lan.FIELD, "wire snaps")
 	lan.field = lan.FIELD
 	main._shockwave(ship, Vector2(480, 370), 20.0, 900)
 	assert(lan.field < lan.FIELD and pixels(lan) == all and lan.knock == Vector2.ZERO, "shockwave")

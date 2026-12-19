@@ -25,7 +25,7 @@ extends Sprite2D
 ##
 ## Height: `altitude` 1 = flying, 0 = on the ground. Lower things look smaller (top-down
 ## perspective, GROUND_SCALE at 0) and sit closer to their shadow, which is always ground-sized.
-## Shield: an optional forcefield following the hull outline (SHIELD_GAP px out), see shield_covers().
+## Shield: an optional forcefield SHIELD_GAP px around whatever hull is left, see shield_covers().
 ## Fire: ignite() sets hull pixels burning; each burns away after a while and may light its neighbours.
 ## Repair: regrow() brings lost pixels back from the edges of the holes (the player only).
 ## Smoke: damaged spots (`smoke`) that main.gd trails smoke from, thicker the more hits they took.
@@ -38,7 +38,6 @@ signal destroyed(pos: Vector2)  # blown apart or crashed
 signal unloaded(kind: String, pos: Vector2)  # a container ("cargo" part) came off intact
 
 const JOINT_BREAK := 0.3
-const FIELD_REBUILD := 60  # px torn off before the shield is re-shaped (it costs ~150 ms on the boss)
 const LOCAL := 6  # px around fresh holes searched for a way round them
 const LOCAL_HOLES := 600  # more fresh holes than this (blasts): skip the fast path
 const LOCAL_AREA := 8000  # nor when one window around a cluster of holes grows past this many px
@@ -60,7 +59,8 @@ const CORE_DEATH := 0.45
 const INTACT := 0.7  # a container that comes off with this share of its pixels is still good
 const CRUMB := 400  # px: a piece cut loose that is smaller than this is found without a full flood
 const DETOUR := 6000  # px searched for the way round a groove before paying for a full flood
-const BIG_BODY := 40000  # px of sprite: bodies this big rebuild their shield shape on a worker thread
+const BIG_STALE := 3000  # px: a shield with more than this to re-shape (~4 ms) does it on a worker thread
+const FIELD_AHEAD := 0.25  # s before a shield comes back that it is fitted to the hull
 const FIRE_TICK := 0.1  # s between burning steps
 const FIRE_MAX := 600  # burning px per body
 const FIRE_STEP := 0.3  # s less burning for each pixel the fire has spread
@@ -118,7 +118,8 @@ var flashes := []  # shield impacts: [local position, age]
 var smoke := PackedVector2Array()  # damaged spots: x, y in sprite px
 var smoke_heat := PackedFloat32Array()  # hits taken around each spot
 var _since_hit := 99.0
-var _field: Array  # [mask: PackedByteArray, texture, width, height], shared by all of one def
+var _field: Array  # [mask: PackedByteArray, texture, width, height, image], shared by all of one def until damaged
+var _stale := Rect2i()  # sprite px that came or went since the shield was last shaped
 static var _fields := {}
 # What _load and _drop_specks fill in, kept per def: reading a ship pixel by pixel takes ~50 ms
 const LOADED := ["W", "H", "img", "part", "skeleton", "count", "total", "lift", "thrust", "explosive", "armor", "hp",
@@ -134,7 +135,6 @@ var _flooded := false
 var _field_task := -1  # WorkerThreadPool task rebuilding the shield shape
 var _field_new := []  # its result
 var fire := {}  # burning pixels: index -> s left
-var _regrown := 0  # px since the shield was last re-shaped
 var _fire_spread := 0.0  # chance per step that a burning pixel lights a neighbour
 var _burn_t := 0.0
 
@@ -166,6 +166,7 @@ func _init(def_path: String) -> void:
 	if not _fields.has(def_path):
 		_fields[def_path] = _build_field(part, W, H)
 	_field = _fields[def_path]
+	_stale = Rect2i()  # loading drops specks
 	lift_to(self, shadow, altitude)
 
 
@@ -193,62 +194,88 @@ static func lift_to(owner: Node2D, s: Sprite2D, h: float) -> void:
 
 
 ## Forcefield shape: every cell within SHIELD_GAP px of the hull (3-4 chamfer distance), drawn as
-## a bright rim over a faint scanlined fill. Shared per ship type until a piece tears off; then
-## resolve() rebuilds it for that ship alone, so the field hugs what is left.
-static func _build_field(part: PackedByteArray, W: int, H: int) -> Array:
+## a bright rim over a faint scanlined fill. Shared per ship type until a ship is damaged; then
+## _reshape_field() redoes it for that ship alone. box, old: only the pixels in box changed since
+## `old` was built, so the rest is copied from it.
+static func _build_field(part: PackedByteArray, W: int, H: int, box := Rect2i(), old := []) -> Array:
 	var g := SHIELD_GAP
 	var fw := W + 2 * g
 	var fh := H + 2 * g
+	var all := Rect2i(0, 0, fw, fh)
+	var out := all  # cells to set
+	var mask := PackedByteArray()
+	var im: Image
+	if old.is_empty():
+		mask.resize(fw * fh)
+		im = Image.create(fw, fh, false, Image.FORMAT_RGBA8)
+	else:
+		out = Rect2i(box.position, box.size + Vector2i(2 * g, 2 * g)).intersection(all)
+		mask = old[0].duplicate()
+		im = old[4].duplicate()
+	var win := out.grow(g).intersection(all)  # hull in here reaches them
+	var w := win.size.x
+	var h := win.size.y
 	var d := PackedInt32Array()
-	d.resize(fw * fh)
+	d.resize(w * h)
 	d.fill(99999)
-	for i in W * H:
-		if part[i] != 0:
-			d[(i / W + g) * fw + i % W + g] = 0
+	for y in range(maxi(win.position.y, g), mini(win.end.y, H + g)):
+		for x in range(maxi(win.position.x, g), mini(win.end.x, W + g)):
+			if part[(y - g) * W + x - g] != 0:
+				d[(y - win.position.y) * w + x - win.position.x] = 0
 	for pass_ in 2:
-		var ys := range(fh) if pass_ == 0 else range(fh - 1, -1, -1)
-		var xs := range(fw) if pass_ == 0 else range(fw - 1, -1, -1)
+		var ys := range(h) if pass_ == 0 else range(h - 1, -1, -1)
+		var xs := range(w) if pass_ == 0 else range(w - 1, -1, -1)
 		var s := 1 if pass_ == 0 else -1
 		for y in ys:
 			for x in xs:
-				var v := d[y * fw + x]
-				if x - s >= 0 and x - s < fw:
-					v = mini(v, d[y * fw + x - s] + 3)
-				if y - s >= 0 and y - s < fh:
+				var v := d[y * w + x]
+				if v == 0:
+					continue
+				if x - s >= 0 and x - s < w:
+					v = mini(v, d[y * w + x - s] + 3)
+				if y - s >= 0 and y - s < h:
 					for dx in [-1, 0, 1]:
-						if x + dx >= 0 and x + dx < fw:
-							v = mini(v, d[(y - s) * fw + x + dx] + (3 if dx == 0 else 4))
-				d[y * fw + x] = v
-	var mask := PackedByteArray()
-	mask.resize(fw * fh)
-	var im := Image.create(fw, fh, false, Image.FORMAT_RGBA8)
+						if x + dx >= 0 and x + dx < w:
+							v = mini(v, d[(y - s) * w + x + dx] + (3 if dx == 0 else 4))
+				d[y * w + x] = v
 	var reach := 3 * g
-	for y in fh:
-		for x in fw:
-			var v := d[y * fw + x]
-			if v > reach:
-				continue
-			mask[y * fw + x] = 1
+	for y in range(out.position.y, out.end.y):
+		for x in range(out.position.x, out.end.x):
+			var v := d[(y - win.position.y) * w + x - win.position.x]
+			mask[y * fw + x] = int(v <= reach)
 			var a := 0.08  # faint glaze over the hull
-			if v > reach - 3:
+			if v > reach:
+				a = 0.0
+			elif v > reach - 3:
 				a = 0.95  # rim
 			elif v > 0:
 				a = (0.1 + 0.3 * v / reach) * (1.0 if y % 2 else 0.55)  # scanlined fill, brighter outward
 			im.set_pixel(x, y, Color(1, 1, 1, a))
-	return [mask, ImageTexture.create_from_image(im), fw, fh]
+	return [mask, ImageTexture.create_from_image(im), fw, fh, im]
 
 
-## The shield shape after a piece tore off. On a big body that takes ~150 ms, so it is built in the
-## background and the old shape stays until it is done.
+## Fits the shield to the hull as it is now. A lot of it at once is done in the background, and
+## the old shape stays for the few frames that takes.
 func _reshape_field() -> void:
-	if W * H < BIG_BODY:
-		_field = _build_field(part, W, H)
-	elif _field_task < 0:
-		var copy := part.duplicate()
-		var out := _field_new
-		var w := W
-		var h := H
-		_field_task = WorkerThreadPool.add_task(func(): out.append(_build_field(copy, w, h)))
+	if _field_task >= 0:
+		return
+	var box := _stale
+	_stale = Rect2i()
+	if box.get_area() <= BIG_STALE:
+		_field = _build_field(part, W, H, box, _field)
+		return
+	var copy := part.duplicate()
+	var old := _field
+	var out := _field_new
+	var w := W
+	var h := H
+	_field_task = WorkerThreadPool.add_task(func(): out.append(_build_field(copy, w, h, box, old)))
+
+
+## Sprite pixel (x, y) came or went: the shield has to follow.
+func _mark_stale(x: int, y: int) -> void:
+	var px := Rect2i(x, y, 1, 1)
+	_stale = _stale.merge(px) if _stale.has_area() else px
 
 
 func _exit_tree() -> void:
@@ -319,6 +346,8 @@ func _process(delta: float) -> void:
 		tex.update(img)
 		_cool_smoke()
 	_tick(delta)
+	if _stale.has_area() and not intangible and (shield > 0.0 or shield_max > 0.0 and _since_hit > shield_delay - FIELD_AHEAD):  # else changes just add up
+		_reshape_field()
 	if knock != Vector2.ZERO:
 		position += knock * delta
 		knock = knock.move_toward(Vector2.ZERO, maxf(knock.length() * 4.0, 60.0) * delta)
@@ -601,15 +630,11 @@ func resolve() -> void:
 			best = pieces.size()
 		pieces.append(piece)
 
-	var lost := 0
 	var burst := dying and float(count[0]) / total[0] > critical[0]  # killed by a critical part: the cargo goes with it
 	for k in pieces.size():
 		if dying or k != best:
-			lost += pieces[k].size()
 			if burst or not _unload(pieces[k]):
 				_drop(pieces[k], 90.0 if dying else 40.0)
-	if lost >= FIELD_REBUILD and not dying and shield_max > 0.0:  # crumbs don't reshape the shield
-		_reshape_field()
 	_flooded = true
 	_holds_last = holds
 	_holes.clear()
@@ -953,6 +978,7 @@ func _clear(x: int, y: int) -> void:
 	if p < 0:
 		return
 	part[y * W + x] = 0
+	_mark_stale(x, y)
 	_holes.append(y * W + x)
 	count[p] -= 1
 	img.set_pixel(x, y, Color.TRANSPARENT)
@@ -984,14 +1010,9 @@ func regrow(n: int) -> int:
 	if grown == 0:
 		return 0
 	dirty = true
-	_regrown += grown
-	var whole := missing() == 0
-	if whole:
+	if missing() == 0:
 		smoke.clear()
 		smoke_heat.clear()
-	if shield_max > 0.0 and (whole or _regrown >= FIELD_REBUILD):
-		_regrown = 0
-		_reshape_field()
 	return grown
 
 
@@ -1010,6 +1031,7 @@ func _restore(i: int) -> void:
 	if count[p] == 0:
 		grafted[p] = 1
 	part[i] = part0[i]
+	_mark_stale(i % W, i / W)
 	count[p] += 1
 	hp[i] = armor[p] if armor[p] > 0 else (hull if hull > 1 else 0)
 	var x := i % W

@@ -1,11 +1,12 @@
 """Concept sheets for the weapons Broadside to Drones: each at its 3 tiers, drawn over the real ship sprites and a crop of
 the real ground, with the game's bitmap fonts (parsed from pixui.gd).
-run: python tools/weapon_sketches.py -> docs/weapons/<name>.png
+run: python tools/weapon_sketches.py [names] -> docs/weapons/<name>.png (all of them without names)
 Design notes: docs/weapon-design.md. Sketches only: nothing here is used by the game."""
 import math
 import os
 import random
 import re
+import sys
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -19,7 +20,6 @@ ICONS.update({  # 7x7 sheet icons
     "broadside": "0001000010101011111110001000111111101010100001000",
     "tailgun": "0001000001110001111100011100000100000010000010100",
     "mines": "0001000010101000111001111111001110001010100001000",
-    "wire": "1100011110001100100000001000000010011000111100011",
     "drones": "0000000100000111101110001000000100011101111000001",
     "nova": "0011100010001010010011011101100100101000100011100",
 })
@@ -340,48 +340,6 @@ def mines(sc, t):
                              (q[0] + (end[0] - q[0]) * v, q[1] + (end[1] - q[1]) * v), RED, 1, 170)
 
 
-def wire(sc, t):
-    def post(p):
-        sc.dot(p, 4, INK, 255, sc.md)
-        sc.dot(p, 3, MIST, 255, sc.md)
-        sc.dot(p, 1.5, GREEN)
-
-    def strand(p, q):
-        """Cuts a 3 px slot through every ship it crosses."""
-        n = int(math.dist(p, q))
-        for i in range(n):
-            x = (p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n)
-            s = sc.hit_ship(x)
-            if s:
-                s.hole(x, 1.5, sc.rng)
-                if i % 9 == 0:
-                    sc.sparks(x, 3, YELLOW)
-        sc.glow_line(p, q, GREEN, 3, 70)
-        sc.glow_line(p, q, WHITE, 1, 230)
-
-    if t == 1:
-        sc.ship("hammer", (140, 130), 0.75)
-        p = player(sc, (238, 92))
-        strand(off(p, 0, 20), (58, 148))
-        post((58, 148))
-    elif t == 2:
-        sc.ship("strider", (104, 132), 0.65)
-        sc.ship("kite", (196, 136), 0.65)
-        player(sc, (262, 64))
-        strand((44, 126), (256, 138))
-        post((44, 126))
-        post((256, 138))
-    else:
-        sc.ship("hammer", (150, 136), 0.75)
-        sc.ship("kite", (44, 74), 0.5)
-        player(sc, (258, 64))
-        tri = [(150, 74), (92, 172), (214, 168)]
-        for i in range(3):
-            strand(tri[i], tri[(i + 1) % 3])
-        for q in tri:
-            post(q)
-
-
 def drones(sc, t):
     tg = [sc.ship("kite", (48, 116), 0.6), sc.ship("strider", (254, 128), 0.6), sc.ship("hammer", (150, 34), 0.55)]
     p = player(sc, (150, 138))
@@ -390,8 +348,12 @@ def drones(sc, t):
         ang = toward(q, target.pos)
         for k in range(2):
             sc.shoot(q, ang + (k - 0.5) * 0.08, 7, 1, CYAN, dash=(5, 6))
-        sc.md.polygon([off(q, 0, -6), off(q, 6, 4), off(q, 0, 2), off(q, -6, 4)], fill=MIST, outline=INK)
-        sc.dot(q, 1.5, CYAN)
+        for side in (-4, 4):
+            sc.md.line([off(q, side, -4), off(q, side, 2)], fill=MIST)
+        sc.glow_line(off(q, 0, 4), off(q, 0, 14), CYAN, 2, 150)
+        sc.md.polygon([off(q, 0, -8), off(q, 3, -2), off(q, 8, 4), off(q, 0, 4), off(q, -8, 4), off(q, -3, -2)], fill=STEEL, outline=INK)
+        sc.md.polygon([off(q, 0, -6), off(q, 2, 3), off(q, -2, 3)], fill=WHITE)
+        sc.dot(off(q, 0, -1), 1.5, CYAN)
 
     if t < 3:
         for side, s in ((-1, tg[0]), (1, tg[1]))[:t]:
@@ -420,8 +382,10 @@ def nova(sc, t):
                 sc.glow_line(b, off(b, dx * 12, dy * 12), MIST, 1, 170)
     p = player(sc, (150, 120))
     R = (64, 84, 84)[t - 1]
-    for r, al, w in ((R, 230, 2), (R - 5, 110, 2), (R - 12, 50, 3)):
-        sc.ring(p, r, CYAN, al, w)
+    for i in range(3):  # waves one behind the other, pressure fading out behind each crest
+        for k in range(8 if i == 0 else 4):
+            sc.ring(p, R - i * 19 - k * 2, CYAN, (150 - i * 45) * (1 - k / 8) ** 2, 2)
+        sc.ring(p, R - i * 19, WHITE, 230 - i * 70, 2 if i == 0 else 1)
     if t == 3:
         sc.ring(p, 46, PURPLE, 220, 2)
         for k in range(10):  # enemy shots caught by the ring fly back out
@@ -435,8 +399,8 @@ def nova(sc, t):
 # name, icon, colour, slot, role, counter + throttle, tiers: (title, 2 caption lines)
 IDEAS = [
     ("BROADSIDE", "broadside", ORANGE, "SECONDARY", broadside, "CANNONS ON BOTH FLANKS: FLY BETWEEN TWO SHIPS",
-     "NOTHING FIRES AHEAD, PLATES STOP IT  /  THROTTLE: SLOW RELOAD",
-     [("T1 CANNON", "ONE HEAVY SHELL LEFT AND ONE RIGHT.", "ENERGY 16, CRATER 3."),
+     "NOTHING FIRES AHEAD, PLATES STOP IT  /  THROTTLE: HEAT",
+     [("T1 CANNON", "A STREAM OF SHELLS LEFT AND RIGHT,", "12 A SECOND, CRATER 3."),
       ("T2 BATTERY", "THREE SHELLS PER SIDE, SIDE BY SIDE:", "SAWS A WING OFF AT THE ROOT."),
       ("T3 FULL SALVO", "FIVE PER SIDE, FANNED OVER 0.7 RAD.", "COVERS BOTH FLANKS.")]),
     ("TAILGUN", "tailgun", YELLOW, "SECONDARY", tailgun, "SHOOTS BACK AT SHIPS THAT SLIPPED PAST",
@@ -449,20 +413,15 @@ IDEAS = [
      [("T1 MINE", "ONE MINE OUT OF THE TAIL, ARMS IN 0.5 S,", "BLAST 30 WHEN A SHIP IS NEAR."),
       ("T2 STRING", "FOUR MINES IN A ROW FOR ONE AMMO:", "DRAW A WALL WITH YOUR PATH."),
       ("T3 LIMPET", "MAGNETIC: FLY TO THE HULL, LATCH ON,", "THEN ALL GO OFF TOGETHER.")]),
-    ("WIRE", "wire", GREEN, "SECONDARY", wire, "A CUTTING WIRE THAT SHIPS FLY INTO",
-     "YOU PLACE IT AHEAD OF TIME, SHIELDS SNAP IT  /  THROTTLE: 1 OUT",
-     [("T1 TRAIL", "DROP A POST, THE WIRE RUNS TO YOUR TAIL.", "SWEEP IT THROUGH SHIPS, 3 S."),
-      ("T2 TRIPWIRE", "SECOND PULL DROPS A SECOND POST:", "THE WIRE STAYS FOR 5 S WITHOUT YOU."),
-      ("T3 FENCE", "THREE POSTS CLOSE INTO A TRIANGLE.", "SHIPS CROSSING IT COME OUT IN PIECES.")]),
     ("DRONES", "drones", CYAN, "SECONDARY", drones, "SMALL WINGMEN THAT COVER YOUR FLANKS",
      "ENEMY FIRE KILLS THEM, WEAK GUNS  /  THROTTLE: REBUILD 6 S",
      [("T1 WINGMAN", "ONE DRONE AT YOUR WING, SHOOTS AT THE", "NEAREST SHIP, ANY DIRECTION."),
       ("T2 PAIR", "ONE ON EACH SIDE. ALSO BLOCKS SHOTS", "WITH ITS BODY."),
       ("T3 HUNTERS", "THREE. RMB SENDS THEM OUT: EACH", "CIRCLES ITS OWN SHIP.")]),
-    ("NOVA", "nova", CYAN, "SECONDARY", nova, "A RING IN ALL DIRECTIONS WHEN SURROUNDED",
-     "SHORT RANGE, SHALLOW CUTS  /  THROTTLE: COSTS 40 OF YOUR OWN SHIELD",
-     [("T1 RING", "RADIUS 85, STRIPS THE HULL FACING YOU.", "DRAINS SHIELDS BY 40."),
-      ("T2 SHOCKWAVE", "RADIUS 110, THROWS SHIPS OUTWARD:", "THEY RAM EACH OTHER."),
+    ("NOVA", "nova", CYAN, "SECONDARY", nova, "FORCE WAVES IN ALL DIRECTIONS WHEN SURROUNDED",
+     "SHORT RANGE, SHALLOW CUTS  /  THROTTLE: AMMO",
+     [("T1 FORCE WAVE", "RADIUS 128, STRIPS THE HULL FACING YOU.", "DRAINS SHIELDS BY 40."),
+      ("T2 SHOCKWAVE", "RADIUS 165, THROWS SHIPS OUTWARD:", "THEY RAM EACH OTHER."),
       ("T3 REFLECT", "THE RING ALSO THROWS ENEMY SHOTS", "BACK WHERE THEY CAME FROM.")]),
 ]
 
@@ -499,4 +458,5 @@ def save2x(im, name):
 
 if __name__ == "__main__":
     for n, w in enumerate(IDEAS, 20):
-        save2x(weapon_sheet(n, w), "%s.png" % w[0].lower())
+        if not sys.argv[1:] or w[1] in sys.argv[1:]:
+            save2x(weapon_sheet(n, w), "%s.png" % w[0].lower())

@@ -118,14 +118,12 @@ An ammo box, a repair crate or a power-up only shows a line of small yellow text
 
 The strip shows a readout for **the throttle that weapon has** in `WEAPONS` (`_hud_throttle`), in either
 slot. A weapon without one, the Gun, shows its type word from `KIND`.
-- **Ammo up to 20** (Rocket, Flak, Gravity, Mines): a rack of little rounds in rows of ten, spent
+- **Ammo up to 20** (Rocket, Flak, Gravity, Mines, Nova): a rack of little rounds in rows of ten, spent
   ones dark, plus the count.
 - **Fuel, charge** (Flamer, Railgun): 10 segments in the weapon's colour with a number or
   a word: CHARGE / READY. Fuel under 20 % turns red.
-- **Everything else** gets the same 10-segment bar and a word (`_readout`): Broadside RELOAD / READY, Nova
-  NO SHIELD / READY (red until your shield can pay), Wire POST 1/3, then OUT with the time left, then READY, Drones
-  how many fly (2/3) with the next one being built, and OUT while they hunt.
-- **Heat** (Laser, Arc, Tailgun): heat icon, 12 segments and a percentage; OVERHEAT while it is locked.
+- **Drones** get the same 10-segment bar and a word (`_readout`): how many fly (2/3) with the next one being built, and OUT while they hunt.
+- **Heat** (Laser, Arc, Broadside, Tailgun): heat icon, 12 segments and a percentage; OVERHEAT while it is locked.
 
 ## 6. Tier badge
 
@@ -151,7 +149,7 @@ Motion means "look here", so a healthy ship's HUD is still apart from the tier b
 | hull at 25 % or less | they turn red; the bar and lamp blink |
 | boss fight | boss frame appears; WAVE becomes a blinking BOSS with a full red bar |
 | no ammo in the secondary | count and lamp blink red |
-| Nova without the shield to pay for it, or no drone left | lamp blinks red |
+| no drone left | lamp blinks red |
 | heat at 70 % or more | heat bar turns red |
 | overheated | OVERHEAT in red; bar and lamp blink |
 | enemy diving at you | red brackets turn round it |

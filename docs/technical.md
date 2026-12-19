@@ -44,7 +44,7 @@ and the mechanics into `docs/mechanics/`:
 
 | Tool | Draws |
 |---|---|
-| `tools/weapon_sketches.py` | sheets of the last six weapons, Broadside to Drones; the sheets of the first eight are kept as pictures only |
+| `tools/weapon_sketches.py` | sheets of the last five weapons, Broadside to Nova (names as arguments draw only those); the sheets of the first eight are kept as pictures only |
 | `tools/mechanic_sketches.py` | one picture per mechanic ([`game-design.md`](game-design.md)); names as arguments draw only those |
 | `tools/boss_sketches.py`, `tools/crescent_sketches.py` | boss concepts |
 
@@ -61,7 +61,7 @@ and the mechanics into `docs/mechanics/`:
   when over half of the 3x3 around the muzzle is gone; so does the optional `tail` muzzle (`tail_position()`). `altitude` (1 flying, 0 ground) sets apparent
   size and the ground shadow's offset (`lift_to`, also used by `debris.gd`). Def keys `hull` (hits
   per plain pixel) and `armor` make pixels tougher. Shields live here too: a hull-shaped forcefield
-  (chamfer distance, `shield_covers`/`shield_hit`), rebuilt when a piece tears off. Hits leave
+  (chamfer distance, `shield_covers`/`shield_hit`), fitted to the hull after every change (`_stale`, `_reshape_field`). Hits leave
   `smoke` spots that `main.gd` trails smoke from (the faintest is recycled when all are taken) and
   char the hull around the hole (`_scorch`, from `img0`). An explosive part going up emits
   `tank_blew` (with its pixel count: force = sqrt of it); `main._shockwave` shoves (`knock`) and
@@ -75,8 +75,8 @@ and the mechanics into `docs/mechanics/`:
   `_tick(delta)`. The flood fill scans the whole grid, but only when a joint broke, after a blast,
   or when the pixels around a cluster of fresh holes can't reach each other nearby (`_still_whole`;
   small loose crumbs drop without it, `_crumbs`). Ordinary hits skip it. On the boss it costs ~30 ms,
-  the main perf risk (marked `shortcut:`). The shield outline is rebuilt only when 60+ px tear off,
-  on a worker thread for big bodies. `ignite()` / `_burn()` burn hull pixels, at most `FIRE_MAX` per
+  the main perf risk (marked `shortcut:`). Of the shield outline only the box around fresh damage is
+  redone, on a worker thread if that is big, and not while the shield is down. `ignite()` / `_burn()` burn hull pixels, at most `FIRE_MAX` per
   body.
 - **`enemy.gd`** flies down using `flight()`, banks toward lost lift, stalls/falls below 60% lift
   (becomes `intangible`, then crashes), and emits `shoot` from surviving guns. With `hover_y` set
@@ -92,7 +92,7 @@ and the mechanics into `docs/mechanics/`:
   switching; `slots` holds each one's weapon, tier and cooldown), weapons table `WEAPONS`
   (data-driven: `_trigger` checks the throttles an entry has, then calls the method in its `fire`:
   `_fire` for projectiles (steered by `_home`, ending in `_go_off`), `_fire_laser` / `_ray` for the beam,
-  `_fire_arc`; `_release` fires what was charged; what stays in play has its own list and function: `wells`, `mines`, `wire`,
+  `_fire_arc`; `_release` fires what was charged; what stays in play has its own list and function: `wells`, `mines`,
   `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
   shields and fields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair; `_offer`: the boss's three;
@@ -107,9 +107,9 @@ and the mechanics into `docs/mechanics/`:
   `tools/gen_sfx.py` and `NAMES`.
 - **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree;
   drawn by hand (no Controls) over a mosaic + scanline backdrop shader.
-- **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, the wire, novas and drones are drawn. Static functions that draw on
+- **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, novas, drones and the light on fuel tanks are drawn. Static functions that draw on
   the canvas they are given, so a stand-in can record them without a window.
-- **`distort.gdshader`**: bends ships and ground around wells and along railgun shots, below the `fx` layer.
+- **`distort.gdshader`**: bends ships and ground around wells, along railgun shots and under nova waves, below the `fx` layer.
   `main._update_distort` feeds it and hides it when nothing bends. Headless runs report its compile errors.
 - **`xray.gdshader`**: darkens a hull and shows its marked weak points.
 - **`cheat.gd`**: cheat wheel, also a CanvasLayer that pauses the tree; open while Q is held, changes

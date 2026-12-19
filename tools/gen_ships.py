@@ -338,11 +338,12 @@ def socket(c, x, y, r, mat):
     glow(c, "ellipse", box(x, y, r), mat)
 
 
-def small(c):
-    """Cuts the canvas down to the 74 x 74 px around its centre."""
+def small(c, size=74):
+    """Cuts the canvas down to the size x size px around its centre."""
+    a, b = (c.w - size) // 2, (c.w + size) // 2
     for k in "SHMP":
-        setattr(c, k, [row[23:97] for row in getattr(c, k)[23:97]])
-    c.w = c.h = 74
+        setattr(c, k, [row[a:b] for row in getattr(c, k)[a:b]])
+    c.w = c.h = size
 
 
 def hexagon(x, y, rad, turn=0):
@@ -489,7 +490,7 @@ def skew():
 def lantern():
     """Shield bearer: a big orb in an armored cage projects a field over the ships around it ("field": px).
     Open mouth at the bottom. Without the orb the field is gone; the ship flies on."""
-    c = hs.Canvas()
+    c = hs.Canvas(zoom=.75)
     c.part("yoke")
     arms = pair(c, "arm", parent="yoke", lift=.5, thrust=.2)
     drive = c.part("drive", parent="yoke", thrust=.6)
@@ -510,7 +511,9 @@ def lantern():
     c.assign("rect", (46, 6, 73, 15), drive)
     c.assign("ellipse", box(C, 60, 18.5), orb)
     plate(c, "cage", "poly", arc_poly(41, 52, 112, 214, cy=60, n=24), armor=6, mirror=True)
-    c.save(os.path.join(ROOT, "enemies", "lantern"), "lantern", [pol(C, 60, 44, 108), pol(C, 60, 44, 72)])
+    guns = c.zoomed([pol(C, 60, 44, 108), pol(C, 60, 44, 72)])
+    small(c, 90)
+    c.save(os.path.join(ROOT, "enemies", "lantern"), "lantern", [(x - 15, y - 15) for x, y in guns])
 
 
 def liner():

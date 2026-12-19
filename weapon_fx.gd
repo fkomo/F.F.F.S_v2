@@ -1,8 +1,8 @@
 extends RefCounted
-## How the special weapons look: fire, lightning, the railgun's discharge, gravity wells, mines, the wire, novas
-## and drones. Static functions drawing on an additive canvas (main.gd's fx layer; mine, post and drone are solid
+## How the special weapons look: fire, lightning, the railgun's discharge, gravity wells, mines, novas, drones
+## and the light on fuel tanks. Static functions drawing on an additive canvas (main.gd's fx layer; mine and drone are solid
 ## and go on the normal one); ci is untyped so that a recorder can stand in for it.
-## The bending of the picture behind railgun shots and wells is distort.gdshader.
+## The bending of the picture behind railgun shots, wells and novas is distort.gdshader.
 
 static var _puff: ImageTexture
 
@@ -176,36 +176,88 @@ static func mine_light(ci, p: Vector2, col: Color, time: float, armed: bool, lat
 		ci.draw_arc(p, 14.0, 0, TAU, 24, Color(col, 0.4 if on else 0.2), 1.0)
 
 
-static func post(ci, p: Vector2, col: Color) -> void:
-	ci.draw_circle(p, 4.0, Color("1a1c2c"))
-	ci.draw_circle(p, 3.0, Color("94b0c2"))
-	ci.draw_circle(p, 1.5, col)
-
-
-## The wire from a to b: a white line in a humming glow, with glints running along it. k: fades as it ends.
-static func wire(ci, a: Vector2, b: Vector2, col: Color, time: float, k: float) -> void:
-	ci.draw_line(a, b, Color(col, (0.16 + 0.05 * sin(time * 40.0)) * k), 7.0)
-	ci.draw_line(a, b, Color(col, 0.5 * k), 3.0)
-	ci.draw_line(a, b, Color(1, 1, 1, 0.9 * k), 1.0)
-	for i in 3:
-		ci.draw_circle(a.lerp(b, fposmod(time * 1.4 + i / 3.0, 1.0)), 2.0, Color(1, 1, 1, 0.7 * k))
-
-
-## Nova ring at radius r; u: 0 = just fired, 1 = gone. mirror: a second, purple ring that turns shots back.
-static func nova(ci, p: Vector2, r: float, u: float, col: Color, mirror: bool) -> void:
-	var k := 1.0 - u
-	ci.draw_circle(p, r, Color(col, 0.1 * k))
-	ci.draw_arc(p, r, 0, TAU, 64, Color(col, 0.35 * k), 8.0)
-	ci.draw_arc(p, r, 0, TAU, 64, Color(1, 1, 1, 0.95 * k), 2.0)
-	ci.draw_arc(p, r * 0.92, 0, TAU, 64, Color(col, 0.6 * k), 2.0)
-	ci.draw_arc(p, r * 0.8, 0, TAU, 64, Color(col, 0.3 * k), 3.0)
+## Nova: force waves, one behind the other, each a crest with its pressure fading out behind it. gone: px the first
+## has travelled, they all end at `reach`; u: 0 = just fired, 1 = over. mirror: turning purple shards that throw
+## shots back. distort.gdshader bends the picture along the first wave.
+static func nova(ci, p: Vector2, gone: float, reach: float, u: float, col: Color, mirror: bool) -> void:
+	var k := 1.0 - u * u  # stays strong until it is nearly over
+	var front := minf(gone, reach)
+	var flash := maxf(0.0, 1.0 - u * 3.0)
+	ci.draw_circle(p, 24.0 + front * 0.45, Color(col, 0.3 * flash))
+	ci.draw_circle(p, 12.0 + front * 0.2, Color(1, 1, 1, 0.5 * flash))
+	ci.draw_circle(p, front, Color(col, 0.06 * k))
+	for i in 4:
+		var r := minf(gone - i * 34.0, reach * (1.0 - 0.15 * i))
+		if r < 4.0:
+			break
+		var a := k * (1.0 - 0.24 * i)
+		var deep := 12 if i == 0 else 6
+		for j in deep:  # pressure behind the crest
+			if r > j * 3.0:
+				ci.draw_arc(p, r - j * 3.0, 0, TAU, 80, Color(col, 0.6 * a * pow(1.0 - float(j) / deep, 2.0)), 3.5)
+		var crest := PackedVector2Array()
+		var cols := PackedColorArray()
+		for j in 97:  # brighter in places that run round it
+			var ang := j * TAU / 96
+			crest.append(p + Vector2.from_angle(ang) * r)
+			cols.append(Color(1, 1, 1, a * (0.65 + 0.35 * sin(ang * 3.0 - u * 14.0 + i))))
+		ci.draw_polyline_colors(crest, cols, 3.0 if i == 0 else 1.5)
+	for i in 70:  # air torn along, some of it thrown ahead of the first wave
+		var dir := Vector2.from_angle(i * 2.4)
+		var v := fposmod(i * 0.755, 1.0)
+		var to := front * (0.55 + 0.5 * v)
+		ci.draw_line(p + dir * to * (0.97 - 0.14 * fposmod(i * 0.414, 1.0)), p + dir * to, Color(col.lightened(0.5), 0.55 * k * v), 1.0)
 	if mirror:
-		ci.draw_arc(p, r * 0.68, 0, TAU, 48, Color(Color("b55cff"), 0.9 * k), 2.0)
+		for i in 8:
+			var ang := i * TAU / 8 + u * 2.5
+			ci.draw_arc(p, front * 0.9, ang, ang + 0.55, 10, Color(Color("b55cff"), 0.9 * k), 4.0)
+			ci.draw_arc(p, front * 0.9, ang, ang + 0.55, 10, Color(1.0, 0.85, 1.0, 0.9 * k), 1.0)
 
 
-## Drone: a small dart pointing along dir.
-static func drone(ci, p: Vector2, dir: Vector2) -> void:
+## Drone: a small gunship pointing along dir, swept wings with a gun under each. kick: 1 = just fired.
+static func drone(ci, p: Vector2, dir: Vector2, kick: float) -> void:
 	var s := dir.orthogonal()
-	ci.draw_colored_polygon(PackedVector2Array([p + dir * 8.0, p + s * 7.0 - dir * 5.0, p - dir * 2.0, p - s * 7.0 - dir * 5.0]), Color("1a1c2c"))
-	ci.draw_colored_polygon(PackedVector2Array([p + dir * 6.0, p + s * 5.0 - dir * 4.0, p - dir * 1.0, p - s * 5.0 - dir * 4.0]), Color("94b0c2"))
-	ci.draw_circle(p, 1.5, Color("73eff7"))
+	var at := func(x: float, y: float) -> Vector2: return p + s * x + dir * (y - kick * 1.5)
+	var mirrored := func(half: Array, col: Color) -> void:  # half: right side, nose to tail
+		var pts := PackedVector2Array()
+		for q in half:
+			pts.append(at.call(q[0], q[1]))
+		for i in range(half.size() - 1, -1, -1):
+			if half[i][0] > 0.0:
+				pts.append(at.call(-half[i][0], half[i][1]))
+		ci.draw_colored_polygon(pts, col)
+	for x in [-6.0, 6.0]:
+		ci.draw_line(at.call(x, -2.0), at.call(x, 7.0 - kick * 2.0), Color("1a1c2c"), 3.0)
+		ci.draw_line(at.call(x, -2.0), at.call(x, 6.0 - kick * 2.0), Color("94b0c2"), 1.0)
+	mirrored.call([[0.0, 11.0], [3.5, 4.0], [11.0, -4.0], [10.0, -8.0], [4.0, -6.0], [0.0, -8.0]], Color("1a1c2c"))
+	mirrored.call([[0.0, 9.0], [2.5, 3.0], [9.5, -4.0], [9.0, -6.5], [3.5, -4.5], [0.0, -6.5]], Color("566c86"))
+	mirrored.call([[0.0, 9.0], [2.0, 3.0], [2.5, -4.0], [0.0, -5.0]], Color("c1cbda"))
+	for x in [-9.0, 9.0]:
+		ci.draw_circle(at.call(x, -5.0), 1.0, Color("ef7d57"))
+	ci.draw_circle(at.call(0.0, 2.0), 1.6, Color("41a6f6"))
+
+
+## What glows on a drone: the ribbon of exhaust behind it, two engine flames, a halo and its eye.
+static func drone_glow(ci, p: Vector2, dir: Vector2, trail: PackedVector2Array, col: Color, time: float) -> void:
+	for i in range(1, trail.size()):
+		var k := 1.0 - float(i) / trail.size()
+		ci.draw_line(trail[i - 1], trail[i], Color(col, 0.2 * k), 6.0 * k + 1.0)
+		ci.draw_line(trail[i - 1], trail[i], Color(col.lightened(0.3), 0.55 * k), 2.0 * k + 0.5)
+	ci.draw_circle(p, 15.0, Color(col, 0.06 + 0.04 * sin(time * 5.0)))
+	for side in [-2.5, 2.5]:
+		var from: Vector2 = p + dir.orthogonal() * side - dir * 6.0
+		ci.draw_line(from, from - dir * (7.0 + 3.0 * sin(time * 50.0 + side)), Color(col, 0.6), 3.0)
+		ci.draw_line(from, from - dir * 4.0, Color(1, 1, 1, 0.9), 1.0)
+	ci.draw_circle(p + dir * 2.0, 1.2, Color(1, 1, 1, 0.5 + 0.4 * sin(time * 9.0)))
+
+
+## Light over a fuel tank that can still blow, r: about its radius. Beats like a heart and sends out a ring, so
+## it stands out as the thing to shoot.
+static func tank(ci, p: Vector2, r: float, time: float) -> void:
+	var k := pow(0.5 + 0.5 * sin(time * 7.0), 2.0)
+	var hot := Color(1.0, 0.5, 0.1)
+	ci.draw_circle(p, r * 1.6 + 5.0 * k, Color(hot, 0.08 + 0.14 * k))
+	ci.draw_circle(p, r, Color(hot, 0.15 + 0.4 * k))
+	ci.draw_circle(p, r * 0.5, Color(1.0, 0.85, 0.45, 0.25 + 0.65 * k))
+	var u := fposmod(time * 7.0 / TAU, 1.0)
+	ci.draw_arc(p, r * (0.8 + 1.4 * u) + 2.0, 0, TAU, 28, Color(1.0, 0.75, 0.3, 0.8 * (1.0 - u)), 1.5)

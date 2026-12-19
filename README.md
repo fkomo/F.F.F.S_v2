@@ -41,7 +41,7 @@ flies after a restart.
   side. An enemy that loses too much lift stalls and crashes,
   or makes a last dive at you: watch for the red brackets.
 - **Guns can be shot off.** A destroyed gun stops firing.
-- **Fuel tanks explode.** The blast tears a hole in the ship and throws burning pieces into the ships
+- **Fuel tanks explode.** They pulse with orange light: aim there. The blast tears a hole in the ship and throws burning pieces into the ships
   around it, which can set off their tanks too. An enemy that has lost all its tanks goes down.
 - **Armor plates** stop gun rounds dead. Shoot around them, or use a rocket or the laser.
 
@@ -75,16 +75,15 @@ You carry one primary and one secondary weapon, and can fire both at once.
 | Gun | primary | precise cuts through joints, picking off guns | bounces off armor |
 | Rocket | secondary | blowing out big chunks | limited ammo; ammo boxes hold more |
 | Laser | secondary | burning through anything, armor included | overheats, then has to cool down completely |
-| Flamer | primary | setting the hull on fire; fire finds fuel tanks | short range, fuel, doesn't burn armor |
+| Flamer | primary | setting the hull on fire; fire finds fuel tanks | medium range, fuel, doesn't burn armor |
 | Flak | secondary | groups: the shell blows up beside a ship and sprays fragments | limited ammo |
 | Railgun | secondary | a shot through a whole line of ships, armor included | hold to charge, let go to fire; shields stop it |
-| Arc | secondary | draining shields and silencing guns; aims itself | medium range, overheats, barely hurts the hull |
+| Arc | secondary | draining shields and silencing guns; aims itself | medium range, overheats |
 | Gravity | secondary | pulling ships into each other | very little ammo |
-| Broadside | secondary | heavy shells out of both wings: fly between two ships | nothing ahead; slow reload; a lost wing takes its side along |
+| Broadside | secondary | streams of heavy shells out of both wings: fly between two ships | nothing ahead; overheats; a lost wing takes its side along |
 | Tailgun | secondary | ships that slipped past you | only shoots backward, overheats |
 | Mines | secondary | blowing up whatever follows you; they never hurt you | limited ammo, they stay where you drop them |
-| Wire | secondary | a cutting wire from a post to your tail: sweep it through ships | one at a time; a shield snaps it |
-| Nova | secondary | a ring in all directions when you are surrounded | short range; costs 40 of your own 100 shield |
+| Nova | secondary | force waves in all directions when you are surrounded | short range, limited ammo |
 | Drones | secondary | a wingman that shoots at the nearest ship on its own | weak; can be shot down, a new one takes 6 seconds |
 
 You start with the gun and the rocket. Destroyed enemies sometimes drop a crate; fly over it to open it:
@@ -110,7 +109,6 @@ You start with the gun and the rocket. Destroyed enemies sometimes drop a crate;
 | Broadside | three shells per side | five per side, fanned out |
 | Tailgun | aims itself | two barrels, two targets, wider angle |
 | Mines | four in a row for one round | fly to a hull, latch on and go off together |
-| Wire | press again for a second post: the wire stays without you | three posts close into a fence |
 | Nova | wider, and throws ships into each other | also turns enemy shots back |
 | Drones | two, and they block shots | three; press to send them out to circle enemies, again to call them back |
 
@@ -121,7 +119,7 @@ You start with the gun and the rocket. Destroyed enemies sometimes drop a crate;
 | Pointer | 15 s | a line shows where your nose gun will hit |
 | X-ray | 15 s | shows fuel tanks (orange), joints (cyan) and critical parts (red) |
 | Invulnerable | 5 s | your hull can't be damaged, and ramming cuts deep |
-| Overdrive | 8 s | no ammo, heat, fuel or shield used |
+| Overdrive | 8 s | no ammo, heat or fuel used |
 | Slow time | 8 s | enemies and their shots crawl, you don't |
 | Magnet | 15 s | crates and scrap fly to you |
 | Reflector | 12 s | your shield throws shots back |

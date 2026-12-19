@@ -20,6 +20,15 @@ func cut(e: Node, pixels) -> void:
 		e._clear(i % e.W, i / e.W)
 
 
+## Fits the shield to the hull; a big change takes a worker thread a few frames.
+func fit(e: Node) -> void:
+	e._reshape_field()
+	if e._field_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(e._field_task)
+		e._field_task = -1
+		e._field = e._field_new.pop_back()
+
+
 func _initialize() -> void:
 	var e := make()
 	assert(e.load_error == "", e.load_error)
@@ -326,6 +335,36 @@ func _initialize() -> void:
 			cut(lin, hulk.filter(func(i): return lin.part[i] == win + 1))
 		lin.resolve()
 		assert(lin.is_queued_for_deletion() and got.has("prize") == (spoil == 0.0) and (spoil == 0.0 or got.is_empty()), "prize: %s" % [got])
+
+	# shield: fits what is left of the hull after every hole, however small, and what grows back; other ships of
+	# the type keep theirs. Redoing only the damaged spot gives the same shape as building it whole
+	var sh := make()
+	var fresh := make()
+	var edge := 0
+	while sh.part[edge] == 0:
+		edge += 1
+	var over: Vector2 = Vector2(edge % sh.W, edge / sh.W) + Vector2(0.5, 0.5 - sh.SHIELD_GAP) - Vector2(sh.W, sh.H) / 2.0
+	assert(sh.shield_covers(sh.to_global(over)), "reaches past the topmost pixel")
+	sh.hit(Vector2(edge % sh.W, edge / sh.W) + Vector2(0.5, 0.5) - Vector2(sh.W, sh.H) / 2.0, 2)
+	sh.shield = 0.0
+	sh._since_hit = 0.0
+	sh.resolve()
+	sh._process(0.0)
+	assert(sh._stale.has_area(), "waits while the shield is down")
+	sh.shield = 1.0
+	sh._process(0.0)
+	assert(not sh._stale.has_area() and not sh.shield_covers(sh.to_global(over)), "shrinks with the hull")
+	assert(fresh.shield_covers(fresh.to_global(over)), "only its own")
+	for k in 12:
+		sh.hit(Vector2(randf_range(-0.5, 0.5) * sh.W, randf_range(-0.5, 0.0) * sh.H), 3)
+		fit(sh)
+		var whole: Array = sh._build_field(sh.part, sh.W, sh.H)
+		assert(sh._field[0] == whole[0] and sh._field[4].get_data() == whole[4].get_data(), "same as built whole")
+	sh.regrow(sh.missing())
+	fit(sh)
+	assert(sh._field[0] == fresh._field[0], "and grows back with it")
+	sh.free()
+	fresh.free()
 
 	print("damage tests OK")
 	quit()
