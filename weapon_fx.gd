@@ -1,6 +1,7 @@
 extends RefCounted
-## How the special weapons look: fire, lightning, the railgun's discharge and gravity wells. Static functions
-## drawing on an additive canvas (main.gd's fx layer); ci is untyped so that a recorder can stand in for it.
+## How the special weapons look: fire, lightning, the railgun's discharge, gravity wells, mines, the wire, novas
+## and drones. Static functions drawing on an additive canvas (main.gd's fx layer; mine, post and drone are solid
+## and go on the normal one); ci is untyped so that a recorder can stand in for it.
 ## The bending of the picture behind railgun shots and wells is distort.gdshader.
 
 static var _puff: ImageTexture
@@ -156,3 +157,55 @@ static func well(ci, p: Vector2, r: float, k: float, col: Color, time: float, ri
 			var q := p + Vector2.from_angle(i * 2.4 + time * 6.0) * rim * k * (0.55 + 0.06 * (i % 5))
 			ci.draw_circle(q, 3.0, Color(1.0, 0.3, 0.4, 0.4))
 			ci.draw_circle(q, 1.2, Color(1.0, 0.75, 0.75))
+
+
+## Mine: a dark ball with eight spikes.
+static func mine(ci, p: Vector2) -> void:
+	for i in 8:
+		ci.draw_line(p, p + Vector2.from_angle(i * TAU / 8) * 6.0, Color("94b0c2"), 1.0)
+	ci.draw_circle(p, 4.0, Color("1a1c2c"))
+	ci.draw_circle(p, 3.0, Color("566c86"))
+
+
+## Its light: dim until armed, then blinking inside a ring; fast once it is latched onto a hull.
+static func mine_light(ci, p: Vector2, col: Color, time: float, armed: bool, latched: bool) -> void:
+	var on := fmod(time, 0.16 if latched else 0.8) < (0.08 if latched else 0.4)
+	ci.draw_circle(p, 1.5, Color(col.lightened(0.3), 1.0 if on else 0.35))
+	if armed or latched:
+		ci.draw_circle(p, 6.0, Color(col, 0.3 if on else 0.1))
+		ci.draw_arc(p, 14.0, 0, TAU, 24, Color(col, 0.4 if on else 0.2), 1.0)
+
+
+static func post(ci, p: Vector2, col: Color) -> void:
+	ci.draw_circle(p, 4.0, Color("1a1c2c"))
+	ci.draw_circle(p, 3.0, Color("94b0c2"))
+	ci.draw_circle(p, 1.5, col)
+
+
+## The wire from a to b: a white line in a humming glow, with glints running along it. k: fades as it ends.
+static func wire(ci, a: Vector2, b: Vector2, col: Color, time: float, k: float) -> void:
+	ci.draw_line(a, b, Color(col, (0.16 + 0.05 * sin(time * 40.0)) * k), 7.0)
+	ci.draw_line(a, b, Color(col, 0.5 * k), 3.0)
+	ci.draw_line(a, b, Color(1, 1, 1, 0.9 * k), 1.0)
+	for i in 3:
+		ci.draw_circle(a.lerp(b, fposmod(time * 1.4 + i / 3.0, 1.0)), 2.0, Color(1, 1, 1, 0.7 * k))
+
+
+## Nova ring at radius r; u: 0 = just fired, 1 = gone. mirror: a second, purple ring that turns shots back.
+static func nova(ci, p: Vector2, r: float, u: float, col: Color, mirror: bool) -> void:
+	var k := 1.0 - u
+	ci.draw_circle(p, r, Color(col, 0.1 * k))
+	ci.draw_arc(p, r, 0, TAU, 64, Color(col, 0.35 * k), 8.0)
+	ci.draw_arc(p, r, 0, TAU, 64, Color(1, 1, 1, 0.95 * k), 2.0)
+	ci.draw_arc(p, r * 0.92, 0, TAU, 64, Color(col, 0.6 * k), 2.0)
+	ci.draw_arc(p, r * 0.8, 0, TAU, 64, Color(col, 0.3 * k), 3.0)
+	if mirror:
+		ci.draw_arc(p, r * 0.68, 0, TAU, 48, Color(Color("b55cff"), 0.9 * k), 2.0)
+
+
+## Drone: a small dart pointing along dir.
+static func drone(ci, p: Vector2, dir: Vector2) -> void:
+	var s := dir.orthogonal()
+	ci.draw_colored_polygon(PackedVector2Array([p + dir * 8.0, p + s * 7.0 - dir * 5.0, p - dir * 2.0, p - s * 7.0 - dir * 5.0]), Color("1a1c2c"))
+	ci.draw_colored_polygon(PackedVector2Array([p + dir * 6.0, p + s * 5.0 - dir * 4.0, p - dir * 1.0, p - s * 5.0 - dir * 4.0]), Color("94b0c2"))
+	ci.draw_circle(p, 1.5, Color("73eff7"))

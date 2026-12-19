@@ -202,6 +202,22 @@ SOUNDS = {
     "arc": arc_loop,
     "gravity": gravity_loop,
     "flamer": flamer_loop,
+    "broadside": lambda: crush(mix(
+        (env(tone(0.3, 130, 38, "tri"), 0.001, 1.0, 1.8), 1.0, 0),
+        (env(lowpass(noise(0.25), 0.55, 0.05), 0.0, 1.0, 1.8), 0.9, 0)), 24, 2),
+    "tailgun": lambda: crush(mix(
+        (env(tone(0.06, 820, 190, "square", 0.35), 0.001, 1.0, 1.5), 0.6, 0),
+        (env(lowpass(noise(0.05), 0.4), 0.0, 1.0, 2.0), 0.5, 0)), 24, 2),
+    "mines": lambda: crush(mix(
+        (env(tone(0.05, 300, 180, "square", 0.5), 0.001, 1.0, 1.5), 0.6, 0),
+        (env(tone(0.05, 1500, 1500, "square", 0.25), 0.001, 1.0, 1.0), 0.35, 0.1)), 16, 2),
+    "wire": lambda: crush(mix(
+        (env(tone(0.35, 700, 1500, "saw", vib=0.05, vib_hz=45), 0.005, 1.0, 1.6), 0.4, 0),
+        (env(noise(0.02), 0.0, 1.0, 1.0), 0.5, 0)), 24, 2),
+    "nova": lambda: crush(mix(
+        (env(tone(0.6, 160, 900, "sine", vib=0.1, vib_hz=30), 0.005, 1.0, 1.6), 0.8, 0),
+        (env(lowpass(noise(0.6), 0.1, 0.6), 0.02, 1.0, 1.8), 0.7, 0)), 32, 2),
+    "drones": lambda: crush(env(tone(0.05, 1700, 800, "square", 0.25), 0.001, 1.0, 1.5), 24, 2),
 }
 
 if __name__ == "__main__":

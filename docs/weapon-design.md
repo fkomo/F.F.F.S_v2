@@ -41,6 +41,14 @@ One dictionary per weapon:
 | `well`, `reach`, `pull`, `mirror` | Gravity: seconds a well lasts, px it reaches, px/s it drags at its centre, px in which it swallows enemy shots |
 | `flame`, `flame_r`, `flame_spread` | Flamer: seconds the hull burns, radius set alight, and chance per 0.1 s that a burning pixel lights a neighbour |
 | `plate_cost`, `wake` | Railgun: energy a plate pixel costs instead of stopping the slug, and px to either side its trail tears |
+| `from` | optional: where it leaves the ship (`_outlets`): `sides` (wing guns only), `tail` (the tail muzzle) or `hull` (needs no gun) |
+| `tap` | optional: fires once per pull, however long the button is held |
+| `drain` | Nova, optional throttle: player shield it costs; it won't fire below that |
+| `aim`, `barrels` | Tailgun: how far off the tail it aims itself (rad), and streams that each pick a ship |
+| `arm`, `string`, `magnet`, `latch` | Mines: seconds until armed, mines per round, px from which one is drawn to a hull, seconds it sits there before going off |
+| `posts`, `life`, `trail` | Wire: posts it takes, seconds it lasts once all are down, seconds it waits for the next |
+| `throw`, `reflect` | Nova (its radius is `reach`): px/s it pushes ships outward, and whether it turns enemy shots back |
+| `drones`, `hits`, `rebuild`, `blocks`, `hunt` | Drones: how many, shots one survives, seconds to replace one, whether they stop shots, whether the trigger sends them out |
 | `jitter` | optional: random extra angle per shot, rad |
 | `tiers` | optional: `[{}, {}, {}]`, the keys each tier overrides in this entry (`_tiered()`). Tiers don't stack: tier 3 starts from the base entry too |
 | `speed` | projectile speed, px/s |
@@ -70,6 +78,12 @@ One dictionary per weapon:
 | Railgun | secondary | 0.8 s charge | 2400 | 200 | 1 | a plate pixel costs 5 energy instead of stopping it | 60 |
 | Arc | secondary | beam | instant | 30 px/s | 1 | range 260, aims itself, stuns guns 1 s, overheats | 120 /s |
 | Gravity | secondary | 1 /s | 240 | 1 | 0 | well of 2 s, reach 150, last blast 12; limited ammo | 20 |
+| Broadside | secondary | 1 /s | 620 | 16 | 3 | one shell out of each wing gun, sideways; nothing ahead | 40 |
+| Tailgun | secondary | 12 /s | 700 | 10 | 1 | fires backward from the tail, overheats | 5 |
+| Mines | secondary | 1 per pull | - | - | 0 | dropped from the tail, arm in 0.5 s, fuse 16, blast 30; limited ammo | 40 |
+| Wire | secondary | 1 out | - | - | 1 | from a post to your tail for 3 s; a shield snaps it | 30 |
+| Nova | secondary | 1 /s | ring, 420 | 4 | 1 | radius 85, costs 40 of your own shield | 40 |
+| Drones | secondary | 4 /s each | 600 | 7 | 1 | one wingman that shoots on its own, range 260; rebuilt in 6 s | 3 |
 
 The table shows tier 1. Higher tiers change the pattern; everything not listed stays the same:
 
@@ -83,6 +97,12 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 | Railgun | **shock trail**: also tears the hull about 4 px to either side | **trident**: full charge fires three slugs over 0.3 rad |
 | Arc | **chain**: jumps to 2 more ships | **storm**: 5 jumps, also through falling debris |
 | Gravity | **maw**: 3 s, reach 210, pulls harder | **mirror**: also swallows enemy shots within 70 px and throws them back at the end |
+| Broadside | **battery**: three shells per side, side by side, energy 12, crater 2, shield drain 22 | **full salvo**: five per side, fanned over 0.7 rad, energy 12, crater 2, shield drain 15 |
+| Tailgun | **turret**: aims itself at the nearest ship within 60° of the tail | **twin turret**: two barrels, two targets, 100° |
+| Mines | **string**: four along your path for one round, 0.15 s apart | **limpets**: four that fly to a hull from 110 px, latch on and go off together after 1.2 s, blast 20 each |
+| Wire | **tripwire**: a second pull drops a second post; the wire stays 5 s without you | **fence**: three posts close into a triangle, 5 s |
+| Nova | **shockwave**: radius 110, throws ships outward so they ram each other | **reflect**: the shockwave also turns enemy shots back |
+| Drones | **pair**: one on each side; they also stop the shots that hit them | **hunters**: three; a pull sends them out to circle a ship each, the next calls them back |
 
 **Roles**
 - **Gun**: precise. It cuts lines through parts, good for slicing joints and picking off guns.
@@ -101,6 +121,21 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
   silences the guns of a ship without a shield for 1 s, but hardly hurts the hull.
 - **Gravity**: an orb that opens a well near a ship or after 200 px. Ships in it are dragged together and
   grind each other down, then a small blast finishes it.
+- **Broadside**: heavy shells from both flanks: fly between two ships. Plates stop it.
+- **Tailgun**: for ships that slipped past; engines and tanks sit on the side it hits. With no ship in its arc
+  a turret fires straight back. Plates stop it.
+- **Mines**: blow up what follows you. They hang in the air where they were dropped, never hurt you, and stay
+  until a ship comes near. A shield eats the blast. A limpet whose ship goes down comes loose and looks for
+  another (`_move_mines`).
+- **Wire**: cuts every ship that flies into it, or that you sweep it through. It cuts a slot right through plain
+  hull, then again each time the ship has moved another 14 px (`SLICE`), so the ship comes out in strips. Plates
+  only get a dent per cut. It hangs in the air and never hurts you; the boss is cut like any ship. While posts
+  are missing it runs to your tail and waits 3 s for the next pull (`_move_wire`, `_cut`).
+- **Nova**: for when you are surrounded. Strips a few pixels off the side of every ship in reach, or drains its
+  shield. The boss isn't thrown. Your own shield pays, so the next hits land on your hull.
+- **Drones**: weak guns, but they shoot in any direction without you. Two enemy shots kill one; below tier 2 the
+  shots go on. Swapped out they disappear, and a fresh pickup or a new tier comes with all of them
+  (`_move_drones`). Below tier 3 the trigger does nothing.
 
 ## 4. Slots, controls, ammo and heat
 
@@ -111,15 +146,19 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 - **Primary** is LMB, **secondary** RMB. Each slot has its own cooldown (`1 / rate`), so both fire together.
 - `_trigger()` runs every frame a slot's button is held. It checks the throttles the weapon has in the
   table (cooldown, ammo, heat), charges for the shot and calls the weapon's `fire` method.
-- **Rocket, Flak and Gravity** use ammo:
-  - Rocket starts with 6 and Flak with 8, both hold 20; Gravity starts with 2 and holds 4 (`ammo`, `ammo_max`; what is left is in `main.ammo`, which
+- **Rocket, Flak, Gravity and Mines** use ammo:
+  - Rocket starts with 6 and Flak with 8, both hold 20; Gravity starts with 2 and holds 4, Mines with 4 and 8 (`ammo`, `ammo_max`; what is left is in `main.ammo`, which
     only lists carried weapons);
   - ammo boxes refill them.
 - **Fuel** (Flamer): 100, one per pull, so 10 s of fire. It comes back at 5 /s once you stop firing for
   0.3 s, so a primary is never dead for long.
 - **Laser heat**: 2.5 s of beam overheats it (`heat_time`; 1.67 s at tier 2). It cools at 0.6 /s while off
   (`COOL_RATE`). Once overheated it won't fire again until it has **fully** cooled. The Arc uses
-  the same heat and overheats after 3 s.
+  the same heat and overheats after 3 s, and so does the Tailgun, whose shots each add their share.
+- **Own shield** (Nova): 40 of your 100 a shot, which also holds off the recharge for 1 s.
+- **One out** (Wire): no new one until the last is gone.
+- **Rebuild** (Drones): a lost drone is replaced after 6 s, one at a time.
+- **Reload** (Broadside): its rate of 1 /s is the only limit.
 
 **Crates** (`_on_enemy_destroyed`, `_crate`, `_open` in `main.gd`). Each kill rolls once; flying within
 26 px (`PICKUP_R`) of a crate opens it.
@@ -145,7 +184,10 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
     with both gone they fall back to the nose gun.
 - A gun dies when more than half of the 3 x 3 pixels around its muzzle are gone. Losing a wing
   loses its gun, so **damage to the player weakens their firepower**.
-- With no guns left, nothing fires.
+- The **tail muzzle** (`tail` in the player's json, `player.tail_position()`) serves Tailgun, Mines and Wire. It dies like a
+  gun, but no other weapon uses it.
+- The Broadside needs its wing guns: lose a wing, lose that side.
+- With no guns left, nothing else fires. Nova and Drones need none.
 - Shots follow the ship's **heading**: a banked, damaged ship fires off-angle.
 
 ## 6. What a shot meets, in order
@@ -184,9 +226,9 @@ Then, when the enemy updates:
   - the hull around the tank shatters into pieces; some are thrown through the air and smash
     into other ships, the rest fall;
   - all of that is free extra damage. **Hitting tanks in a crowd is the highest-value play.**
-- **Pulled ships** (`_pull`, `_crashes_between`): ships dragged by a gravity well ram each other, and
+- **Pulled ships** (`_pull`, `_crashes_between`): ships dragged by a gravity well or thrown by a Nova ram each other, and
   overlapping pixels grind away on both. If one has its shield up, only the other loses pixels; if both
-  do, both shields drain 40 /s. The boss is too heavy to be dragged.
+  do, both shields drain 40 /s. The boss is too heavy to be moved.
 - **Fire** (`destructible.ignite`, `_burn`): burning pixels flicker in the sprite and go when their time is
   up, like any other hole, so fire cuts joints and sets off tanks. At most 600 px burn per ship.
 - **Ramming**: overlapping pixels grind away on both ships. With the player's shield up, only the
@@ -204,6 +246,7 @@ Against the player:
   hits at 35 /s. The "shield down" warble plays when it breaks.
 - **Shield down**: shots hole the hull; lost wings or engines slow the ship and drag it
   sideways, and lost guns weaken its fire (section 5).
+- **Drones** can be hit too. A Gravity mirror and a tier 3 Nova send shots back.
 
 ## 9. Feedback every weapon must give
 
@@ -211,7 +254,7 @@ The player should be able to tell, without the HUD, what each shot did:
 
 | Event | Visual | Sound |
 |---|---|---|
-| fire | muzzle flash in the weapon colour (bigger for pellets / rocket), tracer; fire, lightning, railgun and gravity have their own look (`weapon_fx.gd`) | `sound` |
+| fire | muzzle flash in the weapon colour (bigger for pellets / rocket), tracer; fire, lightning, railgun, gravity, wire and nova have their own look (`weapon_fx.gd`) | `sound` |
 | hull hit | sparks back out of the hole, chip of hull colour, flash, char, smoke spot | `hit` (rate limited) |
 | plate hit | white glancing sparks, flash, no hole | `ricochet` |
 | shield hit | cyan / pink sparks on the field edge, impact ring on the shield | `shield` |
@@ -227,6 +270,11 @@ The player should be able to tell, without the HUD, what each shot did:
 - **Gravity**: a wormhole. Spiral arms run into a bright turning rim round a black throat, with matter
   streaking in; the shader swirls ships and ground toward it. The mirror adds a ring of glass shards with the
   swallowed shots circling inside.
+- **Mines**: spiked balls whose light starts blinking inside a ring once armed, and fast on a hull.
+- **Wire**: a white line in a green hum with glints running along it, posts at its ends. It fades in its last
+  half second and bursts into sparks when a shield snaps it.
+- **Nova**: a white and cyan ring running outward; a purple one inside it when it reflects.
+- **Drones**: small steel darts that point at what they shoot.
 
 Rapid sounds are rate limited per name (`GAP` in `sfx.gd`) so 16 rounds a second don't turn
 into noise.
@@ -238,8 +286,8 @@ into noise.
    Every weapon needs `fire`, and at least one throttle if it is a secondary.
 2. **Slot**: decide primary (LMB) or secondary (RMB) and set `slot`.
    Weapon cases then drop it on their own. The HUD shows a secondary's ammo as a rocket rack (up to
-   20 rounds) and its heat as a bar; fuel and charge have bars
-   too. Another kind of throttle needs a check in `_trigger` and a readout in `_hud_throttle`.
+   20 rounds) and its heat as a bar; every other throttle has a bar
+   too. A new kind of throttle needs a check in `_trigger` and a readout in `_readout`.
 3. **HUD**:
    - a 13 x 13 icon under the weapon's name in `pixui.gd` `ICONS13` (drawn as text;
      the format is explained above the table), and a type word in `KIND`;
@@ -252,7 +300,7 @@ into noise.
    - Anything the table can't express (a chain, charge-up) gets its own function next to
      `_fire_laser` or `_fire_arc`, named in the weapon's `fire`. A shot that does something at its range or
      near a ship goes in `_go_off`; something that stays in play gets its own list and `_move_...`
-     function, like the wells.
+     function, like the wells, mines and drones.
    - It must still resolve damage through `_impact()`, so shields, plates, ricochets and effects
      all work, and it must check `_shield_at()` first.
 6. **Tests** (`tests/test_weapons.gd`): fire it at the test plane (`plane_at`, shield off) and
@@ -276,8 +324,12 @@ into noise.
   laser 90/s, rocket 80/s at full rate, all at tier 1). Higher tiers with every shot on target: gun 128
   and 320/s, rocket 160 and 100/s, laser unchanged. Simulated against a still ship, the later weapons drain: Flamer
   80 to 95/s, Arc 86/s (cooling included), Flak 172 / 260 / 510 (while its ammo
-  lasts), Railgun 70 / 70 / 190. Gravity stays under 30/s: it needs the primary to open the shield. Enemy shields are 40, the boss's is 500 and the player's is 100.
-- **Ammo and heat are the throttles.** A stronger weapon needs a harder throttle, not just a
+  lasts), Railgun 70 / 70 / 190, Broadside 40 / 66 / 75 per side, Tailgun
+  40 / 40 / 80 (cooling included), Nova 25 (as fast as your shield comes back), Drones 11 / 22 / 34. Mines take 40 each
+  and a Wire 30, once. Gravity stays under 30/s: it needs the primary to open the shield. Enemy shields are 40, the boss's is 500 and the player's is 100.
+- **Case odds**: weapon cases pick evenly from all 14 weapons, so a given one is in 1 of 14 and a second copy
+  of something you carry in 1 of 7. Tiers come mostly from tier cases, so the odds stay as they are.
+- **Ammo and heat are the usual throttles.** A stronger weapon needs a harder throttle, not just a
   higher number.
 - **Projectiles step 1 px.** Very fast or very many projectiles cost CPU per step. Keep the sum
   of `speed x projectiles on screen` reasonable, or step coarser where no enemy is near.

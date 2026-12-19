@@ -38,15 +38,16 @@ python tools/gen_boss.py enemies/crescent   # the Crescent boss (without the fol
 python tools/gen_sfx.py       # sound effects -> sfx/*.wav (no Pillow needed)
 ```
 
-Sketch tools, not used by the game; they draw into `docs/sketches/`, the weapon sheets into `docs/weapons/`
+Sketch tools, not used by the game; they draw into `docs/todo/sketches/`, the weapon sheets into `docs/weapons/`
 and the mechanics into `docs/mechanics/`:
 
 | Tool | Draws |
 |---|---|
-| `tools/weapon_sketches.py` | sheets of the planned weapons in [`weapon-arsenal.md`](todo/weapon-arsenal.md); the sheets of the first eight weapons are kept as pictures only |
+| `tools/weapon_sketches.py` | sheets of the last six weapons, Broadside to Drones; the sheets of the first eight are kept as pictures only |
 | `tools/mechanic_sketches.py` | one picture per mechanic, built or planned ([`game-design.md`](game-design.md)); names as arguments draw only those |
 | `tools/boss_sketches.py`, `tools/crescent_sketches.py` | boss concepts |
-| `tools/talon.py` | the Talon, a shelved player ship |
+| `tools/enemy_sketches.py` | enemy designs to choose from ([`enemy-ideas.md`](todo/enemy-ideas.md)); checks their joints and plate share |
+| `tools/talon.py` | the Talon, the next player ship to build ([`ships.md`](todo/ships.md)) |
 
 ## 3. Architecture
 
@@ -58,7 +59,7 @@ and the mechanics into `docs/mechanics/`:
   parts, decides death via `integrity()` (core below 45% or any `critical` part below its fraction),
   then flood-fills from the core across intact joints (a joint breaks below 30% of its pixels) and
   emits severed pieces as `debris`. `flight()` returns (lift ratio, thrust ratio, turn). Guns stop
-  when over half of the 3x3 around the muzzle is gone. `altitude` (1 flying, 0 ground) sets apparent
+  when over half of the 3x3 around the muzzle is gone; so does the optional `tail` muzzle (`tail_position()`). `altitude` (1 flying, 0 ground) sets apparent
   size and the ground shadow's offset (`lift_to`, also used by `debris.gd`). Def keys `hull` (hits
   per plain pixel) and `armor` make pixels tougher. Shields live here too: a hull-shaped forcefield
   (chamfer distance, `shield_covers`/`shield_hit`), rebuilt when a piece tears off. Hits leave
@@ -89,7 +90,8 @@ and the mechanics into `docs/mechanics/`:
   switching; `slots` holds each one's weapon, tier and cooldown), weapons table `WEAPONS`
   (data-driven: `_trigger` checks the throttles an entry has, then calls the method in its `fire`:
   `_fire` for projectiles (steered by `_home`, ending in `_go_off`), `_fire_laser` / `_ray` for the beam,
-  `_fire_arc`; `_release` fires what was charged; gravity wells stay in play in `wells` (`_move_wells`); `_tiered` merges a tier's overrides),
+  `_fire_arc`; `_release` fires what was charged; what stays in play has its own list and function: `wells`, `mines`, `wire`,
+  `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
   crates (`_crate`, `_open`: ammo, weapon swap, tier up), spawning (waves, then the boss: `_spawning`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
@@ -102,7 +104,7 @@ and the mechanics into `docs/mechanics/`:
   `tools/gen_sfx.py` and `NAMES`.
 - **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree;
   drawn by hand (no Controls) over a mosaic + scanline backdrop shader.
-- **`weapon_fx.gd`**: how fire, lightning, railgun shots and wells are drawn. Static functions that draw on
+- **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, the wire, novas and drones are drawn. Static functions that draw on
   the canvas they are given, so a stand-in can record them without a window.
 - **`distort.gdshader`**: bends ships and ground around wells and along railgun shots, below the `fx` layer.
   `main._update_distort` feeds it and hides it when nothing bends. Headless runs report its compile errors.

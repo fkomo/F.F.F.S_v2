@@ -117,11 +117,14 @@ An ammo box is common, so it only shows a line of small yellow text in the same 
 
 The strip shows a readout for **the throttle that weapon has** in `WEAPONS` (`_hud_throttle`), in either
 slot. A weapon without one, the Gun, shows its type word from `KIND`.
-- **Ammo up to 20** (Rocket, Flak, Gravity): a rack of little rounds in rows of ten, spent
+- **Ammo up to 20** (Rocket, Flak, Gravity, Mines): a rack of little rounds in rows of ten, spent
   ones dark, plus the count.
 - **Fuel, charge** (Flamer, Railgun): 10 segments in the weapon's colour with a number or
   a word: CHARGE / READY. Fuel under 20 % turns red.
-- **Heat** (Laser, Arc): heat icon, 12 segments and a percentage; OVERHEAT while it is locked.
+- **Everything else** gets the same 10-segment bar and a word (`_readout`): Broadside RELOAD / READY, Nova
+  NO SHIELD / READY (red until your shield can pay), Wire POST 1/3, then OUT with the time left, then READY, Drones
+  how many fly (2/3) with the next one being built, and OUT while they hunt.
+- **Heat** (Laser, Arc, Tailgun): heat icon, 12 segments and a percentage; OVERHEAT while it is locked.
 
 ## 6. Tier badge
 
@@ -147,8 +150,9 @@ Motion means "look here", so a healthy ship's HUD is still apart from the tier b
 | hull at 25 % or less | they turn red; the bar and lamp blink |
 | boss fight | boss frame appears; WAVE becomes a blinking BOSS with a full red bar |
 | no ammo in the secondary | count and lamp blink red |
-| laser heat at 70 % or more | heat bar turns red |
-| laser overheated | OVERHEAT in red; bar and lamp blink |
+| Nova without the shield to pay for it, or no drone left | lamp blinks red |
+| heat at 70 % or more | heat bar turns red |
+| overheated | OVERHEAT in red; bar and lamp blink |
 | crate on the ground | glow and ring in its colour, blinking frame; a swapped-out weapon's ring runs down over its 4 s |
 | ship destroyed | death panel; its lamp and LMB key blink |
 
@@ -183,7 +187,7 @@ focus, resumes. New weapons appear on their own. Esc does nothing while it is op
    explained above the table).
 2. Add a type word to `KIND`.
 3. Every throttle in the table already has a readout. A new kind, or another look, needs its own branch
-   in `_hud_throttle`. It gets the strip only: 134 x 19 px.
+   in `_readout` (a bar and a word) or `_hud_throttle`. It gets the strip only: 134 x 19 px.
    Show how much is left, and make "empty" blink red with the lamp.
 
 **A HUD frame**

@@ -67,6 +67,12 @@ You carry one primary and one secondary weapon, and can fire both at once.
 | Railgun | secondary | a shot through a whole line of ships, armor included | hold to charge, let go to fire; shields stop it |
 | Arc | secondary | draining shields and silencing guns; aims itself | medium range, overheats, barely hurts the hull |
 | Gravity | secondary | pulling ships into each other | very little ammo |
+| Broadside | secondary | heavy shells out of both wings: fly between two ships | nothing ahead; slow reload; a lost wing takes its side along |
+| Tailgun | secondary | ships that slipped past you | only shoots backward, overheats |
+| Mines | secondary | blowing up whatever follows you; they never hurt you | limited ammo, they stay where you drop them |
+| Wire | secondary | a cutting wire from a post to your tail: sweep it through ships | one at a time; a shield snaps it |
+| Nova | secondary | a ring in all directions when you are surrounded | short range; costs 40 of your own 100 shield |
+| Drones | secondary | a wingman that shoots at the nearest ship on its own | weak; can be shot down, a new one takes 6 seconds |
 
 You start with the gun and the rocket. Destroyed enemies sometimes drop a crate; fly over it to open it:
 
@@ -86,6 +92,12 @@ You start with the gun and the rocket. Destroyed enemies sometimes drop a crate;
 | Railgun | its wake tears the hull too | three shots at full charge |
 | Arc | jumps to two more ships | jumps five times, even through wreckage |
 | Gravity | stronger and longer | swallows enemy shots and throws them back |
+| Broadside | three shells per side | five per side, fanned out |
+| Tailgun | aims itself | two barrels, two targets, wider angle |
+| Mines | four in a row for one round | fly to a hull, latch on and go off together |
+| Wire | press again for a second post: the wire stays without you | three posts close into a fence |
+| Nova | wider, and throws ships into each other | also turns enemy shots back |
+| Drones | two, and they block shots | three; press to send them out to circle enemies, again to call them back |
 
 ## Running and changing the game
 

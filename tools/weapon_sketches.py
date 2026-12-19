@@ -1,7 +1,7 @@
-"""Concept sheets for the planned weapons: each at its 3 tiers, drawn over the real ship sprites and a crop of
+"""Concept sheets for the weapons Broadside to Drones: each at its 3 tiers, drawn over the real ship sprites and a crop of
 the real ground, with the game's bitmap fonts (parsed from pixui.gd).
 run: python tools/weapon_sketches.py -> docs/weapons/<name>.png
-Design notes: docs/todo/weapon-arsenal.md. Sketches only: nothing here is used by the game."""
+Design notes: docs/weapon-design.md. Sketches only: nothing here is used by the game."""
 import math
 import os
 import random

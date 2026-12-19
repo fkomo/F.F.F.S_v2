@@ -133,6 +133,9 @@ Design rules:
   | Gun | 1 hit per round, no crater. The round stops dead and glances off (white sparks, a flash, a "ricochet" ping) |
   | Laser | Burns through slowly; each plate pixel eats `n` units of its 400 px/s |
   | Rocket / tank crater / shockwave | 2 hits per pixel in the blast |
+  | Broadside / Tailgun / drones | Like the Gun: 1 hit per shot, and the shot stops |
+  | Mines | 2 hits per pixel in the blast |
+  | Wire / Nova | 1 hit per pixel they touch, per cut or ring |
   | Ramming / shrapnel | 1 hit per pixel |
 
 - **How plates look**

@@ -95,6 +95,8 @@ var intangible := false  # bullets pass (e.g. falling below them)
 var velocity := Vector2.ZERO  # debris inherits it
 var guns := PackedVector2Array()  # sprite pixel positions
 var gun_px := PackedInt32Array()  # solid pixels around each muzzle at load
+var tail := Vector2.INF  # muzzle at the stern (player only); not a gun, but dies like one
+var tail_px := 0
 var altitude := 1.0
 var shadow: Sprite2D
 var shield_max := 0.0  # 0 = no shield
@@ -410,6 +412,13 @@ func gun_positions(first := 0) -> PackedVector2Array:
 		if _gun_solid(guns[g]) * 2 > gun_px[g]:
 			out.append(to_global(guns[g] + Vector2(0.5, 0.5) - Vector2(W, H) / 2.0))
 	return out
+
+
+## World position of the tail muzzle, empty once it is shot away.
+func tail_position() -> PackedVector2Array:
+	if tail == Vector2.INF or _gun_solid(tail) * 2 <= tail_px:
+		return PackedVector2Array()
+	return PackedVector2Array([to_global(tail + Vector2(0.5, 0.5) - Vector2(W, H) / 2.0)])
 
 
 ## Solid pixels in the 3x3 around a muzzle.
@@ -993,6 +1002,11 @@ func _load(def_path: String) -> String:
 			return "gun at %s is not on a part" % v
 		guns.append(v)
 		gun_px.append(_gun_solid(v))
+	if def.has("tail"):
+		tail = Vector2(def.tail[0], def.tail[1])
+		if _part_at(int(tail.x), int(tail.y)) < 0:
+			return "tail at %s is not on a part" % tail
+		tail_px = _gun_solid(tail)
 	return ""
 
 

@@ -50,6 +50,7 @@ class Sheet:
         self.parts = []
         self.bevel = []
         self.guns = []
+        self.tail = None
 
     def add_part(self, name, parent=None, bevel=4, **props):
         d = {"name": name, "color": MASK_COLORS[len(self.parts)]}
@@ -144,7 +145,8 @@ class Sheet:
                     mp[x, y] = hex_rgba(self.parts[pp[x, y] - 1]["color"])
         mask.save(os.path.join(folder, "parts.png"))
         with open(os.path.join(folder, name + ".json"), "w") as f:
-            json.dump({"sprite": "sprite.png", "mask": "parts.png", "guns": self.guns, "parts": self.parts}, f, indent="\t")
+            json.dump({"sprite": "sprite.png", "mask": "parts.png", "guns": self.guns, **({"tail": self.tail} if self.tail else {}),
+                       "parts": self.parts}, f, indent="\t")
 
     def _shade(self):
         w, h = self.w, self.h
@@ -304,6 +306,7 @@ def player_ship():
     cockpit = s.add_part("cockpit", "hull", bevel=3, critical=0.5)  # pilot: shot up -> ship lost
     reactor = s.add_part("reactor", "hull", bevel=2, explosive=8)  # weak spot behind the cockpit
     s.gun(31, 1)  # nose gun first: the laser fires from here
+    s.tail = [31, 61]  # rear weapons: tailgun, mines, wire
 
     s.shape(wl, "white", "poly", [(27, 24), (16, 36), (4, 48), (3, 53), (7, 55), (18, 52), (27, 50)], wr)
     s.shape(wl, "metal", "rect", (5, 37, 6, 48), wr)
