@@ -23,8 +23,6 @@ destroyed.
 | Esc | pause menu: resume, volume, ship, restart, exit |
 | Q (hold) | cheat wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over) |
 
-![The Crescent boss](docs/screens/boss.png)
-
 Your ship is the Classic or the Talon, a violet flying wing: pick it in the pause menu under SHIP. The new one
 flies after a restart.
 
@@ -42,8 +40,6 @@ flies after a restart.
 - **Fuel tanks explode.** The blast tears a hole in the ship and throws burning pieces into the ships
   around it, which can set off their tanks too. An enemy that has lost all its tanks goes down.
 - **Armor plates** stop gun rounds dead. Shoot around them, or use a rocket or the laser.
-
-![Laser cutting a War Halo apart](docs/screens/laser.png)
 
 ### Shields
 
