@@ -13,13 +13,7 @@ Which document to read before a change, and which to update after it.
 | [`enemies/README.md`](../enemies/README.md) | file format of a ship (sprite, part mask, json) |
 
 These hold the design rules and describe the game **as it is now**. Everything new or not built yet is in
-`docs/todo/`, and only there:
-
-| Document | Covers |
-|---|---|
-| [`todo/mechanics-ideas.md`](todo/mechanics-ideas.md) | undecided **ideas** for new moves, power-ups, repair and enemies |
-| [`todo/ships.md`](todo/ships.md) | ships **picked** to be built, in order: Talon, Lantern, five alien fighters, Liner |
-| [`todo/enemy-ideas.md`](todo/enemy-ideas.md) | the enemy designs the picked ones were **chosen from** |
+[`docs/todo/`](todo/), and only there; list the folder to see what it has.
 
 ## What to read and what to update
 
@@ -41,7 +35,7 @@ Read the documents in the row before starting. After the change, check the same 
 | Anything a player would notice | also `README.md` |
 | Something planned in `docs/todo/` | its document there: tick the step |
 | A new plan or idea, nothing built | only `docs/todo/` |
-| A document added, renamed or removed | this index |
+| A document added, renamed or removed outside `docs/todo/` | this index |
 
 ## Keeping documents true
 

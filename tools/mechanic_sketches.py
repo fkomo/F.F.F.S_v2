@@ -472,19 +472,18 @@ def repair_or_upgrade(sc, t):
 
 
 def shield_carrier(sc, t):
-    c = sc.ship("warden", (150, 90), 0.7)
+    c = sc.ship("lantern", (150, 90), 0.7)
     for x in (70, 230):
         s = sc.ship("kite", (x, 100), 0.6)
         if t == 2:
             s.hole((x, 110), 9, sc.rng)
             tracer(sc, (x, 225), (x, 116), YELLOW)
-    e = centre(c, "warden", "reactor")
     if t == 1:
-        sc.dot(e, 8, CYAN)
         sc.fd.ellipse((16, 22, 284, 168), fill=a(CYAN, 28), outline=a(CYAN, 220), width=2)
         for x in (70, 150, 230):
             tracer(sc, (x, 225), (x, 168 if x == 150 else 154), YELLOW)
     else:
+        e = centre(c, "lantern", "emitter")
         c.hole(e, 13, sc.rng)
         sc.fireball(e, 14)
 
@@ -501,19 +500,17 @@ def kamikaze(sc, t):
 
 
 def cargo_ship(sc, t):
-    s = sc.ship("hammer", (150, 75), 1.0)
-    for side in (-1, 1):
-        q = (150 + side * 38, 92)
-        if t == 1 or side < 0:
-            crate(sc, q, YELLOW, 10)
-            sc.md.line([off(q, 0, -10), off(q, 0, -24)], fill=MIST, width=3)
+    s = sc.ship("liner", (150, 80), 2.0)
     if t == 1:
-        target(sc, (188, 75), 9)
-        tracer(sc, (188, 225), (188, 106), YELLOW)
+        q = centre(s, "liner", "box_0")
+        target(sc, (q[0] - 20, q[1] + 4), 9)
+        tracer(sc, (q[0] - 20, 225), (q[0] - 20, q[1] + 14), YELLOW)
     else:
-        crate(sc, (196, 165), YELLOW, 10)
-        sc.ring((196, 165), 20, GREEN, 220, 2)
-        arrow(sc, (190, 100), (195, 138), MIST)
+        for p in cells(s, "liner", "box_0", "face_0"):
+            s.px[p[0] - s.ox, p[1] - s.oy] = (0, 0, 0, 0)
+        crate(sc, (205, 170), YELLOW, 10)
+        sc.ring((205, 170), 20, GREEN, 220, 2)
+        arrow(sc, (186, 104), (200, 144), MIST)
 
 
 def waves(sc, t):
@@ -579,8 +576,8 @@ MECHANICS = [
                                               ("EMITTER GONE", "CUT IT OFF AND ALL OF THEM ARE OPEN.", "")]),
     ("kamikaze", RED, kamikaze, [("DAMAGED", "AN ENEMY THAT WOULD STALL", ""),
                                  ("DIVES AT YOU", "AIMS ITSELF AT YOU INSTEAD.", "")]),
-    ("cargo-ship", YELLOW, cargo_ship, [("CUT IT LOOSE", "HARMLESS SHIP. SHOOT THE PYLON,", "NOT THE POD."),
-                                        ("KEEP IT", "A POD THAT DROPS INTACT IS YOURS.", "")]),
+    ("cargo-ship", YELLOW, cargo_ship, [("CUT IT LOOSE", "HARMLESS SHIP. SHOOT WHAT HOLDS A", "CONTAINER, NOT THE CONTAINER."),
+                                        ("KEEP IT", "ONE THAT COMES OFF INTACT IS A CRATE.", "")]),
     ("waves", RED, waves, [("NOW: RANDOM", "SHIPS COME ONE BY ONE.", ""),
                            ("FORMATION", "EACH SHIP HAS A JOB: SHIELD (CYAN),", "ATTACK (RED), CARGO (YELLOW).")]),
 ]

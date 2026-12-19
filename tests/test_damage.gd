@@ -4,6 +4,8 @@ extends SceneTree
 
 const Enemy := preload("res://enemy.gd")
 const PLANE := "res://enemies/plane/plane.json"
+const UNUSED := ["res://enemies/hammer/hammer.json", "res://enemies/strider/strider.json"]  # kept, not spawned
+const FEW_GUNS := {"lantern.json": 2, "liner.json": 0}  # shield bearer and cargo ship; all others have 4
 enum { CORE, WING_L, WING_R, TAIL_L, TAIL_R, ENGINE_L, ENGINE_R, TANK }
 
 
@@ -77,17 +79,18 @@ func _initialize() -> void:
 	assert("parent" in e.load_error, "unknown parent should be reported")
 
 	# every enemy type: loads, shooting a turret silences it, losing half the lift parts -> it falls
-	for path in load("res://main.gd").ENEMY_TYPES + [load("res://main.gd").BOSS]:
+	for path in load("res://main.gd").ENEMY_TYPES + [load("res://main.gd").BOSS] + UNUSED:
 		var u := make(path)
 		assert(u.load_error == "", path + ": " + u.load_error)
 		var guns: int = u.gun_positions().size()
-		assert(guns >= 4, path + ": has guns")
-		var g: Vector2 = u.guns[0]
-		var gp: int = u.part[int(g.y) * u.W + int(g.x)]
-		assert(gp > 1, path + ": gun sits on its own part")
-		cut(u, range(u.W * u.H).filter(func(i): return u.part[i] == gp))
-		u.resolve()
-		assert(u.gun_positions().size() < guns, path + ": destroyed turret stops firing")
+		assert(guns >= FEW_GUNS.get(path.get_file(), 4), path + ": has guns")
+		if guns > 0:
+			var g: Vector2 = u.guns[0]
+			var gp: int = u.part[int(g.y) * u.W + int(g.x)]
+			assert(gp > 1, path + ": gun sits on its own part")
+			cut(u, range(u.W * u.H).filter(func(i): return u.part[i] == gp))
+			u.resolve()
+			assert(u.gun_positions().size() < guns, path + ": destroyed turret stops firing")
 		var lifts: Array = range(u.skeleton.size()).filter(func(p): return u.lift[p] > 0.0)
 		for p in lifts.slice(0, ceili(lifts.size() / 2.0)):
 			cut(u, range(u.W * u.H).filter(func(i): return u.part[i] == p + 1))
@@ -98,7 +101,7 @@ func _initialize() -> void:
 
 	# every enemy type: plates stay under the cap, and an undamaged resolve drops nothing (a plate
 	# must never cut a joint between other parts)
-	for path in load("res://main.gd").ENEMY_TYPES + [load("res://main.gd").BOSS]:
+	for path in load("res://main.gd").ENEMY_TYPES + [load("res://main.gd").BOSS] + UNUSED:
 		var u := make(path)
 		var plated := 0
 		var solid := 0
@@ -267,6 +270,62 @@ func _initialize() -> void:
 	assert(frags.any(func(f): return f[2] > 0.0 and f[1] > 150.0), "some pieces fly off")
 	assert(frags.any(func(f): return f[2] == 0.0 and f[1] < 100.0), "some just drop")
 	hb.free()
+
+	# Triskel: turns all the time, flies on with one arm gone
+	var tri := make("res://enemies/triskel/triskel.json")
+	for f2 in 60:
+		tri._fly(1.0 / 60)
+	assert(absf(tri.rotation - tri.spin) < 0.01 and tri.spin > 0.0, "spins")
+	assert(tri.velocity.y > 0.0 and absf(tri.velocity.x) < 16.0, "flies straight down whatever way it faces")
+	cut(tri, range(tri.W * tri.H).filter(func(i): return tri.part[i] == 2))
+	tri.resolve()
+	tri._fly(1.0 / 60)
+	assert(not tri.falling and tri.flight().z != 0.0, "one arm gone: wobbles on")
+	tri.free()
+
+	# Lantern: the field ends with its emitter, the ship flies on
+	var lan := make("res://enemies/lantern/lantern.json")
+	assert(lan.field_covers(Vector2(lan.field_r - 1, 0)) and not lan.field_covers(Vector2(lan.field_r + 1, 0)), "reach")
+	lan.field_hit(Vector2.ZERO, 50.0)
+	lan._tick(1.0)
+	assert(lan.field == lan.FIELD - 50.0, "no recharge right after a hit")
+	lan._tick(2.5)
+	assert(lan.field > lan.FIELD - 50.0, "then it recharges")
+	cut(lan, lan.joints[lan.emitter])
+	lan.resolve()
+	lan._tick(1.0 / 60)
+	assert(lan.count[lan.emitter] == 0 and lan.field == 0.0, "emitter cut off: no field")
+	lan._tick(5.0)
+	assert(lan.field == 0.0 and not lan.falling and not lan.is_queued_for_deletion(), "for good, but the ship flies on")
+	lan.free()
+
+	# Liner: a container that comes off intact is cargo, a shot-up one is debris; one lost flies, two don't
+	for spoil in [0.0, 0.5]:
+		var lin := make("res://enemies/liner/liner.json")
+		var got := []
+		var junk := []
+		lin.unloaded.connect(func(kind, _p): got.append(kind))
+		lin.debris.connect(func(_i, _p, _v, _r): junk.append(1))
+		var hulk := range(lin.W * lin.H)
+		var boxes := range(lin.skeleton.size()).filter(func(p): return lin.cargo[p] == "ammo")
+		assert(boxes.size() == 4 and lin.cargo.count("prize") == 1, "four outside, one in the middle")
+		var own := hulk.filter(func(i): return lin.part[i] == boxes[0] + 1 and not lin.joints[boxes[0]].has(i))
+		cut(lin, own.slice(0, int(own.size() * spoil)))
+		cut(lin, lin.joints[boxes[0]].slice(0, int(lin.joints[boxes[0]].size() * 0.75)))
+		lin.resolve()
+		assert(lin.count[boxes[0]] == 0, "container off")
+		assert(got == (["ammo"] if spoil == 0.0 else []) and junk.is_empty() == (spoil == 0.0), "crate or debris: %s" % [got])
+		lin._fly(1.0 / 60)
+		assert(not lin.falling, "flies on without one")
+		# the frame around the middle one shot out: it comes loose; killed through the window: all is lost
+		got.clear()
+		if spoil == 0.0:
+			cut(lin, hulk.filter(func(i): return lin.part[i] == 1))
+		else:
+			var win: int = range(lin.skeleton.size()).filter(func(p): return p > 0 and lin.critical[p] > 0.0)[0]
+			cut(lin, hulk.filter(func(i): return lin.part[i] == win + 1))
+		lin.resolve()
+		assert(lin.is_queued_for_deletion() and got.has("prize") == (spoil == 0.0) and (spoil == 0.0 or got.is_empty()), "prize: %s" % [got])
 
 	print("damage tests OK")
 	quit()

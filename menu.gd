@@ -1,8 +1,9 @@
 extends CanvasLayer
 ## Esc pause menu, oldschool pixel style (pixui.gd): the paused game shows through a coarse
-## mosaic with scanlines; a bevelled box lists resume / volume / restart / exit with a blinking
+## mosaic with scanlines; a bevelled box lists resume / volume / ship / restart / exit with a blinking
 ## cursor, plus a controls reminder. Mouse hover/click, Up/Down + Enter/Space, Esc resumes.
 ## Volume: Left/Right or the wheel over its row, Enter steps up (wrapping), click sets it.
+## Ship: Left/Right, the wheel, Enter or a click switches; the new one flies after a restart.
 ## Runs while the tree is paused.
 
 const UI := preload("res://pixui.gd")
@@ -17,15 +18,17 @@ void fragment() {
 	COLOR = vec4(c, 1.0);
 }
 """
-const ITEMS := ["RESUME", "VOLUME", "RESTART", "EXIT GAME"]
+const ITEMS := ["RESUME", "VOLUME", "SHIP", "RESTART", "EXIT GAME"]
 const VOL_ROW := 1
+const SHIP_ROW := 2
 const VOL_STEPS := 10
 # key caps + what they do; "|" separates caps in one row
 const HELP := [["MOUSE", "FLY"], ["LMB", "PRIMARY"], ["RMB", "SECONDARY"], ["ESC", "RESUME"], ["Q", "HOLD: CHEATS"]]
-const BOX := Rect2(313, 135, 334, 249)
-const ROW0 := 208  # y of the first item plate
+const BOX := Rect2(313, 123, 334, 273)
+const ROW0 := 196  # y of the first item plate
 const ROW_H := 24
 
+var main: Node  # the game whose ship it picks
 var sel := 0
 var _back: ColorRect
 var _ui: Node2D
@@ -65,7 +68,7 @@ func _draw_ui() -> void:
 	var c := s.get_center().x
 	UI.stripes(_ui, Rect2(s.position.x + 3, s.position.y + 4, s.size.x - 6, 4), UI.YELLOW, Color.BLACK)
 	UI.big_centered(_ui, c, s.position.y + 13, "PAUSED", UI.YELLOW, 3, UI.ORANGE, true)
-	var sub := "ALL SYSTEMS HOLDING"
+	var sub := "ALL SYSTEMS HOLDING" if main.ship == main.flown else "NEW SHIP AFTER RESTART"
 	var sw := UI.text_width(sub)
 	UI.text_centered(_ui, c, s.position.y + 46, sub, UI.STEEL)
 	for side in [-1, 1]:  # little dashes either side of the subtitle
@@ -84,6 +87,10 @@ func _draw_ui() -> void:
 			UI.gauge(_ui, _vol_gauge(r), VOL_STEPS, k, UI.GREEN if k > 0.0 else UI.RED)
 			if k <= 0.0:
 				UI.text(_ui, _vol_gauge(r) + Vector2(-22, 1), "OFF", UI.RED)
+		elif i == SHIP_ROW:
+			UI.big(_ui, Vector2(r.position.x + 22, r.position.y + 5), ITEMS[i], UI.WHITE if on else UI.STEEL, 1,
+				UI.MIST if on else UI.SLATE)
+			UI.text(_ui, Vector2(r.end.x - 22 - UI.text_width(main.ship), r.position.y + 6), main.ship, UI.CYAN)
 		else:
 			UI.big_centered(_ui, tc, r.position.y + 5, ITEMS[i], UI.WHITE if on else UI.STEEL, 1, UI.MIST if on else UI.SLATE)
 		if on:
@@ -114,12 +121,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		Sfx.play("menu_move")
 	elif sel == VOL_ROW and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
 		_step_volume(1 if event.is_action_pressed("ui_right") else -1)
+	elif sel == SHIP_ROW and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
+		_step_ship(1 if event.is_action_pressed("ui_right") else -1)
 	elif event.is_action_pressed("ui_accept"):
 		_activate()
 	elif event is InputEventMouseButton and event.pressed and sel == VOL_ROW \
 			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
 			and _item_rect(VOL_ROW).has_point(_ui.get_local_mouse_position()):
 		_step_volume(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+	elif event is InputEventMouseButton and event.pressed and sel == SHIP_ROW \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
+			and _item_rect(SHIP_ROW).has_point(_ui.get_local_mouse_position()):
+		_step_ship(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 	elif event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed
 			and event.button_index == MOUSE_BUTTON_LEFT):
 		var m := _ui.get_local_mouse_position()
@@ -143,6 +156,9 @@ func _activate() -> void:
 	if sel == VOL_ROW:  # Enter steps up and wraps to off
 		_set_volume(0.0 if Sfx.volume >= 0.999 else Sfx.volume + 1.0 / VOL_STEPS)
 		return
+	if sel == SHIP_ROW:
+		_step_ship(1)
+		return
 	Sfx.play("menu_select")
 	match ITEMS[sel]:
 		"RESUME": close()
@@ -157,6 +173,13 @@ func _vol_gauge(r: Rect2) -> Vector2:
 
 func _step_volume(d: int) -> void:
 	_set_volume(Sfx.volume + float(d) / VOL_STEPS)
+
+
+## Picks the next or previous ship, wrapping.
+func _step_ship(d: int) -> void:
+	var names: Array = main.PLAYER_SHIPS.keys()
+	main.ship = names[posmod(names.find(main.ship) + d, names.size())]
+	Sfx.play("menu_move")
 
 
 ## Snaps to the gauge steps, applies, saves, and beeps at the new level.

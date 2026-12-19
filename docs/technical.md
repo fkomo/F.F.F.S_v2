@@ -32,8 +32,9 @@ bad-input case. Messages about leaked objects or Vulkan can be ignored.
 Generators (they overwrite their output; reimport afterwards):
 
 ```powershell
-python tools/gen_ships.py     # enemies: War Halo, Warden, Hammer, Strider, Kite
-python tools/gen_sprites.py   # player ship + old test plane
+python tools/gen_ships.py     # all enemies but the boss
+python tools/gen_sprites.py   # Classic player ship + old test plane
+python tools/talon.py         # the Talon, the second player ship
 python tools/gen_boss.py enemies/crescent   # the Crescent boss (without the folder: preview only)
 python tools/gen_sfx.py       # sound effects -> sfx/*.wav (no Pillow needed)
 ```
@@ -46,8 +47,6 @@ and the mechanics into `docs/mechanics/`:
 | `tools/weapon_sketches.py` | sheets of the last six weapons, Broadside to Drones; the sheets of the first eight are kept as pictures only |
 | `tools/mechanic_sketches.py` | one picture per mechanic, built or planned ([`game-design.md`](game-design.md)); names as arguments draw only those |
 | `tools/boss_sketches.py`, `tools/crescent_sketches.py` | boss concepts |
-| `tools/enemy_sketches.py` | enemy designs to choose from ([`enemy-ideas.md`](todo/enemy-ideas.md)); checks their joints and plate share |
-| `tools/talon.py` | the Talon, the next player ship to build ([`ships.md`](todo/ships.md)) |
 
 ## 3. Architecture
 
@@ -71,7 +70,7 @@ and the mechanics into `docs/mechanics/`:
   aloft: `main.flying` checks them against ships). Tank craters chain within one `resolve()`. Armor
   plates: parts with `armor` (hits per pixel, `hp`), restyled at load (`_style_plates`), capped at
   `MAX_ARMOR`; `hit()` sets `last_armored` so `main._impact` plays a ricochet. All pixel damage goes
-  through `_damage()`. `collide()` is pixel-exact overlap between two bodies. Subclasses implement
+  through `_damage()`. A container (`cargo`) that comes off intact is emitted as `unloaded` instead of debris (`_unload`). `collide()` is pixel-exact overlap between two bodies. Subclasses implement
   `_tick(delta)`. The flood fill scans the whole grid, but only when a joint broke, after a blast,
   or when the pixels around a cluster of fresh holes can't reach each other nearby (`_still_whole`;
   small loose crumbs drop without it, `_crumbs`). Ordinary hits skip it. On the boss it costs ~30 ms,
@@ -82,7 +81,7 @@ and the mechanics into `docs/mechanics/`:
   (becomes `intangible`, then crashes), and emits `shoot` from surviving guns. With `hover_y` set
   (the boss) it comes down to that height and sweeps side to side instead of flying past. It also
   goes down once every fuel tank it carried has blown (`out_of_fuel()`); `health()` feeds the boss
-  bar.
+  bar. A ship with `spin` turns as it flies. A shield bearer (group `bearers`) carries the `field` over its neighbours.
 - **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
   shield; with the shield up, shots and rams drain it instead of hull pixels. Enemies get a weaker
   shield (`enemy.SHIELD`); each weapon's `shield` value is its drain on it.
@@ -93,7 +92,8 @@ and the mechanics into `docs/mechanics/`:
   `_fire_arc`; `_release` fires what was charged; what stays in play has its own list and function: `wells`, `mines`, `wire`,
   `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
-  crates (`_crate`, `_open`: ammo, weapon swap, tier up), spawning (waves, then the boss: `_spawning`) + enemy
+  shields and fields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up;
+  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), spawning (waves, then the boss: `_spawning`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
   its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,
   `_fire_laser`, `_impact`, `_separate`, `_update_pickups`...).
@@ -142,7 +142,9 @@ The full format is in [`enemies/README.md`](../enemies/README.md), the design ru
 | `enemies/<name>/` | enemies; the ones in play are listed in `ENEMY_TYPES` in `main.gd` |
 | `enemies/crescent/` | the boss (`BOSS` in `main.gd`) |
 | `enemies/plane/` | an old plane, kept only because the tests use it |
-| `player/` | the player ship |
+| `enemies/hammer/`, `enemies/strider/` | kept but not spawned |
+| `player/` | the player ship Classic |
+| `player/talon/` | the player ship Talon |
 
 Sprites and their part masks:
 
@@ -151,7 +153,7 @@ Sprites and their part masks:
 `tools/hs.py` is the current "hard-surface" renderer: shapes raise/sink a height map, lighting adds
 shadows, AO, specular, rim light and glow spill; `assign()` maps regions to parts and `save()` writes
 all three files (snapping guns onto solid pixels). New enemies go in `tools/gen_ships.py`.
-`tools/gen_sprites.py` is the older pillow-shaded generator still used for the player.
+`tools/gen_sprites.py` is the older pillow-shaded generator still used for the Classic player ship; `tools/talon.py` makes the Talon.
 `tools/gen_boss.py` builds the boss with the same renderer.
 
 ## 5. Tests

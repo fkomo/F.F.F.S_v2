@@ -7,8 +7,11 @@ const Enemy := preload("res://enemy.gd")
 enum { HULL, WING_L, WING_R, ENGINE_L, ENGINE_R, COCKPIT, REACTOR }
 
 
+var def := ""
+
+
 func make() -> Node:
-	var p := Player.new("res://player/player.json")
+	var p := Player.new(def)
 	p.position = Vector2(180, 400)
 	p.target = p.position
 	root.add_child(p)
@@ -21,9 +24,18 @@ func cut_px(p: Node, px: Array) -> void:
 
 
 func _initialize() -> void:
+	for d in load("res://main.gd").PLAYER_SHIPS.values():
+		def = d
+		_check()
+	print("player tests OK")
+	quit()
+
+
+func _check() -> void:
 	var p := make()
 	assert(p.load_error == "", p.load_error)
 	assert(p.gun_positions().size() == 3, "nose + 2 wing guns")
+	assert(p.tail_position().size() == 1, "tail muzzle")
 
 	# shield absorbs, waits SHIELD_DELAY, then recharges
 	assert(p.shield_hit(p.position + Vector2(0, -40)), "full shield absorbs")
@@ -110,6 +122,3 @@ func _initialize() -> void:
 	n = p.ram(e)
 	assert(n > 0 and Array(p.count).reduce(func(a, c): return a + c, 0) == px0 - n, "our pixels lost on contact")
 	assert(p.ram(e) == 0, "overlap already ground away")
-
-	print("player tests OK")
-	quit()

@@ -166,11 +166,13 @@ together.
 - **Esc** opens it and pauses the game. The mouse is kept inside the window while playing and can only
   leave it while this menu is open. The frozen game shows through as a 4 x 4 px mosaic, darkened,
   tinted navy and scanlined.
-- One 334 x 249 frame in blue: PAUSED, four buttons (192 x 19, 24 px apart), then the controls.
+- One 334 x 273 frame in blue: PAUSED, five buttons (192 x 19, 24 px apart), then the controls.
 - The selected button is lit blue with white text and two nudging yellow cursors, so the selection
   doesn't rely on colour alone.
 - Everything works with both mouse and keyboard: hover / click, or Up / Down and Enter / Space. Volume
   also takes Left / Right, the wheel, or a click on its bar.
+- SHIP shows the chosen player ship and switches it with Left / Right, the wheel, Enter or a click. The line under PAUSED
+  says NEW SHIP AFTER RESTART while it isn't the one flying.
 - Sounds: `menu_move` when the selection or volume changes, `menu_select` on opening and activating.
 - The controls list (`HELP`) is the **only** place that names LMB and RMB during play. Update it
   whenever controls change.
@@ -196,7 +198,7 @@ focus, resumes. New weapons appear on their own. Esc does nothing while it is op
 3. Keep the 6-px margin and 58-px height, and check it against the boss bar, which takes the top centre.
 
 **A menu button**: add it to `ITEMS` and to the `match` in `_activate()`, then make `BOX` taller by
-`ROW_H`. `VOL_ROW` is an index into `ITEMS`: adjust it if the button goes above the volume row.
+`ROW_H`. `VOL_ROW` and `SHIP_ROW` are indexes into `ITEMS`: adjust them if the button goes above those rows.
 
 ## 10. Tried and dropped
 

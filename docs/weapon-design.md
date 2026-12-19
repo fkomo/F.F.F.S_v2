@@ -169,6 +169,7 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 | Weapon case | 6 % (`WEAPON_DROP`) | a random weapon from `WEAPONS` at tier 1 with its starting ammo, or one tier up if you carry it already |
 | Tier case | 4 % (`TIER_DROP`); the boss always drops one | one tier up for the primary (yellow) or the secondary (cyan), picked at random. If the secondary is already at tier 3, its case becomes a weapon case with a random other secondary at tier 1 |
 
+- A container cut off a Liner intact is a crate too: [`enemy-design.md`](enemy-design.md) section 12.
 - A tier case for a primary at tier 3, or a second copy of a weapon at tier 3, is used up for nothing. So is
   a secondary tier case that dropped before the secondary reached tier 3.
 - **Swapping**: the old weapon drops 48 px beside the ship in a case that keeps its tier and rounds. It
@@ -194,7 +195,8 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 
 At each 1 px step a player shot checks:
 
-1. **Enemy shield**: does the step lie inside an enemy forcefield (the hull outline + 5 px)?
+1. **Enemy shield**: does the step lie inside an enemy forcefield (the hull outline + 5 px), or in a Lantern's field the
+   shot didn't start in ([`enemy-design.md`](enemy-design.md) section 7)?
    - The shield is drained by the weapon's `shield` value, the shot **stops**, and cyan sparks
      plus a "shield" zap play.
    - A rocket bursts on the shield with a small explosion.
@@ -302,7 +304,7 @@ into noise.
      near a ship goes in `_go_off`; something that stays in play gets its own list and `_move_...`
      function, like the wells, mines and drones.
    - It must still resolve damage through `_impact()`, so shields, plates, ricochets and effects
-     all work, and it must check `_shield_at()` first.
+     all work, and it must go through `_absorb()` (shots, beams) or `_soak()` (blasts, bolts) first.
 6. **Tests** (`tests/test_weapons.gd`): fire it at the test plane (`plane_at`, shield off) and
    assert what it should remove. Also add one assert each for its behaviour on a shield and on
    a plate.
@@ -342,7 +344,7 @@ into noise.
 - [ ] Table entry complete: `name`, `slot`, `fire`, its throttle, `crater`, `shield`, `sound`, `color`, plus `rate` / `speed` /
       `energy` or `power`.
 - [ ] Primary or secondary, with a HUD icon, a `KIND` word and a name the bold font can spell.
-- [ ] Damage goes through `_shield_at()` then `_impact()`: shield, plate and hull feedback all
+- [ ] Damage goes through `_absorb()` or `_soak()`, then `_impact()`: shield, plate and hull feedback all
       show.
 - [ ] Sound generated (added last in `gen_sfx.py`), registered in `sfx.gd`, rate limited if it
       fires fast.

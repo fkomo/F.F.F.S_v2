@@ -1,0 +1,72 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			27,
+			99
+		],
+		[
+			92,
+			99
+		],
+		[
+			59,
+			110
+		],
+		[
+			59,
+			106
+		]
+	],
+	"parts": [
+		{
+			"name": "crystal",
+			"color": "#ffffff"
+		},
+		{
+			"name": "shard_rear_l",
+			"parent": "crystal",
+			"thrust": 0.5,
+			"lift": 0.25,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "shard_rear_r",
+			"parent": "crystal",
+			"thrust": 0.5,
+			"lift": 0.25,
+			"color": "#b44cff"
+		},
+		{
+			"name": "shard_front_l",
+			"parent": "crystal",
+			"lift": 0.25,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "shard_front_r",
+			"parent": "crystal",
+			"lift": 0.25,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "heart",
+			"parent": "crystal",
+			"explosive": 9,
+			"color": "#ff0089"
+		},
+		{
+			"name": "facet_l",
+			"parent": "shard_front_l",
+			"armor": 5,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "facet_r",
+			"parent": "shard_front_r",
+			"armor": 5,
+			"color": "#0a00ff"
+		}
+	]
+}

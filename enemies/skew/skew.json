@@ -1,0 +1,60 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			43,
+			110
+		],
+		[
+			41,
+			100
+		],
+		[
+			96,
+			66
+		],
+		[
+			94,
+			62
+		]
+	],
+	"parts": [
+		{
+			"name": "hull",
+			"color": "#ffffff"
+		},
+		{
+			"name": "blade",
+			"parent": "hull",
+			"lift": 0.6,
+			"thrust": 0.4,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "pod",
+			"parent": "hull",
+			"lift": 0.4,
+			"thrust": 0.6,
+			"color": "#b44cff"
+		},
+		{
+			"name": "eye",
+			"parent": "hull",
+			"critical": 0.5,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "cell",
+			"parent": "pod",
+			"explosive": 9,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "edge",
+			"parent": "blade",
+			"armor": 5,
+			"color": "#ff0089"
+		}
+	]
+}

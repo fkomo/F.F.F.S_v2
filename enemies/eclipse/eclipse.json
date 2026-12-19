@@ -1,0 +1,66 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			15,
+			72
+		],
+		[
+			104,
+			72
+		],
+		[
+			58,
+			112
+		],
+		[
+			61,
+			112
+		]
+	],
+	"parts": [
+		{
+			"name": "spindle",
+			"color": "#ffffff"
+		},
+		{
+			"name": "ring_l",
+			"parent": "spindle",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "ring_r",
+			"parent": "spindle",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#b44cff"
+		},
+		{
+			"name": "gem",
+			"parent": "spindle",
+			"critical": 0.5,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "drive",
+			"parent": "spindle",
+			"explosive": 8,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "brow_l",
+			"parent": "ring_l",
+			"armor": 5,
+			"color": "#ff0089"
+		},
+		{
+			"name": "brow_r",
+			"parent": "ring_r",
+			"armor": 5,
+			"color": "#78ff4c"
+		}
+	]
+}

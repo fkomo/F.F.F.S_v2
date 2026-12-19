@@ -239,9 +239,9 @@ class Canvas:
                     if m[y][x] and self.S[y][x]:
                         self.P[y][x] = part
 
-    def save(self, folder, name, guns):
+    def save(self, folder, name, guns, **props):
         """Writes sprite.png, parts.png and <name>.json (format: enemies/README.md).
-        Pixels never assigned belong to the first part (the core)."""
+        Pixels never assigned belong to the first part (the core). props: keys for the whole ship."""
         import colorsys
         import json
         import os
@@ -274,4 +274,4 @@ class Canvas:
         guns = snapped
         with open(os.path.join(folder, name + ".json"), "w") as f:
             json.dump({"sprite": "sprite.png", "mask": "parts.png", "guns": [[round(x), round(y)] for x, y in guns],
-                       "parts": parts}, f, indent="\t")
+                       **props, "parts": parts}, f, indent="\t")

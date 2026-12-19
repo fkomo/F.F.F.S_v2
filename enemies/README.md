@@ -11,18 +11,20 @@ Each enemy is a folder with three files:
   when first hit), `critical: f` (the whole body dies when this part has less than f of its pixels
   left, e.g. the player's cockpit at 0.5; the core defaults to 0.45), `armor: n` (a plate: each
   pixel takes n hits, glances shots off, and is restyled as riveted steel; at most 35 % of the
-  ship, never the core or a critical part).
+  ship, never the core or a critical part), `field: r` (an emitter: projects a shield of radius r over the ships
+  around it), `cargo: "ammo"` or `"prize"` (a container: cut off intact, it becomes a crate).
   Optional for the whole ship: `hull: n` (1 to 3, default 1): every plain hull pixel takes n hits,
   the first ones only dent and blacken it. For bosses; plates stay far tougher.
+  `spin: w`: it turns at w rad/s as it flies.
 
 Design rules for every mechanic (tanks, plates, shields, joints, flight, guns): `docs/enemy-design.md`.
 
 Mask colours must be exact (no anti-aliasing), so draw the mask with a pencil tool.
 Then add the json path to `ENEMY_TYPES` in `main.gd`.
 
-The player ship (`player/`) uses the same format, plus `"guns": [[x, y], ...]` (sprite pixels; the
+The player ships (`player/` and `player/talon/`, listed in `PLAYER_SHIPS` in `main.gd`) use the same format, plus `"guns": [[x, y], ...]` (sprite pixels; the
 first is the nose gun the laser fires from) and `"tail": [x, y]`, the muzzle its rear weapons use. Enemies use `guns` too. A gun stops once over half of the pixels in the 3x3 around it are destroyed (shot away or gone with its part), so put the point on solid barrel pixels.
 
-`tools/gen_ships.py` generates the enemies (War Halo, Warden, Hammer, Strider, Kite) with the hard-surface renderer in `tools/hs.py`; `tools/gen_sprites.py` the player and the old test plane, `tools/gen_boss.py` the Crescent boss. Edit the
+`tools/gen_ships.py` generates the enemies (War Halo, Warden, Kite, Lantern, Liner, Triskel, Rift, Eclipse, Skew, Prism, and the unused Hammer and Strider) with the hard-surface renderer in `tools/hs.py`; `tools/gen_sprites.py` the Classic player ship and the old test plane, `tools/talon.py` the Talon, `tools/gen_boss.py` the Crescent boss. Edit the
 script and run it again (it overwrites the folder), or paint the PNGs by hand and stop using the generator.
 After changing PNGs, reimport: `docs/technical.md` section 2.

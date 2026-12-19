@@ -1,13 +1,9 @@
-"""Talon: player ship planned in docs/todo/ships.md (flying wing, hard-surface style, 64x64, nose up).
-Same part set as player/player.json, so it can replace the player ship later.
+"""Talon: the second player ship (flying wing, hard-surface style, 64x64, nose up), chosen in the pause menu.
+Same part set as player/player.json.
 
-Run:  python tools/talon.py            -> docs/todo/sketches/talon.png (preview only)
-      python tools/talon.py <folder>   -> sprite.png, parts.png, talon.json in <folder>
+Run:  python tools/talon.py   -> player/talon/ (sprite.png, parts.png, talon.json)
 """
 import os
-import sys
-
-from PIL import Image
 
 import hs
 from gen_ships import box
@@ -50,11 +46,5 @@ def talon():
 
 
 if __name__ == "__main__":
-    c = talon()
-    if len(sys.argv) > 1:
-        c.save(sys.argv[1], "talon", [(C, 4), (3, 44), (60, 44)])  # first gun = laser nose gun
-    else:
-        out = os.path.join(ROOT, "docs", "todo", "sketches", "talon.png")
-        os.makedirs(os.path.dirname(out), exist_ok=True)
-        c.render().resize((256, 256), Image.NEAREST).save(out)
-        print("wrote", out)
+    # first gun = laser nose gun
+    talon().save(os.path.join(ROOT, "player", "talon"), "talon", [(C, 4), (3, 44), (60, 44)], tail=[31, 45])

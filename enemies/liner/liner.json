@@ -1,0 +1,80 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"parts": [
+		{
+			"name": "middle",
+			"color": "#ffffff"
+		},
+		{
+			"name": "box_0",
+			"parent": "middle",
+			"lift": 0.25,
+			"cargo": "ammo",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "box_1",
+			"parent": "middle",
+			"lift": 0.25,
+			"cargo": "ammo",
+			"color": "#b44cff"
+		},
+		{
+			"name": "box_2",
+			"parent": "middle",
+			"lift": 0.25,
+			"cargo": "ammo",
+			"color": "#ffdf00"
+		},
+		{
+			"name": "box_3",
+			"parent": "middle",
+			"lift": 0.25,
+			"cargo": "ammo",
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "engine",
+			"parent": "middle",
+			"thrust": 1,
+			"color": "#ff0089"
+		},
+		{
+			"name": "bow",
+			"parent": "middle",
+			"color": "#78ff4c"
+		},
+		{
+			"name": "hold",
+			"parent": "middle",
+			"cargo": "prize",
+			"color": "#0a00ff"
+		},
+		{
+			"name": "window",
+			"parent": "bow",
+			"critical": 0.5,
+			"color": "#ff884c"
+		},
+		{
+			"name": "face_0",
+			"parent": "box_0",
+			"armor": 5,
+			"color": "#00ff9f"
+		},
+		{
+			"name": "face_1",
+			"parent": "box_1",
+			"armor": 5,
+			"color": "#f04cff"
+		},
+		{
+			"name": "bow_lip",
+			"parent": "bow",
+			"armor": 5,
+			"color": "#c9ff00"
+		}
+	]
+}

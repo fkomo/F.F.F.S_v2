@@ -34,6 +34,7 @@ signal fragment(img: Image, pos: Vector2, vel: Vector2, rot: float, air: float) 
 signal exploded(pos: Vector2, radius: float)
 signal tank_blew(source: Node2D, pos: Vector2, radius: float, size: int)  # a tank went up; size: its pixels
 signal destroyed(pos: Vector2)  # blown apart or crashed
+signal unloaded(kind: String, pos: Vector2)  # a container ("cargo" part) came off intact
 
 const JOINT_BREAK := 0.3
 const FIELD_REBUILD := 60  # px torn off before the shield is re-shaped (it costs ~150 ms on the boss)
@@ -55,6 +56,7 @@ const MAX_HULL := 3  # tougher plain hull would make plates pointless
 const PLATE_DARK := Color(0.36, 0.4, 0.47)  # plate steel ramp, dark to light
 const PLATE_LIGHT := Color(0.78, 0.82, 0.87)
 const CORE_DEATH := 0.45
+const INTACT := 0.7  # a container that comes off with this share of its pixels is still good
 const CRUMB := 400  # px: a piece cut loose that is smaller than this is found without a full flood
 const DETOUR := 6000  # px searched for the way round a groove before paying for a full flood
 const BIG_BODY := 40000  # px of sprite: bodies this big rebuild their shield shape on a worker thread
@@ -85,8 +87,12 @@ var armor := PackedInt32Array()  # per part: hits each pixel takes, 0 = plain hu
 var hp := PackedByteArray()  # per pixel: hits left on armor pixels (and on tough hull, see hull)
 var hull := 1  # hits each plain hull pixel takes ("hull" in the def; bosses)
 var last_armored := false  # the last hit() landed on a plate (main picks ricochet effects)
-var critical := PackedFloat32Array()
-var _tank0 := []  # per part: was a tank at load  # per part: dies below this fraction left, 0 = not critical
+var critical := PackedFloat32Array()  # per part: dies below this fraction left, 0 = not critical
+var _tank0 := []  # per part: was a tank at load
+var cargo := []  # per part: what it holds ("" = it is no container)
+var emitter := -1  # part that projects a field over other ships (see enemy.gd), -1 = none
+var field_r := 0.0  # px that field reaches from the ship's centre
+var spin := 0.0  # rad/s it turns as it flies (enemy.gd)
 var side := PackedFloat32Array()  # -1 left of centre, +1 right
 var centroid := PackedVector2Array()
 var joints := []  # per part: Array of pixel indices touching the parent
@@ -567,10 +573,12 @@ func resolve() -> void:
 		pieces.append(piece)
 
 	var lost := 0
+	var burst := dying and float(count[0]) / total[0] > critical[0]  # killed by a critical part: the cargo goes with it
 	for k in pieces.size():
 		if dying or k != best:
 			lost += pieces[k].size()
-			_drop(pieces[k], 90.0 if dying else 40.0)
+			if burst or not _unload(pieces[k]):
+				_drop(pieces[k], 90.0 if dying else 40.0)
 	if lost >= FIELD_REBUILD and not dying and shield_max > 0.0:  # crumbs don't reshape the shield
 		_reshape_field()
 	_flooded = true
@@ -652,7 +660,8 @@ func _crumbs(box: Rect2i, holds: Array) -> bool:
 					return false
 				body = true
 	for px in loose:
-		_drop(px, 40.0)
+		if not _unload(px):
+			_drop(px, 40.0)
 	return true
 
 
@@ -763,6 +772,28 @@ func _flood(start: int, holds: Array) -> PackedInt32Array:
 			_seen[n] = 1
 			out.append(n)
 	return out
+
+
+## A piece that came off with an intact container in it turns into that container's load: emits
+## `unloaded` and clears the piece. false = nothing worth keeping, it is debris.
+func _unload(px: PackedInt32Array) -> bool:
+	var good := false
+	for p in skeleton.size():
+		if cargo[p] == "":
+			continue
+		var n := 0
+		var mid := Vector2.ZERO
+		for i in px:
+			if part[i] == p + 1:
+				n += 1
+				mid += Vector2(i % W, i / W)
+		if n >= INTACT * total[p]:
+			good = true
+			unloaded.emit(cargo[p], to_global(mid / n + Vector2(0.5, 0.5) - Vector2(W, H) / 2.0))
+	if good:
+		for i in px:
+			_clear(i % W, i / W)
+	return good
 
 
 ## Cuts pixels out into a separate debris image and emits it.
@@ -942,6 +973,10 @@ func _load(def_path: String) -> String:
 		thrust.append(float(d.get("thrust", 0.0)))
 		explosive.append(int(d.get("explosive", 0)))
 		_tank0.append(explosive[p] > 0)
+		cargo.append(str(d.get("cargo", "")))
+		if d.has("field"):
+			emitter = p
+			field_r = float(d.field)
 		armor.append(clampi(int(d.get("armor", 0)), 0, 255))
 		if armor[p] > 0 and (p == 0 or d.has("critical")):
 			return "part \"%s\": the core and critical parts can't be armored" % d.name
@@ -981,6 +1016,7 @@ func _load(def_path: String) -> String:
 				if _part_at(i % W + o.x, i / W + o.y) == skeleton[p]:
 					joints[p].append(i)
 					break
+	spin = float(def.get("spin", 0.0))
 	hp.resize(W * H)
 	hull = clampi(int(def.get("hull", 1)), 1, MAX_HULL)
 	if hull > 1:

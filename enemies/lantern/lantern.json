@@ -1,0 +1,58 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			46,
+			102
+		],
+		[
+			73,
+			102
+		]
+	],
+	"parts": [
+		{
+			"name": "yoke",
+			"color": "#ffffff"
+		},
+		{
+			"name": "arm_l",
+			"parent": "yoke",
+			"lift": 0.5,
+			"thrust": 0.2,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "arm_r",
+			"parent": "yoke",
+			"lift": 0.5,
+			"thrust": 0.2,
+			"color": "#b44cff"
+		},
+		{
+			"name": "drive",
+			"parent": "yoke",
+			"thrust": 0.6,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "emitter",
+			"parent": "yoke",
+			"field": 150,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "cage_l",
+			"parent": "arm_l",
+			"armor": 6,
+			"color": "#ff0089"
+		},
+		{
+			"name": "cage_r",
+			"parent": "arm_r",
+			"armor": 6,
+			"color": "#78ff4c"
+		}
+	]
+}

@@ -11,7 +11,7 @@ It is a proof of concept, made in Godot 4.8.
 ## How it is played
 
 You fly over an endless landscape while enemy ships come down the screen, shooting at you. There
-are five enemy types. After ten kills the sky clears and the boss arrives: the **Crescent**, a ship
+are ten enemy types. After ten kills the sky clears and the boss arrives: the **Crescent**, a ship
 about ten times their size. Bring it down and the waves start over. The game ends when your ship is
 destroyed.
 
@@ -20,10 +20,13 @@ destroyed.
 | Mouse | fly: the ship follows the cursor, which stays inside the window until you pause |
 | Left mouse button | fire the primary weapon |
 | Right mouse button | fire the secondary weapon |
-| Esc | pause menu: resume, volume, restart, exit |
+| Esc | pause menu: resume, volume, ship, restart, exit |
 | Q (hold) | cheat wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over) |
 
 ![The Crescent boss](docs/screens/boss.png)
+
+Your ship is the Classic or the Talon, a violet flying wing: pick it in the pause menu under SHIP. The new one
+flies after a restart.
 
 ## Core mechanics
 
@@ -46,6 +49,15 @@ destroyed.
 
 Every ship has a shield that takes hits before its hull does. It recharges after a short time without
 being hit, so keep up the pressure. Once it is down, the hull is exposed.
+
+The **Lantern**, a ring around a big cyan orb, also puts a field over every ship near it. The field stops all shots
+from outside. Wear it down, or fly inside it, and shoot the orb: without it the field is gone for good.
+
+### Cargo
+
+The **Liner**, a small cluster of hexagons, has no guns. Cut a container off it without shooting it up and it becomes a
+crate. The four dark ones outside hold ammo, the one in the middle a weapon or a tier. With two of the outer ones gone
+the ship crashes. Shoot its window and the cargo is lost with it.
 
 ### Your ship
 

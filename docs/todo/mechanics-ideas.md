@@ -1,7 +1,6 @@
 # Game mechanics ideas
 
-**Ideas only: nothing here is built, and only the shield carrier (W1) and the cargo ship
-(W3) are decided.** They are picked to fit what makes this game different:
+**Ideas only: nothing here is built or decided.** They are picked to fit what makes this game different:
 per-pixel damage, parts that tear off, and lasting damage to your own ship.
 
 Effort is a rough guess (S, M or L) made from the design documents, not the code. Check it before planning.
@@ -36,11 +35,7 @@ Effort is a rough guess (S, M or L) made from the design documents, not the code
 
 ## 4. Enemies and world
 
-- **Shield carrier**: projects one shield over a formation until you cut off its emitter. Picked, as the
-  Lantern: [`ships.md`](ships.md).
 - **Kamikaze**: a damaged enemy dives at you instead of stalling.
-- **Cargo ship**: harmless, and drops whichever crate pods you cut off *intact*. Rewards precision. Picked, as the
-  Liner: [`ships.md`](ships.md).
 - **Waves and formations**: change current random spawn of enemies to more sofisticated system, where each wave is currated formation of few (2-5) ships with different purpose. (one shield carrier, 2 attackers, cargo ship, ...).
 
 ## 5. Checklist
@@ -69,7 +64,5 @@ design documents describe it.
 - [ ] **R3** [Repair or upgrade choice after the boss](../mechanics/repair-or-upgrade.png)
 
 ### Enemies and world
-- [ ] **W1** [Shield carrier](../mechanics/shield-carrier.png)
 - [ ] **W2** [Kamikaze](../mechanics/kamikaze.png)
-- [ ] **W3** [Cargo ship](../mechanics/cargo-ship.png)
-- [ ] **W4** [Waves and formations](../mechanics/waves.png) (uses W1 and W3 in its line-ups)
+- [ ] **W4** [Waves and formations](../mechanics/waves.png) (with the Lantern and the Liner in its line-ups)

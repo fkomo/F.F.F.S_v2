@@ -318,10 +318,243 @@ def kite():
     c.save(os.path.join(ROOT, "enemies", "kite"), "kite", guns)
 
 
+def glow(c, kind, g, mat, mirror=False, width=1):
+    c.add(kind, g, mat, 0, 1, "flat", solid=False, mirror=mirror, width=width)
+
+
+def pair(c, name, **props):
+    return c.part(name + "_l", **props), c.part(name + "_r", **props)
+
+
+def both(c, kind, g, parts, width=1):
+    c.assign(kind, g, parts[0], width=width)
+    c.assign(kind, c._mirror(kind, g), parts[1], width=width)
+
+
+def socket(c, x, y, r, mat):
+    """Glowing ball in a dark socket with a steel collar."""
+    c.add("ellipse", box(x, y, r + 4), "steel", 3, 2)
+    c.add("ellipse", box(x, y, r + 1.5), "obsidian", -2, 1, "flat", solid=False)
+    glow(c, "ellipse", box(x, y, r), mat)
+
+
+def small(c):
+    """Cuts the canvas down to the 74 x 74 px around its centre."""
+    for k in "SHMP":
+        setattr(c, k, [row[23:97] for row in getattr(c, k)[23:97]])
+    c.w = c.h = 74
+
+
+def hexagon(x, y, rad, turn=0):
+    return [pol(x, y, rad, turn + k * 60) for k in range(6)]
+
+
+def hexcell(c, x, y, rad, mat, name, parent, **props):
+    p = c.part(name, parent=parent, **props)
+    c.add("poly", hexagon(x, y, rad), mat, 5, 3)
+    c.assign("poly", hexagon(x, y, rad), p)
+    return p
+
+
+def face(c, name, x, y, rad, a0, a1, margin=0):
+    plate(c, name, "poly", arc_poly(rad * .66, rad * 1.15, a0 - 15, a1 + 15, cx=x, cy=y), margin=margin)
+
+
+def rift():
+    """Two blades held by one small heart: cut a side off, or shoot the eye (critical)."""
+    c = hs.Canvas()
+    c.part("heart")
+    bl = pair(c, "blade", parent="heart", lift=.5, thrust=.5)
+    eye = c.part("eye", parent="heart", critical=.4)
+    blade = [(55, 10), (42, 18), (27, 44), (22, 72), (34, 66), (42, 92), (54, 112), (54, 70), (48, 52), (54, 34)]
+    c.add("poly", blade, "teal", 5, 7, "ridge", mirror=True)
+    c.groove([(50, 18), (34, 46), (30, 64)], mirror=True)
+    glow(c, "line", [(48, 60), (49, 80), (53, 100)], "acid", mirror=True, width=2)
+    glow(c, "rect", (48, 15, 50, 20), "acid", mirror=True)
+    c.add("poly", [(C, 34), (44, 52), (C, 70), (75, 52)], "obsidian", 4, 6, "ridge")
+    c.add("ellipse", box(C, 52, 7), "obsidian", -2, 1, "flat", solid=False)
+    glow(c, "ellipse", box(C, 52, 5), "acid")
+    both(c, "rect", (0, 0, 47, 119), bl)
+    both(c, "rect", (46, 0, 56, 37), bl)
+    both(c, "rect", (46, 67, 56, 119), bl)
+    c.assign("ellipse", box(C, 52, 6), eye)
+    plate(c, "edge", "poly", [(24, 36), (40, 48), (32, 68), (18, 76)], mirror=True)
+    c.save(os.path.join(ROOT, "enemies", "rift"), "rift", [(53, 109), (66, 109), (24, 69), (95, 69)])
+
+
+def eclipse():
+    """Dagger through a hollow ring: shots pass through the gaps. Red gem = critical, the rear drive blows."""
+    c = hs.Canvas()
+    c.part("spindle")
+    ring = pair(c, "ring", parent="spindle", lift=.5, thrust=.5)
+    gem = c.part("gem", parent="spindle", critical=.5)
+    drive = c.part("drive", parent="spindle", explosive=8)
+    for s in (0, 1):
+        g = arc_poly(27, 40, 100, 260, cy=54, n=24)
+        c.add("poly", g if not s else c._mirror("poly", g), "ivory", 5, 4)
+    for k in range(5):
+        ang = 120 + k * 30
+        c.groove([pol(C, 54, 28, ang), pol(C, 54, 39, ang)], mirror=True)
+        glow(c, "ellipse", box(*pol(C, 54, 33.5, ang + 15), 1.5), "ember", mirror=True)
+    c.add("poly", [(24, 48), (12, 54), (15, 74), (24, 62)], "gold", 3, 3, "ridge", mirror=True)
+    c.add("poly", sym([(58, 4), (52, 16), (54, 34), (49, 54), (54, 76), (52, 92), (58, 116)]), "gold", 5, 7, "ridge")
+    c.add("ellipse", box(C, 54, 6, 9), "redglass", 4, 4, "dome", solid=False)
+    glow(c, "poly", [(C, 12), (56, 20), (C, 29), (63, 20)], "ember")
+    both(c, "rect", (0, 0, 49, 119), ring)
+    c.assign("ellipse", box(C, 54, 6.5, 9.5), gem)
+    c.assign("rect", box(C, 20, 4.5, 9), drive)
+    plate(c, "brow", "poly", arc_poly(25, 42, 122, 160, cy=54), mirror=True)
+    c.save(os.path.join(ROOT, "enemies", "eclipse"), "eclipse", [(15, 72), (104, 72), (58, 112), (61, 112)])
+
+
+def prism():
+    """Crystal with four shards on thin links. Its heart blows."""
+    c = hs.Canvas()
+    c.part("crystal")
+    top = pair(c, "shard_rear", parent="crystal", thrust=.5, lift=.25)
+    low = pair(c, "shard_front", parent="crystal", lift=.25)
+    heart = c.part("heart", parent="crystal", explosive=9)
+    for y0, y1 in (((46, 38), (30, 30)), ((46, 62), (28, 72))):
+        c.add("line", [y0, y1], "gunmetal", 2, 1, "flat", width=5, mirror=True)
+    c.add("poly", [(34, 6), (22, 26), (30, 44), (40, 28)], "violet", 7, 7, "ridge", mirror=True)
+    c.add("poly", [(26, 54), (16, 74), (27, 102), (36, 74)], "violet", 7, 7, "ridge", mirror=True)
+    c.add("poly", sym([(C, 12), (42, 48), (C, 114)]), "violet", 12, 14, "ridge")
+    c.groove([(43, 48), (76, 48)])
+    c.add("poly", [(C, 38), (52, 50), (C, 66), (67, 50)], "obsidian", -2, 1, "flat", solid=False)
+    glow(c, "poly", [(C, 41), (54, 50), (C, 62), (65, 50)], "magenta")
+    glow(c, "ellipse", box(34, 14, 1.5, 3), "magenta", mirror=True)
+    glow(c, "line", [(C, 72), (C, 98)], "magenta")
+    both(c, "poly", [(34, 5), (20, 26), (30, 46), (41, 28)], top)
+    both(c, "poly", [(26, 52), (14, 74), (27, 104), (37, 74)], low)
+    c.assign("poly", [(C, 38), (52, 50), (C, 66), (67, 50)], heart)
+    plate(c, "facet", "poly", [(14, 72), (27, 104), (28, 72)], mirror=True)
+    c.save(os.path.join(ROOT, "enemies", "prism"), "prism", [(27, 99), (92, 99), (C, 110), (C, 106)])
+
+
+def triskel():
+    """Three arms and no nose: spins as it flies. One arm lost makes it wobble, two bring it down."""
+    c = hs.Canvas()
+    c.part("hub")
+    arms = [c.part("arm_%d" % i, parent="hub", lift=1 / 3, thrust=1 / 3) for i in range(3)]
+    eye = c.part("eye", parent="hub", critical=.5)
+    guns = []
+    for i, p in enumerate(arms):
+        a0 = 90 + i * 120
+        out = [pol(C, C, 10 + k * 4.4, a0 - 38 + k * 9) for k in range(11)]  # leading edge, hub to tip
+        inn = [pol(C, C, 10 + k * 3.6, a0 + 34 + k * 2.8) for k in range(11)]
+        c.add("poly", out + inn[::-1], "obsidian", 6, 7, "ridge")
+        glow(c, "line", [pol(C, C, 20 + k * 4, a0 + 8 + k * 7) for k in range(7)], "ember", width=2)
+        c.assign("poly", out + inn[::-1], p)
+        c.assign("line", out + inn[::-1], p, width=3)
+        guns += [pol(C, C, 50, a0 + 54), pol(C, C, 42, a0 + 36)]
+    c.add("ellipse", box(C, C, 17), "gunmetal", 5, 4)
+    for k in range(12):
+        c.bolt(*pol(C, C, 14, k * 30))
+    c.add("ellipse", box(C, C, 10), "obsidian", -2, 1, "flat", solid=False)
+    glow(c, "ellipse", box(C, C, 7), "ember")
+    c.assign("ellipse", box(C, C, 17), 1)
+    c.assign("ellipse", box(C, C, 8), eye)
+    for i in range(3):
+        a0 = 90 + i * 120
+        plate(c, "edge_%d" % i, "poly", [pol(C, C, 26 + k * 4.4, a0 - 8 + k * 9) for k in range(7)]
+              + [pol(C, C, 20 + k * 4.4, a0 + 2 + k * 9) for k in range(6, -1, -1)])
+    c.save(os.path.join(ROOT, "enemies", "triskel"), "triskel", guns, spin=1.2)
+
+
+def skew():
+    """Lopsided: a big blade and a small pod with the fuel cell. Each lost side flies differently."""
+    c = hs.Canvas()
+    c.part("hull")
+    blade = c.part("blade", parent="hull", lift=.6, thrust=.4)
+    pod = c.part("pod", parent="hull", lift=.4, thrust=.6)
+    eye = c.part("eye", parent="hull", critical=.5)
+    cell = c.part("cell", parent="pod", explosive=9)
+    c.add("line", [(64, 46), (94, 36)], "gunmetal", 3, 2, width=7)
+    c.add("poly", [(56, 6), (36, 22), (25, 52), (28, 84), (44, 114), (42, 84), (50, 62), (50, 34)], "crimson", 6, 8, "ridge")
+    c.add("poly", [(48, 28), (66, 30), (74, 46), (68, 62), (46, 68)], "obsidian", 5, 5)
+    c.add("poly", [(92, 14), (82, 30), (86, 56), (96, 70), (102, 44)], "crimson", 5, 6, "ridge")
+    c.add("ellipse", box(60, 46, 8), "obsidian", -2, 1, "flat", solid=False)
+    glow(c, "ellipse", box(60, 46, 5.5), "magenta")
+    glow(c, "line", [(44, 24), (34, 50), (36, 84)], "magenta", width=2)
+    glow(c, "ellipse", box(92, 36, 3, 6), "magenta")
+    glow(c, "line", [(91, 19), (90, 24)], "magenta", width=2)
+    c.assign("poly", [(60, 0), (20, 20), (20, 110), (46, 119), (47, 60), (47, 30)], blade)
+    c.assign("rect", (80, 8, 110, 76), pod)
+    c.assign("ellipse", box(60, 46, 6.5), eye)
+    c.assign("ellipse", box(92, 36, 4, 7), cell)
+    plate(c, "edge", "poly", [(22, 54), (31, 52), (33, 84), (44, 116), (26, 88)])
+    c.save(os.path.join(ROOT, "enemies", "skew"), "skew", [(43, 110), (41, 100), (96, 66), (94, 62)])
+
+
+def lantern():
+    """Shield bearer: a big orb in an armored cage projects a field over the ships around it ("field": px).
+    Open mouth at the bottom. Without the orb the field is gone; the ship flies on."""
+    c = hs.Canvas()
+    c.part("yoke")
+    arms = pair(c, "arm", parent="yoke", lift=.5, thrust=.2)
+    drive = c.part("drive", parent="yoke", thrust=.6)
+    orb = c.part("emitter", parent="yoke", field=150)
+    for s in (0, 1):
+        g = arc_poly(33, 49, 107, 250, cy=60, n=24)
+        c.add("poly", g if not s else c._mirror("poly", g), "gunmetal", 6, 5)
+    for k in range(120, 240, 20):
+        c.groove([pol(C, 60, 34, k), pol(C, 60, 48, k)], mirror=True)
+    c.add("rect", (55, 28, 64, 46), "gunmetal", 3, 2)
+    c.add("poly", sym([(46, 8), (36, 16), (38, 30), (50, 38)]), "steel", 6, 6)
+    glow(c, "rect", (50, 9, 69, 11), "ember")
+    for x in (46, 52):
+        c.groove([(x, 16), (x, 32)], mirror=True)
+    socket(c, C, 60, 14, "plasma")
+    c.add("poly", [pol(C, 60, 47, 108), pol(C, 60, 35, 108), pol(C, 60, 32, 100)], "crimson", 2, 2, mirror=True)
+    both(c, "poly", arc_poly(30, 52, 92, 238, cy=60, n=24), arms)
+    c.assign("rect", (46, 6, 73, 15), drive)
+    c.assign("ellipse", box(C, 60, 18.5), orb)
+    plate(c, "cage", "poly", arc_poly(41, 52, 112, 214, cy=60, n=24), armor=6, mirror=True)
+    c.save(os.path.join(ROOT, "enemies", "lantern"), "lantern", [pol(C, 60, 44, 108), pol(C, 60, 44, 72)])
+
+
+def liner():
+    """Cargo ship, no guns: sealed hex containers ("cargo": what is in them), four outside and one in the middle.
+    Engine behind, bow window in front (critical). Losing two outer containers brings it down."""
+    hull, box_mat = "gunmetal", "obsidian"
+    c = hs.Canvas()
+    c.part("middle")
+    R = 11  # a touch smaller than the spacing: the cells meet in a clean seam
+    spots = [pol(C, 60, 19.4, k) for k in (30, 150, 210, 330)]
+    rear, bow = pol(C, 60, 19.4, 270), pol(C, 60, 19.4, 90)
+    for i, (x, y) in enumerate(spots):
+        hexcell(c, x, y, R, box_mat, "box_%d" % i, "middle", lift=1 / 4, cargo="ammo")
+    hexcell(c, *rear, R, hull, "engine", "middle", thrust=1)
+    c.add("poly", hexagon(C, 60, R), hull, 5, 3)
+    c.assign("poly", hexagon(C, 60, R), 1)
+    hexcell(c, *bow, R, hull, "bow", "middle")
+    for x, y in spots + [(C, 60)]:  # one slot each, nothing more
+        c.add("rect", box(x, y, 3.5, 1), None, -1.5, 1, "flat", solid=False)
+    c.assign("poly", hexagon(C, 60, 7), c.part("hold", parent="middle", cargo="prize"))
+    x, y = rear
+    c.add("rect", box(x, y - 6.5, 5, 2), "obsidian", -1.5, 1, "flat", solid=False)
+    glow(c, "rect", box(x, y - 7, 3.5, .5), "ember")
+    x, y = bow
+    c.add("rect", box(x, y + 1, 5, 2), "glass", -1, 1, "flat", solid=False)
+    c.assign("rect", box(x, y + 1, 5.5, 2.5), c.part("window", parent="bow", critical=.5))
+    face(c, "face_0", *spots[0], R, -15, 75)
+    face(c, "face_1", *spots[1], R, 105, 195)
+    face(c, "bow_lip", *bow, R, 45, 135)
+    small(c)
+    c.save(os.path.join(ROOT, "enemies", "liner"), "liner", [])
+
+
 if __name__ == "__main__":
     war_halo()
     warden()
     hammer()
     strider()
     kite()
+    rift()
+    eclipse()
+    prism()
+    triskel()
+    skew()
+    lantern()
+    liner()
     print("ships written")

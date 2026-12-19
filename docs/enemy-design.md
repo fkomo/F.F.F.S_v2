@@ -15,7 +15,7 @@ the current tuning; their source is named so you can check them.
 
 - Enemies fly **down the screen**: the nose is at the **bottom** of the sprite. The player is
   below and shoots **up**, so the bottom edge of a sprite is the face it shows the player.
-- Current enemies (the boss aside) are 120 x 120 px on a 960 x 540 screen. Smaller reads as a fighter, bigger as
+- Current enemies are 120 x 120 px on a 960 x 540 screen, except the boss and the Liner (74 x 74, the ship about 60). Smaller reads as a fighter, bigger as
   a heavy. Mind the screen: a sprite much over ~200 px leaves the player little room.
 - Light comes from the **top-left** (sprites, terrain and buildings all agree). Keep shading
   consistent.
@@ -63,6 +63,8 @@ Design rules:
   - spins, sinks toward ground size and meets its shadow over **2 s**, on a gravity curve;
   - crashes. The crash makes a splash on water, a dust cloud on sand, or a fire with a crater
     on land, flattens any buildings it lands on, and leaves a wreck in a crash site.
+- A ship with `"spin"` (rad/s, the Triskel) turns all the time instead of banking and flies straight down whatever way it
+  faces. Lopsided losses swing it around instead (`WOBBLE`, `enemy.gd`).
 - **Design rules**
   - Spread lift over **2+ parts**, so shooting one side away banks the ship before it stalls.
   - Pods carrying both lift and thrust (Strider rotors, War Halo rims) make every loss visible
@@ -110,9 +112,13 @@ Design rules:
   | Kite core | 200 | 14 |
   | Hammer bomb bay | 297 | 17 |
   | Warden reactor | 1,257 | 35 |
+  | Skew fuel cell | 107 | 10 |
+  | Eclipse drive | 190 | 14 |
+  | Prism heart | 234 | 15 |
   | Crescent, each of 4 | 508 to 525 | 23 |
 
-  The War Halo has no tank.
+  The War Halo, Rift, Triskel, Lantern and Liner have no tank. Eclipse, Skew and Prism have only one, so a
+  single hit on it brings them down once the shield is gone. If that proves too easy, make it a plain part.
 
 - **Design rules**
   - A tank is a **reward**: put it where a skilled player can reach it, and make it read as one
@@ -166,6 +172,13 @@ Design rules:
     | Hammer | four engine cowlings |
     | Strider | body sides between the rotor arms |
     | Kite | wing leading edges |
+    | Lantern | outside of both arms |
+    | Liner | outer faces of the two front containers, bow |
+    | Triskel | leading edge of each arm |
+    | Rift | outer edges of both blades |
+    | Eclipse | front of the ring |
+    | Skew | outer edge of the blade |
+    | Prism | outer facets of the front shards |
 
 ## 7. Shields
 
@@ -191,6 +204,19 @@ Design rules:
     `shield_color` of their own.
   - Keep the 3 s delay or longer. Constant pressure must be able to break a shield.
 
+**A field over other ships** (the Lantern). A part with `"field": r` is an emitter: it projects a round field of radius
+`r` (150) around its ship, on top of every ship's own shield.
+
+- It has its own strength: **120**, back at 15/s after 3 s without a hit (`FIELD*`, `enemy.gd`). Every weapon drains
+  it by its `shield` value.
+- It stops what comes **from outside**: shots, beams, bolts, blasts, rings, fragments and shockwaves. A shot fired
+  inside it flies freely, and ships fly in and out, so getting inside is a way around it. A blast, ring or shockwave
+  drains it once for each ship it would have reached. Enemy shots pass.
+- A wire stretched across it snaps. With an end inside, it doesn't.
+- It ends for good when less than half of the emitter is left (`EMITTER_DEATH`) or it is cut off, and when the ship
+  falls. Losing the emitter doesn't bring the ship down.
+- In code: `_field_at`, `_free_at`, `_cover` and `_soak` in `main.gd`.
+
 ## 8. Guns
 
 - `"guns": [[x, y], ...]` in sprite pixels.
@@ -200,7 +226,8 @@ Design rules:
 - An Arc hit on bare hull silences all of a ship's guns for 1 s (`stun`). A ship dragged by
   Gravity (`pulled`) rams others instead of keeping its distance; the boss can't be dragged.
 - **Design rules**
-  - At least **4 guns** (checked by the tests), and the **first gun on a non-core part**.
+  - At least **4 guns** (checked by the tests), except a shield bearer (the Lantern has 2) and a cargo ship (the Liner has
+    none): list such a ship in `FEW_GUNS` in `tests/test_damage.gd`. The **first gun on a non-core part**.
   - Put guns on parts the player wants to tear off anyway (wing tips, turrets), so damage
     visibly weakens the ship.
   - A gun on a plate is hard to silence. Use that sparingly, for heavies and bosses.
@@ -278,7 +305,24 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
 - **Shield outline:** it is only rebuilt when 60+ px tear off (`FIELD_REBUILD`). On the boss a
   rebuild takes ~150 ms, so it runs on a worker thread and the old outline stays until it is done.
 
-## 12. Pipeline
+## 12. Cargo ships
+
+`"cargo"` makes a part a **container**. When it comes off with at least **70 %** of its pixels (`INTACT`,
+`destructible.gd`), it turns into a crate instead of debris (`_unload`, then `main._on_unloaded`):
+
+| `cargo` | Crate |
+|---|---|
+| `"ammo"` | ammo box |
+| `"prize"` | a weapon case or a tier case, half the time each |
+
+- A container shot up further than that is plain debris.
+- A ship that dies because its **core** is shot out lets its intact containers go. One killed through a **critical part**
+  takes its cargo with it.
+- The **Liner** has four `ammo` containers outside that also carry its lift, and the `prize` in the middle,
+  enclosed by the core. It flies on without one outer container and falls without two, so the prize has to come
+  before the second.
+
+## 13. Pipeline
 
 1. Design in `tools/gen_ships.py` (hard-surface renderer `tools/hs.py`).
    - Use `c.part()` for parts with their properties.
@@ -286,7 +330,8 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
    - Save with `c.save(folder, name, guns)`.
 2. Run `python tools/gen_ships.py`, then reimport:
    `godot --headless --editor --quit-after 300 --path .`.
-3. Add the json path to `ENEMY_TYPES` in `main.gd`.
+3. Add the json path to `ENEMY_TYPES` in `main.gd`. The Hammer and the Strider are not in it: they are kept, but don't
+   fit the alien style for now. The tests still check them (`UNUSED` in `tests/test_damage.gd`).
 4. Run the three test suites ([`technical.md`](technical.md) section 2). The damage test checks every enemy type for:
    - loading;
    - guns, and that a destroyed turret stops firing;
@@ -296,13 +341,13 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
    - nothing dropping off when intact;
    - plates holding for exactly `armor` hits.
 
-## 13. Checklist for a new enemy
+## 14. Checklist for a new enemy
 
 - [ ] Nose at the bottom, light from the top-left, size fits its role.
 - [ ] Core plus a clear skeleton. Narrow joints where tear-offs should happen.
 - [ ] One readable weak point (critical part or tank) reachable by a skilled player.
 - [ ] Lift spread over 2+ parts; losing half of them makes it fall.
-- [ ] At least 4 guns, the first on a non-core part, on parts worth shooting off.
+- [ ] At least 4 guns (fewer only for shield bearers and cargo ships, section 8), the first on a non-core part, on parts worth shooting off.
 - [ ] Tanks sized for the blast you want. For big ships, decide whether one tank kills or only
       wounds, and whether tanks chain. Remember: losing the last tank always brings it down.
 - [ ] At least one plate (the tests require it), all plates together under 35 %, never on the core or critical parts, with an open line to the

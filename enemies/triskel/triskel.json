@@ -1,0 +1,82 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			19,
+			89
+		],
+		[
+			35,
+			93
+		],
+		[
+			54,
+			10
+		],
+		[
+			42,
+			21
+		],
+		[
+			105,
+			80
+		],
+		[
+			101,
+			64
+		]
+	],
+	"spin": 1.2,
+	"parts": [
+		{
+			"name": "hub",
+			"color": "#ffffff"
+		},
+		{
+			"name": "arm_0",
+			"parent": "hub",
+			"lift": 0.3333333333333333,
+			"thrust": 0.3333333333333333,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "arm_1",
+			"parent": "hub",
+			"lift": 0.3333333333333333,
+			"thrust": 0.3333333333333333,
+			"color": "#b44cff"
+		},
+		{
+			"name": "arm_2",
+			"parent": "hub",
+			"lift": 0.3333333333333333,
+			"thrust": 0.3333333333333333,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "eye",
+			"parent": "hub",
+			"critical": 0.5,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "edge_0",
+			"parent": "arm_0",
+			"armor": 5,
+			"color": "#ff0089"
+		},
+		{
+			"name": "edge_1",
+			"parent": "arm_1",
+			"armor": 5,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "edge_2",
+			"parent": "arm_2",
+			"armor": 5,
+			"color": "#0a00ff"
+		}
+	]
+}

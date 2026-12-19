@@ -28,9 +28,11 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Fuel tanks | one hit sets them off, and the blast reaches other ships | [picture](mechanics/fuel-tanks.png) | `enemy-design.md` section 5 |
 | Armor plates | stop gun rounds dead | [picture](mechanics/armor-plates.png) | `enemy-design.md` section 6 |
 | Shields | take hits before the hull and recharge | [picture](mechanics/shields.png) | `enemy-design.md` section 7 |
+| Shield carrier | the Lantern's field covers the ships around it until its emitter is lost | [picture](mechanics/shield-carrier.png) | `enemy-design.md` section 7 |
 | Gun loss | a destroyed gun stops firing | [picture](mechanics/gun-loss.png) | `enemy-design.md` section 8 |
 | Ramming | touching ships grind each other's pixels away | [picture](mechanics/ramming.png) | `weapon-design.md` section 7 |
 | Crates | destroyed enemies drop ammo, weapons and tiers | [picture](mechanics/crates.png) | `weapon-design.md` section 4 |
+| Cargo ship | a container cut off the Liner intact becomes a crate | [picture](mechanics/cargo-ship.png) | `enemy-design.md` section 12 |
 
 Mechanics that aren't built yet are in [`todo/mechanics-ideas.md`](todo/mechanics-ideas.md), with their pictures.
 

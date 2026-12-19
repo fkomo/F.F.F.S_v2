@@ -500,10 +500,18 @@ func _process(_d: float) -> bool:
 	assert(is_equal_approx(sfx.volume, 0.6) and absf(AudioServer.get_bus_volume_db(0) - linear_to_db(0.6)) < 0.01, "volume step")
 	menu._step_volume(-9)
 	assert(sfx.volume == 0.0 and AudioServer.is_bus_mute(0), "volume off mutes")
+	# ship: the menu row cycles through the player ships; the game keeps flying the one it started with
+	var flying: String = main.ship
+	menu._step_ship(1)
+	assert(main.ship != flying and main.flown == flying, "picked for the next run")
+	for k in main.PLAYER_SHIPS.size() - 1:
+		menu._step_ship(1)
+	assert(main.ship == flying, "wraps around")
 	menu._set_volume(vol0)  # leave the player's saved setting as it was
 	assert(not AudioServer.is_bus_mute(0) or vol0 == 0.0)
 
 	_arsenal()
+	_field()
 	_rear_weapons()
 
 	# boss: after BOSS_AFTER kills no new waves; once the sky is clear the boss comes, hovers at
@@ -1041,6 +1049,77 @@ func _rear_weapons() -> void:
 		if not main.slots.any(func(sl): return sl.weapon == n):
 			main.ammo.erase(n)
 	ship.shield = ship.SHIELD_MAX
+	clear_sky()
+
+
+## A shield bearer's field: stops what comes from outside, with every kind of weapon, until it is down.
+func _field() -> void:
+	clear_sky()
+	var ship = main.player
+	ship.position = Vector2(480, 500)
+	ship.rotation = 0.0
+	var lan = main.spawn_enemy("res://enemies/lantern/lantern.json", Vector2(480, 200))
+	lan.speed = 0
+	lan.shield = 0.0
+	var pal = main.spawn_enemy(PLANE, Vector2(590, 200))
+	pal.speed = 0
+	pal.shield = 0.0
+	var whole := pixels(pal)
+	var all := pixels(lan)
+	var fire := func(w: Dictionary, from: Vector2):
+		main.bullets.append({"pos": from, "vel": Vector2(0, -600), "energy": w.get("energy", 1), "w": w, "gone": 0.0})
+		for k in 40:
+			main._move_bullets(1.0 / 60)
+			main._move_shrapnel(1.0 / 60)
+	for wn in ["Gun", "Rocket", "Railgun", "Flak"]:
+		lan.field = lan.FIELD
+		fire.call(main.WEAPONS[wn], Vector2(590, 480))
+		assert(lan.field < lan.FIELD and pixels(pal) == whole and pixels(lan) == all, wn + " stops at the field")
+	# the beam
+	ship.position = Vector2(590, 500)
+	lan.field = lan.FIELD
+	for k in 5:
+		main._fire_laser(main.WEAPONS.Laser, 1.0 / 60)
+	assert(lan.field < lan.FIELD and pixels(pal) == whole and main.laser_end.y > 290, "laser stops at the field")
+	# blasts, bolts, rings, the wire and a tank going up
+	lan.field = lan.FIELD
+	main._blast_near(Vector2(480, 360), main.WEAPONS.Flak)
+	assert(lan.field < lan.FIELD and pixels(lan) == all, "blast outside")
+	ship.position = Vector2(480, 420)
+	lan.field = lan.FIELD
+	main.arcs.clear()
+	main._fire_arc(main._tiered(main.WEAPONS.Arc, 3), 0.1)
+	assert(main.arcs.size() == 1 and lan.field < lan.FIELD and lan.stun <= 0.0 and pal.stun <= 0.0, "bolt ends on the field")
+	lan.field = lan.FIELD
+	main._fire_nova(main._tiered(main.WEAPONS.Nova, 2))
+	for k in 60:
+		main._move_novas(1.0 / 60)
+	assert(lan.field < lan.FIELD and lan.position == Vector2(480, 200) and pixels(lan) == all, "ring")
+	lan.field = lan.FIELD
+	main.wire = {"posts": [Vector2(300, 300), Vector2(660, 300)], "t": 5.0, "w": main._tiered(main.WEAPONS.Wire, 2), "cuts": {}}
+	main._move_wire(0.01)
+	assert(main.wire.is_empty() and lan.field < lan.FIELD, "wire snaps")
+	lan.field = lan.FIELD
+	main._shockwave(ship, Vector2(480, 370), 20.0, 900)
+	assert(lan.field < lan.FIELD and pixels(lan) == all and lan.knock == Vector2.ZERO, "shockwave")
+	main.shrapnel.clear()
+	# a shot fired inside flies freely; so does everything once the field is down
+	lan.field = lan.FIELD
+	fire.call(main.WEAPONS.Gun, Vector2(590, 280))
+	assert(lan.field == lan.FIELD and pixels(pal) < whole, "fired from inside")
+	whole = pixels(pal)
+	lan.field = 10.0
+	fire.call(main.WEAPONS.Rocket, Vector2(590, 480))
+	assert(lan.field == 0.0 and pixels(pal) == whole, "breaks the field")
+	fire.call(main.WEAPONS.Gun, Vector2(590, 480))
+	assert(pixels(pal) < whole, "open")
+
+	# containers: ammo outside, a weapon or a tier in the middle
+	main.pickups.clear()
+	main._on_unloaded("ammo", Vector2(200, 200))
+	main._on_unloaded("prize", Vector2(300, 200))
+	assert(main.pickups[0].kind == "ammo" and main.pickups[1].kind in ["weapon", "tier"], "crates")
+	main.pickups.clear()
 	clear_sky()
 
 
