@@ -27,6 +27,7 @@ extends Sprite2D
 ## perspective, GROUND_SCALE at 0) and sit closer to their shadow, which is always ground-sized.
 ## Shield: an optional forcefield following the hull outline (SHIELD_GAP px out), see shield_covers().
 ## Fire: ignite() sets hull pixels burning; each burns away after a while and may light its neighbours.
+## Repair: regrow() brings lost pixels back from the edges of the holes (the player only).
 ## Smoke: damaged spots (`smoke`) that main.gd trails smoke from, thicker the more hits they took.
 
 signal debris(img: Image, pos: Vector2, vel: Vector2, rot: float)
@@ -77,6 +78,8 @@ var burn := PackedFloat32Array()  # per pixel 0..0.85: how charred it is
 var knock := Vector2.ZERO  # px/s shove from a shockwave, dies off
 var tex: ImageTexture
 var part := PackedByteArray()  # per pixel: 0 = empty, else part index + 1
+var part0 := PackedByteArray()  # `part` of the undamaged ship, for regrow()
+var grafted := PackedByteArray()  # per part: 1 = growing back on, holds until its joint is strong enough again
 var skeleton := PackedInt32Array()  # per part: parent part index, -1 for the core
 var count := PackedInt32Array()  # alive pixels per part
 var total := PackedInt32Array()  # original pixels per part
@@ -117,6 +120,11 @@ var smoke_heat := PackedFloat32Array()  # hits taken around each spot
 var _since_hit := 99.0
 var _field: Array  # [mask: PackedByteArray, texture, width, height], shared by all of one def
 static var _fields := {}
+# What _load and _drop_specks fill in, kept per def: reading a ship pixel by pixel takes ~50 ms
+const LOADED := ["W", "H", "img", "part", "skeleton", "count", "total", "lift", "thrust", "explosive", "armor", "hp",
+	"hull", "critical", "_tank0", "cargo", "emitter", "field_r", "spin", "side", "centroid", "joints", "guns", "gun_px",
+	"tail", "tail_px", "_lift0", "_thrust0", "_seen", "_holes"]
+static var _loaded := {}
 var _lift0 := 0.0
 var _thrust0 := 0.0
 var _seen := PackedByteArray()
@@ -126,27 +134,44 @@ var _flooded := false
 var _field_task := -1  # WorkerThreadPool task rebuilding the shield shape
 var _field_new := []  # its result
 var fire := {}  # burning pixels: index -> s left
+var _regrown := 0  # px since the shield was last re-shaped
 var _fire_spread := 0.0  # chance per step that a burning pixel lights a neighbour
 var _burn_t := 0.0
 
 
 func _init(def_path: String) -> void:
-	load_error = _load(def_path)
-	if load_error:
-		push_error("%s: %s" % [def_path, load_error])
-		W = 0
-		H = 0
-		return
+	var known: Dictionary = _loaded.get(def_path, {})
+	if known.is_empty():
+		load_error = _load(def_path)
+		if load_error:
+			push_error("%s: %s" % [def_path, load_error])
+			W = 0
+			H = 0
+			return
+		_drop_specks()
+		if def_path.begins_with("res://"):  # these files don't change while the game runs
+			for k in LOADED:
+				known[k] = _copy(get(k))
+			_loaded[def_path] = known
+	else:
+		for k in LOADED:
+			set(k, _copy(known[k]))
 	tex = ImageTexture.create_from_image(img)
 	texture = tex
-	_drop_specks()
 	img0 = img.duplicate()
+	part0 = part.duplicate()
+	grafted.resize(skeleton.size())
 	burn.resize(W * H)
 	shadow = make_shadow(self)
 	if not _fields.has(def_path):
 		_fields[def_path] = _build_field(part, W, H)
 	_field = _fields[def_path]
 	lift_to(self, shadow, altitude)
+
+
+## Its own copy of a loaded value; numbers are copies anyway.
+static func _copy(v: Variant) -> Variant:
+	return v.duplicate() if v is Image or typeof(v) >= TYPE_ARRAY else v
 
 
 ## Ground shadow of a sprite; shares its texture so damage shows in it.
@@ -438,9 +463,9 @@ func _gun_solid(v: Vector2) -> int:
 
 
 ## Pixel-perfect contact with another body: every pixel of ours that lands on a solid pixel of
-## `o` destroys that pixel, and ours too unless protect_self (the player's shield is up).
+## `o` takes `power` hits, and ours one unless protect_self (the player's shield is up).
 ## Returns [overlapping pixel count, their mean global position].
-func collide(o: Node2D, protect_self := false) -> Array:
+func collide(o: Node2D, protect_self := false, power := 1) -> Array:
 	var xf: Transform2D = o.get_global_transform().affine_inverse() * get_global_transform()
 	var half := Vector2(W, H) / 2.0
 	var ohalf := Vector2(o.W, o.H) / 2.0
@@ -460,7 +485,7 @@ func collide(o: Node2D, protect_self := false) -> Array:
 		var q: Vector2 = xf * lp + ohalf
 		if o._part_at(int(floor(q.x)), int(floor(q.y))) < 0:
 			continue
-		o._damage(int(floor(q.x)), int(floor(q.y)), 1)
+		o._damage(int(floor(q.x)), int(floor(q.y)), power)
 		if not protect_self:
 			_damage(i % W, i / W, 1)
 		n += 1
@@ -550,7 +575,11 @@ func resolve() -> void:
 		for i in joints[p]:
 			if part[i] != 0:
 				alive += 1
-		holds.append(not dying and (p == 0 or alive >= JOINT_BREAK * joints[p].size()))
+		if alive >= JOINT_BREAK * joints[p].size():
+			grafted[p] = 0
+			holds.append(not dying)
+		else:
+			holds.append(not dying and (p == 0 or grafted[p] == 1))
 
 	if not dying and _flooded and holds == _holds_last and _still_whole(holds):
 		_holes.clear()
@@ -880,7 +909,6 @@ func _drop_specks() -> void:
 				total[p] = count[p]
 		else:
 			push_warning("%d px at %s are not attached to the ship" % [piece.size(), Vector2i(i % W, i / W)])
-	tex.update(img)
 
 
 ## Chars the hull in a band `band` px wide outside radius r around sprite pixel c (darker nearer the
@@ -928,6 +956,69 @@ func _clear(x: int, y: int) -> void:
 	_holes.append(y * W + x)
 	count[p] -= 1
 	img.set_pixel(x, y, Color.TRANSPARENT)
+
+
+## Pixels lost since the ship was whole.
+func missing() -> int:
+	var n := 0
+	for p in skeleton.size():
+		n += total[p] - count[p]
+	return n
+
+
+## Brings back up to n lost pixels, inward from the edges of the holes; a part that was torn off grows out
+## of its joint again. A blown tank comes back empty. Returns how many it restored.
+func regrow(n: int) -> int:
+	var grown := 0
+	while grown < n:
+		var edge := []
+		for i in part0.size():
+			if part0[i] != 0 and part[i] == 0 and _touches(i):
+				edge.append(i)
+		if edge.is_empty():
+			break
+		edge.shuffle()
+		for i in edge.slice(0, n - grown):
+			_restore(i)
+			grown += 1
+	if grown == 0:
+		return 0
+	dirty = true
+	_regrown += grown
+	var whole := missing() == 0
+	if whole:
+		smoke.clear()
+		smoke_heat.clear()
+	if shield_max > 0.0 and (whole or _regrown >= FIELD_REBUILD):
+		_regrown = 0
+		_reshape_field()
+	return grown
+
+
+## Lost pixel i lies next to a surviving one it was joined to: same part, or parent and child.
+func _touches(i: int) -> bool:
+	var p := part0[i] - 1
+	for o in N4:
+		var q := _part_at(i % W + o.x, i / W + o.y)
+		if q >= 0 and (q == p or skeleton[q] == p or skeleton[p] == q):
+			return true
+	return false
+
+
+func _restore(i: int) -> void:
+	var p := part0[i] - 1
+	if count[p] == 0:
+		grafted[p] = 1
+	part[i] = part0[i]
+	count[p] += 1
+	hp[i] = armor[p] if armor[p] > 0 else (hull if hull > 1 else 0)
+	var x := i % W
+	var y := i / W
+	for dy in range(-SCORCH, SCORCH + 1):  # cleans the charred rim as well
+		for dx in range(-SCORCH, SCORCH + 1):
+			if _part_at(x + dx, y + dy) >= 0:
+				burn[(y + dy) * W + x + dx] = 0.0
+				img.set_pixel(x + dx, y + dy, img0.get_pixel(x + dx, y + dy))
 
 
 func _part_at(x: int, y: int) -> int:

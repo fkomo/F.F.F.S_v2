@@ -197,27 +197,25 @@ func _process(_d: float) -> bool:
 	main.ammo.Rocket = 0
 	assert(not main._trigger(rack, 0.0), "empty: no rocket")
 	seed(1)
-	var kinds := {"ammo": 0, "weapon": 0, "tier": 0}
+	var kinds := {"ammo": 0, "weapon": 0, "tier": 0, "power": 0, "repair": 0}
 	for i in 2000:
 		main._on_enemy_destroyed(Vector2(100, 100))
 	for c in main.pickups:
 		kinds[c.kind] += 1
 	assert(absf(kinds.ammo / 2000.0 - main.AMMO_DROP) < 0.05, "half the kills drop ammo")
 	assert(absf(kinds.weapon / 2000.0 - main.WEAPON_DROP) < 0.02 and absf(kinds.tier / 2000.0 - main.TIER_DROP) < 0.02, "cases are rare")
+	assert(absf(kinds.power / 2000.0 - main.POWER_DROP) < 0.03 and absf(kinds.repair / 2000.0 - main.REPAIR_DROP) < 0.03, "power-ups and repairs")
 	main.pickups.clear()
 	main.boss_fight = true
-	for i in 10:
-		main._on_enemy_destroyed(Vector2(100, 100))
+	main._on_enemy_destroyed(Vector2(100, 100))
 	main.boss_fight = false
-	assert(main.pickups.size() == 10 and main.pickups.all(func(c): return c.kind == "tier"), "the boss always drops a tier case")
+	assert(main.pickups.map(func(c): return c.kind) == ["repair", "tier", "gamble"], "the boss leaves a choice of three")
 
 	# secondary at tier 3: its tier cases become cases with another secondary; the primary's stay
 	main.pickups.clear()
 	rack.tier = 3
-	main.boss_fight = true
 	for i in 200:
-		main._on_enemy_destroyed(Vector2(100, 100))
-	main.boss_fight = false
+		main.pickups.append(main._tier_case(Vector2(100, 100)))
 	rack.tier = 1
 	var swaps: Array = main.pickups.filter(func(c): return c.kind == "weapon")
 	assert(swaps.size() > 50 and swaps.size() < 150, "about half are weapon cases")
@@ -287,10 +285,6 @@ func _process(_d: float) -> bool:
 	var b = main.spawn_enemy(main.ENEMY_TYPES[1], Vector2(310, 205))
 	main._separate()
 	assert(a.position.distance_to(b.position) >= (a.W + b.W) * 0.5 * main.ENEMY_GAP - 0.01, "pushed apart")
-	a.position = Vector2(300, -70)
-	for i in 30:
-		var x: float = main._free_spawn_x()
-		assert(is_nan(x) or absf(x - 300) >= a.W * 1.1, "spawn avoids an enemy at the top")
 
 	# crashes: water splashes (no fire), sand raises dust, other ground burns
 	var found := {}
@@ -491,6 +485,14 @@ func _process(_d: float) -> bool:
 	assert(main.ammo.keys().all(func(n): return main.slots.any(func(sl): return sl.weapon == n)), "ammo only for carried weapons")
 	main.slots.assign(slots0)
 	main.ammo = ammo0
+	var inner: Vector2 = cheat.CENTER + Vector2(0, -70)
+	assert(cheat.power_at(inner) == 0 and cheat.weapon_at(inner) == -1, "power-ups in the inner ring")
+	assert(cheat.power_at(cheat.CENTER) == -1 and cheat.power_at(cheat.CENTER + Vector2(0, -130)) == -1, "and only there")
+	for pn in main.POWERS:
+		cheat.pick_power(pn)
+		assert(main.powers[pn] == main.POWERS[pn].time, "full time")
+		cheat.pick_power(pn)
+		assert(not main.powers.has(pn), "second click ends it")
 
 	# volume: menu row steps it in tenths and drives the master bus; 0 mutes
 	var vol0: float = sfx.volume
@@ -512,6 +514,7 @@ func _process(_d: float) -> bool:
 
 	_arsenal()
 	_field()
+	_mechanics()
 	_rear_weapons()
 
 	# boss: after BOSS_AFTER kills no new waves; once the sky is clear the boss comes, hovers at
@@ -522,6 +525,246 @@ func _process(_d: float) -> bool:
 	main.set_process(false)
 	boss_frames = 0
 	return false
+
+
+## What the main loop adds: power-ups, repair, scrap, the boss's choice, formations, kamikaze.
+func _mechanics() -> void:
+	clear_sky()
+	var ship = main.player
+	ship.set_process(false)
+	main.powers.clear()
+	main.pickups.clear()
+	var px: int = pixels(ship)
+
+	# a crate starts a power-up, another one of it starts the time over, and it runs out
+	var take := func(kind: String, power := "") -> void:
+		var c: Dictionary = main._crate(kind, ship.position)
+		c.power = power
+		main.pickups = [c]
+		main._update_pickups(0.0)
+	for p in main.POWERS:
+		assert(main.UI.ICONS13.has(p), p)
+		take.call("power", p)
+		assert(main._on(p) and main.pickups.is_empty(), p)
+		main._update_powers(main.POWERS[p].time - 1.0)
+		take.call("power", p)
+		main._update_powers(2.0)
+		assert(main._on(p), "time starts over")
+		main._update_powers(99.0)
+		assert(not main._on(p), "runs out")
+	for icon in ["repair", "gamble"]:
+		assert(main.UI.ICONS13.has(icon), icon)
+
+	# pointer: stops at the shield, at the hull without one, or leaves the screen
+	var e = plane_at(480)
+	assert(not main._aim_end(Vector2(100, 400), Vector2.UP)[1], "nothing there")
+	var hull_at: Array = main._aim_end(Vector2(480, 400), Vector2.UP)
+	e.shield = 40.0
+	var shield_at: Array = main._aim_end(Vector2(480, 400), Vector2.UP)
+	assert(hull_at[1] and shield_at[1] and shield_at[0].y > hull_at[0].y, "shield before hull")
+
+	# x-ray and slow time reach the ships and end
+	main.powers = {"X-RAY": 1.0, "SLOW TIME": 1.0}
+	main._update_powers(0.1)
+	assert(e.material != null and e.slow == main.SLOW, "on")
+	e.shield = 0.0
+	e.speed = 40.0
+	var y0: float = e.position.y
+	e._process(1.0)
+	assert(e.position.y - y0 < 40.0 * main.SLOW + 1.0, "enemies crawl")
+	main._update_powers(2.0)
+	assert(e.material == null and e.slow == 1.0, "off")
+	e.free()
+
+	# invulnerable: shots stop without taking a pixel
+	main.powers = {"INVULNERABLE": 1.0}
+	main._update_powers(0.0)
+	ship.shield = 0.0
+	var shot := func() -> void:
+		main.enemy_bullets = [{"pos": ship.position + Vector2(0, -80), "vel": Vector2(0, 240), "energy": 3}]
+		for k in 60:
+			main._move_enemy_bullets(1.0 / 60)
+	shot.call()
+	assert(main.enemy_bullets.is_empty() and pixels(ship) == px, "no pixel lost")
+	ship.blast(Vector2.ZERO, 10)
+	assert(pixels(ship) == px, "nor to a blast")
+	main._update_powers(2.0)
+	shot.call()
+	assert(pixels(ship) < px, "vulnerable again")
+
+	# overdrive: no ammo, heat or shield spent, and none needed
+	main.powers = {"OVERDRIVE": 1.0}
+	for w in ["Rocket", "Laser", "Nova"]:
+		main.ammo = {"Rocket": 0}
+		main.heat = 1.0
+		main.overheated = true
+		ship.shield = 0.0
+		assert(main._trigger({"weapon": w, "tier": 1, "cooldown": 0.0}, 0.1), w)
+		assert(main.ammo.Rocket == 0 and main.heat == 1.0, "free")
+	main.powers.clear()
+	assert(not main._trigger({"weapon": "Rocket", "tier": 1, "cooldown": 0.0}, 0.1), "over")
+	main.heat = 0.0
+	main.overheated = false
+	main.ammo = {"Rocket": 6}
+	clear_sky()
+
+	# reflector: the shield throws shots back and doesn't drain
+	main.powers = {"REFLECTOR": 1.0}
+	ship.shield = ship.SHIELD_MAX
+	shot.call()
+	assert(ship.shield == ship.SHIELD_MAX and main.bullets.size() == 1 and main.bullets[0].vel.y < 0.0, "thrown back")
+	main.powers.clear()
+	shot.call()
+	assert(ship.shield < ship.SHIELD_MAX and main.bullets.size() == 1, "absorbed")
+	main.bullets.clear()
+
+	# magnet: pulls crates and scrap, not what has to be picked
+	main.powers = {"MAGNET": 9.0}
+	var swapped: Dictionary = main._crate("weapon", Vector2(100, 100))
+	swapped.merge({"weapon": "Laser", "left": 4.0}, true)
+	main._offer()
+	var still: Array = main.pickups + [swapped]
+	var far: Dictionary = main._crate("tier", Vector2(100, 100))
+	main.pickups = still + [far]
+	main.scrap = [{"pos": Vector2(800, 100), "vel": Vector2.ZERO, "left": 9.0}]
+	var at: Array = still.map(func(c): return c.pos)
+	main._update_pickups(0.5)
+	main._move_scrap(0.5)
+	assert(far.pos.distance_to(ship.position) < 400.0 and main.scrap[0].pos.distance_to(ship.position) < 400.0, "pulled")
+	for i in 3:
+		assert(still[i].pos == at[i], "the choice stays put")
+	assert(swapped.pos.y < 150.0, "no swapping back by itself")
+	main.powers.clear()
+
+	# repair crate: stays when nothing is missing, else grows pixels back over time
+	ship.repair(9999)
+	while ship.heal > 0:
+		ship._heal(0.1)
+	assert(pixels(ship) == px, "whole")
+	take.call("repair")
+	assert(main.pickups.size() == 1, "nothing to repair: it stays")
+	for i in ship.joints[1]:
+		ship._clear(i % ship.W, i / ship.W)
+	ship.resolve()
+	var torn: int = pixels(ship)
+	take.call("repair")
+	assert(main.pickups.is_empty() and pixels(ship) == torn and ship.heal == ceili(px * main.REPAIR_BOX), "takes a while")
+	while ship.heal > 0:
+		ship._heal(0.1)
+	ship.resolve()
+	assert(pixels(ship) == torn + ceili(px * main.REPAIR_BOX) and pixels(ship) < px, "part of the wing is back, and holds")
+
+	# scrap: from a part torn off a living ship, not from one that blows up; a piece regrows a few pixels
+	main.scrap.clear()
+	e = plane_at(480)
+	for i in e.joints[1]:
+		e._clear(i % e.W, i / e.W)
+	e.resolve()
+	assert(main.scrap.size() > 0 and main.scrap.size() <= main.SCRAP_MAX, "a wing leaves scrap")
+	main.scrap.clear()
+	for i in e.W * e.H:
+		if e.part[i] == 1:
+			e._clear(i % e.W, i / e.W)
+	e.resolve()
+	assert(e.is_queued_for_deletion() and main.scrap.is_empty(), "a quick kill leaves none")
+	e.free()
+	main.scrap = [{"pos": ship.position, "vel": Vector2.ZERO, "left": 9.0}]
+	main._move_scrap(0.0)
+	assert(main.scrap.is_empty() and ship.heal == main.SCRAP_HEAL, "collected")
+
+	# the boss's choice: taking one removes the others; the gamble is a weapon you don't have
+	main.slots[0].merge({"weapon": "Gun", "tier": 2}, true)
+	main.slots[1].merge({"weapon": "Rocket", "tier": 1}, true)
+	for pick in 3:
+		main.pickups.clear()
+		main._offer()
+		assert(main.pickups[1].slot == main.SECONDARY or pick > 1, "a tier for the weapon further behind")
+		main._update_pickups(1.1)
+		assert(main.pickups.size() == 3, "they wait")
+		main.pickups[pick].pos = ship.position
+		main._update_pickups(0.0)
+		assert(main.pickups.all(func(c): return c.choice == ""), "the others are gone")
+		match pick:
+			0: assert(ship.heal == ship.missing(), "full repair")
+			1: assert(main.slots[1].tier == 2, "tier up")
+			2: assert(main.slots[0].weapon != "Gun" or main.slots[1].weapon != "Rocket", "new weapon")
+	while ship.heal > 0:
+		ship._heal(0.1)
+	assert(pixels(ship) == px and ship.gun_positions().size() == 3, "wing and gun are back")
+	main.slots[0].merge({"weapon": "Gun", "tier": 1}, true)
+	main.slots[1].merge({"weapon": "Rocket", "tier": 1}, true)
+	main.ammo = {"Rocket": 6}
+	main.pickups.clear()
+
+	# formations: 2 to 5 ships in play that fit the screen and don't overlap; every ship in play is in one
+	var used := {}
+	for w in main.WAVES:
+		assert(w.size() >= 2 and w.size() <= 5, "size")
+		clear_sky()
+		for s in w:
+			var path := "res://enemies/%s/%s.json" % [s[0], s[0]]
+			used[path] = true
+			assert(absf(s[1]) <= 300, "fits")
+			main.spawn_enemy(path, Vector2(480 + s[1], 250 + s[2]))
+		var ships: Array = main.get_tree().get_nodes_in_group("enemies")
+		var places: Array = ships.map(func(x): return x.position)
+		main._separate()
+		assert(ships.map(func(x): return x.position) == places, "nobody is pushed")
+	for t in main.ENEMY_TYPES:
+		assert(used.has(t), t)
+	assert(used.size() == main.ENEMY_TYPES.size(), "nothing else")
+	clear_sky()
+	main.wave = []
+	main.wave_kills = 0
+	main.spawn_t = 0.0
+	for k in 120:
+		main._spawning(0.05)
+	var n: int = main.get_tree().get_nodes_in_group("enemies").size()
+	assert(n == main.wave.size() and main.coming.is_empty(), "one formation, all of it")
+	main.spawn_t = 0.0
+	main._spawning(0.01)
+	assert(main.coming.is_empty(), "the next waits until the top is clear")
+	var divers := 0
+	for k in 100:
+		main.coming = [["res://enemies/skew/skew.json", Vector2(480, -70)], ["res://enemies/liner/liner.json", Vector2(480, -70)]]
+		main._launch()
+		main._launch()
+		var two: Array = main.get_tree().get_nodes_in_group("enemies").slice(-2)
+		divers += int(two[0].prey != null)
+		assert(two[1].prey == null, "a cargo ship never dives")
+		two[0].free()
+		two[1].free()
+	assert(divers > 10 and divers < 70, "some ships are kamikazes")
+	var last: Array = main.wave
+	clear_sky()
+	main.spawn_t = 9.0
+	main._spawning(0.5)
+	main._spawning(0.6)
+	assert(main.wave != last and main.get_tree().get_nodes_in_group("enemies").size() == 1, "sky empty: another one soon")
+	main.coming.clear()
+	main.spawn_t = 99
+	clear_sky()
+
+	# kamikaze: no lift left, so it dives at its prey; it goes down once it has missed
+	e = plane_at(300)
+	e.prey = ship
+	for p in e.skeleton.size():
+		if e.lift[p] > 0.0:
+			for i in e.W * e.H:
+				if e.part[i] == p + 1:
+					e._clear(i % e.W, i / e.W)
+	e.resolve()
+	var gap: float = e.position.distance_to(ship.position)
+	for k in 30:
+		e._tick(1.0 / 60)
+	assert(e.diving and not e.falling and not e.intangible and e.shield == 0.0, "dives")
+	assert(e.position.distance_to(ship.position) < gap - 80.0, "at the player")
+	ship.position = Vector2(900, 100)
+	for k in 10:
+		e._tick(1.0 / 60)
+	assert(e.falling and not e.diving, "missed: it falls")
+	e.free()
+	clear_sky()
 
 
 func clear_sky() -> void:

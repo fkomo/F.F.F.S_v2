@@ -167,8 +167,11 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 |---|---|---|
 | Ammo box | 50 % (`AMMO_DROP`) | 25 % of the maximum (`AMMO_BOX`) for every carried weapon that uses ammo. If none needs it, the box stays |
 | Weapon case | 6 % (`WEAPON_DROP`) | a random weapon from `WEAPONS` at tier 1 with its starting ammo, or one tier up if you carry it already |
-| Tier case | 4 % (`TIER_DROP`); the boss always drops one | one tier up for the primary (yellow) or the secondary (cyan), picked at random. If the secondary is already at tier 3, its case becomes a weapon case with a random other secondary at tier 1 |
+| Tier case | 4 % (`TIER_DROP`) | one tier up for the primary (yellow) or the secondary (cyan), picked at random. If the secondary is already at tier 3, its case becomes a weapon case with a random other secondary at tier 1 |
+| Power-up | 12 % (`POWER_DROP`) | one of the seven in section 14, picked at random |
+| Repair crate | 12 % (`REPAIR_DROP`) | regrows 15 % of the ship (section 15). If nothing is missing, it stays |
 
+- The boss drops none of these but a choice of three (section 15).
 - A container cut off a Liner intact is a crate too: [`enemy-design.md`](enemy-design.md) section 12.
 - A tier case for a primary at tier 3, or a second copy of a weapon at tier 3, is used up for nothing. So is
   a secondary tier case that dropped before the secondary reached tier 3.
@@ -349,3 +352,51 @@ into noise.
 - [ ] Sound generated (added last in `gen_sfx.py`), registered in `sfx.gd`, rate limited if it
       fires fast.
 - [ ] Tests for hull damage, shield and plate behaviour; all three test suites pass.
+
+## 13. Moves
+
+Always available, no pickup needed (`player.gd`; the keys are read in `main._unhandled_input`).
+
+| Move | Key | What it does | Cost |
+|---|---|---|---|
+| Side-dash | Space | 1300 px/s for 0.16 s the way the ship is moving, some 200 px | 1.5 s cooldown |
+| Barrel roll | Shift | the same at 60 % speed, and the ship is 20 % as wide for 0.4 s | 2.5 s cooldown, shared with the dash |
+| Ram boost | E | 900 px/s straight ahead, 0.6 s with a full shield, less with less | the whole shield; needs 40 |
+
+- Lost engines make a dash shorter. A lost wing weakens it toward that side.
+- A roll is no invulnerability: the node is squeezed, so hull, shield and guns are all where you see them, and a
+  shot at the middle still hits.
+- In a ram boost each enemy pixel the ship touches takes 3 hits (`RAM_POWER`) a frame and your hull loses none to the
+  contact. Shots still hurt, and the shield is at 0.
+- After flying past the cursor, the cursor comes along; otherwise the ship would fly straight back.
+
+## 14. Power-ups
+
+`POWERS` in `main.gd`; `powers` holds the seconds left. A second one of the same kind starts its time over, different
+ones run side by side. They come from crates, or from the inner ring of the cheat wheel (hold Q).
+
+| Power-up | Time | Effect |
+|---|---|---|
+| POINTER | 15 s | a line from the nose gun to the first field, shield or hull (`_aim_end`) |
+| X-RAY | 15 s | hulls go dark; tanks show orange, joints cyan, critical parts red, the core fainter (`enemy.xray`, `xray.gdshader`) |
+| INVULNERABLE | 5 s | the hull loses no pixels; rams take 3 hits per pixel and cost no shield. Shots still drain the shield |
+| OVERDRIVE | 8 s | shots cost no ammo, fuel, heat or shield, and fire even when those are used up |
+| SLOW TIME | 8 s | enemies and their shots run at 35 % (`SLOW`, `Enemy.slow`) |
+| MAGNET | 15 s | crates and scrap fly to the ship from anywhere, except a weapon just swapped out and the boss's three crates |
+| REFLECTOR | 12 s | the shield throws shots back without draining. With the shield down it does nothing |
+
+A new one needs an entry in `POWERS`, an icon under the same name in `ICONS13`, a check of `_on(name)` where it acts,
+and a test.
+
+## 15. Repair
+
+- Lost pixels grow back from the edges of the holes, over time (`player.repair`, `destructible.regrow`). A torn-off
+  part grows out of its joint and holds while it does (`grafted`); its guns, lift and thrust come back with its
+  pixels. A blown reactor comes back empty: it can't explode again.
+- **Repair crate**: 15 % of the ship (`REPAIR_BOX`), so a lost wing takes several.
+- **Scrap**: a part torn off an enemy that is still in one piece otherwise leaves up to 6 pieces, by its size. Each
+  regrows 3 px, lasts 9 s and flies to you from 70 px. A ship that blows up leaves none: tearing apart pays, quick
+  kills don't.
+- **After the boss** three crates wait in the middle until one is taken; the others then go (`_offer`): FULL REPAIR,
+  TIER UP for the weapon whose tier is lower, or RANDOM WEAPON, one you don't carry, at tier 1. The old one drops beside
+  you as with any swap.

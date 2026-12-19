@@ -268,7 +268,7 @@ def crates(sc, t):
         arrow(sc, (150, 92), (150, 52), GREEN)
 
 
-# --- ideas ---------------------------------------------------------------------------------------
+# --- moves, power-ups, repair, enemies ---------------------------------------------------------------------------------------
 def side_dash(sc, t):
     if t == 1:
         p = me(sc, (90, 145))
@@ -515,11 +515,11 @@ def cargo_ship(sc, t):
 
 def waves(sc, t):
     if t == 1:
-        for n, p in (("kite", (60, 50)), ("hammer", (215, 80)), ("kite", (130, 150)), ("strider", (250, 185))):
+        for n, p in (("kite", (60, 50)), ("warden", (215, 80)), ("kite", (130, 150)), ("liner", (250, 185))):
             sc.ship(n, p, 0.55)
         return
-    for n, p, c in (("warden", (150, 70), CYAN), ("kite", (70, 120), RED), ("kite", (230, 120), RED),
-                    ("hammer", (150, 160), YELLOW)):
+    for n, p, c in (("lantern", (150, 70), CYAN), ("kite", (70, 120), RED), ("kite", (230, 120), RED),
+                    ("liner", (150, 160), YELLOW)):
         sc.ship(n, p, 0.55)
         sc.ring(p, 40, c, 200, 2)
 
@@ -578,7 +578,7 @@ MECHANICS = [
                                  ("DIVES AT YOU", "AIMS ITSELF AT YOU INSTEAD.", "")]),
     ("cargo-ship", YELLOW, cargo_ship, [("CUT IT LOOSE", "HARMLESS SHIP. SHOOT WHAT HOLDS A", "CONTAINER, NOT THE CONTAINER."),
                                         ("KEEP IT", "ONE THAT COMES OFF INTACT IS A CRATE.", "")]),
-    ("waves", RED, waves, [("NOW: RANDOM", "SHIPS COME ONE BY ONE.", ""),
+    ("waves", RED, waves, [("ALONE", "A SINGLE SHIP IS EASY PREY.", ""),
                            ("FORMATION", "EACH SHIP HAS A JOB: SHIELD (CYAN),", "ATTACK (RED), CARGO (YELLOW).")]),
 ]
 

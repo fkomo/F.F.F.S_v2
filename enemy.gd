@@ -8,7 +8,11 @@ extends "res://destructible.gd"
 ## A shield bearer (Lantern: a part with "field") also projects a round field over the ships around it, with
 ## its own strength. It stops what comes in from outside (main._field_at, _cover) until its emitter is lost.
 
+## A ship with `prey` set (main._launch) doesn't stall when it loses too much lift: it dives at the prey once,
+## and goes down when it has missed.
+
 signal shoot(pos: Vector2)
+signal dived(pos: Vector2)  # it gave up flying and goes for its prey
 signal crashed(pos: Vector2)  # hit the ground after a stall; main picks the effect by terrain
 
 const STALL := 0.6  # falls when lift < 60 % of the original
@@ -19,11 +23,18 @@ const FIELD_DELAY := 3.0  # s without a hit before it recharges
 const FIELD_REGEN := 15.0  # per s
 const FIELD_COLOR := Color(0.45, 0.94, 0.97)
 const EMITTER_DEATH := 0.5  # no field with less than this share of the emitter left
+const DIVE_SPEED := 260.0
+const DIVE_TURN := 1.5  # rad/s
+const DIVE_TIME := 4.0  # s before it goes down anyway
 const WOBBLE := 60.0  # px/s a spinning ship is swung around per unit of lost lift
 
+static var slow := 1.0  # time runs this fast for every enemy (the SLOW TIME power-up)
 var speed := 40.0
 var hover_y := NAN  # set: stay at this height and sweep side to side (the boss)
 var falling := false
+var prey: Node2D  # set: a kamikaze, and whom it dives at
+var diving := false
+var _dive_t := 0.0
 var fire_interval := Vector2(1.2, 2.6)  # random seconds between bursts
 var stun := 0.0  # s its guns stay silent (Arc)
 var pulled := 0.0  # s since a gravity well dragged it, counting down from 1 (main._pull)
@@ -45,6 +56,52 @@ func _init(def_path: String) -> void:
 	if emitter >= 0:
 		field = FIELD
 		shield_color = FIELD_COLOR
+
+
+func _process(delta: float) -> void:
+	super(delta * slow)
+
+
+## Shows what is worth shooting through the hull: tanks orange, joints cyan, critical parts red (xray.gdshader).
+func xray(on: bool) -> void:
+	if on == (material != null):
+		return
+	if not on:
+		material = null
+		return
+	var marks := Image.create(W, H, false, Image.FORMAT_RGBA8)
+	for i in W * H:
+		var p := part[i] - 1
+		if p < 0:
+			continue
+		if _tank0[p]:
+			marks.set_pixel(i % W, i / W, Color(1.0, 0.6, 0.15, 0.85))
+		elif critical[p] > 0.0:  # the core is big: fainter, so that a cockpit stands out
+			marks.set_pixel(i % W, i / W, Color(1.0, 0.2, 0.3, 0.4 if p == 0 else 0.9))
+	for j in joints:
+		for i in j:
+			marks.set_pixel(i % W, i / W, Color(0.45, 0.94, 0.97, 0.9))
+	material = ShaderMaterial.new()
+	material.shader = preload("res://xray.gdshader")
+	material.set_shader_parameter("marks", ImageTexture.create_from_image(marks))
+
+
+## One frame of the dive at `prey`. false = it is over, or there was none: the ship falls.
+func _dive(delta: float) -> bool:
+	if not is_instance_valid(prey) or prey.is_queued_for_deletion() or out_of_fuel() or _dive_t >= DIVE_TIME \
+			or position.y > prey.position.y + H / 2.0:
+		return false
+	if not diving:
+		diving = true
+		shield = 0.0
+		shield_max = 0.0
+		dived.emit(position)
+	_dive_t += delta
+	pulled -= delta
+	rotation = rotate_toward(rotation, position.angle_to_point(prey.position) - PI / 2, DIVE_TURN * delta)
+	velocity = Vector2(0, DIVE_SPEED).rotated(rotation)
+	position += velocity * delta
+	return true
 
 
 ## True if the field is up and global point p lies inside it.
@@ -116,7 +173,10 @@ func _fly(delta: float) -> void:
 		return
 
 	var f := flight()
-	if f.x < STALL or out_of_fuel():
+	if diving or f.x < STALL or out_of_fuel():
+		if _dive(delta):
+			return
+		diving = false
 		falling = true
 		intangible = true  # it is below the bullets now
 		shield = 0.0

@@ -33,8 +33,23 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Ramming | touching ships grind each other's pixels away | [picture](mechanics/ramming.png) | `weapon-design.md` section 7 |
 | Crates | destroyed enemies drop ammo, weapons and tiers | [picture](mechanics/crates.png) | `weapon-design.md` section 4 |
 | Cargo ship | a container cut off the Liner intact becomes a crate | [picture](mechanics/cargo-ship.png) | `enemy-design.md` section 12 |
+| Side-dash | a quick burst the way you are moving | [picture](mechanics/side-dash.png) | `weapon-design.md` section 13 |
+| Barrel roll | a slower dash, edge-on: fewer pixels to hit | [picture](mechanics/barrel-roll.png) | `weapon-design.md` section 13 |
+| Ram boost | the whole shield for a charge that grinds through ships | [picture](mechanics/ram-boost.png) | `weapon-design.md` section 13 |
+| Laser pointer | a line to the first hull, plate or shield ahead | [picture](mechanics/laser-pointer.png) | `weapon-design.md` section 14 |
+| X-ray | shows tanks, joints and critical parts | [picture](mechanics/x-ray.png) | `weapon-design.md` section 14 |
+| Invulnerability | no pixel loss, and rams hurt more | [picture](mechanics/invulnerability.png) | `weapon-design.md` section 14 |
+| Overdrive | shots cost no ammo, heat, fuel or shield | [picture](mechanics/overdrive.png) | `weapon-design.md` section 14 |
+| Slow time | enemies and their shots crawl | [picture](mechanics/slow-time.png) | `weapon-design.md` section 14 |
+| Magnet | crates and scrap come to you | [picture](mechanics/magnet.png) | `weapon-design.md` section 14 |
+| Reflector | your shield throws shots back | [picture](mechanics/reflector.png) | `weapon-design.md` section 14 |
+| Repair crate | lost pixels grow back from the edges of the holes | [picture](mechanics/repair-crate.png) | `weapon-design.md` section 15 |
+| Scrap | torn-off parts leave pieces that regrow a few pixels | [picture](mechanics/scrap.png) | `weapon-design.md` section 15 |
+| Repair or upgrade | the boss leaves three crates, you take one | [picture](mechanics/repair-or-upgrade.png) | `weapon-design.md` section 15 |
+| Kamikaze | some crippled enemies dive at you instead of stalling | [picture](mechanics/kamikaze.png) | `enemy-design.md` section 4 |
+| Waves | enemies come in formations, each ship with a job | [picture](mechanics/waves.png) | `enemy-design.md` section 13 |
 
-Mechanics that aren't built yet are in [`todo/mechanics-ideas.md`](todo/mechanics-ideas.md), with their pictures.
+Mechanics that aren't built yet belong in [`todo/`](todo/), with their pictures here.
 
 ## 3. Checklist for a new mechanic
 

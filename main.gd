@@ -2,6 +2,7 @@ extends Node2D
 ## Game loop: player ship (flies toward the mouse; LMB fires the primary, RMB the secondary: one
 ## weapon per slot, no switching; see WEAPONS), scrolling terrain,
 ## shots both ways, enemy spawner, debris, explosions, crates (ammo, weapons, tiers), game over + restart,
+## moves (SPACE dash, SHIFT barrel roll, E ram boost), timed power-ups (POWERS), repair crates and scrap,
 ## Esc pause menu (menu.gd), hold Q for the cheat wheel (cheat.gd).
 ## Effects: particles (sparks, chips, smoke), muzzle flashes, tracers, explosions and the laser are
 ## drawn here, the special weapons by weapon_fx.gd; glowing ones on an additive layer (fx), the rest normally.
@@ -13,7 +14,7 @@ const Terrain := preload("res://terrain.gd")
 const Fx := preload("res://weapon_fx.gd")
 
 const VIEW := Vector2(960, 540)
-# Not in here, but kept: the Hammer and the Strider, which don't fit the alien style for now
+# Every ship in WAVES. Not in here, but kept: the Hammer and the Strider, which don't fit the alien style for now
 const ENEMY_TYPES := ["res://enemies/war_halo/war_halo.json", "res://enemies/warden/warden.json",
 	"res://enemies/kite/kite.json",
 	"res://enemies/lantern/lantern.json", "res://enemies/liner/liner.json", "res://enemies/triskel/triskel.json",
@@ -27,13 +28,49 @@ const BOSS_SHIELD := 500.0
 const BOSS_SHIELD_REGEN := 30.0  # per s, after 2 s without hits
 const COOL_RATE := 0.6  # heat lost per s when the weapon is not firing (overheated: must cool to 0)
 const SCROLL_SPEED := 22.0  # ground px/s
-const SPAWN_EVERY := 3.0  # s
+const SPAWN_EVERY := 3.0  # s until the next wave, per ship of the last one
+const COMING_GAP := 0.15  # s between the ships of a wave: building one takes a moment
+const TOP_CLEAR := 60.0  # no new wave while a ship is still above this y
+# Formations, each ship: [name, x, y] px from the middle of it, y ahead. One is picked at random
+const WAVES := [
+	[["lantern", 0, 0], ["kite", -120, 40], ["kite", 120, 40]],  # escort under a field
+	[["liner", 0, 60], ["lantern", 0, -50], ["rift", -125, 10], ["rift", 125, 10]],  # convoy under a field
+	[["liner", 0, 0], ["eclipse", -115, 20], ["eclipse", 115, 20]],  # convoy
+	[["skew", -70, 0], ["skew", 70, 0]],  # patrol
+	[["eclipse", 0, 40], ["kite", -120, -40], ["kite", 120, -40]],  # spearhead
+	[["prism", 0, 60], ["triskel", -110, -20], ["triskel", 110, -20]],
+	[["warden", 0, 0], ["skew", -125, 40], ["skew", 125, 40]],  # heavy with fighters
+	[["war_halo", 0, 0], ["rift", -130, 30], ["rift", 130, 30]],
+	[["lantern", 0, 0], ["war_halo", 0, 110], ["prism", -125, 30], ["prism", 125, 30]],  # siege
+	[["kite", 0, 60], ["kite", -115, 0], ["kite", 115, 0], ["skew", -230, -60], ["skew", 230, -60]],  # wedge
+]
+const KAMIKAZE := 0.35  # share of the armed ships that dive at the player instead of stalling
 const ENEMY_GAP := 0.9  # enemies keep this * (sum of half-widths) apart
-# What a destroyed enemy drops, one roll per kill (the boss: always a tier case). A tier
+# What a destroyed enemy drops, one roll per kill (the boss: a choice of three, see _offer). A tier
 # case for a secondary already at tier 3 becomes a weapon case with another secondary
 const AMMO_DROP := 0.5
 const WEAPON_DROP := 0.06
 const TIER_DROP := 0.04
+const POWER_DROP := 0.12
+const REPAIR_DROP := 0.12
+const REPAIR_BOX := 0.15  # a repair crate regrows this share of the ship's pixels
+const SCRAP_AREA := 300  # px of torn-off piece (its box) per piece of scrap
+const SCRAP_MAX := 6  # pieces from one part
+const SCRAP_HEAL := 3  # px a piece regrows
+const SCRAP_TIME := 9.0  # s it lasts
+const SCRAP_REACH := 70.0  # px from which it flies to the ship
+const PULL_SPEED := 260.0  # px/s of what is drawn to the ship
+# Timed power-ups. time: s it lasts; the keys are also the names shown and the icons (pixui.gd ICONS13)
+const POWERS := {
+	"POINTER": {"time": 15.0, "color": Color("ff4d6d")},  # line to where the nose gun hits
+	"X-RAY": {"time": 15.0, "color": Color("73eff7")},  # weak points show (enemy.xray)
+	"INVULNERABLE": {"time": 5.0, "color": Color("ffcd75")},  # no pixel loss, rams hurt more
+	"OVERDRIVE": {"time": 8.0, "color": Color("a7f070")},  # shots cost nothing
+	"SLOW TIME": {"time": 8.0, "color": Color("41a6f6")},  # enemies and their shots
+	"MAGNET": {"time": 15.0, "color": Color("b55cff")},  # crates and scrap come to the ship
+	"REFLECTOR": {"time": 12.0, "color": Color("e0b0ff")},  # the shield throws shots back
+}
+const SLOW := 0.35  # speed of time for enemies in SLOW TIME
 const AMMO_BOX := 0.25  # an ammo box holds this share of each weapon's ammo_max
 const SWAP_TIME := 4.0  # s the case of a swapped-out weapon lasts
 const SWAP_WAIT := 0.5  # s before it can be picked up
@@ -127,6 +164,11 @@ var heating := false  # it fired this frame
 var overheated := false
 var pickups := []  # crates, see _crate
 var toast := {}  # last pickup message: {text, t: s left}, plus weapon and tier unless it was ammo
+var powers := {}  # power-ups at work: key into POWERS -> s left
+var scrap := []  # each: {pos, vel, left}
+var wave := []  # the last formation, an entry of WAVES
+var coming := []  # ships of it still to be launched, each: [path, position]
+var wave_speed := 0.0
 var kills := 0
 var wave_kills := 0  # kills since the last boss
 var boss: Node2D  # the boss while it fights
@@ -267,6 +309,16 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not _alive():
 		get_tree().reload_current_scene()
+	elif event is InputEventKey and event.pressed and not event.echo and _alive():
+		match event.physical_keycode:
+			KEY_SPACE: _move(player.dash(), "rocket")
+			KEY_SHIFT: _move(player.dash(true), "rocket")
+			KEY_E: _move(player.charge(), "nova")
+
+
+func _move(done: bool, sound: String) -> void:
+	if done:
+		Sfx.play(sound, player.position, -4.0)
 
 
 func _alive() -> bool:
@@ -280,7 +332,13 @@ func _process(delta: float) -> void:
 	heating = false
 	for s in slots:
 		s.cooldown -= delta
+	_update_powers(delta)
 	if _alive():
+		if player.dashing:
+			if (player.target - player.position).dot(player.dash_vel) < 0.0:  # flew past the cursor: take it along
+				get_viewport().warp_mouse(get_canvas_transform() * player.position)
+			for i in 3:
+				_spark(player.position + _rnd(14.0), -player.dash_vel * 0.15, 0.25, UI.YELLOW if player.ramming else UI.CYAN, 1.0, 1.0)
 		player.target = get_global_mouse_position()
 		for i in slots.size():
 			if Input.is_mouse_button_pressed(TRIGGERS[i]):
@@ -302,13 +360,14 @@ func _process(delta: float) -> void:
 	_move_wire(delta)
 	_move_novas(delta)
 	_move_drones(delta)
-	_move_enemy_bullets(delta)
+	_move_enemy_bullets(delta * Enemy.slow)
 	_move_shrapnel(delta)
 	_move_flying()
 	_rams()
 	_crashes_between(delta)
 	_separate()
 	_update_pickups(delta)
+	_move_scrap(delta)
 	if not toast.is_empty():
 		toast.t -= delta
 		if toast.t <= 0.0:
@@ -326,7 +385,7 @@ func _process(delta: float) -> void:
 	hud.queue_redraw()
 
 
-## Waves of enemies until BOSS_AFTER kills; then nothing new until the sky is clear, the boss comes
+## Formations (WAVES) until BOSS_AFTER kills; then nothing new until the sky is clear, the boss comes
 ## and stays until it goes down, and the waves start over.
 func _spawning(delta: float) -> void:
 	if boss_fight:
@@ -336,6 +395,7 @@ func _spawning(delta: float) -> void:
 		boss = null
 		wave_kills = 0
 	if wave_kills >= BOSS_AFTER:
+		coming.clear()
 		if _boss_task < 0:  # building it takes ~0.3 s: do it off the main thread while the sky clears
 			_boss_task = WorkerThreadPool.add_task(func(): _boss_next = Enemy.new(BOSS))
 		if WorkerThreadPool.is_task_completed(_boss_task) and get_tree().get_nodes_in_group("enemies").is_empty():
@@ -352,12 +412,37 @@ func _spawning(delta: float) -> void:
 			boss.shield_delay = 2.0
 			Sfx.play("shield_down", boss.position, 4.0)
 		return
+	var up := get_tree().get_nodes_in_group("enemies")
+	if up.is_empty() and coming.is_empty() and not wave.is_empty():  # all gone: don't keep the player waiting
+		spawn_t = minf(spawn_t, 1.0)
 	spawn_t -= delta
-	if spawn_t <= 0.0:
-		spawn_t = SPAWN_EVERY
-		var x := _free_spawn_x()
-		if not is_nan(x):  # no room up top: skip this one
-			spawn_enemy(ENEMY_TYPES.pick_random(), Vector2(x, -70.0))
+	if spawn_t > 0.0:
+		return
+	if coming.is_empty():
+		if up.any(func(e): return not e.intangible and e.position.y < TOP_CLEAR):
+			return
+		_next_wave()
+	_launch()
+	spawn_t = SPAWN_EVERY * wave.size() if coming.is_empty() else COMING_GAP
+
+
+## Picks a formation, not the last one again, and lines it up above the screen where all of it fits.
+func _next_wave() -> void:
+	wave = WAVES.filter(func(w): return w != wave).pick_random()
+	wave_speed = randf_range(25.0, 45.0)
+	var xs := wave.map(func(s): return s[1])
+	var x := randf_range(70.0 - xs.min(), VIEW.x - 70.0 - xs.max())
+	var front: float = wave.map(func(s): return s[2]).max()
+	for s in wave:
+		coming.append(["res://enemies/%s/%s.json" % [s[0], s[0]], Vector2(x + s[1], -70.0 - front + s[2])])
+
+
+func _launch() -> void:
+	var s: Array = coming.pop_front()
+	var e := spawn_enemy(s[0], s[1])
+	e.speed = wave_speed
+	if _alive() and e.emitter < 0 and not e.guns.is_empty() and randf() < KAMIKAZE:
+		e.prey = player
 
 
 ## A WEAPONS entry at a tier: the base entry with that tier's overrides on top.
@@ -378,34 +463,66 @@ func _outlets(w: Dictionary) -> PackedVector2Array:
 	return player.gun_positions()
 
 
+## True while that power-up works.
+func _on(power: String) -> bool:
+	return powers.has(power)
+
+
+## Runs the power-ups down and hands their state to the ships.
+func _update_powers(delta: float) -> void:
+	for n in powers.keys():
+		powers[n] -= delta
+		if powers[n] <= 0.0:
+			powers.erase(n)
+	Enemy.slow = SLOW if _on("SLOW TIME") else 1.0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.xray(_on("X-RAY"))
+	if _alive():
+		player.invulnerable = _on("INVULNERABLE")
+		player.shield_color = POWERS.REFLECTOR.color if _on("REFLECTOR") else Color(0.45, 0.85, 1.0)
+
+
+## Where a shot from p along dir first meets a field, a shield or hull. Returns [point, whether it does].
+func _aim_end(p: Vector2, dir: Vector2) -> Array:
+	var ships := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
+	var free := _free_at(p)
+	while _on_screen(p):
+		if _field_at(p, free) or ships.any(func(e): return e.shield_covers(p) or e.part_at(e.to_local(p)) >= 0):
+			return [p, true]
+		p += dir
+	return [p, false]
+
+
 ## One frame with a slot's trigger held: fires its weapon if every throttle it has (cooldown, ammo,
 ## heat, shield, wire still out) and a surviving gun allow it, and pays for the shot. At full heat the weapon locks until it
 ## has cooled right down. Returns true if it fired.
 func _trigger(slot: Dictionary, delta: float) -> bool:
 	var w := _slot_weapon(slot)
+	var free := _on("OVERDRIVE")
 	if slot.cooldown > 0.0:
-		heating = heating or (w.has("heat_time") and not overheated)  # no cooling between two shots
+		heating = heating or (not free and w.has("heat_time") and not overheated)  # no cooling between two shots
 		return false
 	if _outlets(w).is_empty() or (w.has("tap") and slot.get("held", false)):
 		return false
-	if (w.has("drain") and player.shield < w.drain) or (w.has("posts") and _wire_done()):
+	if w.has("posts") and _wire_done():
 		return false
-	if (w.has("ammo_max") and ammo[w.name] < w.get("cost", 1)) or (w.has("heat_time") and overheated):
+	if not free and ((w.has("drain") and player.shield < w.drain) \
+			or (w.has("ammo_max") and ammo[w.name] < w.get("cost", 1)) or (w.has("heat_time") and overheated)):
 		return false
 	if w.has("charge"):  # fires on release
 		slot.charge = minf(1.0, slot.get("charge", 0.0) + delta / w.charge)
 		return false
 	if w.has("rate"):
 		slot.cooldown = 1.0 / w.rate
-	if w.has("ammo_max"):
+	if w.has("ammo_max") and not free:
 		ammo[w.name] -= w.get("cost", 1)
-	if w.has("heat_time"):
+	if w.has("heat_time") and not free:
 		heating = true
 		heat = minf(1.0, heat + (1.0 / w.rate if w.has("rate") else delta) / w.heat_time)
 		overheated = heat >= 1.0
 		if overheated:
 			Sfx.play("overheat", player.position)
-	if w.has("drain"):
+	if w.has("drain") and not free:
 		player.shield_hit(player.position, w.drain)
 	slot.held = true
 	call(w.fire, w, delta)
@@ -687,13 +804,18 @@ func _move_novas(delta: float) -> void:
 			if g.w.has("reflect"):
 				for b in enemy_bullets:
 					if b.energy > 0 and b.pos.distance_to(g.pos) <= r:
-						b.energy = 0
-						bullets.append({"pos": b.pos, "vel": -b.vel.normalized() * 420.0, "energy": 6, "w": SPAT, "gone": 0.0})
+						_throw_back(b)
 		if g.w.has("throw"):
 			for e in g.met:
 				if is_instance_valid(e) and not e.intangible:
 					_pull(e, g.pos, -g.w.throw * (1.0 - g.t / NOVA_TIME), delta)
 	novas = novas.filter(func(g): return g.t < NOVA_TIME)
+
+
+## Turns enemy shot b into one of the player's, flying back the way it came.
+func _throw_back(b: Dictionary) -> void:
+	b.energy = 0
+	bullets.append({"pos": b.pos, "vel": -b.vel.normalized() * 420.0, "energy": 6, "w": SPAT, "gone": 0.0})
 
 
 ## Takes `energy` px off the side of ship e that faces p, as far as `reach` goes, or drains its shield.
@@ -805,16 +927,35 @@ func _home(b: Dictionary, enemies: Array, delta: float) -> void:
 func _on_enemy_destroyed(pos: Vector2) -> void:
 	kills += 1
 	wave_kills += 1
+	if boss_fight:
+		_offer()
+		return
 	var roll := randf()
-	var c := {}
-	if boss_fight or (roll >= AMMO_DROP + WEAPON_DROP and roll < AMMO_DROP + WEAPON_DROP + TIER_DROP):
-		c = _tier_case(pos)
-	elif roll < AMMO_DROP:
-		c = _crate("ammo", pos)
+	if roll < AMMO_DROP:
+		pickups.append(_crate("ammo", pos))
 	elif roll < AMMO_DROP + WEAPON_DROP:
-		c = _weapon_case(WEAPONS.keys(), pos)
-	if not c.is_empty():
+		pickups.append(_weapon_case(WEAPONS.keys(), pos))
+	elif roll < AMMO_DROP + WEAPON_DROP + TIER_DROP:
+		pickups.append(_tier_case(pos))
+	elif roll < AMMO_DROP + WEAPON_DROP + TIER_DROP + POWER_DROP:
+		var c := _crate("power", pos)
+		c.power = POWERS.keys().pick_random()
 		pickups.append(c)
+	elif roll < AMMO_DROP + WEAPON_DROP + TIER_DROP + POWER_DROP + REPAIR_DROP:
+		pickups.append(_crate("repair", pos))
+
+
+## The boss is down: three crates that wait in the middle until one is taken, then the others go.
+func _offer() -> void:
+	var tiers := _crate("tier", Vector2.ZERO)
+	tiers.slot = SECONDARY if slots[SECONDARY].tier < slots[PRIMARY].tier else PRIMARY  # the one further behind
+	var whole := _crate("repair", Vector2.ZERO)
+	whole.amount = 1.0
+	var three := [whole, tiers, _crate("gamble", Vector2.ZERO)]
+	for i in 3:
+		three[i].merge({"pos": Vector2(VIEW.x / 2 + (i - 1) * 130.0, 230.0), "vel": Vector2.ZERO, "wait": 1.0,
+			"choice": ["FULL REPAIR", "TIER UP", "RANDOM WEAPON"][i]}, true)
+	pickups.append_array(three)
 
 
 ## An intact container off a cargo ship: ammo, or ("prize") a weapon or a tier.
@@ -843,14 +984,16 @@ func _weapon_case(names: Array, pos: Vector2) -> Dictionary:
 
 
 ## A crate at pos, within reach of the player. kind: "ammo", "weapon" (weapon, tier and rounds say what
-## is inside) or "tier" (upgrades the weapon in slot). wait: s until it can be picked up, left: s it
+## is inside), "tier" (upgrades the weapon in slot), "power" (a power-up), "repair" (amount: share of the
+## ship) or "gamble" (a weapon you don't carry). choice: its label if it is one of three (_offer). wait: s until it can be picked up, left: s it
 ## lasts.
 func _crate(kind: String, pos: Vector2) -> Dictionary:
 	return {"kind": kind, "pos": Vector2(clampf(pos.x, 20.0, VIEW.x - 20.0), pos.y), "vel": Vector2(randf_range(-20, 20), 45),
-		"weapon": "", "tier": 1, "rounds": 0, "slot": PRIMARY, "wait": 0.0, "left": INF}
+		"weapon": "", "tier": 1, "rounds": 0, "slot": PRIMARY, "power": "",
+		"amount": REPAIR_BOX, "choice": "", "wait": 0.0, "left": INF}
 
 
-## Gives the player what is in a crate. Returns false if they can't use it (ammo full): it stays.
+## Gives the player what is in a crate. Returns false if they can't use it (ammo full, ship whole): it stays.
 func _open(c: Dictionary) -> bool:
 	match c.kind:
 		"ammo":
@@ -865,7 +1008,19 @@ func _open(c: Dictionary) -> bool:
 				return false
 			toast = {"text": ", ".join(got), "t": TOAST_TIME}
 		"tier":
+			if c.choice and slots[c.slot].tier >= 3:
+				return false
 			_tier_up(slots[c.slot])
+		"power":
+			powers[c.power] = POWERS[c.power].time
+			toast = {"text": c.power, "t": TOAST_TIME}
+		"repair":
+			if player.missing() == 0:
+				return false
+			player.repair(ceili(Array(player.total).reduce(func(a, n): return a + n, 0) * c.amount))
+			toast = {"text": "REPAIRED", "t": TOAST_TIME}
+		"gamble":
+			return _open(_weapon_case(WEAPONS.keys().filter(func(n): return slots.all(func(s): return s.weapon != n)), c.pos))
 		"weapon":
 			var slot: Dictionary = slots[WEAPONS[c.weapon].slot]
 			if slot.weapon == c.weapon:
@@ -903,18 +1058,54 @@ func _crate_color(c: Dictionary) -> Color:
 	match c.kind:
 		"weapon": return WEAPONS[c.weapon].color
 		"tier": return UI.YELLOW if c.slot == PRIMARY else UI.CYAN
+		"power": return POWERS[c.power].color
+		"repair": return UI.GREEN
+		"gamble": return Color("b55cff")
 	return Color("6b7d52")
 
 
-## Crates drift down; flying over one opens it.
+## A part torn off a ship that still flies leaves scrap; one blown to pieces whole leaves none.
+func _drop_scrap(img: Image, pos: Vector2, vel: Vector2, _rot: float, e: Node2D) -> void:
+	if e.integrity() <= 0.0:
+		return
+	for i in mini(img.get_width() * img.get_height() / SCRAP_AREA, SCRAP_MAX):
+		scrap.append({"pos": pos + _rnd(10.0), "vel": vel * 0.5 + _rnd(50.0), "left": SCRAP_TIME})
+
+
+## Scrap drifts down, flies to a ship that comes near, and slowly regrows its pixels.
+func _move_scrap(delta: float) -> void:
+	for s in scrap:
+		s.left -= delta
+		s.vel = s.vel.move_toward(Vector2(0, 30), 60.0 * delta)
+		s.pos += s.vel * delta
+		if not _alive():
+			continue
+		var d: float = s.pos.distance_to(player.position)
+		if d < PICKUP_R:
+			s.left = 0.0
+			player.repair(SCRAP_HEAL)
+			_spark(s.pos, _rnd(60.0), 0.3, UI.YELLOW)
+		elif d < SCRAP_REACH or _on("MAGNET"):
+			s.pos = s.pos.move_toward(player.position, PULL_SPEED * delta)
+	scrap = scrap.filter(func(s): return s.left > 0.0 and s.pos.y < VIEW.y + 10)
+
+
+## Crates drift down; flying over one opens it. The magnet leaves alone what the player has to pick: a weapon
+## just swapped out and the boss's three.
 func _update_pickups(delta: float) -> void:
 	for c in pickups.duplicate():  # a swap adds one
 		c.pos += c.vel * delta
 		c.vel.x = move_toward(c.vel.x, 0.0, delta * 20.0)
 		c.wait -= delta
 		c.left -= delta
+		if _on("MAGNET") and _alive() and c.left == INF and c.choice == "":
+			c.pos = c.pos.move_toward(player.position, PULL_SPEED * delta)
 		if c.wait <= 0.0 and c.left > 0.0 and _alive() and c.pos.distance_to(player.position) < PICKUP_R and _open(c):
 			c.left = 0.0
+			if c.choice:
+				for o in pickups:
+					if o.choice:
+						o.left = 0.0
 			Sfx.play("pickup", c.pos)
 			_muzzle(c.pos, Vector2.UP, _crate_color(c), 9.0)
 			for i in 8:
@@ -1260,7 +1451,10 @@ func _move_enemy_bullets(delta: float) -> void:
 			_hit_drones(b)
 			if b.energy <= 0:
 				break
-			if player.shield_covers(b.pos) and player.shield_hit(b.pos):
+			if _on("REFLECTOR") and player.shield_covers(b.pos):
+				_throw_back(b)
+				Sfx.play("shield", b.pos)
+			elif player.shield_covers(b.pos) and player.shield_hit(b.pos):
 				b.energy = 0
 				_hit_fx(b.pos, b.vel.normalized(), Color("7efff5"), Color.TRANSPARENT)
 				Sfx.play("shield_down" if player.shield <= 0.0 else "shield", b.pos)
@@ -1274,20 +1468,6 @@ func _move_enemy_bullets(delta: float) -> void:
 				break
 	drones = drones.filter(func(d): return d.hits > 0)
 	enemy_bullets = enemy_bullets.filter(func(b): return b.energy > 0 and _on_screen(b.pos))
-
-
-## A spawn x where the new enemy won't overlap one still near the top, NAN if there is none.
-func _free_spawn_x() -> float:
-	for attempt in 12:
-		var x := randf_range(70.0, VIEW.x - 70.0)
-		var ok := true
-		for e in get_tree().get_nodes_in_group("enemies"):
-			if e.position.y < 120.0 and absf(e.position.x - x) < e.W * 1.1:
-				ok = false
-				break
-		if ok:
-			return x
-	return NAN
 
 
 ## Enemies push each other apart so they never overlap (falling wrecks don't count).
@@ -1390,6 +1570,8 @@ func _add_enemy(e: Node2D, pos: Vector2) -> Node2D:
 	e.shoot.connect(_on_enemy_shoot)
 	e.destroyed.connect(_on_enemy_destroyed)
 	e.unloaded.connect(_on_unloaded)
+	e.debris.connect(_drop_scrap.bind(e))
+	e.dived.connect(func(p: Vector2): Sfx.play("overheat", p))
 	e.crashed.connect(func(p: Vector2): _on_crash(p, clampf(e.W / 120.0, 0.6, 2.5), e.texture, e.rotation, e.scale.x))
 	e.add_to_group("enemies")
 	if e.emitter >= 0:
@@ -1901,6 +2083,20 @@ func _draw_fx() -> void:
 	for s in slots:
 		if s.get("charge", 0.0) > 0.0 and _alive() and not player.gun_positions().is_empty():
 			Fx.charge(fx, player.gun_positions()[0], s.charge, WEAPONS[s.weapon].color, time)
+	if _alive():
+		if _on("POINTER") and not player.gun_positions().is_empty():
+			var from: Vector2 = player.gun_positions()[0]
+			var aim := _aim_end(from, Vector2.UP.rotated(player.rotation))
+			fx.draw_line(from, aim[0], Color(POWERS.POINTER.color, 0.6), 1.0)
+			if aim[1]:
+				fx.draw_circle(aim[0], 2.5, POWERS.POINTER.color)
+		if _on("INVULNERABLE") or player.ramming:
+			fx.draw_circle(player.position, 42.0, Color(UI.YELLOW, 0.1))
+			fx.draw_arc(player.position, 42.0, 0, TAU, 40, Color(UI.YELLOW, 0.8), 2.0)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.diving:  # closing brackets: this one is coming for you
+			for i in 4:
+				fx.draw_arc(e.position, 62.0, time * 4.0 + i * PI / 2, time * 4.0 + i * PI / 2 + 0.8, 10, Color(1.0, 0.3, 0.35, 0.9), 2.0)
 	for m in muzzles:
 		var k: float = m[2] / MUZZLE_TIME
 		var col: Color = (m[3] as Color).lightened(0.5)
@@ -2062,7 +2258,12 @@ func _draw() -> void:
 	for f in shrapnel:
 		draw_rect(Rect2(f.pos.floor() - Vector2.ONE * floorf(f.size / 2.0), Vector2.ONE * f.size), f.color)
 	for c in pickups:
-		UI.crate(self, c.pos, c.weapon if c.kind == "weapon" else c.kind, _crate_color(c), fmod(time, 0.5) < 0.25)
+		UI.crate(self, c.pos, c.weapon + c.power if c.kind in ["weapon", "power"] else c.kind, _crate_color(c), fmod(time, 0.5) < 0.25)
+		if c.choice:
+			UI.text_centered(self, c.pos.x, c.pos.y + 26, c.choice, UI.WHITE)
+	for s in scrap:
+		draw_rect(Rect2(s.pos.floor() - Vector2(2, 2), Vector2(5, 5)), UI.INK)
+		draw_rect(Rect2(s.pos.floor() - Vector2(1, 1), Vector2(3, 3)), UI.YELLOW if fmod(s.left, 0.6) > 0.12 else UI.WHITE)
 	for m in mines:
 		Fx.mine(self, m.pos.floor())
 	for p in wire.get("posts", []):
@@ -2122,8 +2323,8 @@ func _readout(w: Dictionary, slot: Dictionary) -> Array:
 
 ## The secondary can't fire and waiting a moment won't do: overheated, or out of rounds, shield or drones.
 func _spent(w: Dictionary) -> bool:
-	return (w.has("heat_time") and overheated) or (w.has("ammo_max") and ammo[w.name] < 1) \
-		or (w.has("drain") and (not _alive() or player.shield < w.drain)) or (w.has("drones") and drones.is_empty())
+	return not _on("OVERDRIVE") and ((w.has("heat_time") and overheated) or (w.has("ammo_max") and ammo[w.name] < 1) \
+		or (w.has("drain") and (not _alive() or player.shield < w.drain)) or (w.has("drones") and drones.is_empty()))
 
 
 ## What limits a weapon, in the strip under its name: rounds (a rack of them), heat, or whatever
@@ -2180,6 +2381,17 @@ func _draw_hud() -> void:
 		UI.text(hud, Vector2(s.end.x - 4 - UI.text_width(v), y), v, col)
 	hud.draw_rect(Rect2(s.position.x + 4, s.position.y + 20, s.size.x - 8, 1), Color.BLACK)  # row divider
 	hud.draw_rect(Rect2(s.position.x + 4, s.position.y + 21, s.size.x - 8, 1), Color(UI.STEEL, 0.35))
+
+	# below it: what runs out, power-ups and the cooldown of dash and roll
+	var rows := []
+	if alive and player.dash_cool > 0.0:
+		rows.append(["DASH", 1.0 - player.dash_cool / player.dash_wait, UI.MIST])
+	for n in powers:
+		rows.append([n, powers[n] / POWERS[n].time, POWERS[n].color])
+	for i in rows.size():
+		var y := 73 + i * 13
+		UI.gauge(hud, Vector2(10, y - 1), 8, rows[i][1], rows[i][2], 4, 6)
+		UI.text(hud, Vector2(56, y), rows[i][0], rows[i][2])
 
 	# top right: kills, and progress toward the next boss under it
 	s = UI.frame(hud, Rect2(VIEW.x - 6 - 138, 6, 138, 58), UI.YELLOW)

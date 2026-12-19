@@ -61,7 +61,7 @@ glass (`10121e`).
 | Bold | `big()` | 9 high, width varies | A-Z 0-9 `- . : ! < >` | weapon names, buttons, titles |
 | Counter | `lcd()` | bold, 2x by default | as bold | kills; unlit 8s glow behind the digits |
 | Icon | `icon()` | 7 x 7 | `ICONS` | shield, hull, skull, heat |
-| Weapon icon | `icon13()` | 13 x 13 | `ICONS13`, one palette letter per pixel (`PAL13`) | weapons, tier case, ammo box; has its own colours and dark outline |
+| Weapon icon | `icon13()` | 13 x 13 | `ICONS13`, one palette letter per pixel (`PAL13`) | weapons, crates and power-ups; has its own colours and dark outline |
 
 - A character missing from a font raises no error, it just isn't drawn. Add it to `GLYPHS` or `BIG`.
 - Scale by whole numbers: 1x in rows, 2x for the kill counter, skull, weapon icons and death title,
@@ -100,6 +100,7 @@ Every frame sits 6 px from the screen edge and is 58 px high, which leaves 42 px
 |---|---|---|---|---|
 | Status | top left | 178 | cyan | shield and hull: icon, 16 segments, number |
 | Kills | top right | 138 | yellow | skull, 5-digit counter, WAVE bar (`BOSS_AFTER` segments) |
+| Running down | under the status frame, no frame | - | each its own | DASH while dash and roll cool down, then each power-up: 8 segments and its name |
 | Boss | top centre, boss fight only | 346 | red | boss hull and shield: icon, 40 segments, number |
 | Primary | bottom left | 182 | weapon | weapon block, type word |
 | Secondary | bottom right | 232 | weapon | weapon block, ammo readout |
@@ -108,7 +109,7 @@ Every frame sits 6 px from the screen edge and is 58 px high, which leaves 42 px
 
 Two-row frames (status, boss) put their rows 20 px apart, the first 7 px down, with a divider between.
 
-An ammo box is common, so it only shows a line of small yellow text in the same place (ROCKET +5).
+An ammo box, a repair crate or a power-up only shows a line of small yellow text in the same place (ROCKET +5).
 
 **Weapon block** (`_hud_weapon`), left to right:
 - a 34 x 34 icon well in the weapon's colour, with the 13 x 13 icon at 2x;
@@ -153,6 +154,8 @@ Motion means "look here", so a healthy ship's HUD is still apart from the tier b
 | Nova without the shield to pay for it, or no drone left | lamp blinks red |
 | heat at 70 % or more | heat bar turns red |
 | overheated | OVERHEAT in red; bar and lamp blink |
+| enemy diving at you | red brackets turn round it |
+| one of the boss's three crates | its label under it: FULL REPAIR, TIER UP, RANDOM WEAPON |
 | crate on the ground | glow and ring in its colour, blinking frame; a swapped-out weapon's ring runs down over its 4 s |
 | ship destroyed | death panel; its lamp and LMB key blink |
 
@@ -166,7 +169,7 @@ together.
 - **Esc** opens it and pauses the game. The mouse is kept inside the window while playing and can only
   leave it while this menu is open. The frozen game shows through as a 4 x 4 px mosaic, darkened,
   tinted navy and scanlined.
-- One 334 x 273 frame in blue: PAUSED, five buttons (192 x 19, 24 px apart), then the controls.
+- One 334 x 288 frame in blue: PAUSED, five buttons (192 x 19, 24 px apart), then the controls.
 - The selected button is lit blue with white text and two nudging yellow cursors, so the selection
   doesn't rely on colour alone.
 - Everything works with both mouse and keyboard: hover / click, or Up / Down and Enter / Space. Volume
@@ -179,8 +182,10 @@ together.
 
 **Cheat wheel** (`cheat.gd`): holding Q pauses the game and shows every weapon of `WEAPONS` as a wedge with its
 icon, name and three tier pips. Primaries are yellow, secondaries cyan; carried ones have a coloured outline.
-The wedge under the cursor is lit, and the hub says what a click does. Letting go of Q, or the window losing
-focus, resumes. New weapons appear on their own. Esc does nothing while it is open.
+An inner ring holds the power-ups of `POWERS`, icons only: a click starts one with its full time, another ends it, and
+a running one has an outline in its colour. The wedge under the cursor is lit, and the hub says what a click does (and
+names the power-up). Letting go of Q, or the window losing
+focus, resumes. New weapons and power-ups appear on their own. Esc does nothing while it is open.
 
 ## 9. Adding something
 

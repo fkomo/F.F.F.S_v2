@@ -63,6 +63,10 @@ Design rules:
   - spins, sinks toward ground size and meets its shadow over **2 s**, on a gravity curve;
   - crashes. The crash makes a splash on water, a dust cloud on sand, or a fire with a crater
     on land, flattens any buildings it lands on, and leaves a wreck in a crash site.
+- **Kamikaze**: 35 % of the armed ships that come in waves (`KAMIKAZE`, `main._launch`), never a Lantern, a Liner or the
+  boss, don't stall when they lose their lift. Such a ship drops its shield, stops shooting and dives at the player at
+  260 px/s, turning at most 1.5 rad/s, with red brackets round it and an alarm. It can be shot and grinds what it
+  rams. Once it is past the player, or after 4 s, it falls like any other. Out of fuel, it just falls (`_dive`, `enemy.gd`).
 - A ship with `"spin"` (rad/s, the Triskel) turns all the time instead of banking and flies straight down whatever way it
   faces. Lopsided losses swing it around instead (`WOBBLE`, `enemy.gd`).
 - **Design rules**
@@ -286,7 +290,8 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
 - After `BOSS_AFTER` (10) kills, no new enemies spawn.
 - Once the sky is clear, the boss comes down to `BOSS_Y` and sweeps side to side. It never flies
   past; it stays until it is brought down (or the player dies).
-- When it is gone, the waves start over.
+- When it is gone, it leaves a choice of three crates ([`weapon-design.md`](weapon-design.md) section 15) and the waves
+  start over.
 - It gets a shield of `BOSS_SHIELD` (500) that recharges at 30 per s after 2 s without hits,
   and fires every 1.2 to 2.2 s.
 - It is built on a worker thread while the sky clears, because loading it takes ~0.3 s.
@@ -322,7 +327,20 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
   enclosed by the core. It flies on without one outer container and falls without two, so the prize has to come
   before the second.
 
-## 13. Pipeline
+## 13. Waves
+
+Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lantern) or cargo (Liner). They are in
+`WAVES` in `main.gd`, as ship names and places around the middle of the formation.
+
+- Each wave is picked at random, never the same twice in a row, and flies at one speed (25 to 45 px/s).
+- The next comes 3 s per ship of the last one later (`SPAWN_EVERY`), or 1 s after the sky is clear, but not while a ship
+  is still at the top (`TOP_CLEAR`).
+- **Design rules**
+  - Every ship in `ENEMY_TYPES` is in at least one wave; the tests check it.
+  - Ships need 0.9 x the sum of their half widths between them (`ENEMY_GAP`), or they push each other apart.
+  - Keep what a Lantern should cover within 150 px of it, and the whole wave under 130 px deep.
+
+## 14. Pipeline
 
 1. Design in `tools/gen_ships.py` (hard-surface renderer `tools/hs.py`).
    - Use `c.part()` for parts with their properties.
@@ -330,7 +348,7 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
    - Save with `c.save(folder, name, guns)`.
 2. Run `python tools/gen_ships.py`, then reimport:
    `godot --headless --editor --quit-after 300 --path .`.
-3. Add the json path to `ENEMY_TYPES` in `main.gd`. The Hammer and the Strider are not in it: they are kept, but don't
+3. Add the json path to `ENEMY_TYPES` in `main.gd` and the ship to a formation in `WAVES` (section 13). The Hammer and the Strider are not in it: they are kept, but don't
    fit the alien style for now. The tests still check them (`UNUSED` in `tests/test_damage.gd`).
 4. Run the three test suites ([`technical.md`](technical.md) section 2). The damage test checks every enemy type for:
    - loading;
@@ -341,7 +359,7 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
    - nothing dropping off when intact;
    - plates holding for exactly `armor` hits.
 
-## 14. Checklist for a new enemy
+## 15. Checklist for a new enemy
 
 - [ ] Nose at the bottom, light from the top-left, size fits its role.
 - [ ] Core plus a clear skeleton. Narrow joints where tear-offs should happen.
@@ -353,4 +371,4 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
 - [ ] At least one plate (the tests require it), all plates together under 35 %, never on the core or critical parts, with an open line to the
       weak point and no joint cut.
 - [ ] Shield values decided (default or boss).
-- [ ] Generated, reimported, added to `ENEMY_TYPES`, all three test suites pass.
+- [ ] Generated, reimported, added to `ENEMY_TYPES` and `WAVES`, all three test suites pass.

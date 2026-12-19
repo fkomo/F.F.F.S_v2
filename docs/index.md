@@ -8,7 +8,7 @@ Which document to read before a change, and which to update after it.
 | [`technical.md`](technical.md) | running, tests, generators, code structure |
 | [`game-design.md`](game-design.md) | every mechanic in the game with its picture; new-mechanic checklist |
 | [`enemy-design.md`](enemy-design.md) | how ships take damage, fly, explode and shield; enemies and the boss; new-enemy checklist |
-| [`weapon-design.md`](weapon-design.md) | the weapons in the game, how shots meet shields / plates / hull, enemy fire; new-weapon checklist |
+| [`weapon-design.md`](weapon-design.md) | the weapons in the game, how shots meet shields / plates / hull, enemy fire, moves, power-ups, repair; new-weapon checklist |
 | [`ui-design.md`](ui-design.md) | HUD, pause menu and cheat wheel: style rules, colours, layout, states; UI checklist |
 | [`enemies/README.md`](../enemies/README.md) | file format of a ship (sprite, part mask, json) |
 
@@ -25,9 +25,10 @@ Read the documents in the row before starting. After the change, check the same 
 | Damage, joints, tanks, plates, shields (`destructible.gd`) | `enemy-design.md`, `weapon-design.md`, `technical.md` section 3 |
 | An enemy, the boss, waves or spawning | `enemy-design.md`, `enemies/README.md` |
 | A weapon, ammo, heat, crates or enemy fire | `weapon-design.md`, `ui-design.md` for the HUD part |
+| Moves, power-ups, repair, scrap | `weapon-design.md` sections 13 to 15, `README.md` |
 | HUD, menu, fonts, icons or colours (`pixui.gd`, `menu.gd`, `cheat.gd`) | `ui-design.md`, `docs/screens/` |
-| Controls | `README.md`, `ui-design.md` section 8, `weapon-design.md` section 4, `HELP` in `menu.gd` |
-| The player ship (`player.gd`, `player/`) | `README.md`, `weapon-design.md` sections 5 and 8, `enemies/README.md` |
+| Controls | `README.md`, `ui-design.md` section 8, `weapon-design.md` sections 4 and 13, `HELP` in `menu.gd` |
+| The player ship (`player.gd`, `player/`) | `README.md`, `weapon-design.md` sections 5, 8 and 13, `enemies/README.md` |
 | The ship file format | `enemies/README.md`, `enemy-design.md` |
 | Terrain, effects, crashes or debris | `technical.md` section 3, `enemy-design.md` sections 4, 9 and 10 |
 | Sounds | `weapon-design.md` sections 9 and 10, `technical.md` |

@@ -45,7 +45,7 @@ and the mechanics into `docs/mechanics/`:
 | Tool | Draws |
 |---|---|
 | `tools/weapon_sketches.py` | sheets of the last six weapons, Broadside to Drones; the sheets of the first eight are kept as pictures only |
-| `tools/mechanic_sketches.py` | one picture per mechanic, built or planned ([`game-design.md`](game-design.md)); names as arguments draw only those |
+| `tools/mechanic_sketches.py` | one picture per mechanic ([`game-design.md`](game-design.md)); names as arguments draw only those |
 | `tools/boss_sketches.py`, `tools/crescent_sketches.py` | boss concepts |
 
 ## 3. Architecture
@@ -70,7 +70,8 @@ and the mechanics into `docs/mechanics/`:
   aloft: `main.flying` checks them against ships). Tank craters chain within one `resolve()`. Armor
   plates: parts with `armor` (hits per pixel, `hp`), restyled at load (`_style_plates`), capped at
   `MAX_ARMOR`; `hit()` sets `last_armored` so `main._impact` plays a ricochet. All pixel damage goes
-  through `_damage()`. A container (`cargo`) that comes off intact is emitted as `unloaded` instead of debris (`_unload`). `collide()` is pixel-exact overlap between two bodies. Subclasses implement
+  through `_damage()`. `regrow()` brings lost pixels back (`part0` is the undamaged ship; `grafted` parts hold until
+  their joint is strong enough). What `_load` reads is kept per def (`_loaded`), so only the first ship of a type is slow. A container (`cargo`) that comes off intact is emitted as `unloaded` instead of debris (`_unload`). `collide()` is pixel-exact overlap between two bodies. Subclasses implement
   `_tick(delta)`. The flood fill scans the whole grid, but only when a joint broke, after a blast,
   or when the pixels around a cluster of fresh holes can't reach each other nearby (`_still_whole`;
   small loose crumbs drop without it, `_crumbs`). Ordinary hits skip it. On the boss it costs ~30 ms,
@@ -81,9 +82,11 @@ and the mechanics into `docs/mechanics/`:
   (becomes `intangible`, then crashes), and emits `shoot` from surviving guns. With `hover_y` set
   (the boss) it comes down to that height and sweeps side to side instead of flying past. It also
   goes down once every fuel tank it carried has blown (`out_of_fuel()`); `health()` feeds the boss
-  bar. A ship with `spin` turns as it flies. A shield bearer (group `bearers`) carries the `field` over its neighbours.
+  bar. A ship with `spin` turns as it flies. With `prey` set it dives instead of stalling
+  (`_dive`). `slow` (static) is the speed of time for all enemies; `xray()` puts `xray.gdshader` on the sprite. A shield bearer (group `bearers`) carries the `field` over its neighbours.
 - **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
-  shield; with the shield up, shots and rams drain it instead of hull pixels. Enemies get a weaker
+  shield; with the shield up, shots and rams drain it instead of hull pixels. It also has the moves (`dash`, `charge`) and
+  regrows what `repair()` was given. Enemies get a weaker
   shield (`enemy.SHIELD`); each weapon's `shield` value is its drain on it.
 - **`main.gd`** is the whole game loop: input (LMB primary, RMB secondary; one weapon per slot, no
   switching; `slots` holds each one's weapon, tier and cooldown), weapons table `WEAPONS`
@@ -92,8 +95,8 @@ and the mechanics into `docs/mechanics/`:
   `_fire_arc`; `_release` fires what was charged; what stays in play has its own list and function: `wells`, `mines`, `wire`,
   `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
-  shields and fields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up;
-  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), spawning (waves, then the boss: `_spawning`) + enemy
+  shields and fields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair; `_offer`: the boss's three;
+  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), spawning (formations from `WAVES`, then the boss: `_spawning`, `_next_wave`, `_launch`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
   its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,
   `_fire_laser`, `_impact`, `_separate`, `_update_pickups`...).
@@ -108,8 +111,9 @@ and the mechanics into `docs/mechanics/`:
   the canvas they are given, so a stand-in can record them without a window.
 - **`distort.gdshader`**: bends ships and ground around wells and along railgun shots, below the `fx` layer.
   `main._update_distort` feeds it and hides it when nothing bends. Headless runs report its compile errors.
+- **`xray.gdshader`**: darkens a hull and shows its marked weak points.
 - **`cheat.gd`**: cheat wheel, also a CanvasLayer that pauses the tree; open while Q is held, changes
-  `main.slots` and `main.ammo` directly.
+  `main.slots`, `main.ammo` and `main.powers` directly.
 - **`pixui.gd`**: the oldschool UI kit for HUD and menu: built-in 5x7 bitmap font (`GLYPHS`, add
   missing characters there) plus a bold proportional 9-px `BIG` font for headings, 7x7 `ICONS`,
   13x13 colour `ICONS13` for the weapons and crates, `crate()`,
