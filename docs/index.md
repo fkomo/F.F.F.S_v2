@@ -6,6 +6,7 @@ Which document to read before a change, and which to update after it.
 |---|---|
 | [`README.md`](../README.md) | the game for players: how it is played, controls, core mechanics. No technical detail |
 | [`technical.md`](technical.md) | running, tests, generators, code structure |
+| [`game-design.md`](game-design.md) | every mechanic in the game with its picture; new-mechanic checklist |
 | [`enemy-design.md`](enemy-design.md) | how ships take damage, fly, explode and shield; enemies and the boss; new-enemy checklist |
 | [`weapon-design.md`](weapon-design.md) | the weapons in the game, how shots meet shields / plates / hull, enemy fire; new-weapon checklist |
 | [`ui-design.md`](ui-design.md) | HUD, pause menu and cheat wheel: style rules, colours, layout, states; UI checklist |
@@ -16,7 +17,7 @@ These hold the design rules and describe the game **as it is now**. Everything n
 
 | Document | Covers |
 |---|---|
-| [`todo/weapon-arsenal.md`](todo/weapon-arsenal.md) | accepted **plan** for seven more weapons, mostly for the sides and back, with its step-by-step checklist |
+| [`todo/weapon-arsenal.md`](todo/weapon-arsenal.md) | accepted **plan** for six more weapons, mostly for the sides and back, with its step-by-step checklist |
 | [`todo/mechanics-ideas.md`](todo/mechanics-ideas.md) | undecided **ideas** for new moves, power-ups, repair and enemies |
 
 ## What to read and what to update
@@ -25,6 +26,7 @@ Read the documents in the row before starting. After the change, check the same 
 
 | Changing | Documents |
 |---|---|
+| A mechanic added, changed or dropped | `game-design.md`, `docs/mechanics/`, and the document that has its details |
 | Damage, joints, tanks, plates, shields (`destructible.gd`) | `enemy-design.md`, `weapon-design.md`, `technical.md` section 3 |
 | An enemy, the boss, waves or spawning | `enemy-design.md`, `enemies/README.md` |
 | A weapon, ammo, heat, crates or enemy fire | `weapon-design.md`, `ui-design.md` for the HUD part |
@@ -53,4 +55,6 @@ After every change, before calling it done:
 
 Plans, ideas and open questions belong in `docs/todo/` only; add a file there if none fits. Once something is
 built, tick its step there and describe it in the design documents. Delete a plan when all of it is built.
-Pictures in `docs/sketches/` are old concept art and don't have to match the game.
+Pictures in `docs/sketches/` are old concept art and don't have to match the game. `docs/weapons/` holds the
+sketch every weapon must have (`weapon-design.md` section 10); don't delete one while its weapon exists.
+`docs/mechanics/` does the same for mechanics (`game-design.md` section 1).

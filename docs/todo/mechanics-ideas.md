@@ -13,8 +13,6 @@ Effort is a rough guess (S, M or L) made from the design documents, not the code
 | **Side-dash** | Quick burst in the direction you're moving, with a cooldown. Lost engines make it shorter, and a lost wing weakens it towards that side | S |
 | **Barrel roll** | A dash variant: the ship turns edge-on, so its silhouette is thin for 0.4 s. Shots miss because there are fewer pixels to hit, not because you're invulnerable | M |
 | **Ram boost** | Spend your whole shield on a short charge that grinds through whatever you hit | S |
-| **Jettison** | Shed a damaged wing on purpose and launch it as a missile. You lose its lift and gun | M |
-| **Focus** | Hold to fly slowly and steadily for precise joint cuts | S |
 
 ## 2. Timed power-ups (8 to 15 s, from crates)
 
@@ -34,26 +32,42 @@ Effort is a rough guess (S, M or L) made from the design documents, not the code
   needs several crates.
 - **Scrap**: debris drops small pieces, and collecting them slowly regrows pixels. Rewards tearing ships
   apart over quick kills.
-- **Graft**: catch a torn-off enemy part and bolt it onto your ship. An enemy wing gives lift, a turret gives
-  a gun and a plate gives armor. Effort L.
-- **Repair or upgrade**: after the boss, choose between a full repair and a weapon tier.
+- **Repair or upgrade**: after the boss, show 3 slots to choose from - full repair, weapon tier or new weapon (gamble).
 
 ## 4. Enemies and world
 
-- **Salvage bonus**: score for *how* you kill, such as stripping all guns, a tank chain or a crash onto
-  another ship. Needs a score system.
-- **Repair ship**: regrows the pixels of its neighbours, so it's the priority target.
 - **Shield carrier**: projects one shield over a formation until you cut off its emitter.
 - **Kamikaze**: a damaged enemy dives at you instead of stalling.
 - **Cargo ship**: harmless, and drops whichever crate pods you cut off *intact*. Rewards precision.
-- **Storm clouds**: hide ships, and lightning drains shields on both sides.
+- **Waves and formations**: change current random spawn of enemies to more sofisticated system, where each wave is currated formation of few (2-5) ships with different purpose. (one shield carrier, 2 attackers, cargo ship, ...).
 
-## 5. Suggested order
+## 5. Checklist
 
-1. **Side-dash**: changes every second of play and ties into damage.
-2. **Repair crate**: lasting damage currently has no way back.
-3. **Laser pointer and X-ray**: a cheap first test of timed power-ups.
-4. **Graft**, later, as the signature mechanic: the riskiest, but the most memorable.
+Being listed here doesn't mean an idea is accepted. Each has a picture that explains it
+([`game-design.md`](../game-design.md) section 1). Tick one when it is built, the tests pass and the
+design documents describe it.
 
-Hold back on **slow time** and **invulnerability**: they're generic, and they sidestep the damage model
-instead of using it.
+### Moves
+- [ ] **M1** [Side-dash](../mechanics/side-dash.png)
+- [ ] **M2** [Barrel roll](../mechanics/barrel-roll.png) (a dash variant, so after M1)
+- [ ] **M3** [Ram boost](../mechanics/ram-boost.png)
+
+### Timed power-ups
+- [ ] **P1** [Laser pointer](../mechanics/laser-pointer.png)
+- [ ] **P2** [X-ray](../mechanics/x-ray.png)
+- [ ] **P3** [Invulnerability](../mechanics/invulnerability.png)
+- [ ] **P4** [Overdrive](../mechanics/overdrive.png)
+- [ ] **P5** [Slow time](../mechanics/slow-time.png)
+- [ ] **P6** [Magnet](../mechanics/magnet.png) (crates first, scrap once R2 is built)
+- [ ] **P7** [Reflector](../mechanics/reflector.png)
+
+### Repair
+- [ ] **R1** [Repair crate](../mechanics/repair-crate.png)
+- [ ] **R2** [Scrap](../mechanics/scrap.png)
+- [ ] **R3** [Repair or upgrade choice after the boss](../mechanics/repair-or-upgrade.png)
+
+### Enemies and world
+- [ ] **W1** [Shield carrier](../mechanics/shield-carrier.png)
+- [ ] **W2** [Kamikaze](../mechanics/kamikaze.png)
+- [ ] **W3** [Cargo ship](../mechanics/cargo-ship.png)
+- [ ] **W4** [Waves and formations](../mechanics/waves.png) (uses W1 and W3 in its line-ups)

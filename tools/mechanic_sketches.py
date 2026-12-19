@@ -1,0 +1,612 @@
+"""One simple picture per game mechanic: two panels that explain it, drawn with the real ship sprites.
+run: python tools/mechanic_sketches.py [name ...] -> docs/mechanics/<name>.png (no name: all of them)
+The rule behind them: docs/game-design.md section 1. Sketches only: nothing here is used by the game."""
+import copy
+import json
+import math
+import os
+import sys
+
+from PIL import Image, ImageDraw
+
+from weapon_sketches import (BACK, BLUE, CYAN, GREEN, INK, MIST, ORANGE, PH, PURPLE, PW, RED, REPO, SLATE, STEEL,
+                             WHITE, YELLOW, Scene, Ship, a, big, caption, heading, hexc, off, toward)
+
+OUT = os.path.join(REPO, "docs", "mechanics")
+SHOT = hexc("ff4d6d")  # enemy fire
+
+
+# --- helpers -------------------------------------------------------------------------------------
+def scene(seed):
+    sc = Scene(seed)
+    sc.base.paste(hexc("22344a"), (0, 0, PW, PH))  # plain backdrop: the mechanic is the picture
+    return sc
+
+
+def me(sc, pos, scale=1.0, rot=0.0):
+    s = Ship("player", pos, scale, rot, player=True)
+    sc.ships.append(s)
+    return s
+
+
+def colours(name, parts):
+    path = os.path.join(REPO, "player", "player.json") if name == "player" else \
+        os.path.join(REPO, "enemies", name, name + ".json")
+    defs = json.load(open(path, encoding="utf-8"))["parts"]
+    out = {hexc(p["color"]) for p in defs if p["name"] in parts}
+    assert len(out) == len(parts), (name, parts)
+    return out
+
+
+def cells(s, name, *parts):
+    """Scene positions of every pixel of these parts."""
+    want, px = colours(name, parts), s.parts.load()
+    return [(x + s.ox, y + s.oy) for y in range(s.img.height) for x in range(s.img.width) if px[x, y] in want]
+
+
+def centre(s, name, *parts):
+    c = cells(s, name, *parts)
+    return sum(p[0] for p in c) / len(c), sum(p[1] for p in c) / len(c)
+
+
+def tear(sc, s, name, parts, move, rot=0.0):
+    """Moves these parts off the ship as one loose piece."""
+    piece = copy.copy(s)
+    piece.img = Image.new("RGBA", s.img.size, (0, 0, 0, 0))
+    piece.px = piece.img.load()
+    for x, y in cells(s, name, *parts):
+        q = x - s.ox, y - s.oy
+        piece.px[q] = s.px[q]
+        s.px[q] = (0, 0, 0, 0)
+    piece.img = piece.img.rotate(rot, Image.NEAREST)
+    piece.px = piece.img.load()
+    piece.ox, piece.oy = s.ox + move[0], s.oy + move[1]
+    sc.ships.append(piece)
+    return piece
+
+
+def holes(sc, s, pts, r=5):
+    for p in pts:
+        s.hole(off(s.pos, *p), r, sc.rng)
+
+
+def arrow(sc, p, q, col=WHITE):
+    sc.fd.line([p, q], fill=a(col, 230), width=2)
+    ang = toward(p, q)
+    for side in (-1, 1):
+        dx, dy = heading(ang + side * 2.5)
+        sc.fd.line([q, off(q, dx * 8, dy * 8)], fill=a(col, 230), width=2)
+
+
+def tracer(sc, p, q, col, hit=True):
+    n = int(math.dist(p, q) / 12)
+    for i in range(n):
+        u, v = i / n, (i + 0.5) / n
+        sc.glow_line((p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u),
+                     (p[0] + (q[0] - p[0]) * v, p[1] + (q[1] - p[1]) * v), col, 1, 220)
+    if hit:
+        sc.sparks(q, 8, WHITE)
+
+
+def shot(sc, p, ang, col=SHOT, trail=12):
+    dx, dy = heading(ang)
+    sc.glow_line(p, off(p, -dx * trail, -dy * trail), col, 2, 150)
+    sc.dot(p, 2.5, col)
+
+
+def target(sc, p, r=9, col=YELLOW):
+    sc.ring(p, r, col, 255, 2)
+    for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+        sc.glow_line(off(p, dx * (r - 3), dy * (r - 3)), off(p, dx * (r + 4), dy * (r + 4)), col)
+
+
+def bubble(sc, p, r, col=CYAN):
+    sc.dot(p, r, col, 28)
+    sc.ring(p, r, col, 220, 2)
+
+
+def crate(sc, p, col=YELLOW, r=8):
+    sc.md.rectangle((p[0] - r, p[1] - r, p[0] + r, p[1] + r), fill=STEEL, outline=INK)
+    sc.md.rectangle((p[0] - r + 3, p[1] - r + 3, p[0] + r - 3, p[1] + r - 3), fill=col, outline=INK)
+
+
+def plus(d, p, r, col):
+    d.rectangle((p[0] - r, p[1] - r / 3, p[0] + r, p[1] + r / 3), fill=col)
+    d.rectangle((p[0] - r / 3, p[1] - r, p[0] + r / 3, p[1] + r), fill=col)
+
+
+def bits(sc, p, n, reach, col=MIST):
+    for _ in range(n):
+        ang, d = sc.rng.uniform(0, math.tau), sc.rng.uniform(reach * 0.3, reach)
+        q = off(p, math.cos(ang) * d, math.sin(ang) * d)
+        sc.md.rectangle((q[0], q[1], q[0] + 2, q[1] + 2), fill=col)
+
+
+def bar(sc, p, fill, col, w=70):
+    sc.md.rectangle((p[0], p[1], p[0] + w, p[1] + 8), fill=INK, outline=MIST)
+    sc.md.rectangle((p[0] + 2, p[1] + 2, p[0] + 2 + (w - 4) * fill, p[1] + 6), fill=col)
+
+
+def ghost(sc, name, pos, scale, alpha, rot=0.0):
+    g = Ship(name, pos, scale, rot, player=name == "player")
+    g.img.putalpha(g.img.getchannel("A").point(lambda v: alpha if v else 0))
+    sc.base.alpha_composite(g.img, (g.ox, g.oy))
+
+
+MID = (150, 115)
+
+
+# --- in the game ---------------------------------------------------------------------------------
+def pixel_damage(sc, t):
+    s = sc.ship("kite", (150, 80), 1.0)
+    if t == 1:
+        tracer(sc, (128, 225), (128, 96), YELLOW)
+    else:
+        holes(sc, s, [(-22, 8), (-20, -4), (-24, -16), (18, 0), (30, -12)], 6)
+
+
+def tearing(sc, t):
+    s = sc.ship("hammer", (150, 100), 1.2)
+    root = [(17, y) for y in range(-18, 10, 5)]
+    holes(sc, s, root, 3)
+    if t == 1:
+        tracer(sc, (167, 225), (167, 118), YELLOW)
+        target(sc, (167, 95), 16)
+    else:
+        tear(sc, s, "hammer", ["wing_r", "engine_2", "engine_3", "cowl_20_r", "cowl_38_r"], (38, 34), -25)
+
+
+def weak_points(sc, t):
+    s = sc.ship("strider", MID, 1.1)
+    p = centre(s, "strider", "cockpit")
+    if t == 1:
+        target(sc, p, 14)
+        tracer(sc, (p[0], 225), off(p, 0, 4), YELLOW)
+    else:
+        for part, mv, r in (("rotor_0", (-28, -18), 20), ("rotor_1", (28, -20), -30), ("rotor_2", (-30, 20), -25),
+                            ("rotor_3", (30, 18), 35)):
+            tear(sc, s, "strider", [part], mv, r)
+        s.hole(p, 22, sc.rng)
+        sc.fireball(off(p, 0, -12), 34)
+        bits(sc, MID, 40, 80)
+
+
+def flight(sc, t):
+    if t == 1:
+        me(sc, (150, 140), 1.4)
+        arrow(sc, (150, 80), (150, 25), GREEN)
+    else:
+        s = Ship("player", (150, 140), 1.4, player=True)
+        tear(sc, s, "player", ["wing_r"], (70, 40))
+        sc.ships.pop()
+        s.img = s.img.rotate(-18, Image.NEAREST)
+        sc.ships.append(s)
+        sc.fd.arc((150, 22, 270, 142), 180, 260, fill=a(ORANGE, 230), width=2)
+        arrow(sc, (196, 23), (206, 22), ORANGE)
+
+
+def guns(sc, t):
+    s = sc.ship("kite", (150, 75), 1.0)
+    left, right = (100, 62), (199, 62)
+    for g in (left, right):
+        if t == 2 and g == right:
+            s.hole(g, 13, sc.rng)
+            sc.sparks(g, 10, YELLOW)
+            sc.smoke(off(g, 8, -8), 7)
+            continue
+        sc.muzzle(g, SHOT, 4)
+        for k in (45, 85, 125):
+            shot(sc, off(g, 0, k), BACK)
+
+
+def tanks(sc, t):
+    s = sc.ship("hammer", (95, 100), 1.0)
+    n = sc.ship("kite", (222, 100), 0.8)
+    p = centre(s, "hammer", "bomb_bay")
+    if t == 1:
+        target(sc, p, 16)
+        tracer(sc, (p[0], 225), off(p, 0, 8), YELLOW)
+    else:
+        s.hole(p, 24, sc.rng)
+        sc.ring(p, 78, ORANGE, 170, 2)
+        sc.fireball(p, 34)
+        for q in ((190, 84), (194, 100), (200, 116)):
+            n.hole(q, 5, sc.rng)
+            tracer(sc, p, q, ORANGE)
+
+
+def plates(sc, t):
+    s = sc.ship("warden", (150, 75), 1.0)
+    edge = (150, 124)
+    for x, y in cells(s, "warden", "front_plate"):
+        sc.fd.point((x, y), fill=a(BLUE, 150))
+    if t == 1:
+        tracer(sc, (150, 225), edge, YELLOW)
+        for ang in (-2.2, 2.2, -1.8, 1.8):
+            dx, dy = heading(ang)
+            sc.glow_line(edge, off(edge, dx * 22, dy * 22 + 6), WHITE)
+    else:
+        sc.shoot((150, 225), 0, 60, 3, CYAN, dash=(400, 1), width=2, rng_len=140)
+
+
+def shields(sc, t):
+    s = sc.ship("strider", (150, 80), 0.9)
+    if t == 1:
+        bubble(sc, s.pos, 68)
+        for x in (128, 150, 172):
+            tracer(sc, (x, 225), (x, 80 + math.sqrt(68 ** 2 - (x - 150) ** 2)), YELLOW)
+    else:
+        for i in range(0, 24, 2):  # what is left of the field
+            b = (82, 12, 218, 148)
+            sc.fd.arc(b, i * 15, i * 15 + 9, fill=a(CYAN, 80), width=1)
+        for x in (128, 150, 172):
+            sc.shoot((x, 225), 0, 12, 3, YELLOW)
+
+
+def ramming(sc, t):
+    e = sc.ship("kite", (150, 70), 1.0)
+    p = me(sc, (150, 140), 1.2)
+    e.hole((150, 112), 18, sc.rng)
+    if t == 1:
+        bubble(sc, p.pos, 44)
+    else:
+        p.hole((150, 106), 13, sc.rng)
+    sc.sparks((150, 104), 26, YELLOW)
+
+
+def crates(sc, t):
+    if t == 1:
+        sc.fireball((150, 70), 30)
+        bits(sc, (150, 70), 40, 60)
+        crate(sc, (150, 130))
+        arrow(sc, (150, 98), (150, 116), MIST)
+    else:
+        me(sc, (150, 140), 1.2)
+        for x, c in ((115, YELLOW), (185, CYAN)):
+            crate(sc, (x, 66), c, 7)
+            sc.ring((x, 66), 15, c, 120)
+        arrow(sc, (150, 92), (150, 52), GREEN)
+
+
+# --- ideas ---------------------------------------------------------------------------------------
+def side_dash(sc, t):
+    if t == 1:
+        p = me(sc, (90, 145))
+        arrow(sc, off(p.pos, 40, 0), off(p.pos, 95, 0), CYAN)
+    else:
+        for i in range(4):
+            ghost(sc, "player", (90 + i * 30, 145), 1.0, 40 + i * 25)
+        me(sc, (215, 145))
+    for y in (30, 60, 90) if t == 1 else (80, 130, 180):
+        shot(sc, (90, y), BACK)
+
+
+def barrel_roll(sc, t):
+    p = me(sc, (150, 135), 1.3)
+    if t == 1:
+        for x in (118, 182):
+            shot(sc, (x, 142), BACK, trail=70)
+            sc.sparks((x, 146), 10, YELLOW)
+    else:
+        w = p.img.width // 4
+        p.img = p.img.resize((w, p.img.height), Image.NEAREST)
+        p.ox = 150 - w // 2
+        for x in (118, 182):
+            shot(sc, (x, 200), BACK, trail=130)
+        sc.fd.arc((122, 70, 178, 92), 20, 320, fill=a(CYAN, 220), width=2)
+
+
+def ram_boost(sc, t):
+    e = sc.ship("hammer", (150, 75) if t == 1 else (150, 130), 1.0)
+    if t == 1:
+        p = me(sc, (150, 180))
+        bubble(sc, p.pos, 38)
+        arrow(sc, (200, 190), (200, 130), CYAN)
+    else:
+        for y in range(70, 200, 4):
+            e.hole((150, y), 11, sc.rng)
+        for x in (136, 150, 164):
+            sc.glow_line((x, 80), (x, 222), CYAN, 3, 110)
+        me(sc, (150, 45))
+        sc.sparks((150, 110), 24, YELLOW)
+        bits(sc, (150, 130), 24, 40)
+
+
+def laser_pointer(sc, t):
+    e = sc.ship("kite", (222, 60), 0.8)
+    p = me(sc, (110, 175), 1.0, -27)
+    ang = toward(p.pos, e.pos)
+    nose = off(p.pos, heading(ang)[0] * 34, heading(ang)[1] * 34)
+    if t == 1:
+        for k in (-0.22, 0.22):
+            dx, dy = heading(ang + k)
+            tracer(sc, nose, off(nose, dx * 130, dy * 130), STEEL, False)
+    else:
+        q = nose
+        while not e.solid(q):
+            q = off(q, *heading(ang))
+        sc.glow_line(nose, q, RED, 1, 255)
+        sc.dot(q, 3, RED)
+        target(sc, q, 8, RED)
+
+
+def x_ray(sc, t):
+    s = sc.ship("hammer", MID, 1.5)
+    if t == 1:
+        return
+    s.img = Image.eval(s.img.convert("RGB"), lambda v: v // 3).convert("RGBA")
+    s.img.putalpha(Ship("hammer", MID, 1.5).img.getchannel("A"))
+    for part, col in (("bomb_bay", ORANGE), ("nose", RED)):
+        for p in cells(s, "hammer", part):
+            sc.fd.point(p, fill=a(col, 230))
+    for x in (-18, 18):  # wing joints
+        sc.fd.rectangle((150 + x - 2, 86, 150 + x + 2, 120), fill=a(CYAN, 230))
+
+
+def invulnerability(sc, t):
+    p = me(sc, (150, 145), 1.2)
+    sc.ring(p.pos, 46, YELLOW, 255, 3)
+    sc.dot(p.pos, 46, YELLOW, 50)
+    if t == 1:
+        for x in (125, 150, 175):
+            shot(sc, (x, 92 + abs(x - 150) * 0.4), BACK, trail=50)
+            sc.sparks((x, 98), 8, WHITE)
+    else:
+        e = sc.ship("kite", (150, 70), 1.0)
+        for q in ((150, 118), (138, 100), (162, 100), (150, 88)):
+            e.hole(q, 17, sc.rng)
+        sc.sparks((150, 100), 26, YELLOW)
+        bits(sc, (150, 80), 30, 60)
+
+
+def overdrive(sc, t):
+    p = me(sc, (95, 160), 1.1)
+    for i, (f, c) in enumerate(((0.95, RED), (0.1, YELLOW), (0.15, ORANGE)) if t == 1 else ((1, GREEN),) * 3):
+        bar(sc, (200, 130 + i * 18), f, c)
+    if t == 1:
+        sc.smoke((95, 112), 6)
+        sc.smoke((100, 100), 8, 70)
+    else:
+        for x in (-28, 0, 28):
+            tracer(sc, off(p.pos, x, -32 if x == 0 else 0), off(p.pos, x, -150), YELLOW, False)
+        sc.glow_line(off(p.pos, 8, -20), off(p.pos, 8, -160), CYAN, 2)
+
+
+def slow_time(sc, t):
+    sc.ship("kite", (150, 40), 0.7)
+    for x, y in ((110, 95), (150, 110), (190, 95)):
+        shot(sc, (x, y), BACK, trail=45 if t == 1 else 5)
+    if t == 2:
+        for i in range(4):
+            ghost(sc, "player", (70 + i * 35, 180), 0.9, 35 + i * 25)
+        c = (262, 34)
+        sc.ring(c, 14, CYAN, 255, 2)
+        sc.glow_line(c, off(c, 0, -9), WHITE, 2)
+        sc.glow_line(c, off(c, 6, 3), WHITE, 2)
+    me(sc, (150, 180) if t == 1 else (215, 180), 0.9)
+
+
+def magnet(sc, t):
+    me(sc, (150, 130), 1.0)
+    for x, y, c in ((45, 50, YELLOW), (255, 60, CYAN), (60, 195, CYAN), (250, 190, YELLOW)):
+        if t == 1:
+            crate(sc, (x, y), c, 7)
+            continue
+        q = (x + (150 - x) * 0.4, y + (130 - y) * 0.4)
+        sc.glow_line((x, y), q, c, 2, 130)
+        crate(sc, q, c, 7)
+        arrow(sc, (x + (150 - x) * 0.5, y + (130 - y) * 0.5), (x + (150 - x) * 0.66, y + (130 - y) * 0.66), WHITE)
+    if t == 2:
+        sc.ring((150, 130), 110, PURPLE, 110)
+
+
+def reflector(sc, t):
+    e = sc.ship("kite", (150, 45), 0.7)
+    p = me(sc, (150, 170))
+    col = CYAN if t == 1 else PURPLE
+    bubble(sc, p.pos, 42, col)
+    if t == 1:
+        for x in (130, 150, 170):
+            tracer(sc, (x, 80), (x, 170 - math.sqrt(42 ** 2 - (x - 150) ** 2)), SHOT)
+    else:
+        for x, q in ((130, (128, 52)), (150, (150, 72)), (170, (172, 52))):
+            e.hole(q, 6, sc.rng)
+            b = (x, 170 - math.sqrt(42 ** 2 - (x - 150) ** 2))
+            tracer(sc, b, q, PURPLE)
+
+
+HURT = [(-32, 18), (-24, 8), (30, 22), (4, 30), (20, 6)]
+
+
+def repair_crate(sc, t):
+    s = me(sc, (150, 135), 1.8)
+    holes(sc, s, HURT, 12 if t == 1 else 6)
+    if t == 1:
+        crate(sc, (150, 35), WHITE, 11)
+        plus(sc.md, (150, 35), 6, RED)
+        arrow(sc, (150, 54), (150, 70), MIST)
+    else:
+        for p in HURT:
+            sc.ring(off(s.pos, *p), 9, GREEN, 220, 2)
+        plus(sc.fd, (240, 50), 10, GREEN)
+
+
+def scrap(sc, t):
+    if t == 1:
+        s = sc.ship("strider", (150, 85), 0.9)
+        tear(sc, s, "strider", ["rotor_3"], (30, 30), 30)
+        holes(sc, s, [(10, 10), (0, -10)], 10)
+        bits(sc, (170, 130), 40, 60, YELLOW)
+    else:
+        s = me(sc, (150, 130), 1.6)
+        holes(sc, s, HURT, 7)
+        for i in range(16):
+            ang = i / 16 * math.tau
+            q = off(s.pos, math.cos(ang) * 95, math.sin(ang) * 85)
+            sc.md.rectangle((q[0], q[1], q[0] + 3, q[1] + 3), fill=YELLOW)
+            sc.glow_line(q, off(q, -math.cos(ang) * 22, -math.sin(ang) * 22), YELLOW, 1, 130)
+        for p in HURT:
+            sc.ring(off(s.pos, *p), 9, GREEN, 200)
+
+
+def repair_or_upgrade(sc, t):
+    if t == 1:
+        s = sc.ship("crescent", (150, 105), 0.5)
+        for p, r in (((90, 90), 26), ((205, 115), 30), ((150, 80), 22)):
+            s.hole(p, r * 0.7, sc.rng)
+            sc.fireball(p, r)
+        return
+    for i, c in enumerate((GREEN, YELLOW, PURPLE)):
+        x = 22 + i * 90
+        sc.md.rectangle((x, 70, x + 76, 160), fill=INK, outline=c, width=2)
+        m = (x + 38, 115)
+        if i == 0:
+            plus(sc.md, m, 20, c)
+        elif i == 1:
+            for k in (-14, 0, 14):
+                sc.md.line([off(m, -18, k + 8), off(m, 0, k - 8), off(m, 18, k + 8)], fill=c, width=5)
+        else:  # question mark
+            sc.md.arc((m[0] - 14, m[1] - 26, m[0] + 14, m[1] + 2), 180, 90, fill=c, width=5)
+            sc.md.rectangle((m[0] - 2, m[1], m[0] + 2, m[1] + 12), fill=c)
+            sc.md.rectangle((m[0] - 2, m[1] + 18, m[0] + 2, m[1] + 22), fill=c)
+
+
+def shield_carrier(sc, t):
+    c = sc.ship("warden", (150, 90), 0.7)
+    for x in (70, 230):
+        s = sc.ship("kite", (x, 100), 0.6)
+        if t == 2:
+            s.hole((x, 110), 9, sc.rng)
+            tracer(sc, (x, 225), (x, 116), YELLOW)
+    e = centre(c, "warden", "reactor")
+    if t == 1:
+        sc.dot(e, 8, CYAN)
+        sc.fd.ellipse((16, 22, 284, 168), fill=a(CYAN, 28), outline=a(CYAN, 220), width=2)
+        for x in (70, 150, 230):
+            tracer(sc, (x, 225), (x, 168 if x == 150 else 154), YELLOW)
+    else:
+        c.hole(e, 13, sc.rng)
+        sc.fireball(e, 14)
+
+
+def kamikaze(sc, t):
+    e = sc.ship("kite", (80, 55) if t == 1 else (120, 100), 0.8, rot=0 if t == 1 else 35)
+    holes(sc, e, [(-20, -6), (-12, 4), (14, -10)], 7)
+    p = me(sc, (205, 185), 0.9)
+    for i in range(7):
+        sc.smoke(off(e.pos, -10 - i * 8, -22 - i * 7), 4 + i, 120 - i * 12)
+    if t == 2:
+        arrow(sc, off(e.pos, 24, 28), off(p.pos, -22, -26), RED)
+        target(sc, p.pos, 34, RED)
+
+
+def cargo_ship(sc, t):
+    s = sc.ship("hammer", (150, 75), 1.0)
+    for side in (-1, 1):
+        q = (150 + side * 38, 92)
+        if t == 1 or side < 0:
+            crate(sc, q, YELLOW, 10)
+            sc.md.line([off(q, 0, -10), off(q, 0, -24)], fill=MIST, width=3)
+    if t == 1:
+        target(sc, (188, 75), 9)
+        tracer(sc, (188, 225), (188, 106), YELLOW)
+    else:
+        crate(sc, (196, 165), YELLOW, 10)
+        sc.ring((196, 165), 20, GREEN, 220, 2)
+        arrow(sc, (190, 100), (195, 138), MIST)
+
+
+def waves(sc, t):
+    if t == 1:
+        for n, p in (("kite", (60, 50)), ("hammer", (215, 80)), ("kite", (130, 150)), ("strider", (250, 185))):
+            sc.ship(n, p, 0.55)
+        return
+    for n, p, c in (("warden", (150, 70), CYAN), ("kite", (70, 120), RED), ("kite", (230, 120), RED),
+                    ("hammer", (150, 160), YELLOW)):
+        sc.ship(n, p, 0.55)
+        sc.ring(p, 40, c, 200, 2)
+
+
+# file name, colour, drawing, panels: (title, caption of up to 2 lines)
+MECHANICS = [
+    ("pixel-damage", YELLOW, pixel_damage, [("SHOOT", "EVERY HIT REMOVES THE PIXELS IT HITS.", ""),
+                                            ("HOLES", "NO HIT POINTS: WHERE YOU HIT IS", "WHAT COUNTS.")]),
+    ("tearing-off", YELLOW, tearing, [("CUT THE JOINT", "SHOOT THROUGH WHAT HOLDS A PART ON.", ""),
+                                      ("IT TEARS OFF", "AND TAKES EVERYTHING ATTACHED", "TO IT ALONG.")]),
+    ("weak-points", RED, weak_points, [("COCKPIT OR CORE", "SHOOT THE WEAK POINT TO PIECES", ""),
+                                       ("SHIP DESTROYED", "AND THE WHOLE SHIP BLOWS APART.", "")]),
+    ("flight-damage", ORANGE, flight, [("INTACT", "WINGS AND ENGINES KEEP IT STRAIGHT", "AND FAST."),
+                                       ("WING LOST", "IT PULLS TO THE WEAK SIDE. AN ENEMY", "THAT LOSES TOO MUCH LIFT CRASHES.")]),
+    ("gun-loss", SHOT, guns, [("ARMED", "EVERY WORKING GUN FIRES.", ""),
+                              ("GUN SHOT OFF", "A DESTROYED GUN STOPS FIRING.", "")]),
+    ("fuel-tanks", ORANGE, tanks, [("HIT THE TANK", "ONE HIT SETS IT OFF.", ""),
+                                   ("IT EXPLODES", "TEARS A HOLE IN ITS SHIP, AND PIECES", "HIT THE SHIPS AROUND IT.")]),
+    ("armor-plates", BLUE, plates, [("GUN ROUNDS BOUNCE", "PLATES STOP THEM DEAD.", ""),
+                                    ("LASER CUTS", "SHOOT AROUND PLATES, OR USE A WEAPON", "THAT GETS THROUGH.")]),
+    ("shields", CYAN, shields, [("SHIELD UP", "IT TAKES THE HITS, AND COMES BACK", "WHEN LEFT ALONE."),
+                                ("SHIELD DOWN", "THE HULL IS EXPOSED.", "")]),
+    ("ramming", YELLOW, ramming, [("SHIELD UP", "ONLY THE ENEMY LOSES PIXELS,", "YOUR SHIELD DRAINS."),
+                                  ("SHIELD DOWN", "PIXELS GRIND AWAY ON BOTH SHIPS.", "")]),
+    ("crates", YELLOW, crates, [("DROP", "DESTROYED ENEMIES SOMETIMES LEAVE", "A CRATE."),
+                                ("PICK UP", "FLY OVER IT FOR AMMO, A WEAPON", "OR A TIER.")]),
+    ("side-dash", CYAN, side_dash, [("UNDER FIRE", "DASH THE WAY YOU ARE MOVING.", ""),
+                                    ("DASH", "A QUICK BURST OUT OF THE LINE OF FIRE,", "THEN A COOLDOWN.")]),
+    ("barrel-roll", CYAN, barrel_roll, [("FLAT", "A WIDE SHIP IS EASY TO HIT.", ""),
+                                        ("EDGE-ON", "ROLLING MAKES IT THIN: SHOTS PASS,", "THERE ARE FEWER PIXELS TO HIT.")]),
+    ("ram-boost", CYAN, ram_boost, [("CHARGE", "SPEND THE WHOLE SHIELD", ""),
+                                    ("GRIND THROUGH", "ON A SHORT CHARGE THROUGH WHATEVER", "IS IN THE WAY.")]),
+    ("laser-pointer", RED, laser_pointer, [("WITHOUT", "A DAMAGED SHIP FLIES CROOKED: HARD", "TO SEE WHERE IT AIMS."),
+                                           ("WITH", "THE LINE STOPS AT THE FIRST HULL,", "PLATE OR SHIELD.")]),
+    ("x-ray", CYAN, x_ray, [("NORMAL", "WEAK SPOTS HAVE TO BE LEARNED.", ""),
+                            ("X-RAY", "SHOWS TANKS (ORANGE), JOINTS (CYAN)", "AND CRITICAL PARTS (RED).")]),
+    ("invulnerability", YELLOW, invulnerability, [("NO DAMAGE", "SHOTS TAKE NO PIXELS.", ""),
+                                                  ("RAM", "FLYING INTO SHIPS BECOMES A WEAPON.", "")]),
+    ("overdrive", GREEN, overdrive, [("NORMAL", "HEAT, AMMO AND FUEL RUN OUT.", ""),
+                                     ("OVERDRIVE", "FIRE EVERYTHING, USE NOTHING.", "")]),
+    ("slow-time", CYAN, slow_time, [("NORMAL", "ENEMY SHOTS ARE FAST.", ""),
+                                    ("SLOWED", "ENEMIES AND THEIR SHOTS CRAWL,", "YOU DON'T.")]),
+    ("magnet", PURPLE, magnet, [("WITHOUT", "YOU HAVE TO FLY OVER EACH CRATE.", ""),
+                                ("WITH", "CRATES AND SCRAP COME TO YOU.", "")]),
+    ("reflector", PURPLE, reflector, [("NORMAL SHIELD", "TAKES THE SHOT AND DRAINS.", ""),
+                                      ("REFLECTOR", "THROWS THE SHOT BACK.", "")]),
+    ("repair-crate", GREEN, repair_crate, [("DAMAGED", "PICK UP A REPAIR CRATE.", ""),
+                                           ("REPAIRED", "HOLES CLOSE FROM THEIR EDGES. A LOST", "WING TAKES SEVERAL CRATES.")]),
+    ("scrap", YELLOW, scrap, [("TEAR APART", "DEBRIS DROPS SMALL PIECES OF SCRAP.", ""),
+                              ("COLLECT", "SCRAP SLOWLY REGROWS YOUR PIXELS.", "")]),
+    ("repair-or-upgrade", GREEN, repair_or_upgrade, [("BOSS DOWN", "AFTER THE BOSS YOU GET A CHOICE.", ""),
+                                                     ("PICK ONE", "FULL REPAIR, A WEAPON TIER OR", "A RANDOM NEW WEAPON.")]),
+    ("shield-carrier", CYAN, shield_carrier, [("PROTECTED", "ONE SHIP SHIELDS THE WHOLE FORMATION.", ""),
+                                              ("EMITTER GONE", "CUT IT OFF AND ALL OF THEM ARE OPEN.", "")]),
+    ("kamikaze", RED, kamikaze, [("DAMAGED", "AN ENEMY THAT WOULD STALL", ""),
+                                 ("DIVES AT YOU", "AIMS ITSELF AT YOU INSTEAD.", "")]),
+    ("cargo-ship", YELLOW, cargo_ship, [("CUT IT LOOSE", "HARMLESS SHIP. SHOOT THE PYLON,", "NOT THE POD."),
+                                        ("KEEP IT", "A POD THAT DROPS INTACT IS YOURS.", "")]),
+    ("waves", RED, waves, [("NOW: RANDOM", "SHIPS COME ONE BY ONE.", ""),
+                           ("FORMATION", "EACH SHIP HAS A JOB: SHIELD (CYAN),", "ATTACK (RED), CARGO (YELLOW).")]),
+]
+
+
+def sheet(i, name, col, fn, panels):
+    M, HEAD, CAP = 6, 26, 42
+    im = Image.new("RGBA", (M + 2 * (PW + M), HEAD + PH + CAP), INK)
+    d = ImageDraw.Draw(im)
+    big(d, M, 5, name.replace("-", " "), col, 2)
+    for t in (1, 2):
+        sc = scene(i * 10 + t)
+        fn(sc, t)
+        x = M + (t - 1) * (PW + M)
+        im.alpha_composite(sc.render(), (x, HEAD))
+        d.rectangle((x - 1, HEAD - 1, x + PW, HEAD + PH), outline=SLATE)
+        caption(d, x, HEAD + PH, *panels[t - 1], col)
+    return im.resize((im.width * 2, im.height * 2), Image.NEAREST).convert("RGB").quantize(128)
+
+
+if __name__ == "__main__":
+    only = sys.argv[1:]
+    unknown = set(only) - {m[0] for m in MECHANICS}
+    if unknown:
+        sys.exit("no such mechanic: " + ", ".join(sorted(unknown)))
+    os.makedirs(OUT, exist_ok=True)
+    for n, m in enumerate(MECHANICS):
+        if not only or m[0] in only:
+            sheet(n, *m).save(os.path.join(OUT, m[0] + ".png"), optimize=True)

@@ -38,11 +38,13 @@ python tools/gen_boss.py enemies/crescent   # the Crescent boss (without the fol
 python tools/gen_sfx.py       # sound effects -> sfx/*.wav (no Pillow needed)
 ```
 
-Sketch tools, not used by the game; they draw into `docs/sketches/`:
+Sketch tools, not used by the game; they draw into `docs/sketches/`, the weapon sheets into `docs/weapons/`
+and the mechanics into `docs/mechanics/`:
 
 | Tool | Draws |
 |---|---|
-| `tools/weapon_sketches.py` | sheets of the planned weapons in [`weapon-arsenal.md`](todo/weapon-arsenal.md) |
+| `tools/weapon_sketches.py` | sheets of the planned weapons in [`weapon-arsenal.md`](todo/weapon-arsenal.md); the sheets of the first eight weapons are kept as pictures only |
+| `tools/mechanic_sketches.py` | one picture per mechanic, built or planned ([`game-design.md`](game-design.md)); names as arguments draw only those |
 | `tools/boss_sketches.py`, `tools/crescent_sketches.py` | boss concepts |
 | `tools/talon.py` | the Talon, a shelved player ship |
 

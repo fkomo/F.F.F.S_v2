@@ -1,6 +1,6 @@
 """Concept sheets for the planned weapons: each at its 3 tiers, drawn over the real ship sprites and a crop of
 the real ground, with the game's bitmap fonts (parsed from pixui.gd).
-run: python tools/weapon_sketches.py -> docs/sketches/weapons/idea_<name>.png
+run: python tools/weapon_sketches.py -> docs/weapons/<name>.png
 Design notes: docs/todo/weapon-arsenal.md. Sketches only: nothing here is used by the game."""
 import math
 import os
@@ -10,7 +10,7 @@ import re
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-OUT = os.path.join(REPO, "docs", "sketches", "weapons")
+OUT = os.path.join(REPO, "docs", "weapons")
 SRC = open(os.path.join(REPO, "pixui.gd"), encoding="utf-8").read()
 GLYPHS = dict(re.findall(r'"(.)": "([01]{35})"', SRC))
 BIG = {k: re.findall(r'"([.#]+)"', v) for k, v in re.findall(r'"(.)": \[((?:"[.#]+",? ?){9})\]', SRC)}
@@ -21,7 +21,6 @@ ICONS.update({  # 7x7 sheet icons
     "mines": "0001000010101000111001111111001110001010100001000",
     "wire": "1100011110001100100000001000000010011000111100011",
     "drones": "0000000100000111101110001000000100011101111000001",
-    "ricochet": "1000001010000100100010001010000010010001000100000",
     "nova": "0011100010001010010011011101100100101000100011100",
 })
 
@@ -404,30 +403,6 @@ def drones(sc, t):
     sc.ring(p, 38, CYAN, 40)
 
 
-def ricochet(sc, t):
-    """Bolts bounce off the screen edge, plates and shields. Paths are laid by hand."""
-    tg = [sc.ship("warden", (150, 92), 0.75), sc.ship("kite", (222, 46), 0.55), sc.ship("strider", (76, 44), 0.55)]
-    nose = off(player(sc, (150, 200)), 0, -22)
-    sc.muzzle(nose, GREEN)
-
-    def bounce(pts, last):
-        for p, q in zip(pts, pts[1:]):
-            sc.glow_line(p, q, GREEN, 2, 210)
-            sc.sparks(q, 5, WHITE)
-            sc.ring(q, 5, GREEN, 150)
-        sc.shoot(pts[-1], toward(pts[-1], last.pos), 14, 2, GREEN, width=2)
-
-    if t == 1:
-        bounce([nose, (298, 104)], tg[1])
-    elif t == 2:
-        bounce([nose, (298, 104)], tg[1])
-        bounce([nose, (2, 104)], tg[2])
-    else:  # every bounce splits the bolt in two
-        for edge, s in (((298, 104), tg[1]), ((2, 104), tg[2])):
-            bounce([nose, edge], s)
-            bounce([edge], tg[0])
-
-
 def nova(sc, t):
     for q, n in (((56, 62), "kite"), ((246, 70), "hammer"), ((62, 182), "strider"), ((240, 184), "kite")):
         s = sc.ship(n, q, 0.6)
@@ -484,11 +459,6 @@ IDEAS = [
      [("T1 WINGMAN", "ONE DRONE AT YOUR WING, SHOOTS AT THE", "NEAREST SHIP, ANY DIRECTION."),
       ("T2 PAIR", "ONE ON EACH SIDE. ALSO BLOCKS SHOTS", "WITH ITS BODY."),
       ("T3 HUNTERS", "THREE. RMB SENDS THEM OUT: EACH", "CIRCLES ITS OWN SHIP.")]),
-    ("RICOCHET", "ricochet", GREEN, "PRIMARY", ricochet, "BOUNCES OFF EDGES AND PLATES, HITS FROM THE SIDE",
-     "HARD TO AIM, WEAK HEAD ON  /  THROTTLE: LOW RATE, 5 /S",
-     [("T1 BOUNCE", "ONE BOLT, 2 BOUNCES OFF SCREEN EDGES,", "PLATES OR SHIELDS."),
-      ("T2 MIRRORED", "TWO BOLTS IN A V, ONE OFF EACH EDGE.", "AROUND ARMOR, INTO THE SIDES."),
-      ("T3 SPLIT", "EACH BOUNCE SPLITS A BOLT IN TWO.", "CROSSFIRE OVER THE WHOLE SCREEN.")]),
     ("NOVA", "nova", CYAN, "SECONDARY", nova, "A RING IN ALL DIRECTIONS WHEN SURROUNDED",
      "SHORT RANGE, SHALLOW CUTS  /  THROTTLE: COSTS 40 OF YOUR OWN SHIELD",
      [("T1 RING", "RADIUS 85, STRIPS THE HULL FACING YOU.", "DRAINS SHIELDS BY 40."),
@@ -529,4 +499,4 @@ def save2x(im, name):
 
 if __name__ == "__main__":
     for n, w in enumerate(IDEAS, 20):
-        save2x(weapon_sheet(n, w), "idea_%s.png" % w[0].lower())
+        save2x(weapon_sheet(n, w), "%s.png" % w[0].lower())
