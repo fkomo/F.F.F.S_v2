@@ -152,13 +152,12 @@ Big lumpy rocks that drift through the action in the space scene, made of pixels
 ## From one scene to the next
 - Each scene sets its number of waves, 20 for now (a wave is one formation from `main.WAVES`; today
   the boss comes after `BOSS_AFTER` kills instead). After the last one comes the scene's own boss;
-  until new bosses exist, every scene uses the Crescent.
+  until new bosses exist, every scene uses the Crescent. The bosses are planned in
+  [`bosses.md`](bosses.md).
 - Once the boss is down, the player's ship flies off the top of the screen.
 - A short intermezzo follows, with no fighting. Each one is different and tells a bit of a simple
-  story on the way to the next scene (for example the ship climbing through the clouds, or diving
-  into the alien air). The story is not written yet; until it is, every intermezzo is the same
-  placeholder: the screen fades to black, shows the next scene's name for a few seconds, and fades
-  in on it.
+  story; the run also opens with an intro and closes with an outro. All of them are planned in
+  [`story.md`](story.md), with the placeholder used until they are made.
 - Then the next scene starts with its own waves. The ship starts it repaired (0 damage); weapons
   and ammo carry over from the scene before.
 
@@ -167,7 +166,6 @@ For testing, a new pause-menu row, **SCENE**, picked left / right like **SHIP**
 (`menu.gd` `SHIP_ROW`, `main.PLAYER_SHIPS`). Changing it restarts the run on the chosen scene.
 
 ## Open questions
-- The story the intermezzos tell, and what each one shows.
 - Do the regular enemies change per scene?
 
 ## Steps
@@ -185,8 +183,8 @@ For testing, a new pause-menu row, **SCENE**, picked left / right like **SHIP**
 - [ ] Edge of space and alien descent shaders, debris that burns up as it falls, no shadows or crashes.
 - [ ] Scene sequence: 20 waves per scene, then the Crescent, the player flying off, the placeholder
       intermezzo, the next scene with the ship repaired and its weapons and ammo kept.
-- [ ] The intermezzos' story, then one animation per intermezzo in place of the placeholder.
-- [ ] A boss of its own for each scene (new bosses).
+- [ ] Intro, intermezzos and outro: `story.md`.
+- [ ] A boss of its own for each scene: `bosses.md`.
 - [ ] Alien city: destructible buildings beside the streets, like `main._grow_buildings`.
 - [ ] Docs: `technical.md` section 3, `game-design.md`, `enemy-design.md` sections 4, 9 and 10,
       `ui-design.md` (menu), `README.md`, new pictures in `docs/screens/`.
