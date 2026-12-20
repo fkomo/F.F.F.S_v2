@@ -67,6 +67,17 @@ Water only, at lower altitude than the Earth scene. Same splashes, slicks and sh
 - **Mix** `sketches/scene_ocean_mix.png`: between calm and swell. The calm flat patches and ripple
   dashes, with a soft, longer swell that comes and goes in patches (four dithered tones) and a few
   whitecaps only where it is strongest. Current favourite.
+
+**Dynamic sea state** `sketches/scene_ocean_dynamic.png` (a strip of three screens, rough at the
+top easing to calm at the bottom): the ocean changes while playing, from wavy to calm and back.
+- One roughness value, 0 = calm (the calm sketch) to 1 = full swell (the swell sketch), drives
+  everything together: swell strength and wavelength (shorter when rough), how much of the sea has
+  swell, whitecap amount and brightness (none when calm). The mix sketch is about 0.5.
+- Roughness follows the scroll, not the clock: it is a slow noise along the world's y, so rough and
+  calm stretches scroll in from the top and the whole screen never switches at once. A stretch lasts
+  on the order of a minute or two of flight; the scale is to tune.
+- The shader takes it per pixel from world y; `terrain.gd`'s counterpart can give the same value
+  if splashes, sounds or debris should grow with rough sea (optional).
 - Lots of splashes: irregular foam bursts with spray and a broken ring for wrecks, many small ones
   for bits of debris; oil slicks with a sheen where wrecks went down.
 - Rules: see "How each scene behaves" below.
@@ -114,7 +125,7 @@ Order, length and transitions between scenes come later.
 - [ ] Space: star / nebula shader, no shadows or crashes, side-flying debris without friction, no
       fire or smoke.
 - [ ] Clouds: shader (slow far terrain, two faster cloud layers, some clouds see-through), shadows on cloud tops, subtle ground explosions, no buildings.
-- [ ] Ocean: shader, terrain kind always water, splashes for all falling debris, closer shadows.
+- [ ] Ocean: shader with the dynamic sea state, terrain kind always water, splashes for all falling debris, closer shadows.
 - [ ] Alien wastes and alien city shaders, each with its `terrain.gd` counterpart.
 - [ ] Docs: `technical.md` section 3, `game-design.md`, `enemy-design.md` sections 4, 9 and 10,
       `ui-design.md` (menu), `README.md`, new pictures in `docs/screens/`.
