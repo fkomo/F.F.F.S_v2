@@ -28,18 +28,22 @@ like the current ground, with real ship sprites on top to judge how well the act
 - Stars in three layers (dim specks, bright pixels, a few crosses), tinted blue / white / warm;
   they could scroll at different speeds for parallax.
 - No planet: it pulled the eye from the action.
-- Asteroids: a far belt of specks and a few big lumpy rocks, background only for now.
+- Asteroids: a far belt of specks in the background, and big lumpy rocks drifting through the
+  action that take per-pixel damage like ships: shots chip them, and they break into smaller rocks
+  and debris that fly off without friction.
 - Rules: see "How each scene behaves" below.
 
 ### 3. Alien city: `sketches/scene_alien_city.png`
 - Highly urbanised but organic: curved blocks of uneven size (Voronoi on warped coordinates),
   separated by dark streets; inside each block, rectangular buildings on a straight grid turned its
   own way, flat roofs of different heights with cast shadows.
+- Destructible buildings, like the Earth ones: placed beside the streets as the city scrolls in,
+  drawn on the crash-site layer, flattened by crashes.
 - Little detail on purpose, so ships read: two muted slate-violet roof tones, no surface patterns,
   only a few beacons and glowing wells. Taller in the dense core.
 - Patches of dark teal alien growth with rare glowing specks fill gaps and the fringe.
 - One winding canal of cyan light is the only strong colour.
-- Rules: the same as the Earth ground.
+- Rules: the same as the Earth ground, buildings included.
 
 ### 4. Alien wastes (outskirts): `sketches/scene_alien_wastes.png`
 - Nothing like the Earth ground: no elevation map, no water. Reddish, uninhabitable.
@@ -52,21 +56,16 @@ like the current ground, with real ship sprites on top to judge how well the act
 - Outskirts: a couple of lonely outposts with dim red lights.
 - Rules: the same as the Earth ground; ship shadows maybe tinted dark red.
 
-### 5. Ocean: alternatives, one to pick
-Water only, at lower altitude than the Earth scene. Same splashes, slicks and shadows in all of them.
+### 5. Ocean: the dynamic sea state
+Water only, at lower altitude than the Earth scene. The sea changes while playing between the calm
+and swell sketches below, through the mix; how is under "Dynamic sea state".
 - **Swell** `sketches/scene_ocean_swell.png`: big swell bands across the flight direction, four
   dithered tones, sparse whitecaps on the crests. The most wavy.
 - **Calm** `sketches/scene_ocean_calm.png`: open sea in flat tone patches, scattered short ripple
   dashes (classic pixel-art water), glints, cloud shadows. No swell.
-- **Shallows** `sketches/scene_ocean_shallows.png`: turquoise water over a visible seabed: sand
-  ripples, dark reef patches, a faint caustic net of light, deep blue channels.
-- **Foam** `sketches/scene_ocean_foam.png`: dark deep sea after a storm, marbled with drifting
-  patches of broken foam lace.
-- **Mirror** `sketches/scene_ocean_mirror.png`: very calm deep blue reflecting the sky's clouds as
-  soft dithered light patches, few ripples.
 - **Mix** `sketches/scene_ocean_mix.png`: between calm and swell. The calm flat patches and ripple
   dashes, with a soft, longer swell that comes and goes in patches (four dithered tones) and a few
-  whitecaps only where it is strongest. Current favourite.
+  whitecaps only where it is strongest. Roughness about 0.5.
 
 **Dynamic sea state** `sketches/scene_ocean_dynamic.png` (a strip of three screens, rough at the
 top easing to calm at the bottom): the ocean changes while playing, from wavy to calm and back.
@@ -100,6 +99,7 @@ top easing to calm at the bottom): the ocean changes while playing, from wavy to
   - No buildings.
 - **Space**: the big difference.
   - No shadows, no ground, no crashes, no buildings.
+  - Asteroids drift through the action and take per-pixel damage; ships and shots hit them.
   - No fire and no smoke, from hits or explosions.
   - Damage throws off a lot of small debris.
   - Debris never falls: it flies out to the sides at a constant speed that does not fade with
@@ -115,8 +115,7 @@ Order, length and transitions between scenes come later.
 - Scene order and length later: one scene per N waves, or a sequence? Transitions: climb through
   clouds, fade to space, descend.
 - Do enemies and the boss change per scene, or only the background?
-- Asteroids as hazards that take per-pixel damage like ships?
-- Does the alien city get destructible buildings like the Earth ones?
+- Asteroids: do they damage ships on contact, and do they drop anything?
 
 ## Steps
 - [x] Sketches of the four scenes.
@@ -124,8 +123,10 @@ Order, length and transitions between scenes come later.
 - [ ] `SCENE` menu row and a scene setting in `main.gd`: one ground rect, the shader swapped per scene.
 - [ ] Space: star / nebula shader, no shadows or crashes, side-flying debris without friction, no
       fire or smoke.
+- [ ] Space: destructible asteroids (per-pixel damage, break into smaller rocks).
 - [ ] Clouds: shader (slow far terrain, two faster cloud layers, some clouds see-through), shadows on cloud tops, subtle ground explosions, no buildings.
 - [ ] Ocean: shader with the dynamic sea state, terrain kind always water, splashes for all falling debris, closer shadows.
 - [ ] Alien wastes and alien city shaders, each with its `terrain.gd` counterpart.
+- [ ] Alien city: destructible buildings beside the streets, like `main._grow_buildings`.
 - [ ] Docs: `technical.md` section 3, `game-design.md`, `enemy-design.md` sections 4, 9 and 10,
       `ui-design.md` (menu), `README.md`, new pictures in `docs/screens/`.
