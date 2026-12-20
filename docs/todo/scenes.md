@@ -64,6 +64,9 @@ Water only, at lower altitude than the Earth scene. Same splashes, slicks and sh
   patches of broken foam lace.
 - **Mirror** `sketches/scene_ocean_mirror.png`: very calm deep blue reflecting the sky's clouds as
   soft dithered light patches, few ripples.
+- **Mix** `sketches/scene_ocean_mix.png`: between calm and swell. The calm flat patches and ripple
+  dashes, with a soft, longer swell that comes and goes in patches (four dithered tones) and a few
+  whitecaps only where it is strongest. Current favourite.
 - Lots of splashes: irregular foam bursts with spray and a broken ring for wrecks, many small ones
   for bits of debris; oil slicks with a sheen where wrecks went down.
 - Rules: see "How each scene behaves" below.
