@@ -15,6 +15,9 @@ like the current ground, with real ship sprites on top to judge how well the act
 - Clouds: soft masses of moderate size, four dithered tones (shadowed blue-grey up to white), lit on
   the top-left faces; each cloud's shadow falls on the ground below. Faint high cirrus streaks along
   the flight direction.
+- Parallax: clouds and the terrain below scroll at different speeds; the terrain much slower than
+  the Earth scene's ground (it is far below), the clouds faster.
+- Some clouds are partly see-through: thin veils that show the terrain dimly through them.
 - Rules: see "How each scene behaves" below.
 
 ### 2. Space: `sketches/scene_space.png`
@@ -53,7 +56,10 @@ like the current ground, with real ship sprites on top to judge how well the act
   alien scenes need a `terrain.gd` counterpart that says which kind lies under a point (the city and
   crust burn, sand raises dust; the wastes have no water).
 - **Clouds**: much higher altitude, so whatever falls drops a long way, through the clouds.
-  - Ship shadows fall on the cloud tops, not on the ground (only where a cloud is under the ship).
+  - Two layers scrolling at different speeds: the far terrain much slower than the Earth ground,
+    the clouds faster.
+  - Ship shadows fall on the cloud tops, not on the ground (only where a cloud is under the ship);
+    on see-through clouds they are fainter.
   - Ground explosions none, or very small and subtle: far below, hazed, no crash site that lasts.
   - No buildings.
 - **Space**: the big difference.
@@ -82,7 +88,7 @@ Order, length and transitions between scenes come later.
 - [ ] `SCENE` menu row and a scene setting in `main.gd`: one ground rect, the shader swapped per scene.
 - [ ] Space: star / nebula shader, no shadows or crashes, side-flying debris without friction, no
       fire or smoke.
-- [ ] Clouds: shader (far terrain + clouds), shadows on cloud tops, subtle ground explosions, no buildings.
+- [ ] Clouds: shader (slow far terrain + faster clouds, some see-through), shadows on cloud tops, subtle ground explosions, no buildings.
 - [ ] Alien wastes and alien city shaders, each with its `terrain.gd` counterpart.
 - [ ] Docs: `technical.md` section 3, `game-design.md`, `enemy-design.md` sections 4, 9 and 10,
       `ui-design.md` (menu), `README.md`, new pictures in `docs/screens/`.
