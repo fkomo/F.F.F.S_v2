@@ -4,13 +4,12 @@ Today there is one ground: `terrain.gdshader`, endless Earth-like land seen from
 plan is several scenes, each a full-screen background with its own shader, palette and rules for what
 happens on it (shadows, crashes, debris). Nothing below is built.
 
-A run goes through the scenes in a fixed order, each a level of its own that ends with a boss:
+A run goes through the scenes in a fixed order, each a level of its own that ends with its own boss:
 
-**Earth -> clouds -> edge of space -> space -> alien descent -> alien wastes -> alien city** (final).
+**Ocean -> Earth -> clouds -> edge of space -> space -> alien descent -> alien wastes -> alien city** (final).
 
 The edge of space and the alien descent are the transitions, but they play like the others: a scene
-fixed somewhere in between its neighbours, not a fade from one to the other. Where the ocean goes is
-open.
+fixed somewhere in between its neighbours, not a fade from one to the other.
 
 Sketches are in `sketches/scene_*.png`, at game resolution (960x540 shown at 2x), light from the top-left
 like the current ground, with real ship sprites on top to judge how well the action reads. The ocean's
@@ -138,22 +137,22 @@ top easing to calm at the bottom): the ocean changes while playing, from wavy to
   - Alien descent: thick air, fire and smoke as on Earth.
 
 ## From one scene to the next
-- A scene ends with its boss. Once the boss is down, the player's ship flies off the top of the
-  screen.
-- An interlude follows: a short animation between the two scenes (for example the ship climbing
+- Each scene sets its number of waves; after the last one comes the scene's own boss.
+- Once the boss is down, the player's ship flies off the top of the screen.
+- A short intermezzo follows: an animation between the two scenes (for example the ship climbing
   through the clouds, or diving into the alien air), with no fighting.
-- Then the next scene starts with its own waves.
+- Then the next scene starts with its own waves. The ship starts it repaired (0 damage); weapons
+  and ammo carry over from the scene before.
 
 ## Choosing a scene
 For testing, a new pause-menu row, **SCENE**, picked left / right like **SHIP**
 (`menu.gd` `SHIP_ROW`, `main.PLAYER_SHIPS`). Changing it restarts the run on the chosen scene.
 
 ## Open questions
-- Where the ocean fits in the order, if at all.
-- How long a scene is: a number of waves, or a time, before its boss comes?
-- What the interludes look like, one per pair of scenes or one shared animation; is the run's
-  state (damage, ammo) kept across them, and is there a repair between scenes?
-- A boss per scene: which ones, and do the enemies change per scene too?
+- How many waves each scene has.
+- What the intermezzos look like: one per pair of scenes, or one shared animation?
+- Which boss in which scene (today there is only the Crescent), and do the regular enemies change
+  per scene too?
 - Asteroids: do they damage ships on contact, and do they drop anything?
 
 ## Steps
@@ -168,7 +167,9 @@ For testing, a new pause-menu row, **SCENE**, picked left / right like **SHIP**
 - [ ] Ocean: shader with the dynamic sea state, terrain kind always water, splashes for all falling debris, closer shadows.
 - [ ] Alien wastes and alien city shaders, each with its `terrain.gd` counterpart.
 - [ ] Edge of space and alien descent shaders, debris that burns up as it falls, no shadows or crashes.
-- [ ] Scene sequence: boss at the end of each scene, the player flying off, an interlude, the next scene.
+- [ ] Scene sequence: a wave count per scene, then its boss, the player flying off, an intermezzo,
+      the next scene with the ship repaired and its weapons and ammo kept.
+- [ ] A boss for each scene.
 - [ ] Alien city: destructible buildings beside the streets, like `main._grow_buildings`.
 - [ ] Docs: `technical.md` section 3, `game-design.md`, `enemy-design.md` sections 4, 9 and 10,
       `ui-design.md` (menu), `README.md`, new pictures in `docs/screens/`.
