@@ -52,10 +52,18 @@ like the current ground, with real ship sprites on top to judge how well the act
 - Outskirts: a couple of lonely outposts with dim red lights.
 - Rules: the same as the Earth ground; ship shadows maybe tinted dark red.
 
-### 5. Ocean: `sketches/scene_ocean.png`
-- Water only, at lower altitude than the Earth scene: big swell bands across the flight direction,
-  lit on the faces toward the top-left, four dithered tones, chop on top; deep navy drifting into teal.
-- Sparse whitecaps on the crests, faint foam streaks along the wind, sun glints, drifting cloud shadows.
+### 5. Ocean: alternatives, one to pick
+Water only, at lower altitude than the Earth scene. Same splashes, slicks and shadows in all of them.
+- **Swell** `sketches/scene_ocean_swell.png`: big swell bands across the flight direction, four
+  dithered tones, sparse whitecaps on the crests. The most wavy.
+- **Calm** `sketches/scene_ocean_calm.png`: open sea in flat tone patches, scattered short ripple
+  dashes (classic pixel-art water), glints, cloud shadows. No swell.
+- **Shallows** `sketches/scene_ocean_shallows.png`: turquoise water over a visible seabed: sand
+  ripples, dark reef patches, a faint caustic net of light, deep blue channels.
+- **Foam** `sketches/scene_ocean_foam.png`: dark deep sea after a storm, marbled with drifting
+  patches of broken foam lace.
+- **Mirror** `sketches/scene_ocean_mirror.png`: very calm deep blue reflecting the sky's clouds as
+  soft dithered light patches, few ripples.
 - Lots of splashes: irregular foam bursts with spray and a broken ring for wrecks, many small ones
   for bits of debris; oil slicks with a sheen where wrecks went down.
 - Rules: see "How each scene behaves" below.
