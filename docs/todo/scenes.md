@@ -15,8 +15,7 @@ like the current ground, with real ship sprites on top to judge how well the act
 - Clouds: soft masses of moderate size, four dithered tones (shadowed blue-grey up to white), lit on
   the top-left faces; each cloud's shadow falls on the ground below. Faint high cirrus streaks along
   the flight direction.
-- Ships cast their shadow on the cloud tops, close under them and bluish, not on the ground.
-- Crashes: whatever falls sinks into the clouds and vanishes (a puff of cloud), no crash site.
+- Rules: see "How each scene behaves" below.
 
 ### 2. Space: `sketches/scene_space.png`
 - Black into very dark purple nebula with magenta hot spots, banded with ordered dither instead of
@@ -25,7 +24,7 @@ like the current ground, with real ship sprites on top to judge how well the act
   they could scroll at different speeds for parallax.
 - No planet: it pulled the eye from the action.
 - Asteroids: a far belt of specks and a few big lumpy rocks, background only for now.
-- No ground: no ship shadows, debris drifts and fades instead of falling and crashing.
+- Rules: see "How each scene behaves" below.
 
 ### 3. Alien city: `sketches/scene_alien_city.png`
 - Highly urbanised but organic: curved blocks of uneven size (Voronoi on warped coordinates),
@@ -35,7 +34,7 @@ like the current ground, with real ship sprites on top to judge how well the act
   only a few beacons and glowing wells. Taller in the dense core.
 - Patches of dark teal alien growth with rare glowing specks fill gaps and the fringe.
 - One winding canal of cyan light is the only strong colour.
-- Crashes leave burning holes in roofs.
+- Rules: the same as the Earth ground.
 
 ### 4. Alien wastes (outskirts): `sketches/scene_alien_wastes.png`
 - Nothing like the Earth ground: no elevation map, no water. Reddish, uninhabitable.
@@ -46,20 +45,44 @@ like the current ground, with real ship sprites on top to judge how well the act
 - Terraced ring formations with a dark glowing core: alien, natural or not.
 - Pale bone ridges winding across, casting shadows.
 - Outskirts: a couple of lonely outposts with dim red lights.
-- Ship shadows tinted dark red.
+- Rules: the same as the Earth ground; ship shadows maybe tinted dark red.
+
+## How each scene behaves
+- **Earth** (today) and both **alien** scenes: the same rules. Ships cast shadows on the ground,
+  falling parts crash there, crash kind (splash / dust / fire) comes from the scene's ground. The
+  alien scenes need a `terrain.gd` counterpart that says which kind lies under a point (the city and
+  crust burn, sand raises dust; the wastes have no water).
+- **Clouds**: much higher altitude, so whatever falls drops a long way, through the clouds.
+  - Ship shadows fall on the cloud tops, not on the ground (only where a cloud is under the ship).
+  - Ground explosions none, or very small and subtle: far below, hazed, no crash site that lasts.
+  - No buildings.
+- **Space**: the big difference.
+  - No shadows, no ground, no crashes, no buildings.
+  - No fire and no smoke, from hits or explosions.
+  - Damage throws off a lot of small debris.
+  - Debris never falls: it flies out to the sides at a constant speed that does not fade with
+    distance (no air, no friction) until it leaves the screen. Torn-off parts likewise drift and
+    spin instead of falling.
+
+## Choosing a scene
+For now through a new pause-menu row, **SCENE**, picked left / right like **SHIP**
+(`menu.gd` `SHIP_ROW`, `main.PLAYER_SHIPS`). Changing it restarts the run on the chosen scene.
+Order, length and transitions between scenes come later.
 
 ## Open questions
-- Scene order and length: one scene per N waves, or a sequence (Earth -> clouds -> space -> alien
-  wastes -> alien city -> boss)? Transitions: climb through clouds, fade to space, descend.
-- Do enemies and the boss change per scene (alien city defenders), or only the background?
+- Scene order and length later: one scene per N waves, or a sequence? Transitions: climb through
+  clouds, fade to space, descend.
+- Do enemies and the boss change per scene, or only the background?
 - Asteroids as hazards that take per-pixel damage like ships?
-- Does the city get destructible buildings like the Earth ones?
-- What `terrain.gd` (crash kind under a point) needs to know per scene.
+- Does the alien city get destructible buildings like the Earth ones?
 
 ## Steps
 - [x] Sketches of the four scenes.
-- [ ] Decide order, transitions and per-scene rules above.
-- [ ] Scene switch in `main.gd`: one ground rect, the shader swapped per scene.
-- [ ] Shaders: clouds, space, alien city, alien wastes, each with its `terrain.gd` counterpart.
-- [ ] Per-scene shadows, crashes and debris.
-- [ ] Docs: `technical.md` section 3, `game-design.md`, `README.md`, new pictures in `docs/screens/`.
+- [x] Rules per scene and how to choose one (above).
+- [ ] `SCENE` menu row and a scene setting in `main.gd`: one ground rect, the shader swapped per scene.
+- [ ] Space: star / nebula shader, no shadows or crashes, side-flying debris without friction, no
+      fire or smoke.
+- [ ] Clouds: shader (far terrain + clouds), shadows on cloud tops, subtle ground explosions, no buildings.
+- [ ] Alien wastes and alien city shaders, each with its `terrain.gd` counterpart.
+- [ ] Docs: `technical.md` section 3, `game-design.md`, `enemy-design.md` sections 4, 9 and 10,
+      `ui-design.md` (menu), `README.md`, new pictures in `docs/screens/`.
