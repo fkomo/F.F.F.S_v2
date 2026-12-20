@@ -52,11 +52,23 @@ like the current ground, with real ship sprites on top to judge how well the act
 - Outskirts: a couple of lonely outposts with dim red lights.
 - Rules: the same as the Earth ground; ship shadows maybe tinted dark red.
 
+### 5. Ocean: `sketches/scene_ocean.png`
+- Water only, at lower altitude than the Earth scene: big swell bands across the flight direction,
+  lit on the faces toward the top-left, four dithered tones, chop on top; deep navy drifting into teal.
+- Sparse whitecaps on the crests, faint foam streaks along the wind, sun glints, drifting cloud shadows.
+- Lots of splashes: irregular foam bursts with spray and a broken ring for wrecks, many small ones
+  for bits of debris; oil slicks with a sheen where wrecks went down.
+- Rules: see "How each scene behaves" below.
+
 ## How each scene behaves
 - **Earth** (today) and both **alien** scenes: the same rules. Ships cast shadows on the ground,
   falling parts crash there, crash kind (splash / dust / fire) comes from the scene's ground. The
   alien scenes need a `terrain.gd` counterpart that says which kind lies under a point (the city and
   crust burn, sand raises dust; the wastes have no water).
+- **Ocean**: the Earth rules with water everywhere, so every crash is a splash and leaves an oil
+  slick (as on Earth water today), never a crater, fire or smoke on the surface, no buildings.
+  - Lower altitude: shadows closer under the ships and darker; the sea scrolls faster than the Earth ground.
+  - Lots of splashes: every falling bit of debris and every spent shell splashes, not only wrecks.
 - **Clouds**: much higher altitude, so whatever falls drops a long way, through the clouds.
   - Three layers scrolling at different speeds: the far terrain much slower than the Earth ground,
     the lower clouds faster, the upper clouds fastest.
@@ -91,6 +103,7 @@ Order, length and transitions between scenes come later.
 - [ ] Space: star / nebula shader, no shadows or crashes, side-flying debris without friction, no
       fire or smoke.
 - [ ] Clouds: shader (slow far terrain, two faster cloud layers, some clouds see-through), shadows on cloud tops, subtle ground explosions, no buildings.
+- [ ] Ocean: shader, terrain kind always water, splashes for all falling debris, closer shadows.
 - [ ] Alien wastes and alien city shaders, each with its `terrain.gd` counterpart.
 - [ ] Docs: `technical.md` section 3, `game-design.md`, `enemy-design.md` sections 4, 9 and 10,
       `ui-design.md` (menu), `README.md`, new pictures in `docs/screens/`.
