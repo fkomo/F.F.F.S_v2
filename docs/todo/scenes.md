@@ -137,10 +137,15 @@ top easing to calm at the bottom): the ocean changes while playing, from wavy to
   - Alien descent: thick air, fire and smoke as on Earth.
 
 ## From one scene to the next
-- Each scene sets its number of waves; after the last one comes the scene's own boss.
+- Each scene sets its number of waves, 20 for now (a wave is one formation from `main.WAVES`; today
+  the boss comes after `BOSS_AFTER` kills instead). After the last one comes the scene's own boss;
+  until new bosses exist, every scene uses the Crescent.
 - Once the boss is down, the player's ship flies off the top of the screen.
-- A short intermezzo follows: an animation between the two scenes (for example the ship climbing
-  through the clouds, or diving into the alien air), with no fighting.
+- A short intermezzo follows, with no fighting. Each one is different and tells a bit of a simple
+  story on the way to the next scene (for example the ship climbing through the clouds, or diving
+  into the alien air). The story is not written yet; until it is, every intermezzo is the same
+  placeholder: the screen fades to black, shows the next scene's name for a few seconds, and fades
+  in on it.
 - Then the next scene starts with its own waves. The ship starts it repaired (0 damage); weapons
   and ammo carry over from the scene before.
 
@@ -149,10 +154,8 @@ For testing, a new pause-menu row, **SCENE**, picked left / right like **SHIP**
 (`menu.gd` `SHIP_ROW`, `main.PLAYER_SHIPS`). Changing it restarts the run on the chosen scene.
 
 ## Open questions
-- How many waves each scene has.
-- What the intermezzos look like: one per pair of scenes, or one shared animation?
-- Which boss in which scene (today there is only the Crescent), and do the regular enemies change
-  per scene too?
+- The story the intermezzos tell, and what each one shows.
+- Do the regular enemies change per scene?
 - Asteroids: do they damage ships on contact, and do they drop anything?
 
 ## Steps
@@ -167,9 +170,10 @@ For testing, a new pause-menu row, **SCENE**, picked left / right like **SHIP**
 - [ ] Ocean: shader with the dynamic sea state, terrain kind always water, splashes for all falling debris, closer shadows.
 - [ ] Alien wastes and alien city shaders, each with its `terrain.gd` counterpart.
 - [ ] Edge of space and alien descent shaders, debris that burns up as it falls, no shadows or crashes.
-- [ ] Scene sequence: a wave count per scene, then its boss, the player flying off, an intermezzo,
-      the next scene with the ship repaired and its weapons and ammo kept.
-- [ ] A boss for each scene.
+- [ ] Scene sequence: 20 waves per scene, then the Crescent, the player flying off, the placeholder
+      intermezzo, the next scene with the ship repaired and its weapons and ammo kept.
+- [ ] The intermezzos' story, then one animation per intermezzo in place of the placeholder.
+- [ ] A boss of its own for each scene (new bosses).
 - [ ] Alien city: destructible buildings beside the streets, like `main._grow_buildings`.
 - [ ] Docs: `technical.md` section 3, `game-design.md`, `enemy-design.md` sections 4, 9 and 10,
       `ui-design.md` (menu), `README.md`, new pictures in `docs/screens/`.
