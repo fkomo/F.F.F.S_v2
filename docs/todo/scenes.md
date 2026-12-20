@@ -37,8 +37,7 @@ dynamic sea state is a strip of three screens: the top is what scrolls in next.
   they could scroll at different speeds for parallax.
 - No planet: it pulled the eye from the action.
 - Asteroids: a far belt of specks in the background, and big lumpy rocks drifting through the
-  action that take per-pixel damage like ships: shots chip them, and they break into smaller rocks
-  and debris that fly off without friction.
+  action (see "Asteroids" below).
 - Rules: see "How each scene behaves" below.
 
 ### 3. Alien city: `sketches/scene_alien_city.png`
@@ -121,7 +120,7 @@ top easing to calm at the bottom): the ocean changes while playing, from wavy to
   - No buildings.
 - **Space**: the big difference.
   - No shadows, no ground, no crashes, no buildings.
-  - Asteroids drift through the action and take per-pixel damage; ships and shots hit them.
+  - Asteroids drift through the action (see "Asteroids" below).
   - No fire and no smoke, from hits or explosions.
   - Damage throws off a lot of small debris.
   - Debris never falls: it flies out to the sides at a constant speed that does not fade with
@@ -135,6 +134,20 @@ top easing to calm at the bottom): the ocean changes while playing, from wavy to
   - Edge of space: the air is thin, so fire flickers but leaves almost no smoke, and debris slows
     less than lower down.
   - Alien descent: thick air, fire and smoke as on Earth.
+
+## Asteroids (space)
+Big lumpy rocks that drift through the action in the space scene, made of pixels like ships.
+- **Collisions**: where a rock and a ship touch, both lose pixels, enemy or player alike, the way
+  ships already ram each other (`_crashes_between`). Enemies don't steer around rocks, so the
+  player can hide behind them or push enemies into them.
+- **Shots**: both sides' shots chip rocks, so a rock between the player and an enemy is cover until
+  it is shot away.
+- **Breaking up**: a rock that loses enough pixels splits into 2 or 3 smaller rocks that fly apart at
+  a constant speed, like the rest of space debris. Below a minimum size a rock turns into small
+  debris.
+- **Drops**: a rock is not a kill: it drops no crate and doesn't count towards the waves. A big rock
+  can leave a little scrap.
+- **How many**: a few at a time, more in some waves than in others, never filling the screen.
 
 ## From one scene to the next
 - Each scene sets its number of waves, 20 for now (a wave is one formation from `main.WAVES`; today
@@ -156,7 +169,6 @@ For testing, a new pause-menu row, **SCENE**, picked left / right like **SHIP**
 ## Open questions
 - The story the intermezzos tell, and what each one shows.
 - Do the regular enemies change per scene?
-- Asteroids: do they damage ships on contact, and do they drop anything?
 
 ## Steps
 - [x] Sketches of the four scenes.
@@ -165,7 +177,8 @@ For testing, a new pause-menu row, **SCENE**, picked left / right like **SHIP**
 - [ ] `SCENE` menu row and a scene setting in `main.gd`: one ground rect, the shader swapped per scene.
 - [ ] Space: star / nebula shader, no shadows or crashes, side-flying debris without friction, no
       fire or smoke.
-- [ ] Space: destructible asteroids (per-pixel damage, break into smaller rocks).
+- [ ] Space: asteroids as above (per-pixel damage, collisions with ships, cover from shots, split
+      into smaller rocks, a little scrap, a few per wave).
 - [ ] Clouds: shader (slow far terrain, two faster cloud layers, some clouds see-through), shadows on cloud tops, subtle ground explosions, no buildings.
 - [ ] Ocean: shader with the dynamic sea state, terrain kind always water, splashes for all falling debris, closer shadows.
 - [ ] Alien wastes and alien city shaders, each with its `terrain.gd` counterpart.
