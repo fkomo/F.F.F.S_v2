@@ -4,9 +4,17 @@ Today there is one ground: `terrain.gdshader`, endless Earth-like land seen from
 plan is several scenes, each a full-screen background with its own shader, palette and rules for what
 happens on it (shadows, crashes, debris). Nothing below is built.
 
+A run goes through the scenes in a fixed order, each a level of its own that ends with a boss:
+
+**Earth -> clouds -> edge of space -> space -> alien descent -> alien wastes -> alien city** (final).
+
+The edge of space and the alien descent are the transitions, but they play like the others: a scene
+fixed somewhere in between its neighbours, not a fade from one to the other. Where the ocean goes is
+open.
+
 Sketches are in `sketches/scene_*.png`, at game resolution (960x540 shown at 2x), light from the top-left
 like the current ground, with real ship sprites on top to judge how well the action reads. The ocean's
-dynamic sea state and the two transitions are strips of three screens: the top is what scrolls in next.
+dynamic sea state is a strip of three screens: the top is what scrolls in next.
 
 ## Scenes
 
@@ -82,23 +90,19 @@ top easing to calm at the bottom): the ocean changes while playing, from wavy to
   for bits of debris; oil slicks with a sheen where wrecks went down.
 - Rules: see "How each scene behaves" below.
 
-### 6. Edge of space (clouds into space): `sketches/scene_edge_of_space.png`
-- The climb out of the clouds scene. One altitude value along the world's y, 0 = the clouds scene,
-  1 = open space, slightly wavy so the change never crosses the screen as a straight line; it
-  rises over the scene's length, like the ocean's roughness.
-- The ground and the clouds get smaller and thinner as it climbs, under haze that darkens in a few
-  dithered steps: light blue, deep blue, indigo, black.
-- In the middle, thin silver wave bands of the high air (noctilucent clouds) across the flight
-  direction.
-- Near the top, stars fade in, then the first of the space nebula.
+### 6. Edge of space (between clouds and space): `sketches/scene_edge_of_space.png`
+- High above the clouds scene, where the air runs out. The same all through the level.
+- Earth far below: tiny land and cloud specks under deep blue haze, dithered darker in large slow
+  patches towards indigo.
+- Thin silver wave bands of the high air (noctilucent clouds) across the flight direction.
+- Faint stars show through where the haze is darkest.
 
-### 7. Alien descent (space into the alien wastes): `sketches/scene_alien_descent.png`
-- Entry into the alien planet. One descent value along the world's y, 0 = open space, 1 = low over
-  the alien wastes, slightly wavy, like the edge of space.
-- Stars and nebula fade as a dark crimson glow layer begins; below it the air turns to rust dust.
-- The wastes show through the haze, small and dim at first (crust plates, violet-lit cracks, rose
-  sand, black glass), growing clearer as the ship descends.
-- High violet-rust dust streaks along the flight direction, casting shadows on the haze below.
+### 7. Alien descent (between space and the alien wastes): `sketches/scene_alien_descent.png`
+- High in the alien planet's air, on the way down. The same all through the level.
+- Thick crimson haze, with the wastes dim below it (crust plates, violet-lit cracks, rose sand),
+  clearer in some patches than in others.
+- Violet-rust dust streaks along the flight direction, casting shadows on the haze below.
+- No stars.
 
 ## How each scene behaves
 - **Earth** (today) and both **alien** scenes: the same rules. Ships cast shadows on the ground,
@@ -125,31 +129,36 @@ top easing to calm at the bottom): the ocean changes while playing, from wavy to
     distance (no air, no friction) until it leaves the screen. Torn-off parts likewise drift and
     spin instead of falling.
 
-- **Edge of space** and **alien descent**: the rules change along the scene, by the altitude or
-  descent value under each thing.
-  - The air end follows the scene next to it: falling debris and torn-off parts fall, but too high
-    to reach the ground: they burn up as short glowing streaks and leave no crash site. No ship
-    shadows (the ground is too far), except over the last part of the descent, where they fade in.
-  - The space end follows the space rules: no fire or smoke, debris and parts drift without
-    friction.
-  - In between, a piece switches from drifting to falling as it moves into thicker air.
+- **Edge of space** and **alien descent**: in the air, but too high for the ground to matter.
+  - No ship shadows and no crashes: the ground is too far below.
+  - Debris and torn-off parts fall, but burn up on the way as short glowing streaks and leave
+    nothing behind.
+  - Edge of space: the air is thin, so fire flickers but leaves almost no smoke, and debris slows
+    less than lower down.
+  - Alien descent: thick air, fire and smoke as on Earth.
+
+## From one scene to the next
+- A scene ends with its boss. Once the boss is down, the player's ship flies off the top of the
+  screen.
+- An interlude follows: a short animation between the two scenes (for example the ship climbing
+  through the clouds, or diving into the alien air), with no fighting.
+- Then the next scene starts with its own waves.
 
 ## Choosing a scene
-For now through a new pause-menu row, **SCENE**, picked left / right like **SHIP**
+For testing, a new pause-menu row, **SCENE**, picked left / right like **SHIP**
 (`menu.gd` `SHIP_ROW`, `main.PLAYER_SHIPS`). Changing it restarts the run on the chosen scene.
-Order, length and transitions between scenes come later.
 
 ## Open questions
-- Scene order and length later: one scene per N waves, or a sequence? The edge of space and the
-  alien descent are the transitions for Earth -> clouds -> space -> alien wastes; is that the
-  order, and does the alien city come after the wastes?
-- How long the transitions last: fixed, or until a wave is cleared?
-- Do enemies and the boss change per scene, or only the background?
+- Where the ocean fits in the order, if at all.
+- How long a scene is: a number of waves, or a time, before its boss comes?
+- What the interludes look like, one per pair of scenes or one shared animation; is the run's
+  state (damage, ammo) kept across them, and is there a repair between scenes?
+- A boss per scene: which ones, and do the enemies change per scene too?
 - Asteroids: do they damage ships on contact, and do they drop anything?
 
 ## Steps
 - [x] Sketches of the four scenes.
-- [x] Sketches of the two transitions: edge of space, alien descent.
+- [x] Sketches of the two transition scenes: edge of space, alien descent.
 - [x] Rules per scene and how to choose one (above).
 - [ ] `SCENE` menu row and a scene setting in `main.gd`: one ground rect, the shader swapped per scene.
 - [ ] Space: star / nebula shader, no shadows or crashes, side-flying debris without friction, no
@@ -158,8 +167,8 @@ Order, length and transitions between scenes come later.
 - [ ] Clouds: shader (slow far terrain, two faster cloud layers, some clouds see-through), shadows on cloud tops, subtle ground explosions, no buildings.
 - [ ] Ocean: shader with the dynamic sea state, terrain kind always water, splashes for all falling debris, closer shadows.
 - [ ] Alien wastes and alien city shaders, each with its `terrain.gd` counterpart.
-- [ ] Edge of space and alien descent shaders, the altitude / descent value readable from code, debris
-      that burns up in the air and drifts in space.
+- [ ] Edge of space and alien descent shaders, debris that burns up as it falls, no shadows or crashes.
+- [ ] Scene sequence: boss at the end of each scene, the player flying off, an interlude, the next scene.
 - [ ] Alien city: destructible buildings beside the streets, like `main._grow_buildings`.
 - [ ] Docs: `technical.md` section 3, `game-design.md`, `enemy-design.md` sections 4, 9 and 10,
       `ui-design.md` (menu), `README.md`, new pictures in `docs/screens/`.
