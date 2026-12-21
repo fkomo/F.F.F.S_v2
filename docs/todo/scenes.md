@@ -165,9 +165,6 @@ Big lumpy rocks that drift through the action in the space scene, made of pixels
 For testing, a new pause-menu row, **SCENE**, picked left / right like **SHIP**
 (`menu.gd` `SHIP_ROW`, `main.PLAYER_SHIPS`). Changing it restarts the run on the chosen scene.
 
-## Open questions
-- Do the regular enemies change per scene?
-
 ## Steps
 - [x] Sketches of the four scenes.
 - [x] Sketches of the two transition scenes: edge of space, alien descent.
