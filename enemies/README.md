@@ -15,7 +15,12 @@ Each enemy is a folder with three files:
   within r px of it), `cargo: "ammo"` or `"prize"` (a container: cut off intact, it becomes a crate).
   Optional for the whole ship: `hull: n` (1 to 3, default 1): every plain hull pixel takes n hits,
   the first ones only dent and blacken it. For bosses; plates stay far tougher.
-  `spin: w`: it turns at w rad/s as it flies.
+  `spin: [lo, hi]`: it turns all the time as it flies, at a speed from lo to hi rad/s, and every few seconds turns the
+  other way at a new speed (a single number: always that speed). It fires at the player whatever way it faces.
+  `face: true`: it turns slowly to point its front at the player, and fires only straight ahead, along its front.
+  `front: [x, y]`: which way its front points in the sprite (default `[0, 1]`, the nose at the bottom); it faces, dives
+  and fires that way. The Skew's is `[-1, 0]`, its armoured blade on the left.
+  `mirror: true`: half of these ships come x-mirrored (sprite, mask, guns and front flipped left for right).
 
 Design rules for every mechanic (tanks, plates, shields, joints, flight, guns): `docs/enemy-design.md`.
 

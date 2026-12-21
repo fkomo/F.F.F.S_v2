@@ -280,17 +280,65 @@ func _initialize() -> void:
 	assert(frags.any(func(f): return f[2] == 0.0 and f[1] < 100.0), "some just drop")
 	hb.free()
 
-	# Triskel: turns all the time, flies on with one arm gone
+	# Triskel: turns all the time, now one way, now the other, at speeds in its range; flies on with one arm gone
 	var tri := make("res://enemies/triskel/triskel.json")
-	for f2 in 60:
+	assert(tri.spin.x > 0.0 and tri.spin.y > tri.spin.x, "a range of speeds")
+	assert(absf(tri.turn_rate) >= tri.spin.x and absf(tri.turn_rate) <= tri.spin.y, "starts at one of them")
+	var ways := {}
+	var r0: float = tri.rotation
+	for f2 in 60 * 20:
 		tri._fly(1.0 / 60)
-	assert(absf(tri.rotation - tri.spin) < 0.01 and tri.spin > 0.0, "spins")
+		ways[signf(tri.turn_rate)] = true
+		assert(absf(tri.turn_rate) <= tri.spin.y + 0.001, "never faster")
+	assert(ways.has(1.0) and ways.has(-1.0) and tri.rotation != r0, "spins both ways")
 	assert(tri.velocity.y > 0.0 and absf(tri.velocity.x) < 16.0, "flies straight down whatever way it faces")
 	cut(tri, range(tri.W * tri.H).filter(func(i): return tri.part[i] == 2))
 	tri.resolve()
 	tri._fly(1.0 / 60)
 	assert(not tri.falling and tri.flight().z != 0.0, "one arm gone: wobbles on")
 	tri.free()
+
+	# Skew: comes mirrored too; its front is the armoured blade, which the mirror puts on the other side
+	var sk := make("res://enemies/skew/skew.json")
+	var skm := Enemy.new("res://enemies/skew/skew.json", true)
+	root.add_child(skm)
+	assert(sk.mirrors and sk.faces and not sk.flipped and skm.flipped, "skew mirrors")
+	assert(sk.front.x < -0.9 and skm.front.x > 0.9, "front: the blade, left; mirrored right")
+	for g in sk.guns.size():
+		assert(skm.guns[g] == Vector2(sk.W - 1 - sk.guns[g].x, sk.guns[g].y), "guns mirrored")
+	for p in sk.skeleton.size():
+		assert(skm.total[p] == sk.total[p] and skm.side[p] == -sk.side[p], "parts mirrored")
+	for x in sk.W:
+		assert(skm.part[60 * sk.W + x] == sk.part[60 * sk.W + sk.W - 1 - x], "sprite mirrored")
+	var plain := make("res://enemies/skew/skew.json")
+	assert(not plain.flipped and plain.guns == sk.guns, "the plain one is kept apart from the mirrored one")
+	plain.free()
+	# it turns slowly to face the player with its front, and fires only straight ahead
+	Enemy.mark = sk.position + Vector2(0, 300)
+	var shots := []
+	sk.shoot.connect(func(_p, d): shots.append(d))
+	sk._fly(1.0 / 60)
+	assert(absf(sk.rotation) > 0.0 and absf(sk.rotation) <= sk.FACE_TURN / 60.0 + 0.001, "turns slowly")
+	for f2 in 60 * 4:
+		sk._fly(1.0 / 60)
+	var ahead: Vector2 = sk.front.rotated(sk.rotation)
+	assert(ahead.dot(Vector2.DOWN) > 0.99, "faces the player")
+	assert(sk.velocity.y > 0.0, "flies down the screen, not where it faces")
+	sk.position.y = 100.0
+	shots.clear()
+	sk._fire_t = 0.0
+	sk._fly(1.0 / 60)
+	assert(not shots.is_empty() and shots.all(func(d): return d == sk.front.rotated(sk.rotation)), "fires straight")
+	Enemy.mark = Vector2.INF
+	sk.free()
+	skm.free()
+	for path in load("res://main.gd").ENEMY_TYPES:
+		var u := make(path)
+		var name: String = path.get_file().get_basename()
+		assert(u.faces == (name in ["rift", "prism", "eclipse", "skew"]), name + ": faces the player")
+		assert((u.spin != Vector2.ZERO) == (name in ["lantern", "triskel", "warden", "war_halo"]), name + ": spins")
+		assert(u.mirrors == (name == "skew"), name + ": mirrors")
+		u.free()
 
 	# Lantern: a fed shield is stronger in the bearer's colour, its own again soon after (the links themselves need a
 	# running scene: test_weapons); no links once the emitter is lost, and the ship flies on

@@ -12,7 +12,7 @@ It is a proof of concept, made in Godot 4.8.
 
 A run is eight stages, each a level of its own: **ocean, Earth, clouds, edge of space, space, alien descent, alien
 wastes, alien city**. In each one enemy ships come in formations, shooting at you; there are ten enemy
-types. A formation doesn't fly past: it stays, follows you across the screen and sends ships out to attack you, and the
+types. A formation doesn't fly past: it stays, follows you around the top of the screen and sends ships out to attack you, and the
 next one comes only when all of it is shot down. After 20 waves the sky clears and the stage's boss arrives: for now always the **Crescent**, a ship about ten
 times their size. Bring it down and pick your reward; then your ship flies off the top of the screen, and after a short
 pause the next stage begins with your ship repaired and your weapons and ammo kept. The game ends when your ship is
@@ -62,6 +62,9 @@ simply grows to fill it, with no black bars.
   side. An enemy that loses too much lift stalls and crashes,
   or makes a last dive at you: watch for the red brackets.
 - **Guns can be shot off.** A destroyed gun stops firing.
+- **Watch how a ship turns.** Some spin all the time, now one way, now the other, and fire at you whichever way they
+  face. Others turn slowly to face you and fire only straight ahead: keep moving and they can't keep up. Skews come
+  facing either way.
 - **Fuel tanks explode.** They glow softly orange: aim there. The blast tears a hole in the ship and throws burning pieces into the ships
   around it, which can set off their tanks too. An enemy that has lost all its tanks goes down.
 - **Armor plates** stop gun rounds dead. Shoot around them, or use a rocket or the laser.

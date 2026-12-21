@@ -73,6 +73,7 @@ and the mechanics into `docs/mechanics/`:
   `MAX_ARMOR`; `hit()` sets `last_armored` so `main._impact` plays a ricochet. All pixel damage goes
   through `_damage()`. `regrow()` brings lost pixels back (`part0` is the undamaged ship; `grafted` parts hold until
   their joint is strong enough). What `_load` reads is kept per def (`_loaded`), so only the first ship of a type is slow.
+  `_init(def_path, null, true)` loads the def x-mirrored (`flipped`; kept in `_loaded` under its own key).
   `_init(def_path, image)` with an image builds a body from it instead (`_from_image`: one core part, nothing loose kept;
   the asteroids). Shadows follow the stage's rules (`Stages.now`: offset, darkness, tint, how far a fall shrinks), and
   `shadow_material` (static) is put on every new shadow (the cloud-top shadows). A container (`cargo`) that comes off intact is emitted as `unloaded` instead of debris (`_unload`). `collide()` is pixel-exact overlap between two bodies. Subclasses implement
@@ -86,7 +87,9 @@ and the mechanics into `docs/mechanics/`:
   (becomes `intangible`, then crashes), and emits `shoot` from surviving guns. With `hover_y` set
   (the boss) it comes down to that height and sweeps side to side instead of flying past. It also
   goes down once every fuel tank it carried has blown (`out_of_fuel()`); `health()` feeds the boss
-  bar. A ship with `spin` turns as it flies. With `prey` set it dives instead of stalling
+  bar. `_turn` points it: a ship with `spin` spins (`turn_rate`, now
+  one way, now the other), one with `faces` turns its `front` toward `mark` (static, where main says the player is) and
+  fires along it (`shoot` carries the direction; zero means aimed at the player), the rest bank. With `prey` set it dives instead of stalling
   (`_dive`). How it goes down follows the stage's `falls` (`fallen()` is how far along). `slow` (static) is the speed of time for all enemies. A wave's ship has `squad` (the formation, shared) and `slot` (its place in it) and flies there; `run` / `run_to` send it on an attack run, and it is never removed for leaving the screen while it flies. A shield bearer feeds the shields of its neighbours (`links`, `fed`, `_link_tick`).
 - **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
   shield; with the shield up, shots and rams drain it instead of hull pixels. It also has the moves (`dash`, `charge`) and

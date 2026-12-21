@@ -100,7 +100,11 @@ var _tank0 := []  # per part: was a tank at load
 var cargo := []  # per part: what it holds ("" = it is no container)
 var emitter := -1  # part that projects a field over other ships (see enemy.gd), -1 = none
 var field_r := 0.0  # px that field reaches from the ship's centre
-var spin := 0.0  # rad/s it turns as it flies (enemy.gd)
+var spin := Vector2.ZERO  # rad/s range it turns at as it flies, either way round (enemy.gd); zero = it doesn't
+var faces := false  # turns slowly to face the player with its front (enemy.gd)
+var front := Vector2.DOWN  # where its front points in the sprite: the way it faces, dives and fires straight
+var mirrors := false  # comes x-mirrored half the time (main.spawn_enemy)
+var flipped := false  # this one is the x-mirrored copy
 var side := PackedFloat32Array()  # -1 left of centre, +1 right
 var centroid := PackedVector2Array()
 var joints := []  # per part: Array of pixel indices touching the parent
@@ -129,8 +133,8 @@ static var _fields := {}
 static var shadow_material: Material  # set for every new shadow (main.gd: the clouds stage), else none
 # What _load and _drop_specks fill in, kept per def: reading a ship pixel by pixel takes ~50 ms
 const LOADED := ["W", "H", "img", "part", "skeleton", "count", "total", "lift", "thrust", "explosive", "armor", "hp",
-	"hull", "critical", "_tank0", "cargo", "emitter", "field_r", "spin", "side", "centroid", "joints", "guns", "gun_px",
-	"tail", "tail_px", "_lift0", "_thrust0", "_seen", "_holes"]
+	"hull", "critical", "_tank0", "cargo", "emitter", "field_r", "spin", "faces", "front", "mirrors", "side", "centroid",
+	"joints", "guns", "gun_px", "tail", "tail_px", "_lift0", "_thrust0", "_seen", "_holes"]
 static var _loaded := {}
 var _lift0 := 0.0
 var _thrust0 := 0.0
@@ -145,8 +149,10 @@ var _fire_spread := 0.0  # chance per step that a burning pixel lights a neighbo
 var _burn_t := 0.0
 
 
-func _init(def_path: String, image: Image = null) -> void:
-	var known: Dictionary = _loaded.get(def_path, {}) if image == null else {}
+func _init(def_path: String, image: Image = null, flip := false) -> void:
+	flipped = flip
+	var key := def_path + (" flipped" if flip else "")  # the mirrored copy is loaded and kept on its own
+	var known: Dictionary = _loaded.get(key, {}) if image == null else {}
 	if known.is_empty():
 		load_error = _load(def_path) if image == null else _from_image(image)
 		if load_error:
@@ -158,7 +164,7 @@ func _init(def_path: String, image: Image = null) -> void:
 		if image == null and def_path.begins_with("res://"):  # these files don't change while the game runs
 			for k in LOADED:
 				known[k] = _copy(get(k))
-			_loaded[def_path] = known
+			_loaded[key] = known
 	else:
 		for k in LOADED:
 			set(k, _copy(known[k]))
@@ -172,9 +178,9 @@ func _init(def_path: String, image: Image = null) -> void:
 	if image != null:
 		_field = []  # no shield
 	else:
-		if not _fields.has(def_path):
-			_fields[def_path] = _build_field(part, W, H)
-		_field = _fields[def_path]
+		if not _fields.has(key):
+			_fields[key] = _build_field(part, W, H)
+		_field = _fields[key]
 	_stale = Rect2i()  # loading drops specks
 	lift_to(self, shadow, altitude)
 
@@ -1088,6 +1094,9 @@ func _load(def_path: String) -> String:
 		return "sprite/mask not found (open the project in the Godot editor once so it imports new PNGs)"
 	if mask.get_size() != img.get_size():
 		return "mask is %s but sprite is %s" % [mask.get_size(), img.get_size()]
+	if flipped:  # left for right: plates are styled after this, so their light still comes from the top left
+		img.flip_x()
+		mask.flip_x()
 	W = img.get_width()
 	H = img.get_height()
 
@@ -1156,7 +1165,14 @@ func _load(def_path: String) -> String:
 				if _part_at(i % W + o.x, i / W + o.y) == skeleton[p]:
 					joints[p].append(i)
 					break
-	spin = float(def.get("spin", 0.0))
+	var s = def.get("spin", 0.0)
+	spin = Vector2(s[0], s[1]) if s is Array and s.size() == 2 else Vector2.ONE * float(s)
+	faces = bool(def.get("face", false))
+	mirrors = bool(def.get("mirror", false))
+	var f = def.get("front", [0, 1])
+	front = Vector2(f[0], f[1]).normalized() if f is Array and f.size() == 2 else Vector2.DOWN
+	if flipped:
+		front.x = -front.x
 	hp.resize(W * H)
 	hull = clampi(int(def.get("hull", 1)), 1, MAX_HULL)
 	if hull > 1:
@@ -1172,14 +1188,14 @@ func _load(def_path: String) -> String:
 		return "%d%% of the ship is armored, max %d%%" % [100 * plated / solid, int(MAX_ARMOR * 100)]
 	_style_plates()
 	for g in def.get("guns", []):
-		var v := Vector2(g[0], g[1])
+		var v := Vector2(W - 1 - g[0] if flipped else g[0], g[1])
 		var p := _part_at(int(v.x), int(v.y))
 		if p < 0:
 			return "gun at %s is not on a part" % v
 		guns.append(v)
 		gun_px.append(_gun_solid(v))
 	if def.has("tail"):
-		tail = Vector2(def.tail[0], def.tail[1])
+		tail = Vector2(W - 1 - def.tail[0] if flipped else def.tail[0], def.tail[1])
 		if _part_at(int(tail.x), int(tail.y)) < 0:
 			return "tail at %s is not on a part" % tail
 		tail_px = _gun_solid(tail)

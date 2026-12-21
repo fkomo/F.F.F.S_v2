@@ -37,6 +37,8 @@ const WAVE_GAP := 1.0  # s after the last ship of a wave is gone until the next 
 const SEA_SPLASH := 1.8  # splashes this x bigger on the ocean: we fly much lower over it than over land
 const COMING_GAP := 0.15  # s between the ships of a wave: building one takes a moment
 const HOLD_Y := Vector2(100.0, 170.0)  # the formation's middle settles at a height between these
+const ROAM_Y := Vector2(90.0, 250.0)  # once in, it wanders up and down between these heights ...
+const ROAM_EVERY := Vector2(3.0, 7.0)  # ... picking a new one every so many s
 const SQUAD_SPEED := 60.0  # px/s the formation's middle moves at after the player, once it is in
 const ENTRY_SPEED := 300.0  # px/s it comes in from the top at, until all its ships are in sight
 const RUN_EVERY := Vector2(2.0, 4.5)  # s between attack runs: one armed ship breaks formation for the player
@@ -568,8 +570,9 @@ func _next_wave() -> void:
 	var xs := wave.map(func(s): return s[1])
 	var x := randf_range(70.0 - xs.min(), VIEW.x - 70.0 - xs.max())
 	var front: float = wave.map(func(s): return s[2]).max()
-	squad = {"fast": true, "at": Vector2(x, -70.0 - front), "y": randf_range(HOLD_Y.x, HOLD_Y.y), "left": xs.min(),
-		"right": xs.max(), "run_t": randf_range(RUN_EVERY.x, RUN_EVERY.y)}
+	squad = {"fast": true, "in": false, "at": Vector2(x, -70.0 - front), "y": randf_range(HOLD_Y.x, HOLD_Y.y),
+		"left": xs.min(), "right": xs.max(), "front": front, "run_t": randf_range(RUN_EVERY.x, RUN_EVERY.y),
+		"roam_t": randf_range(ROAM_EVERY.x, ROAM_EVERY.y)}
 	for s in wave:
 		coming.append(["res://enemies/%s/%s.json" % [s[0], s[0]], Vector2(s[1], s[2])])
 
@@ -585,8 +588,9 @@ func _launch() -> void:
 
 
 ## The formation once a frame: once all of it is launched its middle comes down to its height and follows
-## the player across, keeping all of it on screen; the ships fly to their places in it (enemy._fly). Every
-## few seconds one armed ship that feeds no shields breaks formation for an attack run at the player.
+## the player across, keeping all of it on screen, and from then on wanders up and down too; the ships fly to
+## their places in it (enemy._fly). Every few seconds one armed ship that feeds no shields breaks formation for an
+## attack run at the player.
 func _hunt(delta: float) -> void:
 	if squad.is_empty() or not coming.is_empty():
 		return
@@ -596,12 +600,18 @@ func _hunt(delta: float) -> void:
 	var ships := get_tree().get_nodes_in_group("enemies").filter(func(e): return is_same(e.squad, squad) and not e.falling)
 	if squad.fast and (squad.at.y >= squad.y - 10.0 or ships.all(func(e): return e.position.y - e.H / 4.0 >= 0.0)):
 		squad.fast = false  # every ship mostly in sight (or it has arrived): from here at the hunting pace
+	squad.in = squad.in or squad.at.y >= squad.y - 10.0
+	if squad.in:
+		squad.roam_t -= delta
+		if squad.roam_t <= 0.0:
+			squad.roam_t = randf_range(ROAM_EVERY.x, ROAM_EVERY.y)
+			squad.y = minf(randf_range(ROAM_Y.x, ROAM_Y.y), VIEW.y * 0.6 - squad.front)  # well above the player
 	squad.at += (Vector2(tx, squad.y) - squad.at).limit_length((ENTRY_SPEED if squad.fast else SQUAD_SPEED) * delta)
 	for e in ships:
 		if e.run > 0.0 and _alive():
 			e.run_to = (player.position + Vector2(e.run_side, -RUN_GAP)).clamp(Vector2(40, 40), VIEW - Vector2(40, 40))
 	squad.run_t -= delta
-	if squad.run_t > 0.0 or not _alive() or squad.at.y < squad.y - 10.0:
+	if squad.run_t > 0.0 or not _alive() or not squad.in:
 		return
 	squad.run_t = randf_range(RUN_EVERY.x, RUN_EVERY.y)
 	var idle := ships.filter(func(e): return e.run <= 0.0 and e.emitter < 0 and not e.guns.is_empty() and not e.diving)
@@ -635,13 +645,14 @@ func _on(power: String) -> bool:
 	return powers.has(power)
 
 
-## Runs the power-ups down and hands their state to the ships.
+## Runs the power-ups down and hands their state, and where the player is, to the ships.
 func _update_powers(delta: float) -> void:
 	for n in powers.keys():
 		powers[n] -= delta
 		if powers[n] <= 0.0:
 			powers.erase(n)
 	Enemy.slow = SLOW if _on("SLOW TIME") else 1.0
+	Enemy.mark = player.position if _alive() and not player.away else Vector2.INF
 	if _alive():
 		player.invulnerable = _on("INVULNERABLE")
 		player.shield_color = POWERS.REFLECTOR.color if _on("REFLECTOR") else Color(0.45, 0.85, 1.0)
@@ -1605,10 +1616,11 @@ func _rams() -> void:
 			player.ram(e)
 
 
-func _on_enemy_shoot(from: Vector2) -> void:
-	var dir := Vector2.DOWN
-	if _alive():
-		dir = from.direction_to(player.position)
+## A shot from an enemy gun: along dir (straight ahead of a ship that faces the player), or with dir zero aimed
+## at the player.
+func _on_enemy_shoot(from: Vector2, dir: Vector2) -> void:
+	if dir == Vector2.ZERO:
+		dir = from.direction_to(player.position) if _alive() else Vector2.DOWN
 	dir = dir.rotated(randf_range(-ENEMY_SHOT.aim_error, ENEMY_SHOT.aim_error))
 	enemy_bullets.append({"pos": from, "vel": dir * ENEMY_SHOT.speed, "energy": ENEMY_SHOT.energy})
 	_muzzle(from, dir, ENEMY_SHOT.color, 5.0)
@@ -1662,8 +1674,13 @@ func _ray(enemies: Array, w: Dictionary, p: Vector2, dir: Vector2, reach: float,
 	return {"end": p, "on": ""}
 
 
+## A ship with "mirror" comes x-mirrored half the time (destructible `flipped`).
 func spawn_enemy(def_path: String, pos: Vector2) -> Node2D:
-	var e := _add_enemy(Enemy.new(def_path), pos)
+	var ship := Enemy.new(def_path)
+	if ship.mirrors and randf() < 0.5:
+		ship.free()
+		ship = Enemy.new(def_path, true)
+	var e := _add_enemy(ship, pos)
 	e.speed = randf_range(25.0, 45.0)
 	return e
 

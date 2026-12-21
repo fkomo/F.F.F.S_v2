@@ -569,6 +569,58 @@ def asteroids(sc, t):
     arrow(sc, (110, 128), (84, 140), MIST)
 
 
+def turned(sc, name, pos, scale, front, at, flip=False):
+    """An enemy turned so its front (sprite direction, nose down = (0, 1)) points at `at`; flip: x-mirrored."""
+    s = sc.ship(name, pos, scale)
+    if flip:
+        s.img = s.img.transpose(Image.FLIP_LEFT_RIGHT)
+        s.parts = s.parts.transpose(Image.FLIP_LEFT_RIGHT)
+        front = (-front[0], front[1])
+    rot = math.degrees(math.atan2(at[1] - pos[1], at[0] - pos[0]) - math.atan2(front[1], front[0]))
+    s.img = s.img.rotate(-rot, Image.NEAREST, expand=True)
+    s.parts = s.parts.rotate(-rot, Image.NEAREST, expand=True)
+    s.ox, s.oy = round(pos[0] - s.img.width / 2), round(pos[1] - s.img.height / 2)
+    s.px = s.img.load()
+    return s
+
+
+def spin_arrow(sc, p, r, cw, col=MIST):
+    """A curved arrow round p: clockwise or not."""
+    a0, a1 = (200, 320) if cw else (340, 220)
+    box = (p[0] - r, p[1] - r, p[0] + r, p[1] + r)
+    sc.fd.arc(box, min(a0, a1), max(a0, a1), fill=a(col, 230), width=2)
+    end = math.radians(a1)
+    q = (p[0] + math.cos(end) * r, p[1] + math.sin(end) * r)
+    tang = end + (math.pi / 2 if cw else -math.pi / 2)  # the way the arc runs at its end
+    for side in (-1, 1):
+        b = tang + math.pi + side * 0.6
+        sc.fd.line([q, (q[0] + math.cos(b) * 8, q[1] + math.sin(b) * 8)], fill=a(col, 230), width=2)
+
+
+def spinners(sc, t):
+    p = me(sc, (150, 200), 0.8)
+    c = (150, 80)
+    turned(sc, "triskel", c, 0.7, (0, 1), off(c, 40, 30) if t == 1 else off(c, -30, 40))
+    spin_arrow(sc, c, 52, t == 1)
+    big(sc.md, 196 if t == 1 else 70, 22, "FAST" if t == 1 else "SLOW", MIST)
+    for dx in (-30, 0, 32):  # its guns all fire at you, whatever way they point
+        q = off(c, dx, 28)
+        shot(sc, off(q, (p.pos[0] - q[0]) * 0.45, (p.pos[1] - q[1]) * 0.45), toward(q, p.pos))
+
+
+def facing(sc, t):
+    p = me(sc, (150, 200) if t == 1 else (245, 200), 0.8)
+    aim = (150, 200)  # where they turned to; in panel 2 the ship has moved on and they turn slowly after it
+    for name, pos, front, flip in (("rift", (70, 70), (0, 1), False), ("skew", (225, 65), (-1, 0), t == 2)):
+        s = turned(sc, name, pos, 0.55, front, aim, flip)
+        dx, dy = aim[0] - pos[0], aim[1] - pos[1]
+        for k in (0.45, 0.75):
+            shot(sc, off(pos, dx * k, dy * k), toward(pos, aim))
+    if t == 2:
+        sc.ring(aim, 16, MIST, 150, 1)
+        arrow(sc, (172, 200), (220, 200), CYAN)
+
+
 # file name, colour, drawing, panels: (title, caption of up to 2 lines)
 MECHANICS = [
     ("pixel-damage", YELLOW, pixel_damage, [("SHOOT", "EVERY HIT REMOVES THE PIXELS IT HITS.", ""),
@@ -623,6 +675,10 @@ MECHANICS = [
                            ("FORMATION", "EACH SHIP HAS A JOB: SHIELD (CYAN),", "ATTACK (RED), CARGO (YELLOW).")]),
     ("stages", PURPLE, stages, [("IN THE AIR", "WRECKS FALL, CAST SHADOWS AND", "CRASH ON THE GROUND BELOW."),
                                 ("IN SPACE", "NOTHING FALLS: PIECES DRIFT OFF", "AT THE SPEED THEY HAD.")]),
+    ("spinners", RED, spinners, [("SPINS", "IT TURNS ALL THE TIME, AND FIRES", "AT YOU WHICHEVER WAY IT FACES."),
+                                 ("TURNS BACK", "NOW AND THEN IT SPINS THE OTHER", "WAY, AT ANOTHER SPEED.")]),
+    ("facing", RED, facing, [("FACES YOU", "IT TURNS SLOWLY TO POINT ITS FRONT", "AT YOU, AND FIRES ONLY STRAIGHT."),
+                             ("STEP ASIDE", "IT CAN'T TURN AS FAST AS YOU FLY.", "SKEWS COME MIRRORED TOO.")]),
     ("asteroids", ORANGE, asteroids, [("COVER", "ROCKS STOP SHOTS FROM BOTH SIDES", "UNTIL THEY ARE SHOT AWAY."),
                                       ("IT BREAKS UP", "PIECES FLY APART AND GRIND", "WHATEVER THEY HIT.")]),
 ]

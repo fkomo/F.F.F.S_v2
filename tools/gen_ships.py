@@ -83,7 +83,7 @@ def war_halo(R=55, hull="obsidian", alt="gunmetal", ring="crimson", dome="redgla
     plate(c, "front_plate", "poly", arc_poly(R * 0.74, R + 2, 62, 118))
     plate(c, "side_plate", "poly", arc_poly(R * 0.74, R + 2, 152, 208), mirror=True)  # gaps on the diagonals
     plate(c, "rear_plate", "poly", arc_poly(R * 0.74, R + 2, 242, 298))
-    c.save(os.path.join(ROOT, "enemies", "war_halo"), "war_halo", guns)
+    c.save(os.path.join(ROOT, "enemies", "war_halo"), "war_halo", guns, spin=[0.3, 0.9])
 
 
 def warden():
@@ -137,7 +137,7 @@ def warden():
     plate(c, "side_plate", "poly", arc_poly(41, 61, 155, 205), mirror=True)  # the turret corners stay bare
     plate(c, "rear_plate", "poly", arc_poly(41, 61, 245, 295))
     plate(c, "deck_plate", "poly", arc_poly(24, 39, 158, 202), mirror=True)  # from the front, the reactor stays open
-    c.save(os.path.join(ROOT, "enemies", "warden"), "warden", guns)
+    c.save(os.path.join(ROOT, "enemies", "warden"), "warden", guns, spin=[0.15, 0.45])
 
 
 def plate(c, name, kind, g, armor=5, mirror=False, margin=3):
@@ -389,7 +389,7 @@ def rift():
     plate(c, "edge", "poly", [(24, 36), (40, 48), (32, 68), (18, 76)], mirror=True)
     plate(c, "spine", "poly", [(42, 16), (27, 44), (33, 46), (46, 22)], mirror=True)
     plate(c, "tail", "poly", [(36, 74), (42, 92), (47, 94), (41, 74)], mirror=True)
-    c.save(os.path.join(ROOT, "enemies", "rift"), "rift", [(53, 109), (66, 109), (24, 69), (95, 69)])
+    c.save(os.path.join(ROOT, "enemies", "rift"), "rift", [(53, 109), (66, 109), (24, 69), (95, 69)], face=True)
 
 
 def eclipse():
@@ -415,7 +415,7 @@ def eclipse():
     c.assign("rect", box(C, 20, 4.5, 9), drive)
     plate(c, "brow", "poly", arc_poly(25, 42, 122, 160, cy=54), mirror=True)
     plate(c, "crest", "poly", arc_poly(34, 42, 185, 245, cy=54), mirror=True)  # outer half only: the ring stays whole
-    c.save(os.path.join(ROOT, "enemies", "eclipse"), "eclipse", [(15, 72), (104, 72), (58, 112), (61, 112)])
+    c.save(os.path.join(ROOT, "enemies", "eclipse"), "eclipse", [(15, 72), (104, 72), (58, 112), (61, 112)], face=True)
 
 
 def prism():
@@ -440,7 +440,7 @@ def prism():
     c.assign("poly", [(C, 38), (52, 50), (C, 66), (67, 50)], heart)
     plate(c, "facet", "poly", [(14, 72), (27, 104), (28, 72)], mirror=True)
     plate(c, "fin", "poly", [(34, 5), (20, 26), (30, 46), (31, 22)], mirror=True)
-    c.save(os.path.join(ROOT, "enemies", "prism"), "prism", [(27, 99), (92, 99), (C, 110), (C, 106)])
+    c.save(os.path.join(ROOT, "enemies", "prism"), "prism", [(27, 99), (92, 99), (C, 110), (C, 106)], face=True)
 
 
 def triskel():
@@ -470,7 +470,7 @@ def triskel():
         a0 = 90 + i * 120
         plate(c, "edge_%d" % i, "poly", [pol(C, C, 26 + k * 4.4, a0 - 8 + k * 9) for k in range(7)]
               + [pol(C, C, 20 + k * 4.4, a0 + 2 + k * 9) for k in range(6, -1, -1)])
-    c.save(os.path.join(ROOT, "enemies", "triskel"), "triskel", guns, spin=1.2)
+    c.save(os.path.join(ROOT, "enemies", "triskel"), "triskel", guns, spin=[0.6, 1.6])
 
 
 def skew():
@@ -497,7 +497,8 @@ def skew():
     plate(c, "edge", "poly", [(22, 54), (31, 52), (33, 84), (44, 116), (26, 88)])
     plate(c, "spine", "poly", [(56, 6), (36, 22), (25, 50), (31, 50), (40, 27), (55, 13)])
     plate(c, "guard", "poly", [(92, 14), (102, 44), (96, 70), (94, 62), (98, 44), (89, 22)])  # the pod's outside
-    c.save(os.path.join(ROOT, "enemies", "skew"), "skew", [(43, 110), (41, 100), (96, 66), (94, 62)])
+    c.save(os.path.join(ROOT, "enemies", "skew"), "skew", [(43, 110), (41, 100), (96, 66), (94, 62)],
+           face=True, front=[-1, 0], mirror=True)
 
 
 def lantern():
@@ -526,7 +527,7 @@ def lantern():
     plate(c, "cage", "poly", arc_poly(41, 52, 112, 214, cy=60, n=24), armor=6, mirror=True)
     guns = c.zoomed([pol(C, 60, 44, 108), pol(C, 60, 44, 72)])
     small(c, 90)
-    c.save(os.path.join(ROOT, "enemies", "lantern"), "lantern", [(x - 15, y - 15) for x, y in guns])
+    c.save(os.path.join(ROOT, "enemies", "lantern"), "lantern", [(x - 15, y - 15) for x, y in guns], spin=[0.4, 1.2])
 
 
 def liner():

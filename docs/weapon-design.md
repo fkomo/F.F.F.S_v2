@@ -237,7 +237,8 @@ Then, when the enemy updates:
 
 `ENEMY_SHOT` in `main.gd`:
 - speed 240 px/s, energy 3, crater 1;
-- aimed at the player with ±0.12 rad error;
+- aimed at the player with ±0.12 rad error; a ship that faces the player (`"face"`, [`enemy-design.md`](enemy-design.md)
+  section 4) fires straight along its front instead, with the same error, so it only hits once it has turned to you;
 - every working gun fires together, every 1.2 to 2.6 s.
 
 Against the player:

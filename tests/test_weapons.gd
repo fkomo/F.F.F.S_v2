@@ -714,10 +714,12 @@ func _mechanics() -> void:
 	main.player.position = Vector2(800, 440)
 	var ran := false
 	var entered := -1
+	var heights := {}
 	for k in 60 * 15:
 		main._hunt(1.0 / 60)
 		if entered < 0 and not main.squad.fast:
 			entered = k
+		heights[main.squad.y] = true
 		for x in main.get_tree().get_nodes_in_group("enemies"):
 			x._tick(1.0 / 60)
 			ran = ran or x.run > 0.0
@@ -725,7 +727,8 @@ func _mechanics() -> void:
 	var flying: Array = main.get_tree().get_nodes_in_group("enemies")
 	assert(flying.size() == n and main.coming.is_empty(), "all of it still here, nothing new")
 	assert(flying.all(func(x): return Rect2(Vector2.ZERO, main.VIEW).has_point(x.position)), "on screen")
-	assert(absf(main.squad.at.y - main.squad.y) < 1.0 and main.squad.at.x > 480, "settled, over toward the player")
+	assert(main.squad.in and main.squad.at.x > 480, "settled, over toward the player")
+	assert(heights.size() > 1 and heights.keys().all(func(y): return y <= main.ROAM_Y.y), "wanders up and down")
 	assert(ran, "attack runs")
 	assert(entered >= 0 and entered < 90, "comes in fast, then slows: %d frames" % entered)
 	main.enemy_bullets.clear()
@@ -896,7 +899,7 @@ func _arsenal() -> void:
 		main._fire_arc(tier("Arc", 1), 1.0 / 60)
 	assert(e.stun == 1.0 and pixels(e) < full and pixels(e) > full * 0.7, "scorches the hull, silences the guns")
 	var shots := [0]
-	e.shoot.connect(func(_p): shots[0] += 1)
+	e.shoot.connect(func(_p, _d): shots[0] += 1)
 	e._fire_t = 0.0
 	e._fly(0.1)
 	assert(shots[0] == 0, "stunned guns hold fire")
@@ -1436,7 +1439,7 @@ func _boss_check() -> bool:
 	assert(is_equal_approx(bs.health(), 1.0), "boss: full health bar on arrival")
 	for k in 60 * 20:
 		bs._tick(1.0 / 60)
-	assert(is_instance_valid(bs) and absf(bs.position.y - main.BOSS_Y) < 2.0, "boss hovers, doesn't fly past")
+	assert(is_instance_valid(bs) and absf(bs.position.y - main.BOSS_Y) < bs.BOSS_BOB + 2.0, "boss hovers, doesn't fly past")
 	main._spawning(1.0)
 	assert(main.get_tree().get_nodes_in_group("enemies").size() == 1, "nothing else while the boss fights")
 	bs.free()

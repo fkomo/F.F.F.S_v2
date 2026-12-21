@@ -14,7 +14,8 @@ the current tuning; their source is named so you can check them.
 ## 1. Orientation and size
 
 - Enemies fly **down the screen**: the nose is at the **bottom** of the sprite. The player is
-  below and shoots **up**, so the bottom edge of a sprite is the face it shows the player.
+  below and shoots **up**, so the bottom edge of a sprite is the face it shows the player. A ship whose front is
+  elsewhere says so with `"front"` (the Skew: its armoured blade, on the left; section 4).
 - Current enemies are 120 x 120 px on a 960 x 540 screen, except the boss, the Lantern (90 x 90, the ship about 76) and the Liner (74 x 74, the ship about 60). Smaller reads as a fighter, bigger as
   a heavy. Mind the screen: a sprite much over ~200 px leaves the player little room.
 - Light comes from the **top-left** (sprites, terrain and buildings all agree). Keep shading
@@ -75,8 +76,20 @@ Design rules:
   boss, don't stall when they lose their lift. Such a ship drops its shield, stops shooting and dives at the player at
   260 px/s, turning at most 1.5 rad/s, with red brackets round it and an alarm. It can be shot and grinds what it
   rams. Once it is past the player, or after 4 s, it falls like any other. Out of fuel, it just falls (`_dive`, `enemy.gd`).
-- A ship with `"spin"` (rad/s, the Triskel) turns all the time instead of banking and flies where it goes whatever way it
-  faces. Lopsided losses swing it around instead (`WOBBLE`, `enemy.gd`).
+- **How a ship turns** (`enemy._turn`). Velocity never comes from where the nose points: every ship flies wherever it is
+  headed (its place in the formation, an attack run, the boss's sweep), in any direction.
+  - Most ships (Kite, Liner, the boss) **bank** toward lost lift and fire at the player.
+  - `"spin": [lo, hi]` (Lantern, Triskel, Warden, War Halo): it **spins** all the time instead of banking, at a speed
+    picked from that range (rad/s), either way round. Every 2 to 6 s (`SPIN_HOLD`) it eases round (`SPIN_ACCEL`,
+    1.5 rad/s per s) to the other way, at a new speed from the range. Its guns fire at the player whatever way they point.
+  - `"face": true` (Rift, Prism, Eclipse, Skew): it **turns slowly to face the player** with its `"front"`, at most
+    0.8 rad/s (`FACE_TURN`, toward `Enemy.mark`, where main says the player is), and fires only **straight ahead**,
+    along its front. A player who keeps moving stays out of its line of fire.
+  - Lopsided losses swing a spinning or facing ship sideways instead of banking it (`WOBBLE`).
+  - `"mirror": true` (Skew): half of them come x-mirrored (`main.spawn_enemy`; `flipped` in `destructible.gd` flips the
+    sprite, mask, guns, tail and front at load and keeps that copy apart in the cache). Plates are styled after the flip,
+    so they still look lit from the top-left; the rest of the sprite's shading flips with it.
+  - The kamikaze dive turns the ship's front at its prey.
 - **Design rules**
   - Spread lift over **2+ parts**, so shooting one side away banks the ship before it stalls.
   - Pods carrying both lift and thrust (Strider rotors, War Halo rims) make every loss visible
@@ -239,7 +252,8 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
 - `"guns": [[x, y], ...]` in sprite pixels.
 - A gun fires while more than half of the 3 x 3 pixels around its muzzle are intact, so a gun
   dies when it is shot away or its part is lost.
-- Enemies fire bursts from all working guns every 1.2 to 2.6 s.
+- Enemies fire bursts from all working guns every 1.2 to 2.6 s: at the player, or straight ahead for a ship that
+  faces it (section 4).
 - An Arc hit on bare hull silences all of a ship's guns for 1 s (`stun`). A ship dragged by
   Gravity (`pulled`) rams others instead of keeping its distance; the boss can't be dragged.
 - **Design rules**
@@ -314,7 +328,8 @@ applies to it unchanged. Each stage names its boss (`boss` in `stages/stages.gd`
 **When it comes** (`main._spawning`):
 
 - After `WAVES_PER_STAGE` (20) waves, no new enemies spawn.
-- Once the sky is clear, the boss comes down to `BOSS_Y` and sweeps side to side. It never flies
+- Once the sky is clear, the boss comes down to `BOSS_Y` and sweeps side to side, moving up and down up to 40 px
+  around it as it goes (`BOSS_BOB`, `enemy.gd`). It never flies
   past; it stays until it is brought down (or the player dies).
 - When it is gone, it leaves a choice of three crates ([`weapon-design.md`](weapon-design.md) section 15). Once one is
   taken (or after `LEAVE_WAIT`, 25 s) the player's ship flies off the top of the screen, and an intermezzo leads to the
@@ -366,7 +381,9 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
 - **It hunts the player** (`main._hunt`, `squad`): the whole formation comes in from the top together, fast (300 px/s, `ENTRY_SPEED`)
   until every ship is mostly in sight, then settles with its
   middle at a height of 100 to 170 px (`HOLD_Y`), and then follows the player across at up to 60 px/s
-  (`SQUAD_SPEED`), swaying a little, always with all of it on screen. Each ship keeps its place in the formation, so
+  (`SQUAD_SPEED`), always with all of it on screen. From then on it also wanders up and down: every 3 to 7 s
+  (`ROAM_EVERY`) it picks a new height between 90 and 250 px (`ROAM_Y`), never lower than 60 % of the screen minus its
+  depth. Each ship sways a little across and up and down around its place (`SWAY`, `enemy.gd`). Each ship keeps its place in the formation, so
   escorts stay by their Lantern and keep being fed.
 - **Attack runs**: every 2 to 4.5 s (`RUN_EVERY`) one armed ship that is not a shield bearer breaks formation and flies
   at a point 150 px above the player (`RUN_GAP`), beside it, following it and firing twice as often, for 3.5 s
@@ -419,4 +436,6 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
 - [ ] At least one plate (the tests require it), all plates together under 35 %, never on the core or critical parts, with an open line to the
       weak point and no joint cut.
 - [ ] Shield values decided (default or boss).
+- [ ] How it turns decided: banks, `spin` (with a range) or `face` (with its `front`), and whether it may come `mirror`ed
+      (section 4).
 - [ ] Generated, reimported, added to `ENEMY_TYPES` and `WAVES`, all three test suites pass.

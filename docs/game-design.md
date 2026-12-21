@@ -44,6 +44,8 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Scrap | torn-off parts leave pieces that regrow a few pixels | [picture](mechanics/scrap.png) | `weapon-design.md` section 15 |
 | Repair or upgrade | the boss leaves three crates, you take one | [picture](mechanics/repair-or-upgrade.png) | `weapon-design.md` section 15 |
 | Kamikaze | some crippled enemies dive at you instead of stalling | [picture](mechanics/kamikaze.png) | `enemy-design.md` section 4 |
+| Spinners | some ships spin all the time, now one way, now the other, and fire at you whichever way they face | [picture](mechanics/spinners.png) | `enemy-design.md` section 4 |
+| Facing | some ships turn slowly to face you and fire only straight ahead; Skews come mirrored too | [picture](mechanics/facing.png) | `enemy-design.md` section 4 |
 | Waves | enemies come in formations, each ship with a job; a wave stays and hunts the player, one at a time | [picture](mechanics/waves.png) | `enemy-design.md` section 13 |
 | Stages | eight levels, each with its own background and rules for shadows, falls, crashes, smoke and fire; 20 waves and a boss each, then the ship flies on, repaired | [picture](mechanics/stages.png) | `enemy-design.md` sections 4, 9, 10, 11; [`technical.md`](technical.md) section 3 |
 | Asteroids | rocks drift through space: cover for both sides, they break up and grind what they touch | [picture](mechanics/asteroids.png) | `enemy-design.md` section 13, `weapon-design.md` section 6 |
