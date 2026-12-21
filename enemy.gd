@@ -9,6 +9,9 @@ extends "res://destructible.gd"
 ## LINK_BOOST x stronger and faster, in the bearer's colour, until its emitter is lost (links, fed; main draws
 ## the links with Fx.link).
 
+## How it goes down follows the stage (stages/stages.gd `now`): a longer fall through the clouds, burning up
+## on the way high in the air, and in space no fall at all: the wreck drifts on, tumbling, and blows up.
+
 ## A ship with `prey` set (main._launch) doesn't stall when it loses too much lift: it dives at the prey once,
 ## and goes down when it has missed.
 
@@ -61,6 +64,11 @@ func _init(def_path: String) -> void:
 
 func _process(delta: float) -> void:
 	super(delta * slow)
+
+
+## 0 .. 1: how far its fall has gone.
+func fallen() -> float:
+	return _fall_t / (FALL_TIME * Stages.now.fall)
 
 
 ## Shows what is worth shooting through the hull: tanks orange, joints cyan, critical parts red (xray.gdshader).
@@ -161,11 +169,18 @@ func _fly(delta: float) -> void:
 	_t += delta
 	if falling:
 		_fall_t += delta
-		var k := _fall_t / FALL_TIME
-		rotation += _spin * delta
-		altitude = 1.0 - k * k  # gravity: slow at first, then fast
-		modulate = Color.WHITE.darkened(0.45 * k)
+		var k := fallen()
 		position += velocity * delta
+		if Stages.now.falls == "drift":  # nothing to fall to: it tumbles on and blows up
+			rotation += _spin * 0.3 * delta
+			modulate = Color.WHITE.darkened(0.3 * k)
+		else:
+			rotation += _spin * delta
+			altitude = 1.0 - k * k  # gravity: slow at first, then fast
+			modulate = Color.WHITE.darkened(0.45 * k)
+			if Stages.now.falls == "burn":
+				modulate = Color.WHITE.lerp(Color(1.0, 0.55, 0.25), minf(k * 1.5, 1.0))
+				modulate.a = clampf((1.0 - k) * 3.0, 0.0, 1.0)
 		if k >= 1.0:
 			crashed.emit(global_position)
 			destroyed.emit(global_position)

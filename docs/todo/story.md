@@ -2,7 +2,7 @@
 
 A run tells a simple story through short scenes without fighting: an intro before the first stage,
 an intermezzo after each boss, and an outro after the last one. The stage order is in
-[`stages.md`](stages.md). Nothing below is built and the story isn't written.
+[`game-design.md`](../game-design.md) section 3. The placeholder below is built (`story.gd`); the story isn't written.
 
 ## Where they play
 
@@ -19,7 +19,7 @@ an intermezzo after each boss, and an outro after the last one. The stage order 
 | Alien city boss down | **Outro** | end of the run |
 
 Each intermezzo is different and carries the story one step on. The player's ship flies off the top
-of the screen first (`stages.md`), and the next stage starts with the ship repaired, keeping its
+of the screen first (`main._leave`), and the next stage starts with the ship repaired, keeping its
 weapons and ammo.
 
 ## Placeholder until the story is written
@@ -46,7 +46,7 @@ To write. A draft outline to start from, to keep or throw away:
 - Does the outro lead to a second, harder loop?
 
 ## Steps
-- [ ] Placeholder intro, intermezzo and outro, with the stage sequence (`stages.md`).
+- [x] Placeholder intro, intermezzo and outro, with the stage sequence (`story.gd`, `main._leave`).
 - [ ] Write the story: one beat per intro, intermezzo and outro.
 - [ ] Sketch each one, then build them one by one in place of the placeholder.
 - [ ] Docs: `README.md`, `game-design.md`, `ui-design.md` for the text.

@@ -1,9 +1,10 @@
 extends CanvasLayer
 ## Esc pause menu, oldschool pixel style (pixui.gd): the paused game shows through a coarse
-## mosaic with scanlines; a bevelled box lists resume / volume / ship / restart / exit with a blinking
-## cursor, plus a controls reminder. Mouse hover/click, Up/Down + Enter/Space, Esc resumes.
+## mosaic with scanlines; a bevelled box lists resume / volume / ship / stage / restart / exit with a
+## blinking cursor, plus a controls reminder. Mouse hover/click, Up/Down + Enter/Space, Esc resumes.
 ## Volume: Left/Right or the wheel over its row, Enter steps up (wrapping), click sets it.
 ## Ship: Left/Right, the wheel, Enter or a click switches; the new one flies after a restart.
+## Stage (for testing): picked the same way; closing the menu on a new one restarts the run on it.
 ## Runs while the tree is paused.
 
 const UI := preload("res://pixui.gd")
@@ -18,15 +19,16 @@ void fragment() {
 	COLOR = vec4(c, 1.0);
 }
 """
-const ITEMS := ["RESUME", "VOLUME", "SHIP", "RESTART", "EXIT GAME"]
+const ITEMS := ["RESUME", "VOLUME", "SHIP", "STAGE", "RESTART", "EXIT GAME"]
 const VOL_ROW := 1
 const SHIP_ROW := 2
+const STAGE_ROW := 3
 const VOL_STEPS := 10
 # key caps + what they do; "|" separates caps in one row
 const HELP := [["MOUSE", "FLY"], ["LMB", "PRIMARY"], ["RMB", "SECONDARY"], ["A|D", "DASH LEFT / RIGHT"],
 	["E", "RAM BOOST"], ["ESC", "RESUME"], ["Q", "HOLD: CHEATS"]]
-const BOX := Rect2(313, 123, 334, 288)
-const ROW0 := 196  # y of the first item plate
+const BOX := Rect2(313, 111, 334, 312)
+const ROW0 := 184  # y of the first item plate
 const ROW_H := 24
 
 var main: Node  # the game whose ship it picks
@@ -70,6 +72,8 @@ func _draw_ui() -> void:
 	UI.stripes(_ui, Rect2(s.position.x + 3, s.position.y + 4, s.size.x - 6, 4), UI.YELLOW, Color.BLACK)
 	UI.big_centered(_ui, c, s.position.y + 13, "PAUSED", UI.YELLOW, 3, UI.ORANGE, true)
 	var sub := "ALL SYSTEMS HOLDING" if main.ship == main.flown else "NEW SHIP AFTER RESTART"
+	if main.stage != main.level:
+		sub = "NEW STAGE: RESUME RESTARTS"
 	var sw := UI.text_width(sub)
 	UI.text_centered(_ui, c, s.position.y + 46, sub, UI.STEEL)
 	for side in [-1, 1]:  # little dashes either side of the subtitle
@@ -88,10 +92,11 @@ func _draw_ui() -> void:
 			UI.gauge(_ui, _vol_gauge(r), VOL_STEPS, k, UI.GREEN if k > 0.0 else UI.RED)
 			if k <= 0.0:
 				UI.text(_ui, _vol_gauge(r) + Vector2(-22, 1), "OFF", UI.RED)
-		elif i == SHIP_ROW:
+		elif i == SHIP_ROW or i == STAGE_ROW:
 			UI.big(_ui, Vector2(r.position.x + 22, r.position.y + 5), ITEMS[i], UI.WHITE if on else UI.STEEL, 1,
 				UI.MIST if on else UI.SLATE)
-			UI.text(_ui, Vector2(r.end.x - 22 - UI.text_width(main.ship), r.position.y + 6), main.ship, UI.CYAN)
+			var v: String = main.ship if i == SHIP_ROW else main.stage
+			UI.text(_ui, Vector2(r.end.x - 22 - UI.text_width(v), r.position.y + 6), v, UI.CYAN)
 		else:
 			UI.big_centered(_ui, tc, r.position.y + 5, ITEMS[i], UI.WHITE if on else UI.STEEL, 1, UI.MIST if on else UI.SLATE)
 		if on:
@@ -124,6 +129,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_step_volume(1 if event.is_action_pressed("ui_right") else -1)
 	elif sel == SHIP_ROW and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
 		_step_ship(1 if event.is_action_pressed("ui_right") else -1)
+	elif sel == STAGE_ROW and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
+		_step_stage(1 if event.is_action_pressed("ui_right") else -1)
 	elif event.is_action_pressed("ui_accept"):
 		_activate()
 	elif event is InputEventMouseButton and event.pressed and sel == VOL_ROW \
@@ -134,6 +141,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
 			and _item_rect(SHIP_ROW).has_point(_ui.get_local_mouse_position()):
 		_step_ship(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+	elif event is InputEventMouseButton and event.pressed and sel == STAGE_ROW \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
+			and _item_rect(STAGE_ROW).has_point(_ui.get_local_mouse_position()):
+		_step_stage(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 	elif event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed
 			and event.button_index == MOUSE_BUTTON_LEFT):
 		var m := _ui.get_local_mouse_position()
@@ -160,6 +171,9 @@ func _activate() -> void:
 	if sel == SHIP_ROW:
 		_step_ship(1)
 		return
+	if sel == STAGE_ROW:
+		_step_stage(1)
+		return
 	Sfx.play("menu_select")
 	match ITEMS[sel]:
 		"RESUME": close()
@@ -180,6 +194,13 @@ func _step_volume(d: int) -> void:
 func _step_ship(d: int) -> void:
 	var names: Array = main.PLAYER_SHIPS.keys()
 	main.ship = names[posmod(names.find(main.ship) + d, names.size())]
+	Sfx.play("menu_move")
+
+
+## Picks the next or previous stage to play, wrapping; the run restarts on it when the menu closes.
+func _step_stage(d: int) -> void:
+	var names: Array = main.Stages.ORDER
+	main.stage = names[posmod(names.find(main.stage) + d, names.size())]
 	Sfx.play("menu_move")
 
 
@@ -204,6 +225,8 @@ func close() -> void:
 	visible = false
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN
+	if main.stage != main.level:  # a new stage was picked: play it
+		_restart()
 
 
 func _restart() -> void:

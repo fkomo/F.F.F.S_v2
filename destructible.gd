@@ -29,6 +29,11 @@ extends Sprite2D
 ## Fire: ignite() sets hull pixels burning; each burns away after a while and may light its neighbours.
 ## Repair: regrow() brings lost pixels back from the edges of the holes (the player only).
 ## Smoke: damaged spots (`smoke`) that main.gd trails smoke from, thicker the more hits they took.
+## Stages (stages/stages.gd `now`) set where shadows fall and how dark, and how small a thing on the ground
+## looks (`sink`); in the clouds a shadow shows only on a cloud (shadow_material).
+## A body can also be made from a bare image (rock.gd): one core part, no shield, never "dying" on its own.
+
+const Stages := preload("res://stages/stages.gd")
 
 signal debris(img: Image, pos: Vector2, vel: Vector2, rot: float)
 signal fragment(img: Image, pos: Vector2, vel: Vector2, rot: float, air: float)  # thrown by a tank: air = s aloft
@@ -121,6 +126,7 @@ var _since_hit := 99.0
 var _field: Array  # [mask: PackedByteArray, texture, width, height, image], shared by all of one def until damaged
 var _stale := Rect2i()  # sprite px that came or went since the shield was last shaped
 static var _fields := {}
+static var shadow_material: Material  # set for every new shadow (main.gd: the clouds stage), else none
 # What _load and _drop_specks fill in, kept per def: reading a ship pixel by pixel takes ~50 ms
 const LOADED := ["W", "H", "img", "part", "skeleton", "count", "total", "lift", "thrust", "explosive", "armor", "hp",
 	"hull", "critical", "_tank0", "cargo", "emitter", "field_r", "spin", "side", "centroid", "joints", "guns", "gun_px",
@@ -139,17 +145,17 @@ var _fire_spread := 0.0  # chance per step that a burning pixel lights a neighbo
 var _burn_t := 0.0
 
 
-func _init(def_path: String) -> void:
-	var known: Dictionary = _loaded.get(def_path, {})
+func _init(def_path: String, image: Image = null) -> void:
+	var known: Dictionary = _loaded.get(def_path, {}) if image == null else {}
 	if known.is_empty():
-		load_error = _load(def_path)
+		load_error = _load(def_path) if image == null else _from_image(image)
 		if load_error:
 			push_error("%s: %s" % [def_path, load_error])
 			W = 0
 			H = 0
 			return
-		_drop_specks()
-		if def_path.begins_with("res://"):  # these files don't change while the game runs
+		_drop_specks(image != null)
+		if image == null and def_path.begins_with("res://"):  # these files don't change while the game runs
 			for k in LOADED:
 				known[k] = _copy(get(k))
 			_loaded[def_path] = known
@@ -163,9 +169,12 @@ func _init(def_path: String) -> void:
 	grafted.resize(skeleton.size())
 	burn.resize(W * H)
 	shadow = make_shadow(self)
-	if not _fields.has(def_path):
-		_fields[def_path] = _build_field(part, W, H)
-	_field = _fields[def_path]
+	if image != null:
+		_field = []  # no shield
+	else:
+		if not _fields.has(def_path):
+			_fields[def_path] = _build_field(part, W, H)
+		_field = _fields[def_path]
 	_stale = Rect2i()  # loading drops specks
 	lift_to(self, shadow, altitude)
 
@@ -181,16 +190,21 @@ static func make_shadow(owner: Sprite2D) -> Sprite2D:
 	s.texture = owner.texture
 	s.z_as_relative = false
 	s.z_index = SHADOW_Z
+	s.material = shadow_material
 	owner.add_child(s)
 	return s
 
 
-## Puts owner at height h (0..1): its apparent size, and where/how big/dark its shadow falls.
+## Puts owner at height h (0..1): its apparent size, and where/how big/dark its shadow falls, as the
+## stage has it: how far the shadow falls (none at all high up or in space), how dark, and how small
+## something is by the time it gets down (`sink`, GROUND_SCALE on the Earth).
 static func lift_to(owner: Node2D, s: Sprite2D, h: float) -> void:
-	owner.scale = Vector2.ONE * lerpf(GROUND_SCALE, 1.0, h)
-	s.position = (SHADOW * h).rotated(-owner.rotation) / owner.scale.x
+	var low: float = Stages.now.sink
+	owner.scale = Vector2.ONE * lerpf(low, 1.0, h)
+	s.visible = Stages.now.shadow > 0.0
+	s.position = (SHADOW * Stages.now.shadow * h).rotated(-owner.rotation) / owner.scale.x
 	s.scale = Vector2.ONE * GROUND_SCALE / owner.scale.x
-	s.modulate = Color(0, 0, 0, lerpf(0.6, 0.42, h))
+	s.modulate = Color(Stages.now.tint, minf(1.0, lerpf(0.6, 0.42, h) * Stages.now.dark))
 
 
 ## Forcefield shape: every cell within SHIELD_GAP px of the hull (3-4 chamfer distance), drawn as
@@ -912,12 +926,25 @@ func _fracture(c: Vector2, r: float) -> void:
 
 
 ## Clears loose specks of a few pixels that only touch the ship diagonally (art leftovers);
-## they would otherwise fall off as debris on the first hit. Bigger loose pieces are warned about.
-func _drop_specks() -> void:
+## they would otherwise fall off as debris on the first hit. Bigger loose pieces are warned about, unless
+## `all` (a body made from an image, such as a split asteroid): then every loose piece goes.
+func _drop_specks(all := false) -> void:
 	var holds := []
 	holds.resize(skeleton.size())
 	holds.fill(true)
 	_seen.fill(0)
+	if all:  # keep the biggest piece
+		var pieces := []
+		for i in W * H:
+			if part[i] != 0 and not _seen[i]:
+				pieces.append(_flood(i, holds))
+		pieces.sort_custom(func(a, b): return a.size() > b.size())
+		for k in range(1, pieces.size()):
+			for j in pieces[k]:
+				_clear(j % W, j / W)
+		for p in skeleton.size():
+			total[p] = count[p]
+		return
 	var core_piece := PackedInt32Array()
 	for i in W * H:
 		if part[i] == 1 and not _seen[i]:
@@ -1156,6 +1183,42 @@ func _load(def_path: String) -> String:
 		if _part_at(int(tail.x), int(tail.y)) < 0:
 			return "tail at %s is not on a part" % tail
 		tail_px = _gun_solid(tail)
+	return ""
+
+
+## A body of one part, the core, from the opaque pixels of an image: no guns, no lift, nothing critical.
+func _from_image(image: Image) -> String:
+	img = image.duplicate()
+	img.convert(Image.FORMAT_RGBA8)
+	W = img.get_width()
+	H = img.get_height()
+	skeleton.append(-1)
+	for a in [lift, thrust]:
+		a.append(0.0)
+	explosive.append(0)
+	_tank0.append(false)
+	cargo.append("")
+	armor.append(0)
+	critical.append(0.0)
+	part.resize(W * H)
+	_seen.resize(W * H)
+	hp.resize(W * H)
+	count.resize(1)
+	centroid.resize(1)
+	for y in H:
+		for x in W:
+			if img.get_pixel(x, y).a < 0.5:
+				img.set_pixel(x, y, Color.TRANSPARENT)
+				continue
+			part[y * W + x] = 1
+			count[0] += 1
+			centroid[0] += Vector2(x, y)
+	if count[0] == 0:
+		return "the image has no opaque pixels"
+	total = count.duplicate()
+	centroid[0] /= total[0]
+	side.append(0.0)
+	joints = [[]]
 	return ""
 
 

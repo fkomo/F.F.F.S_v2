@@ -524,6 +524,77 @@ def waves(sc, t):
         sc.ring(p, 40, c, 200, 2)
 
 
+ROCK = [hexc("2e2725"), hexc("4a403b"), hexc("685b52"), hexc("8a7c70")]  # rock.gd COLORS, dark to lit
+
+
+def rock(sc, p, r, seed, cut=None):
+    """A lumpy asteroid of about radius r at p, lit from the top-left like rock.gd's; `cut` keeps only
+    the pixels on one side of a line through p (angle, side) for a broken piece."""
+    import random
+    rng = random.Random(seed)
+    ph = [rng.uniform(0, math.tau) for _ in range(3)]
+    px = sc.mid.load()
+    for y in range(int(p[1] - r * 1.4), int(p[1] + r * 1.4)):
+        for x in range(int(p[0] - r * 1.4), int(p[0] + r * 1.4)):
+            dx, dy = x + 0.5 - p[0], y + 0.5 - p[1]
+            ang = math.atan2(dy, dx)
+            edge = r * (1 + 0.14 * math.sin(ang * 2 + ph[0]) + 0.09 * math.sin(ang * 3 + ph[1]) + 0.05 * math.sin(ang * 7 + ph[2]))
+            d = math.hypot(dx, dy)
+            if d > edge or not (0 <= x < PW and 0 <= y < PH):
+                continue
+            if cut and (math.cos(cut[0]) * dx + math.sin(cut[0]) * dy) * cut[1] < 0:
+                continue
+            lit = min(max(0.55 - (dx + dy) * 0.7 / edge * 0.55 + rng.uniform(-0.08, 0.08), 0), 0.999)
+            tone = min(max(int(lit * 4 + (0.25 if (x + y) % 2 == 0 else -0.25)), 0), 3)
+            if d > edge - 1:
+                tone = max(tone - 1, 0)
+            px[x, y] = tuple(ROCK[tone][:3]) + (255,)
+
+
+def stages(sc, t):
+    if t == 1:
+        e = sc.ship("kite", (110, 60), 0.8)
+        holes(sc, e, [(-14, -4), (10, 6)], 6)
+        ghost(sc, "kite", (190, 150), 0.45, 150, 40)
+        sc.dot((196, 158), 9, INK, 120, sc.md)
+        arrow(sc, (130, 90), (175, 135), MIST)
+        for i in range(5):
+            sc.smoke(off((230, 190), i * 4, -i * 8), 5 + i * 2, 120 - i * 18)
+        sc.fireball((230, 195), 12)
+        return
+    sc.base.paste(hexc("0b0614"), (0, 0, PW, PH))
+    for i in range(70):
+        q = (sc.rng.randrange(PW), sc.rng.randrange(PH))
+        sc.base.putpixel(q, (200, 200, 230, 255) if i % 5 else (255, 230, 200, 255))
+    e = sc.ship("kite", (150, 110), 0.8)
+    for part, mv, r in (("wing_l", (-55, -10), -40), ("wing_r", (60, 15), 35)):
+        tear(sc, e, "kite", [part], mv, r)
+    sc.fireball((150, 110), 16)
+    for ang in (-1.75, 1.6, 0.3, 3.4):
+        dx, dy = heading(ang)
+        arrow(sc, off((150, 110), dx * 70, dy * 60), off((150, 110), dx * 120, dy * 100), MIST)
+
+
+def asteroids(sc, t):
+    e = sc.ship("kite", (150, 40) if t == 1 else (230, 50), 0.7)
+    me(sc, (150, 195), 0.9)
+    if t == 1:
+        rock(sc, (150, 115), 30, 4)
+        for x, y in ((140, 82), (160, 84)):
+            for k in (12, 30):
+                shot(sc, (x, y - k), BACK)
+            sc.sparks((x, y + 4), 8, YELLOW)
+        tracer(sc, (150, 180), (150, 148), YELLOW)
+        return
+    for c, cut, mv in (((150, 115), (0.6, 1), (40, -30)), ((150, 115), (0.6, -1), (-30, 10))):
+        rock(sc, off(c, *mv), 30, 4, cut)
+    rock(sc, (205, 75), 9, 8)
+    sc.sparks((215, 66), 22, YELLOW)
+    e.hole((218, 64), 9, sc.rng)
+    arrow(sc, (165, 92), (192, 76), MIST)
+    arrow(sc, (110, 128), (84, 140), MIST)
+
+
 # file name, colour, drawing, panels: (title, caption of up to 2 lines)
 MECHANICS = [
     ("pixel-damage", YELLOW, pixel_damage, [("SHOOT", "EVERY HIT REMOVES THE PIXELS IT HITS.", ""),
@@ -580,6 +651,10 @@ MECHANICS = [
                                         ("KEEP IT", "ONE THAT COMES OFF INTACT IS A CRATE.", "")]),
     ("waves", RED, waves, [("ALONE", "A SINGLE SHIP IS EASY PREY.", ""),
                            ("FORMATION", "EACH SHIP HAS A JOB: SHIELD (CYAN),", "ATTACK (RED), CARGO (YELLOW).")]),
+    ("stages", PURPLE, stages, [("IN THE AIR", "WRECKS FALL, CAST SHADOWS AND", "CRASH ON THE GROUND BELOW."),
+                                ("IN SPACE", "NOTHING FALLS: PIECES DRIFT OFF", "AT THE SPEED THEY HAD.")]),
+    ("asteroids", ORANGE, asteroids, [("COVER", "ROCKS STOP SHOTS FROM BOTH SIDES", "UNTIL THEY ARE SHOT AWAY."),
+                                      ("IT BREAKS UP", "PIECES FLY APART AND GRIND", "WHATEVER THEY HIT.")]),
 ]
 
 
