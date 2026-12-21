@@ -38,7 +38,6 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Laser pointer | a line to the first hull, plate or shield ahead | [picture](mechanics/laser-pointer.png) | `weapon-design.md` section 14 |
 | X-ray | shows tanks, joints and critical parts | [picture](mechanics/x-ray.png) | `weapon-design.md` section 14 |
 | Invulnerability | no pixel loss, and rams hurt more | [picture](mechanics/invulnerability.png) | `weapon-design.md` section 14 |
-| Overdrive | shots cost no ammo, heat or fuel | [picture](mechanics/overdrive.png) | `weapon-design.md` section 14 |
 | Slow time | enemies and their shots crawl | [picture](mechanics/slow-time.png) | `weapon-design.md` section 14 |
 | Magnet | crates and scrap come to you | [picture](mechanics/magnet.png) | `weapon-design.md` section 14 |
 | Reflector | your shield throws shots back | [picture](mechanics/reflector.png) | `weapon-design.md` section 14 |
@@ -65,7 +64,7 @@ per pixel from noise, lit from the top-left, with ordered dither instead of smoo
 |---|---|
 | Ocean | open sea at low altitude; the sea state follows the scroll, from calm (flat patches, ripple dashes, glints) to a heavy swell with whitecaps and back; cloud shadows |
 | Earth | hills, woods, sand, rivers, lakes and roads, with buildings beside the roads |
-| Clouds | the Earth far below under blue haze, two cloud layers above it (lower grey ones, upper bright ones, some see-through), three scroll speeds, faint cirrus |
+| Clouds | the Earth far below under blue haze, two cloud layers above it (lower grey ones, upper bright ones, some see-through), billowed into rounded lobes, sunlit on the top-left with a bright rim and cool blue shade; faint cirrus, and thin wisps rushing past fastest; four scroll speeds |
 | Edge of space | the Earth tiny under deep blue haze with indigo patches, thin silver bands of high cloud, faint stars where it is darkest |
 | Space | black into dark purple nebula with magenta hot spots and dust lanes, a far belt of specks, stars in three layers; asteroids |
 | Alien descent | thick crimson haze over the dim wastes, violet-rust dust streaks casting shadows on it |

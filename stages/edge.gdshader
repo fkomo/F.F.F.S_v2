@@ -17,7 +17,7 @@ bool band(vec2 w) {
 
 void fragment() {
 	vec2 px = floor(UV * size);
-	vec2 wf = px - vec2(0.0, floor(scroll * 0.12));
+	vec2 wf = glide(UV * size, scroll * 0.12, abs(dFdy(UV.y * size.y)));
 	vec2 wb = px - vec2(0.0, floor(scroll * 0.8));
 	vec3 g = earth(floor(wf * 7.0), TIME);
 	float cl = fbm(wf / 20.0 + 300.0);  // tiny clouds far below

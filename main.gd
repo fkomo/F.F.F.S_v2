@@ -69,7 +69,6 @@ const POWERS := {
 	"POINTER": {"time": 15.0, "color": Color("ff4d6d")},  # line to where the nose gun hits
 	"X-RAY": {"time": 15.0, "color": Color("73eff7")},  # weak points show (enemy.xray)
 	"INVULNERABLE": {"time": 5.0, "color": Color("ffcd75")},  # no pixel loss, rams hurt more
-	"OVERDRIVE": {"time": 8.0, "color": Color("a7f070")},  # shots cost nothing
 	"SLOW TIME": {"time": 8.0, "color": Color("41a6f6")},  # enemies and their shots
 	"MAGNET": {"time": 15.0, "color": Color("b55cff")},  # crates and scrap come to the ship
 	"REFLECTOR": {"time": 12.0, "color": Color("e0b0ff")},  # the shield throws shots back
@@ -204,8 +203,7 @@ var wells := []  # gravity wells, each: {pos, t: s left, w, eaten: enemy shots s
 var mines := []  # each: {pos, t: s until armed (or, latched, until it blows), w, ship: hull it sits on, at: local position there}
 var strings := []  # mines still to be dropped, each: {left, t: s to the next, w}
 var novas := []  # rings, each: {pos, t, w, met: ships it has reached}
-var drones := []  # each: {pos, hits, cool, prey: ship it circles, a: angle on that circle, dir: where it aims,
-	# trail: where its exhaust hangs, newest first}
+var drones := []  # each: {pos, hits, cool, prey: ship it circles, a: angle on that circle, dir: where it aims}
 var drone_t := 0.0  # s the next drone has been under construction
 var drone_tier := 0  # tier the drones were launched at, 0 = not carried
 var drones_out := false  # sent out to circle ships
@@ -243,7 +241,6 @@ const NOVA_TIME := 0.6  # s it throws ships outward
 const DRONE_PLACES := [Vector2(46, 4), Vector2(-46, 4), Vector2(0, 52)]  # beside and behind the ship
 const DRONE_SPEED := 700.0
 const DRONE_R := 7.0  # px
-const DRONE_TRAIL := 14  # frames of exhaust
 const HIT_HULL := 1
 const HIT_PLATE := 2
 # Fuel tanks: their force is sqrt(tank pixels), so a bigger tank throws everything further
@@ -607,22 +604,21 @@ func _aim_end(p: Vector2, dir: Vector2) -> Array:
 ## has cooled right down. Returns true if it fired.
 func _trigger(slot: Dictionary, delta: float) -> bool:
 	var w := _slot_weapon(slot)
-	var free := _on("OVERDRIVE")
 	if slot.cooldown > 0.0:
-		heating = heating or (not free and w.has("heat_time") and not overheated)  # no cooling between two shots
+		heating = heating or (w.has("heat_time") and not overheated)  # no cooling between two shots
 		return false
-	if _outlets(w).is_empty() or (w.has("tap") and slot.get("held", false)):
+	if _outlets(w).is_empty() or (w.has("tap") and slot.get("held", false)) or not _burns(w.name):
 		return false
-	if not free and ((w.has("ammo_max") and ammo[w.name] < w.get("cost", 1)) or (w.has("heat_time") and overheated)):
+	if (w.has("ammo_max") and ammo[w.name] < w.get("cost", 1)) or (w.has("heat_time") and overheated):
 		return false
 	if w.has("charge"):  # fires on release
 		slot.charge = minf(1.0, slot.get("charge", 0.0) + delta / w.charge)
 		return false
 	if w.has("rate"):
 		slot.cooldown = 1.0 / w.rate
-	if w.has("ammo_max") and not free:
+	if w.has("ammo_max"):
 		ammo[w.name] -= w.get("cost", 1)
-	if w.has("heat_time") and not free:
+	if w.has("heat_time"):
 		heating = true
 		heat = minf(1.0, heat + (1.0 / w.rate if w.has("rate") else delta) / w.heat_time)
 		overheated = heat >= 1.0
@@ -887,10 +883,6 @@ func _move_drones(delta: float) -> void:
 			to = d.prey.position + Vector2.from_angle(d.a) * (maxf(d.prey.W, d.prey.H) / 2.0 + 30.0)
 			to = to.clamp(Vector2(12, 12), VIEW - Vector2(12, 12))
 		d.pos = d.pos.move_toward(to, DRONE_SPEED * delta)
-		for k in d.trail.size():
-			d.trail[k].y += _air() * delta
-		d.trail.insert(0, d.pos - d.dir * 6.0)
-		d.trail.resize(mini(d.trail.size(), DRONE_TRAIL))
 		if d.hits < w.hits and randf() < 12.0 * delta:  # the next shot kills it
 			_spark(d.pos, Vector2(0, _air()) + _rnd(40.0), randf_range(0.2, 0.5), UI.ORANGE)
 		d.cool -= delta
@@ -905,7 +897,7 @@ func _move_drones(delta: float) -> void:
 
 func _add_drone(w: Dictionary) -> void:
 	drones.append({"pos": player.position, "hits": w.hits, "cool": randf() / w.rate, "prey": null,
-		"a": drones.size() * TAU / 3, "dir": Vector2.UP, "trail": PackedVector2Array()})
+		"a": drones.size() * TAU / 3, "dir": Vector2.UP})
 
 
 ## An enemy shot at b.pos against the drones: each shot hurts one drone, and only `blocks` stops it.
@@ -992,7 +984,7 @@ func _tier_case(pos: Vector2) -> Dictionary:
 ## A case with one of the named weapons at tier 1, with its starting ammo.
 func _weapon_case(names: Array, pos: Vector2) -> Dictionary:
 	var c := _crate("weapon", pos)
-	c.weapon = names.pick_random()
+	c.weapon = names.filter(_burns).pick_random()
 	c.rounds = WEAPONS[c.weapon].get("ammo", 0)
 	return c
 
@@ -2172,7 +2164,7 @@ func _draw_fx() -> void:
 	for g in novas:
 		Fx.nova(fx, g.pos, g.t * NOVA_SPEED, g.w.reach, g.t / NOVA_TIME, g.w.color, g.w.has("reflect"))
 	for d in drones:
-		Fx.drone_glow(fx, d.pos, d.dir, d.trail, WEAPONS.Drones.color, time)
+		Fx.drone_glow(fx, d.pos, WEAPONS.Drones.color, time)
 	for s in slots:
 		if s.get("charge", 0.0) > 0.0 and _alive() and not player.gun_positions().is_empty():
 			Fx.charge(fx, player.gun_positions()[0], s.charge, WEAPONS[s.weapon].color, time)
@@ -2390,7 +2382,7 @@ func _draw() -> void:
 	for m in mines:
 		Fx.mine(self, m.pos.floor())
 	for d in drones:
-		Fx.drone(self, d.pos, d.dir, clampf(d.cool * WEAPONS.Drones.rate, 0.0, 1.0))
+		Fx.drone(self, d.pos, d.dir, clampf(d.cool * WEAPONS.Drones.rate, 0.0, 1.0), time)
 	for b in bullets:
 		if b.w.has("blast"):  # rocket body
 			var d: Vector2 = b.vel.normalized()
@@ -2432,10 +2424,15 @@ func _readout(w: Dictionary, slot: Dictionary) -> Array:
 	return []
 
 
+## False for a weapon that needs air (the Flamer) where there is none (rules.fire off: space).
+func _burns(weapon: String) -> bool:
+	return rules.fire or not WEAPONS[weapon].has("flame")
+
+
 ## The secondary can't fire and waiting a moment won't do: overheated, or out of rounds or drones.
 func _spent(w: Dictionary) -> bool:
-	return not _on("OVERDRIVE") and ((w.has("heat_time") and overheated) or (w.has("ammo_max") and ammo[w.name] < 1) \
-		or (w.has("drones") and drones.is_empty()))
+	return (w.has("heat_time") and overheated) or (w.has("ammo_max") and ammo[w.name] < 1) \
+		or (w.has("drones") and drones.is_empty())
 
 
 ## What limits a weapon, in the strip under its name: rounds (a rack of them), heat, or whatever
@@ -2532,7 +2529,7 @@ func _draw_hud() -> void:
 
 	# bottom left: primary
 	var w := _slot_weapon(slots[PRIMARY])
-	s = UI.frame(hud, Rect2(6, VIEW.y - 6 - 58, 182, 58), w.color)
+	s = UI.frame(hud, Rect2(6, VIEW.y - 6 - 58, 182, 58), w.color, UI.RED if not _burns(w.name) and blink else Color(0, 0, 0, 0))
 	var strip := _hud_weapon(s, w, slots[PRIMARY].tier, 10)
 	_hud_throttle(strip, w, slots[PRIMARY], blink)
 

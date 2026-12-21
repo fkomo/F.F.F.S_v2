@@ -594,22 +594,6 @@ func _mechanics() -> void:
 	shot.call()
 	assert(pixels(ship) < px, "vulnerable again")
 
-	# overdrive: no ammo, heat or shield spent, and none needed
-	main.powers = {"OVERDRIVE": 1.0}
-	for w in ["Rocket", "Laser", "Nova"]:
-		main.ammo = {"Rocket": 0}
-		main.heat = 1.0
-		main.overheated = true
-		ship.shield = 0.0
-		assert(main._trigger({"weapon": w, "tier": 1, "cooldown": 0.0}, 0.1), w)
-		assert(main.ammo.Rocket == 0 and main.heat == 1.0, "free")
-	main.powers.clear()
-	assert(not main._trigger({"weapon": "Rocket", "tier": 1, "cooldown": 0.0}, 0.1), "over")
-	main.heat = 0.0
-	main.overheated = false
-	main.ammo = {"Rocket": 6}
-	clear_sky()
-
 	# reflector: the shield throws shots back and doesn't drain
 	main.powers = {"REFLECTOR": 1.0}
 	ship.shield = ship.SHIELD_MAX
@@ -1341,6 +1325,17 @@ func _stages() -> void:
 		if not d.is_queued_for_deletion():
 			d._process(1.0 / 60)
 	assert(d.is_queued_for_deletion() and d.modulate.a < 0.1, "burnt out before it lands")
+
+	# no air in space: the flamer won't light, and no crate brings one
+	main._enter("SPACE")
+	main.ammo["Flamer"] = 50.0
+	assert(not main._trigger({"weapon": "Flamer", "tier": 1, "cooldown": 0.0}, 0.1), "no flame in space")
+	for i in 40:
+		assert(main._weapon_case(["Flamer", "Gun"], Vector2.ZERO).weapon == "Gun", "no flamer crate in space")
+	main._enter("EDGE OF SPACE")
+	assert(main._trigger({"weapon": "Flamer", "tier": 1, "cooldown": 0.0}, 0.1), "it burns where there is air")
+	main.ammo.erase("Flamer")
+	clear_sky()
 
 	# asteroids: cover that splits as it is shot away, and grinds what it touches
 	main._enter("SPACE")

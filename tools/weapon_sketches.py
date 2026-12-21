@@ -348,12 +348,18 @@ def drones(sc, t):
         ang = toward(q, target.pos)
         for k in range(2):
             sc.shoot(q, ang + (k - 0.5) * 0.08, 7, 1, CYAN, dash=(5, 6))
-        for side in (-4, 4):
-            sc.md.line([off(q, side, -4), off(q, side, 2)], fill=MIST)
-        sc.glow_line(off(q, 0, 4), off(q, 0, 14), CYAN, 2, 150)
-        sc.md.polygon([off(q, 0, -8), off(q, 3, -2), off(q, 8, 4), off(q, 0, 4), off(q, -8, 4), off(q, -3, -2)], fill=STEEL, outline=INK)
-        sc.md.polygon([off(q, 0, -6), off(q, 2, 3), off(q, -2, 3)], fill=WHITE)
-        sc.dot(off(q, 0, -1), 1.5, CYAN)
+        # the Puck: a hex disc, rim lights, a dome with twin barrels aimed at its target
+        hexa = lambda r: [off(q, r * math.cos(k * math.pi / 3), r * math.sin(k * math.pi / 3)) for k in range(6)]
+        sc.md.polygon(hexa(6.5), fill=STEEL, outline=INK)
+        sc.md.polygon(hexa(4.2), fill=SLATE, outline=INK)
+        dx, dy = heading(ang)
+        for side in (-1, 1):
+            b = off(q, -dy * side, dx * side)
+            sc.md.line([b, off(b, dx * 6, dy * 6)], fill=MIST)
+        sc.dot(q, 2.2, STEEL, layer=sc.md)
+        for k in range(0, 6, 3):
+            sc.dot(hexa(5.0)[k], 1.0, CYAN)
+        sc.dot(q, 9, CYAN, 25)
 
     if t < 3:
         for side, s in ((-1, tg[0]), (1, tg[1]))[:t]:

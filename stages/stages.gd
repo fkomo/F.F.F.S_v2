@@ -15,7 +15,8 @@ extends RefCounted
 ##   (burns up on the way as a glowing streak), "drift" (space: no falling at all, it drifts off)
 ## - fall: how long a fall takes, x; sink: how small a falling thing gets by its end (destructible.lift_to);
 ##   drag: how fast debris slows, x (0 = never)
-## - smoke: how much smoke trails and explosions make, x; fire: embers and flames licking off hulls
+## - smoke: how much smoke trails and explosions make, x; fire: embers and flames licking off hulls, and air for the
+##   player's Flamer (main._burns)
 ## - air: px/s, x main.AIR_SPEED, that smoke and exhaust stream down the screen
 ## - splash_all: every falling bit splashes, down to specks (the ocean)
 ## - buildings: destructible buildings beside the roads or streets (main._grow_buildings)

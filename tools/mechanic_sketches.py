@@ -359,19 +359,6 @@ def invulnerability(sc, t):
         bits(sc, (150, 80), 30, 60)
 
 
-def overdrive(sc, t):
-    p = me(sc, (95, 160), 1.1)
-    for i, (f, c) in enumerate(((0.95, RED), (0.1, YELLOW), (0.15, ORANGE)) if t == 1 else ((1, GREEN),) * 3):
-        bar(sc, (200, 130 + i * 18), f, c)
-    if t == 1:
-        sc.smoke((95, 112), 6)
-        sc.smoke((100, 100), 8, 70)
-    else:
-        for x in (-28, 0, 28):
-            tracer(sc, off(p.pos, x, -32 if x == 0 else 0), off(p.pos, x, -150), YELLOW, False)
-        sc.glow_line(off(p.pos, 8, -20), off(p.pos, 8, -160), CYAN, 2)
-
-
 def slow_time(sc, t):
     sc.ship("kite", (150, 40), 0.7)
     for x, y in ((110, 95), (150, 110), (190, 95)):
@@ -629,8 +616,6 @@ MECHANICS = [
                             ("X-RAY", "SHOWS TANKS (ORANGE), JOINTS (CYAN)", "AND CRITICAL PARTS (RED).")]),
     ("invulnerability", YELLOW, invulnerability, [("NO DAMAGE", "SHOTS TAKE NO PIXELS.", ""),
                                                   ("RAM", "FLYING INTO SHIPS BECOMES A WEAPON.", "")]),
-    ("overdrive", GREEN, overdrive, [("NORMAL", "HEAT, AMMO AND FUEL RUN OUT.", ""),
-                                     ("OVERDRIVE", "FIRE EVERYTHING, USE NOTHING.", "")]),
     ("slow-time", CYAN, slow_time, [("NORMAL", "ENEMY SHOTS ARE FAST.", ""),
                                     ("SLOWED", "ENEMIES AND THEIR SHOTS CRAWL,", "YOU DON'T.")]),
     ("magnet", PURPLE, magnet, [("WITHOUT", "YOU HAVE TO FLY OVER EACH CRATE.", ""),

@@ -151,6 +151,7 @@ Motion means "look here", so a healthy ship's HUD is still apart from the tier b
 | boss fight | boss frame appears; WAVE becomes a blinking BOSS with a full red bar |
 | no ammo in the secondary | count and lamp blink red |
 | no drone left | lamp blinks red |
+| Flamer in space (no air) | the primary's lamp blinks red |
 | heat at 70 % or more | heat bar turns red |
 | overheated | OVERHEAT in red; bar and lamp blink |
 | enemy diving at you | red brackets turn round it |

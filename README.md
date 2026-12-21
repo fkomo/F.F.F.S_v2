@@ -28,7 +28,7 @@ Every stage plays by its own rules:
 - **Clouds**: high up, so wrecks fall a long way and vanish below; shadows fall on the cloud tops.
 - **Edge of space** and **alien descent**: too high for the ground to matter. No shadows, and whatever falls burns
   up on the way. At the edge of space fire leaves hardly any smoke.
-- **Space**: nothing falls. No shadows, no fire, no smoke: pieces drift off at the speed they had, and a ship that
+- **Space**: nothing falls. No shadows, no fire, no smoke, and no air for the Flamer to burn: pieces drift off at the speed they had, and a ship that
   goes down tumbles on and blows up. **Asteroids** drift through: they stop shots from both sides until they are shot
   away, break into smaller rocks, and grind any ship they touch, yours too. Enemies don't steer around them.
 - **Alien wastes** and **alien city**: the Earth's rules on an alien ground; the city has buildings too.
@@ -93,7 +93,7 @@ You carry one primary and one secondary weapon, and can fire both at once.
 | Gun | primary | precise cuts through joints, picking off guns | bounces off armor |
 | Rocket | secondary | blowing out big chunks | limited ammo; ammo boxes hold more |
 | Laser | secondary | burning through anything, armor included | overheats, then has to cool down completely |
-| Flamer | primary | setting the hull on fire; fire finds fuel tanks | medium range, fuel, doesn't burn armor |
+| Flamer | primary | setting the hull on fire; fire finds fuel tanks | medium range, fuel, doesn't burn armor, won't light in space |
 | Flak | secondary | groups: the shell blows up beside a ship and sprays fragments | limited ammo |
 | Railgun | secondary | a shot through a whole line of ships, armor included | hold to charge, let go to fire; shields stop it |
 | Arc | secondary | draining shields and silencing guns; aims itself | medium range, overheats |
@@ -137,7 +137,6 @@ You start with the gun and the rocket. Destroyed enemies sometimes drop a crate;
 | Pointer | 15 s | a line shows where your nose gun will hit |
 | X-ray | 15 s | shows fuel tanks (orange), joints (cyan) and critical parts (red) |
 | Invulnerable | 5 s | your hull can't be damaged, and ramming cuts deep |
-| Overdrive | 8 s | no ammo, heat or fuel used |
 | Slow time | 8 s | enemies and their shots crawl, you don't |
 | Magnet | 15 s | crates and scrap fly to you |
 | Reflector | 12 s | your shield throws shots back |

@@ -30,6 +30,14 @@ float fbm(vec2 p) {
 	return v;
 }
 
+// World pixel under game pixel position p (UV * size) of a layer that has moved d px down. It moves in steps of one
+// screen pixel, not one game pixel (the game renders at 2x or more), so a slow far layer glides instead of jumping
+// a whole game pixel a few times a second. fine: game px per screen px, abs(dFdy(p.y)) in fragment().
+vec2 glide(vec2 p, float d, float fine) {
+	float k = max(1.0, round(1.0 / fine));
+	return floor(p - vec2(0.0, floor(d * k) / k));
+}
+
 // 0..1 threshold of a 4x4 Bayer matrix: v + bayer(w) - 0.5 then floor() gives banded ordered dither.
 float bayer(vec2 w) {
 	int x = int(mod(w.x, 4.0));

@@ -106,7 +106,8 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 - **Laser**: a sustained cutter. It burns through anything given time (plates included), but you
   have to hold it on target and it overheats.
 - **Flamer**: sets the hull burning. Each burning pixel goes when its time is up, so damage comes late
-  but reaches tanks and joints. Plates don't burn, and its range is limited.
+  but reaches tanks and joints. Plates don't burn, and its range is limited. It needs air: in space (`fire`
+  false in the stage's rules) it won't light, and no crate brings one there (`_burns` in `main.gd`).
 - **Flak**: a shell that bursts 16 px from a ship, on contact, or after 300 px. The burst blows a crater into
   every ship within 30 px (`BLAST_REACH`), then its fragments hole whatever is around. Best in the middle of
   a group. Your own ship is safe from it.
@@ -273,8 +274,8 @@ The player should be able to tell, without the HUD, what each shot did:
 - **Nova**: force waves. A flash, then four rings one behind the other, each a white crest with its pressure fading out
   behind it, sparks and air torn along, while the shader pushes ships and ground outward under the first one and splits
   their colours. Turning purple shards behind the first wave when it reflects.
-- **Drones**: small gunships with swept wings and two guns that kick when they fire, engine flames and a ribbon of
-  exhaust. They point at what they shoot, and spark once one more hit would kill them.
+- **Drones**: Pucks, not aircraft: flat hexagonal discs with lights chasing round the rim and a soft halo, a dome on top
+  whose twin barrels turn to what they shoot and kick when they fire. They spark once one more hit would kill them.
 
 Rapid sounds are rate limited per name (`GAP` in `sfx.gd`) so 16 rounds a second don't turn
 into noise.
@@ -372,7 +373,6 @@ ones run side by side. They come from crates, or from the inner ring of the chea
 | POINTER | 15 s | a line from the nose gun to the first shield or hull (`_aim_end`) |
 | X-RAY | 15 s | hulls go dark; tanks show orange, joints cyan, critical parts red, the core fainter (`enemy.xray`, `xray.gdshader`) |
 | INVULNERABLE | 5 s | the hull loses no pixels; rams take 3 hits per pixel and cost no shield. Shots still drain the shield |
-| OVERDRIVE | 8 s | shots cost no ammo, fuel or heat, and fire even when those are used up |
 | SLOW TIME | 8 s | enemies and their shots run at 35 % (`SLOW`, `Enemy.slow`) |
 | MAGNET | 15 s | crates and scrap fly to the ship from anywhere, except a weapon just swapped out and the boss's three crates |
 | REFLECTOR | 12 s | the shield throws shots back without draining. With the shield down it does nothing |

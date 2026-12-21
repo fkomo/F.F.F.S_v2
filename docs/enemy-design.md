@@ -259,7 +259,7 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
   (section 4): they fall further through the clouds, burn up high in the air, and in space never fall but drift at a
   constant speed, with no drag, until they leave the screen. On the ocean every piece splashes, even the smallest.
 - **Smoke and fire** follow the stage too: `smoke` scales how much smoke there is (thin air at the edge of space:
-  hardly any), `fire` false (space) means no fire, no smoke and no embers from hits or blasts; there, hits throw off
+  hardly any), `fire` false (space) means no fire, no smoke and no embers from hits or blasts, and the player's Flamer won't light; there, hits throw off
   more small chips instead.
 - **Design rule**: big flat areas show this best. Pure detail with no parts behind it is just
   decoration. Make the readable silhouette match the skeleton.

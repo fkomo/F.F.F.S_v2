@@ -17,12 +17,12 @@ bool streak(vec2 w) {
 
 void fragment() {
 	vec2 px = floor(UV * size);
-	vec2 wf = px - vec2(0.0, floor(scroll * 0.35));
+	vec2 wf = glide(UV * size, scroll * 0.35, abs(dFdy(UV.y * size.y)));
 	vec2 ws = px - vec2(0.0, floor(scroll * 1.5));
 	vec3 c = wastes(floor(wf * 1.6), TIME);
 	float clear = smoothstep(0.42, 0.62, fbm(wf / 230.0 + 15.0));
 	float haze = mix(0.9, 0.62, clear);
-	vec3 hz = mix(vec3(0.4, 0.07, 0.15), vec3(0.5, 0.12, 0.18), tone(fbm(wf / 90.0), 3.0, px) / 2.0);
+	vec3 hz = mix(vec3(0.4, 0.07, 0.15), vec3(0.5, 0.12, 0.18), tone(fbm(wf / 90.0), 3.0, wf) / 2.0);
 	c = mix(c, hz, haze);
 	if (streak(ws - vec2(5.0, 9.0))) c *= 0.78;  // the streaks' shadows
 	if (streak(ws)) c = hash(ws) > 0.3 ? vec3(0.52, 0.3, 0.44) : vec3(0.6, 0.38, 0.5);

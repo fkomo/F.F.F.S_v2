@@ -139,7 +139,8 @@ and the mechanics into `docs/mechanics/`:
 - **Backgrounds**: one full-screen ColorRect whose shader `_enter` swaps; each takes `size`, `scroll`, `dim` and `seed`
   and draws every pixel from noise. `terrain.gdshader` (Earth) and in `stages/`: `ocean`, `clouds`, `edge`, `space`,
   `descent`, `wastes`, `city`. What they share is in includes: `noise.gdshaderinc` (hash, value noise, fbm, Bayer
-  dither `tone()`, Voronoi), `earth.gdshaderinc` (the Earth ground, also seen far below from the clouds and the edge of
+  dither `tone()`, Voronoi, `glide()`: a slow far layer moves in steps of one screen pixel rather than one game
+  pixel, so it doesn't jump), `earth.gdshaderinc` (the Earth ground, also seen far below from the clouds and the edge of
   space), `wastes.gdshaderinc` (also under the alien descent), `clouds.gdshaderinc` (cloud cover, also used by
   `cloud_shadow.gdshader`, which shows shadows only on the cloud tops), `city.gdshaderinc`.
 - **Ground scripts**: the CPU side of a ground shader, for what lies under a point: `kind()` gives water / sand /

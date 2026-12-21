@@ -214,41 +214,42 @@ static func nova(ci, p: Vector2, gone: float, reach: float, u: float, col: Color
 			ci.draw_arc(p, front * 0.9, ang, ang + 0.55, 10, Color(1.0, 0.85, 1.0, 0.9 * k), 1.0)
 
 
-## Drone: a small gunship pointing along dir, swept wings with a gun under each. kick: 1 = just fired.
-static func drone(ci, p: Vector2, dir: Vector2, kick: float) -> void:
-	var s := dir.orthogonal()
-	var at := func(x: float, y: float) -> Vector2: return p + s * x + dir * (y - kick * 1.5)
-	var mirrored := func(half: Array, col: Color) -> void:  # half: right side, nose to tail
+## Drone (the Puck): a flat hexagonal disc, lights chasing round its rim, a dome on top whose twin barrels point
+## along dir and kick back when it fires. kick: 1 = just fired.
+static func drone(ci, p: Vector2, dir: Vector2, kick: float, time: float) -> void:
+	var hex := func(r: float, col: Color) -> void:
 		var pts := PackedVector2Array()
-		for q in half:
-			pts.append(at.call(q[0], q[1]))
-		for i in range(half.size() - 1, -1, -1):
-			if half[i][0] > 0.0:
-				pts.append(at.call(-half[i][0], half[i][1]))
+		for k in 6:
+			pts.append(p + Vector2.from_angle(k * PI / 3) * r)
 		ci.draw_colored_polygon(pts, col)
-	for x in [-6.0, 6.0]:
-		ci.draw_line(at.call(x, -2.0), at.call(x, 7.0 - kick * 2.0), Color("1a1c2c"), 3.0)
-		ci.draw_line(at.call(x, -2.0), at.call(x, 6.0 - kick * 2.0), Color("94b0c2"), 1.0)
-	mirrored.call([[0.0, 11.0], [3.5, 4.0], [11.0, -4.0], [10.0, -8.0], [4.0, -6.0], [0.0, -8.0]], Color("1a1c2c"))
-	mirrored.call([[0.0, 9.0], [2.5, 3.0], [9.5, -4.0], [9.0, -6.5], [3.5, -4.5], [0.0, -6.5]], Color("566c86"))
-	mirrored.call([[0.0, 9.0], [2.0, 3.0], [2.5, -4.0], [0.0, -5.0]], Color("c1cbda"))
-	for x in [-9.0, 9.0]:
-		ci.draw_circle(at.call(x, -5.0), 1.0, Color("ef7d57"))
-	ci.draw_circle(at.call(0.0, 2.0), 1.6, Color("41a6f6"))
+	hex.call(8.5, Color("1a1c2c"))
+	hex.call(7.5, Color("566c86"))
+	for k in [3, 4]:  # the rim's edges toward the light, top-left
+		ci.draw_line(p + Vector2.from_angle(k * PI / 3) * 7.0, p + Vector2.from_angle((k + 1) * PI / 3) * 7.0, Color("94b0c2"), 1.0)
+	hex.call(5.6, Color("1a1c2c"))
+	hex.call(4.8, Color("333c57"))
+	var lit := int(time * 8.0)
+	for k in 6:
+		var q := (p + Vector2.from_angle(k * PI / 3) * 6.5).floor()
+		ci.draw_rect(Rect2(q, Vector2.ONE), Color("73eff7") if (k + lit) % 3 == 0 else Color("3b5dc9"))
+	var s := dir.orthogonal()
+	for x: float in [-1.0, 1.0]:
+		var from := p + s * x + dir * 1.5
+		var to := p + s * x + dir * (7.5 - kick * 1.5)
+		ci.draw_line(from, to + dir, Color("1a1c2c"), 3.0)
+		ci.draw_line(from, to, Color("94b0c2") if x < 0.0 else Color("566c86"), 1.0)
+	ci.draw_circle(p, 3.2, Color("1a1c2c"))
+	ci.draw_circle(p, 2.6, Color("566c86"))
+	ci.draw_circle(p + Vector2(-0.8, -0.8), 1.2, Color("94b0c2"))
 
 
-## What glows on a drone: the ribbon of exhaust behind it, two engine flames, a halo and its eye.
-static func drone_glow(ci, p: Vector2, dir: Vector2, trail: PackedVector2Array, col: Color, time: float) -> void:
-	for i in range(1, trail.size()):
-		var k := 1.0 - float(i) / trail.size()
-		ci.draw_line(trail[i - 1], trail[i], Color(col, 0.2 * k), 6.0 * k + 1.0)
-		ci.draw_line(trail[i - 1], trail[i], Color(col.lightened(0.3), 0.55 * k), 2.0 * k + 0.5)
+## What glows on a drone: a soft halo and the lit rim lights.
+static func drone_glow(ci, p: Vector2, col: Color, time: float) -> void:
 	ci.draw_circle(p, 15.0, Color(col, 0.06 + 0.04 * sin(time * 5.0)))
-	for side in [-2.5, 2.5]:
-		var from: Vector2 = p + dir.orthogonal() * side - dir * 6.0
-		ci.draw_line(from, from - dir * (7.0 + 3.0 * sin(time * 50.0 + side)), Color(col, 0.6), 3.0)
-		ci.draw_line(from, from - dir * 4.0, Color(1, 1, 1, 0.9), 1.0)
-	ci.draw_circle(p + dir * 2.0, 1.2, Color(1, 1, 1, 0.5 + 0.4 * sin(time * 9.0)))
+	var lit := int(time * 8.0)
+	for k in 6:
+		if (k + lit) % 3 == 0:
+			ci.draw_circle(p + Vector2.from_angle(k * PI / 3) * 6.5 + Vector2(0.5, 0.5), 2.0, Color(col, 0.45))
 
 
 ## Light over a fuel tank that can still blow, r: about its radius. A slow, soft glow with a faint ring, so it
