@@ -55,6 +55,30 @@
 			"parent": "blade_r",
 			"armor": 5,
 			"color": "#ff0089"
+		},
+		{
+			"name": "spine_l",
+			"parent": "blade_l",
+			"armor": 5,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "spine_r",
+			"parent": "blade_r",
+			"armor": 5,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "tail_l",
+			"parent": "blade_l",
+			"armor": 5,
+			"color": "#ff884c"
+		},
+		{
+			"name": "tail_r",
+			"parent": "blade_r",
+			"armor": 5,
+			"color": "#00ff9f"
 		}
 	]
 }

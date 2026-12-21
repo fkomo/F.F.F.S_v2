@@ -81,6 +81,8 @@ def war_halo(R=55, hull="obsidian", alt="gunmetal", ring="crimson", dome="redgla
         c.assign("line", [pol(C, C, R * 0.55, a), pol(C, C, R * 0.82, a)], p, width=4)
     c.assign("ellipse", box(C, C, dome_r + 0.5), p_dome)
     plate(c, "front_plate", "poly", arc_poly(R * 0.74, R + 2, 62, 118))
+    plate(c, "side_plate", "poly", arc_poly(R * 0.74, R + 2, 152, 208), mirror=True)  # gaps on the diagonals
+    plate(c, "rear_plate", "poly", arc_poly(R * 0.74, R + 2, 242, 298))
     c.save(os.path.join(ROOT, "enemies", "war_halo"), "war_halo", guns)
 
 
@@ -131,7 +133,10 @@ def warden():
         tx, ty = pol(C, C, 40, a)
         c.assign("ellipse", box(tx, ty, 8), tur[k])
         c.assign("rect", (tx - 4, ty, tx + 4, ty + 13), tur[k])
-    plate(c, "front_plate", "poly", arc_poly(42, 61, 70, 110))
+    plate(c, "front_plate", "poly", arc_poly(41, 61, 65, 115))
+    plate(c, "side_plate", "poly", arc_poly(41, 61, 155, 205), mirror=True)  # the turret corners stay bare
+    plate(c, "rear_plate", "poly", arc_poly(41, 61, 245, 295))
+    plate(c, "deck_plate", "poly", arc_poly(24, 39, 158, 202), mirror=True)  # from the front, the reactor stays open
     c.save(os.path.join(ROOT, "enemies", "warden"), "warden", guns)
 
 
@@ -315,6 +320,8 @@ def kite():
     c.assign("ellipse", box(C, 86, 4.5, 7.5), ck)
     c.assign("rect", box(C, 58, 4.5, 9.5), core)
     plate(c, "edge_plate", "poly", [(6, 46), (38, 80), (43, 75), (11, 42)], mirror=True)
+    plate(c, "cowl", "ellipse", box(42, 60, 7, 8), mirror=True, margin=1)  # engine fronts
+    plate(c, "tip", "poly", [(3, 40), (26, 18), (31, 25), (9, 45)], mirror=True)  # outer trailing edge
     c.save(os.path.join(ROOT, "enemies", "kite"), "kite", guns)
 
 
@@ -380,6 +387,8 @@ def rift():
     both(c, "rect", (46, 67, 56, 119), bl)
     c.assign("ellipse", box(C, 52, 6), eye)
     plate(c, "edge", "poly", [(24, 36), (40, 48), (32, 68), (18, 76)], mirror=True)
+    plate(c, "spine", "poly", [(42, 16), (27, 44), (33, 46), (46, 22)], mirror=True)
+    plate(c, "tail", "poly", [(36, 74), (42, 92), (47, 94), (41, 74)], mirror=True)
     c.save(os.path.join(ROOT, "enemies", "rift"), "rift", [(53, 109), (66, 109), (24, 69), (95, 69)])
 
 
@@ -405,6 +414,7 @@ def eclipse():
     c.assign("ellipse", box(C, 54, 6.5, 9.5), gem)
     c.assign("rect", box(C, 20, 4.5, 9), drive)
     plate(c, "brow", "poly", arc_poly(25, 42, 122, 160, cy=54), mirror=True)
+    plate(c, "crest", "poly", arc_poly(34, 42, 185, 245, cy=54), mirror=True)  # outer half only: the ring stays whole
     c.save(os.path.join(ROOT, "enemies", "eclipse"), "eclipse", [(15, 72), (104, 72), (58, 112), (61, 112)])
 
 
@@ -429,6 +439,7 @@ def prism():
     both(c, "poly", [(26, 52), (14, 74), (27, 104), (37, 74)], low)
     c.assign("poly", [(C, 38), (52, 50), (C, 66), (67, 50)], heart)
     plate(c, "facet", "poly", [(14, 72), (27, 104), (28, 72)], mirror=True)
+    plate(c, "fin", "poly", [(34, 5), (20, 26), (30, 46), (31, 22)], mirror=True)
     c.save(os.path.join(ROOT, "enemies", "prism"), "prism", [(27, 99), (92, 99), (C, 110), (C, 106)])
 
 
@@ -484,6 +495,8 @@ def skew():
     c.assign("ellipse", box(60, 46, 6.5), eye)
     c.assign("ellipse", box(92, 36, 4, 7), cell)
     plate(c, "edge", "poly", [(22, 54), (31, 52), (33, 84), (44, 116), (26, 88)])
+    plate(c, "spine", "poly", [(56, 6), (36, 22), (25, 50), (31, 50), (40, 27), (55, 13)])
+    plate(c, "guard", "poly", [(92, 14), (102, 44), (96, 70), (94, 62), (98, 44), (89, 22)])  # the pod's outside
     c.save(os.path.join(ROOT, "enemies", "skew"), "skew", [(43, 110), (41, 100), (96, 66), (94, 62)])
 
 
@@ -543,6 +556,8 @@ def liner():
     face(c, "face_0", *spots[0], R, -15, 75)
     face(c, "face_1", *spots[1], R, 105, 195)
     face(c, "bow_lip", *bow, R, 45, 135)
+    face(c, "face_2", *spots[2], R, 165, 255)
+    face(c, "face_3", *spots[3], R, -75, 15)
     small(c)
     c.save(os.path.join(ROOT, "enemies", "liner"), "liner", [])
 

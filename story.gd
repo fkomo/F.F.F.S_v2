@@ -112,15 +112,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func _draw_ui() -> void:
 	if black <= 0.0:
 		return
-	var view := Vector2(960, 540)
+	var view := _ui.get_viewport_rect().size
 	_ui.draw_rect(Rect2(Vector2.ZERO, view), Color(0, 0, 0, black))
 	if steps.is_empty():
 		return
 	var s: Dictionary = steps[0]
 	var cx := view.x / 2.0
+	var y := floorf((view.y - 540.0) / 2.0)  # the lines below are placed for 540 high
 	if s.has("title"):
-		UI.big_centered(_ui, cx, 220, s.title, UI.YELLOW, 4, UI.ORANGE, true)
+		UI.big_centered(_ui, cx, y + 220, s.title, UI.YELLOW, 4, UI.ORANGE, true)
 	if s.has("text"):
-		UI.big_centered(_ui, cx, 236, s.text, UI.WHITE, 3, UI.MIST, true)
+		UI.big_centered(_ui, cx, y + 236, s.text, UI.WHITE, 3, UI.MIST, true)
 	if s.has("sub") and (not s.get("wait", false) or fmod(_time, 1.0) < 0.65):
-		UI.text_centered(_ui, cx, 300, s.sub, UI.STEEL)
+		UI.text_centered(_ui, cx, y + 300, s.sub, UI.STEEL)

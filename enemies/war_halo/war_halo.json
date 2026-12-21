@@ -83,6 +83,24 @@
 			"parent": "rim_0",
 			"armor": 5,
 			"color": "#f04cff"
+		},
+		{
+			"name": "side_plate_l",
+			"parent": "rim_1",
+			"armor": 5,
+			"color": "#c9ff00"
+		},
+		{
+			"name": "side_plate_r",
+			"parent": "rim_3",
+			"armor": 5,
+			"color": "#4ca5ff"
+		},
+		{
+			"name": "rear_plate",
+			"parent": "rim_2",
+			"armor": 5,
+			"color": "#ff0034"
 		}
 	]
 }

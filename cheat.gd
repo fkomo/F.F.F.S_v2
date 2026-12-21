@@ -34,7 +34,7 @@ func _input(event: InputEvent) -> void:
 			open()
 		return
 	if event is InputEventMouse:
-		_point(event.position)
+		_point(_ui.get_local_mouse_position())
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			if sel >= 0:
 				pick(main.WEAPONS.keys()[sel])
@@ -54,6 +54,7 @@ func _process(_delta: float) -> void:
 
 func open() -> void:
 	visible = true
+	_ui.position = ((main.VIEW - Vector2(960, 540)) / 2.0).floor()  # CENTER is the middle of a 960 x 540 field
 	_point(_ui.get_local_mouse_position())
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED
@@ -125,7 +126,7 @@ func _wedge(i: int, n: int, r0: float, r1: float, lit: bool, edge: Color, width:
 
 
 func _draw_ui() -> void:
-	_ui.draw_rect(Rect2(Vector2.ZERO, main.VIEW), Color(UI.INK, 0.6))
+	_ui.draw_rect(Rect2(-_ui.position, main.VIEW), Color(UI.INK, 0.6))
 	var names: Array = main.WEAPONS.keys()
 	for i in names.size():
 		var w: Dictionary = main.WEAPONS[names[i]]

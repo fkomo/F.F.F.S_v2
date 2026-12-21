@@ -12,6 +12,9 @@ extends "res://destructible.gd"
 ## How it goes down follows the stage (stages/stages.gd `now`): a longer fall through the clouds, burning up
 ## on the way high in the air, and in space no fall at all: the wreck drifts on, tumbling, and blows up.
 
+## A wave's ship (squad set, main._launch) flies to its place (slot) in the formation, which main._hunt moves after
+## the player, or on an attack run (run) at a point near the player; it never flies past or leaves the screen.
+
 ## A ship with `prey` set (main._launch) doesn't stall when it loses too much lift: it dives at the prey once,
 ## and goes down when it has missed.
 
@@ -34,6 +37,11 @@ const WOBBLE := 60.0  # px/s a spinning ship is swung around per unit of lost li
 static var slow := 1.0  # time runs this fast for every enemy (the SLOW TIME power-up)
 var speed := 40.0
 var hover_y := NAN  # set: stay at this height and sweep side to side (the boss)
+var squad := {}  # set: flies in this formation (main.squad) at its place `slot` from the middle, never past
+var slot := Vector2.ZERO
+var run := 0.0  # s left of an attack run, flying to run_to (main._hunt) instead of its place
+var run_to := Vector2.ZERO
+var run_side := 0.0  # how far beside the player the run aims
 var falling := false
 var prey: Node2D  # set: a kamikaze, and whom it dives at
 var diving := false
@@ -69,30 +77,6 @@ func _process(delta: float) -> void:
 ## 0 .. 1: how far its fall has gone.
 func fallen() -> float:
 	return _fall_t / (FALL_TIME * Stages.now.fall)
-
-
-## Shows what is worth shooting through the hull: tanks orange, joints cyan, critical parts red (xray.gdshader).
-func xray(on: bool) -> void:
-	if on == (material != null):
-		return
-	if not on:
-		material = null
-		return
-	var marks := Image.create(W, H, false, Image.FORMAT_RGBA8)
-	for i in W * H:
-		var p := part[i] - 1
-		if p < 0:
-			continue
-		if _tank0[p]:
-			marks.set_pixel(i % W, i / W, Color(1.0, 0.6, 0.15, 0.85))
-		elif critical[p] > 0.0:  # the core is big: fainter, so that a cockpit stands out
-			marks.set_pixel(i % W, i / W, Color(1.0, 0.2, 0.3, 0.4 if p == 0 else 0.9))
-	for j in joints:
-		for i in j:
-			marks.set_pixel(i % W, i / W, Color(0.45, 0.94, 0.97, 0.9))
-	material = ShaderMaterial.new()
-	material.shader = preload("res://xray.gdshader")
-	material.set_shader_parameter("marks", ImageTexture.create_from_image(marks))
 
 
 ## One frame of the dive at `prey`. false = it is over, or there was none: the ship falls.
@@ -161,7 +145,7 @@ func _tick(delta: float) -> void:
 	_link_tick(delta)
 	_shield_tick(delta)
 	var view := get_viewport_rect().size if is_inside_tree() else Vector2(INF, INF)
-	if position.y > view.y + H or position.x < -H or position.x > view.x + H:
+	if (falling or squad.is_empty()) and (position.y > view.y + H or position.x < -H or position.x > view.x + H):
 		queue_free()
 
 
@@ -203,7 +187,14 @@ func _fly(delta: float) -> void:
 	else:  # lost lift on the left (turn > 0) -> nose swings toward -x (positive rotation, nose = +y)
 		rotation = lerp_angle(rotation, f.z * 0.8 * clampf(120.0 / W, 0.35, 1.0), delta * 2.0)  # big ships bank less
 	var pace := speed * (0.35 + 0.65 * f.y)  # lost thrust slows it
-	if spin != 0.0:
+	if not squad.is_empty():  # to its place in the formation, or at the player on an attack run
+		run -= delta
+		var goal: Vector2 = run_to if run > 0.0 else squad.at + slot
+		var k := 6.0 if squad.get("fast", false) else 1.0  # keeps up with a formation coming in fast
+		velocity = ((goal - position) * k).limit_length(pace * 3.0 * k) + Vector2(cos(_t * 1.5) * 15.0, 0)
+		if spin != 0.0:
+			velocity += Vector2(f.z * WOBBLE, 0).rotated(rotation)
+	elif spin != 0.0:
 		velocity = Vector2(cos(_t * 1.5) * 15.0, pace) + Vector2(f.z * WOBBLE, 0).rotated(rotation)
 	elif is_nan(hover_y):
 		velocity = Vector2(0, pace).rotated(rotation) + Vector2(cos(_t * 1.5) * 15.0, 0)
@@ -215,7 +206,7 @@ func _fly(delta: float) -> void:
 
 	stun -= delta
 	pulled -= delta
-	_fire_t -= delta
+	_fire_t -= delta * (2.0 if run > 0.0 else 1.0)  # an attack run fires twice as often
 	if _fire_t <= 0.0 and stun <= 0.0 and position.y > 0:
 		_fire_t = randf_range(fire_interval.x, fire_interval.y)
 		for g in gun_positions():

@@ -67,6 +67,18 @@
 			"parent": "shard_front_r",
 			"armor": 5,
 			"color": "#0a00ff"
+		},
+		{
+			"name": "fin_l",
+			"parent": "shard_rear_l",
+			"armor": 5,
+			"color": "#ff884c"
+		},
+		{
+			"name": "fin_r",
+			"parent": "shard_rear_r",
+			"armor": 5,
+			"color": "#00ff9f"
 		}
 	]
 }

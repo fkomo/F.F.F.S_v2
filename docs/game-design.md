@@ -36,7 +36,6 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Side-dash | a quick burst left (A) or right (D) | [picture](mechanics/side-dash.png) | `weapon-design.md` section 13 |
 | Ram boost | the whole shield for a charge that grinds through ships | [picture](mechanics/ram-boost.png) | `weapon-design.md` section 13 |
 | Laser pointer | a line to the first hull, plate or shield ahead | [picture](mechanics/laser-pointer.png) | `weapon-design.md` section 14 |
-| X-ray | shows tanks, joints and critical parts | [picture](mechanics/x-ray.png) | `weapon-design.md` section 14 |
 | Invulnerability | no pixel loss, and rams hurt more | [picture](mechanics/invulnerability.png) | `weapon-design.md` section 14 |
 | Slow time | enemies and their shots crawl | [picture](mechanics/slow-time.png) | `weapon-design.md` section 14 |
 | Magnet | crates and scrap come to you | [picture](mechanics/magnet.png) | `weapon-design.md` section 14 |
@@ -45,7 +44,7 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Scrap | torn-off parts leave pieces that regrow a few pixels | [picture](mechanics/scrap.png) | `weapon-design.md` section 15 |
 | Repair or upgrade | the boss leaves three crates, you take one | [picture](mechanics/repair-or-upgrade.png) | `weapon-design.md` section 15 |
 | Kamikaze | some crippled enemies dive at you instead of stalling | [picture](mechanics/kamikaze.png) | `enemy-design.md` section 4 |
-| Waves | enemies come in formations, each ship with a job | [picture](mechanics/waves.png) | `enemy-design.md` section 13 |
+| Waves | enemies come in formations, each ship with a job; a wave stays and hunts the player, one at a time | [picture](mechanics/waves.png) | `enemy-design.md` section 13 |
 | Stages | eight levels, each with its own background and rules for shadows, falls, crashes, smoke and fire; 20 waves and a boss each, then the ship flies on, repaired | [picture](mechanics/stages.png) | `enemy-design.md` sections 4, 9, 10, 11; [`technical.md`](technical.md) section 3 |
 | Asteroids | rocks drift through space: cover for both sides, they break up and grind what they touch | [picture](mechanics/asteroids.png) | `enemy-design.md` section 13, `weapon-design.md` section 6 |
 
@@ -62,7 +61,7 @@ per pixel from noise, lit from the top-left, with ordered dither instead of smoo
 
 | Stage | Looks |
 |---|---|
-| Ocean | open sea at low altitude; the sea state follows the scroll, from calm (flat patches, ripple dashes, glints) to a heavy swell with whitecaps and back; cloud shadows |
+| Ocean | open sea at low altitude; the sea state follows the scroll, from calm (flat patches, ripple dashes, glints) to a heavy swell with whitecaps and back. The swell is straight crests all running one way, broken into stretches; splashes are bigger than on land (`SEA_SPLASH`); cloud shadows |
 | Earth | hills, woods, sand, rivers, lakes and roads, with buildings beside the roads |
 | Clouds | the Earth far below under blue haze, two cloud layers above it (lower grey ones, upper bright ones, some see-through), billowed into rounded lobes, sunlit on the top-left with a bright rim and cool blue shade; faint cirrus, and thin wisps rushing past fastest; four scroll speeds |
 | Edge of space | the Earth tiny under deep blue haze with indigo patches, thin silver bands of high cloud, faint stars where it is darkest |

@@ -71,6 +71,30 @@
 			"parent": "wing_r",
 			"armor": 5,
 			"color": "#ff884c"
+		},
+		{
+			"name": "cowl_l",
+			"parent": "engine_l",
+			"armor": 5,
+			"color": "#00ff9f"
+		},
+		{
+			"name": "cowl_r",
+			"parent": "engine_r",
+			"armor": 5,
+			"color": "#f04cff"
+		},
+		{
+			"name": "tip_l",
+			"parent": "wing_l",
+			"armor": 5,
+			"color": "#c9ff00"
+		},
+		{
+			"name": "tip_r",
+			"parent": "wing_r",
+			"armor": 5,
+			"color": "#4ca5ff"
 		}
 	]
 }

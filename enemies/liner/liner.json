@@ -75,6 +75,18 @@
 			"parent": "bow",
 			"armor": 5,
 			"color": "#c9ff00"
+		},
+		{
+			"name": "face_2",
+			"parent": "box_2",
+			"armor": 5,
+			"color": "#4ca5ff"
+		},
+		{
+			"name": "face_3",
+			"parent": "box_3",
+			"armor": 5,
+			"color": "#ff0034"
 		}
 	]
 }

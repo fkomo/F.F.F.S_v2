@@ -11,7 +11,8 @@ How the HUD and the pause menu look, why, and what a new UI element has to follo
 | `cheat.gd` | the cheat wheel (hold Q) |
 
 Numbers are the current values in those files, in **viewport pixels** (the 960 x 540 screen, shown
-at 2x in the 1920 x 1080 window).
+at 2x in the 1920 x 1080 window). On a bigger or differently shaped screen the field grows to fill it (`technical.md`
+section 3): the HUD keeps to the corners and the top middle, the pause menu and cheat wheel stay in the middle.
 
 ---
 
@@ -44,7 +45,7 @@ glass (`10121e`).
 | `MIST` | `94b0c2` | 8.2 | help text, icons, key caps, lower half of white lettering |
 | `BLUE` | `41a6f6` | 7.1 | menu frame and selected button |
 | `ORANGE` | `ef7d57` | 6.9 | wave progress, boss hull, laser heat, lower half of yellow lettering |
-| `STEEL` | `566c86` | 3.4 | secondary labels (KINETIC, WAVE), unselected menu items |
+| `STEEL` | `566c86` | 3.4 | secondary labels (KINETIC, BOSS), unselected menu items |
 | `RED` | `b13e53` | 3.3 | danger: hull at 25 % or less, boss, overheat, no ammo |
 | `SLATE` | `333c57` | 1.7 | lines, empty cells, lamp off. Too dark for text on its own |
 | `NAVY`, `INK` | `29366f`, `1a1c2c` | - | scanlines; text on light key caps |
@@ -95,12 +96,12 @@ cut, and an optional status lamp in the top rim. Leave at least 4 px free above 
 ## 5. HUD layout
 
 Every frame sits 6 px from the screen edge and is 58 px high, which leaves 42 px of content. The kills frame is the
-one exception: 70 px, for the stage's name under its WAVE bar.
+one exception: 70 px, for the stage's name under its BOSS bar.
 
 | Frame | Place | Width | Accent | Content |
 |---|---|---|---|---|
 | Status | top left | 178 | cyan | shield and hull: icon, 16 segments, number |
-| Kills | top right | 138 | yellow | skull, 5-digit counter, WAVE bar (`WAVES_PER_STAGE` segments, one per wave launched), the stage's name in mist |
+| Kills | top right | 138 | yellow | skull, 5-digit counter, BOSS bar (`WAVES_PER_STAGE` segments, one per wave launched: when it is full, the boss comes), the stage's name in mist |
 | Running down | under the status frame, no frame | - | each its own | DASH while the dash cools down, then each power-up: 8 segments and its name |
 | Boss | top centre, boss fight only | 346 | red | boss hull and shield: icon, 40 segments, number |
 | Primary | bottom left | 182 | weapon | weapon block, type word |
@@ -148,7 +149,7 @@ Motion means "look here", so a healthy ship's HUD is still apart from the tier b
 |---|---|
 | hull at 50 % or less | hull bar, number and lamp turn yellow |
 | hull at 25 % or less | they turn red; the bar and lamp blink |
-| boss fight | boss frame appears; WAVE becomes a blinking BOSS with a full red bar |
+| boss fight | boss frame appears; the steel BOSS label blinks red and its bar turns full red |
 | no ammo in the secondary | count and lamp blink red |
 | no drone left | lamp blinks red |
 | Flamer in space (no air) | the primary's lamp blinks red |
@@ -169,15 +170,21 @@ together.
 - **Esc** opens it and pauses the game. The mouse is kept inside the window while playing and can only
   leave it while this menu is open. The frozen game shows through as a 4 x 4 px mosaic, darkened,
   tinted navy and scanlined.
-- One 334 x 312 frame in blue: PAUSED, six buttons (192 x 19, 24 px apart), then the controls.
+- One 334 x 336 frame in blue: PAUSED, seven buttons (192 x 19, 24 px apart), then the controls.
 - The selected button is lit blue with white text and two nudging yellow cursors, so the selection
   doesn't rely on colour alone.
 - Everything works with both mouse and keyboard: hover / click, or Up / Down and Enter / Space. Volume
   also takes Left / Right, the wheel, or a click on its bar.
+- SCREEN shows WINDOW or FULL (borderless, over the whole screen) and switches with Left / Right, the wheel, Enter
+  or a click. The field's size, and so where everything is, changes with it, so it only takes effect by a restart: the
+  line under PAUSED says NEW SCREEN: RESUME RESTARTS, and leaving the menu then restarts in the new mode. It is saved
+  for the next run; the game starts in a 1920 x 1080 window (not resizable), and leaving full screen goes back to it,
+  centred.
 - SHIP shows the chosen player ship and switches it with Left / Right, the wheel, Enter or a click. The line under PAUSED
   says NEW SHIP AFTER RESTART while it isn't the one flying.
 - STAGE works the same way through the stages in their order (`Stages.ORDER`), for testing. The line under PAUSED says
-  NEW STAGE: RESUME RESTARTS while it isn't the one being played, and leaving the menu then restarts on it.
+  NEW STAGE: RESUME RESTARTS while it isn't the one being played, and leaving the menu then restarts on it. These
+  restart notices are yellow; the usual line is steel.
 - Sounds: `menu_move` when the selection or volume changes, `menu_select` on opening and activating.
 - The controls list (`HELP`) is the **only** place that names LMB and RMB during play. Update it
   whenever controls change.

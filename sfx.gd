@@ -35,6 +35,7 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS)  # missing on first run: keeps the default
 	set_volume(cfg.get_value("audio", "volume", volume), false)
+	set_fullscreen(cfg.get_value("video", "fullscreen", false), false)
 	for n in NAMES:
 		streams[n] = load("res://sfx/%s.wav" % n)
 	for n in LOOPS:
@@ -60,12 +61,36 @@ func set_volume(v: float, save := true) -> void:
 		cfg.save(SETTINGS)
 
 
+## Borderless window over the whole screen, or the normal window; save: write it to SETTINGS.
+## (The settings file lives here with the volume.)
+func set_fullscreen(on: bool, save := true) -> void:
+	if on == fullscreen():
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+	if not on:  # back to the starting window, centred, not whatever size the OS restores
+		var screen := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+		var size := Vector2i(1920, 1080).min(screen.size)
+		DisplayServer.window_set_size(size)
+		DisplayServer.window_set_position(screen.position + (screen.size - size) / 2)
+	if save:
+		var cfg := ConfigFile.new()
+		cfg.load(SETTINGS)
+		cfg.set_value("video", "fullscreen", on)
+		cfg.save(SETTINGS)
+
+
+func fullscreen() -> bool:
+	return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+
+
 ## One-shot sound at a world position; db adds to its base volume.
 func play(name: String, pos := CENTER, db := 0.0, pitch_var := 0.07) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _last.get(name, -99.0) < GAP.get(name, 0.0):
 		return
 	_last[name] = now
+	if pos == CENTER:  # the middle of the screen, which is wider than CENTER on a wide window
+		pos = get_viewport().get_visible_rect().get_center()
 	var p := _pool[_next]  # oldest voice gets cut if all are busy
 	_next = (_next + 1) % VOICES
 	p.stream = streams[name]

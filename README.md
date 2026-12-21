@@ -11,8 +11,9 @@ It is a proof of concept, made in Godot 4.8.
 ## How it is played
 
 A run is eight stages, each a level of its own: **ocean, Earth, clouds, edge of space, space, alien descent, alien
-wastes, alien city**. In each one enemy ships come down the screen in formations, shooting at you; there are ten enemy
-types. After 20 waves the sky clears and the stage's boss arrives: for now always the **Crescent**, a ship about ten
+wastes, alien city**. In each one enemy ships come in formations, shooting at you; there are ten enemy
+types. A formation doesn't fly past: it stays, follows you across the screen and sends ships out to attack you, and the
+next one comes only when all of it is shot down. After 20 waves the sky clears and the stage's boss arrives: for now always the **Crescent**, a ship about ten
 times their size. Bring it down and pick your reward; then your ship flies off the top of the screen, and after a short
 pause the next stage begins with your ship repaired and your weapons and ammo kept. The game ends when your ship is
 destroyed (a restart begins at the stage you reached) or after the last boss.
@@ -21,8 +22,8 @@ destroyed (a restart begins at the stage you reached) or after the last boss.
 
 Every stage plays by its own rules:
 
-- **Ocean**: you fly low, so shadows are close and dark; everything that falls splashes, and wrecks leave oil
-  slicks. The sea goes from calm to a heavy swell and back.
+- **Ocean**: you fly low, so shadows are close and dark, and everything that falls makes a big splash; wrecks leave
+  oil slicks. The sea goes from calm to a heavy swell and back.
 - **Earth**: hills, woods, rivers and towns. Wrecks splash, raise dust or burn where they land, and flatten the
   buildings they hit.
 - **Clouds**: high up, so wrecks fall a long way and vanish below; shadows fall on the cloud tops.
@@ -40,12 +41,14 @@ Every stage plays by its own rules:
 | Right mouse button | fire the secondary weapon |
 | A / D | dash left / right |
 | E | ram boost: spend your whole shield on a charge straight through whatever is ahead |
-| Esc | pause menu: resume, volume, ship, stage, restart, exit |
+| Esc | pause menu: resume, volume, screen (window or full screen), ship, stage, restart, exit |
 | any key | skips the title and the pause between stages |
 | Q (hold) | cheat wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off |
 
 Your ship is the Classic or the Talon, a violet flying wing: pick it in the pause menu under SHIP. The new one
-flies after a restart. Under STAGE you pick the stage to play; it starts when you leave the menu.
+flies after a restart. Under STAGE you pick the stage to play; it starts when you leave the menu. SCREEN switches
+between a 1920 x 1080 window and full screen; the game restarts when you leave the menu and remembers the choice. On a wide, ultrawide or tall screen the battlefield
+simply grows to fill it, with no black bars.
 
 ## Core mechanics
 
@@ -135,7 +138,6 @@ You start with the gun and the rocket. Destroyed enemies sometimes drop a crate;
 | Power-up | For | What it does |
 |---|---|---|
 | Pointer | 15 s | a line shows where your nose gun will hit |
-| X-ray | 15 s | shows fuel tanks (orange), joints (cyan) and critical parts (red) |
 | Invulnerable | 5 s | your hull can't be damaged, and ramming cuts deep |
 | Slow time | 8 s | enemies and their shots crawl, you don't |
 | Magnet | 15 s | crates and scrap fly to you |

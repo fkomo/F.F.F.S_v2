@@ -371,7 +371,6 @@ ones run side by side. They come from crates, or from the inner ring of the chea
 | Power-up | Time | Effect |
 |---|---|---|
 | POINTER | 15 s | a line from the nose gun to the first shield or hull (`_aim_end`) |
-| X-RAY | 15 s | hulls go dark; tanks show orange, joints cyan, critical parts red, the core fainter (`enemy.xray`, `xray.gdshader`) |
 | INVULNERABLE | 5 s | the hull loses no pixels; rams take 3 hits per pixel and cost no shield. Shots still drain the shield |
 | SLOW TIME | 8 s | enemies and their shots run at 35 % (`SLOW`, `Enemy.slow`) |
 | MAGNET | 15 s | crates and scrap fly to the ship from anywhere, except a weapon just swapped out and the boss's three crates |

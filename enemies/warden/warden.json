@@ -127,6 +127,36 @@
 			"parent": "armor_2",
 			"armor": 5,
 			"color": "#4cff5b"
+		},
+		{
+			"name": "side_plate_l",
+			"parent": "armor_4",
+			"armor": 5,
+			"color": "#6000ff"
+		},
+		{
+			"name": "side_plate_r",
+			"parent": "armor_0",
+			"armor": 5,
+			"color": "#ffc34c"
+		},
+		{
+			"name": "rear_plate",
+			"parent": "armor_6",
+			"armor": 5,
+			"color": "#00fff4"
+		},
+		{
+			"name": "deck_plate_l",
+			"parent": "deck",
+			"armor": 5,
+			"color": "#ff4cd1"
+		},
+		{
+			"name": "deck_plate_r",
+			"parent": "deck",
+			"armor": 5,
+			"color": "#74ff00"
 		}
 	]
 }

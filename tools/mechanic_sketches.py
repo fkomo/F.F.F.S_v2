@@ -330,19 +330,6 @@ def laser_pointer(sc, t):
         target(sc, q, 8, RED)
 
 
-def x_ray(sc, t):
-    s = sc.ship("hammer", MID, 1.5)
-    if t == 1:
-        return
-    s.img = Image.eval(s.img.convert("RGB"), lambda v: v // 3).convert("RGBA")
-    s.img.putalpha(Ship("hammer", MID, 1.5).img.getchannel("A"))
-    for part, col in (("bomb_bay", ORANGE), ("nose", RED)):
-        for p in cells(s, "hammer", part):
-            sc.fd.point(p, fill=a(col, 230))
-    for x in (-18, 18):  # wing joints
-        sc.fd.rectangle((150 + x - 2, 86, 150 + x + 2, 120), fill=a(CYAN, 230))
-
-
 def invulnerability(sc, t):
     p = me(sc, (150, 145), 1.2)
     sc.ring(p.pos, 46, YELLOW, 255, 3)
@@ -612,8 +599,6 @@ MECHANICS = [
                                     ("GRIND THROUGH", "ON A SHORT CHARGE THROUGH WHATEVER", "IS IN THE WAY.")]),
     ("laser-pointer", RED, laser_pointer, [("WITHOUT", "A DAMAGED SHIP FLIES CROOKED: HARD", "TO SEE WHERE IT AIMS."),
                                            ("WITH", "THE LINE STOPS AT THE FIRST HULL,", "PLATE OR SHIELD.")]),
-    ("x-ray", CYAN, x_ray, [("NORMAL", "WEAK SPOTS HAVE TO BE LEARNED.", ""),
-                            ("X-RAY", "SHOWS TANKS (ORANGE), JOINTS (CYAN)", "AND CRITICAL PARTS (RED).")]),
     ("invulnerability", YELLOW, invulnerability, [("NO DAMAGE", "SHOTS TAKE NO PIXELS.", ""),
                                                   ("RAM", "FLYING INTO SHIPS BECOMES A WEAPON.", "")]),
     ("slow-time", CYAN, slow_time, [("NORMAL", "ENEMY SHOTS ARE FAST.", ""),

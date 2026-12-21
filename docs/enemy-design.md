@@ -64,8 +64,8 @@ Design rules:
   - crashes. The crash makes a splash on water, a dust cloud on sand, or a fire with a crater
     on land, flattens any buildings it lands on, and leaves a wreck in a crash site.
   - How it goes down depends on the stage (`stages/stages.gd`, rules `falls` and `fall`):
-    - `ground` (ocean, Earth, alien wastes and city): as above. On the ocean every crash is a splash; a wreck adds a
-      broken foam ring, bursts of spray and an oil slick.
+    - `ground` (ocean, Earth, alien wastes and city): as above. On the ocean every crash is a splash, 1.8 x as big as on land
+      (`SEA_SPLASH`: we fly low over the sea); a wreck adds a broken foam ring, bursts of spray and an oil slick.
     - `far` (clouds): the fall takes 2.2 times as long and ends in a faint grey puff far below, with no crash site.
     - `burn` (edge of space, alien descent): it glows orange, trails glowing streaks and fades out before it would land.
       Nothing is left.
@@ -75,7 +75,7 @@ Design rules:
   boss, don't stall when they lose their lift. Such a ship drops its shield, stops shooting and dives at the player at
   260 px/s, turning at most 1.5 rad/s, with red brackets round it and an alarm. It can be shot and grinds what it
   rams. Once it is past the player, or after 4 s, it falls like any other. Out of fuel, it just falls (`_dive`, `enemy.gd`).
-- A ship with `"spin"` (rad/s, the Triskel) turns all the time instead of banking and flies straight down whatever way it
+- A ship with `"spin"` (rad/s, the Triskel) turns all the time instead of banking and flies where it goes whatever way it
   faces. Lopsided losses swing it around instead (`WOBBLE`, `enemy.gd`).
 - **Design rules**
   - Spread lift over **2+ parts**, so shooting one side away banks the ship before it stalls.
@@ -181,18 +181,20 @@ Design rules:
 
     | Enemy | Plate |
     |---|---|
-    | War Halo | front rim arc |
-    | Warden | front segment |
+    | War Halo | rim arcs at front, sides and rear; the diagonals between them are bare |
+    | Warden | front, side and rear segments, and the deck beside the reactor (open from the front) |
     | Hammer | four engine cowlings |
     | Strider | body sides between the rotor arms |
-    | Kite | wing leading edges |
+    | Kite | wing leading edges, outer trailing edges, engine fronts |
     | Lantern | outside of both arms |
-    | Liner | outer faces of the two front containers, bow |
+    | Liner | outer faces of all four containers, bow |
     | Triskel | leading edge of each arm |
-    | Rift | outer edges of both blades |
-    | Eclipse | front of the ring |
-    | Skew | outer edge of the blade |
-    | Prism | outer facets of the front shards |
+    | Rift | outer edges, spines and tails of both blades |
+    | Eclipse | front of the ring, and the outer half of its rear |
+    | Skew | outer edge and spine of the blade, outside of the pod |
+    | Prism | outer facets of all four shards |
+
+    Most ships are 15 to 35 % plated; each keeps its weak point (core, eye, dome or tank) and some hull bare.
 
 ## 7. Shields
 
@@ -257,7 +259,8 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
 - **Debris**: torn-off parts and fragments fall with shrinking size and a shadow, then crash
   (a splash, dust, or a fire on land, scaled to their size). Like ships, they follow the stage's `falls`
   (section 4): they fall further through the clouds, burn up high in the air, and in space never fall but drift at a
-  constant speed, with no drag, until they leave the screen. On the ocean every piece splashes, even the smallest.
+  constant speed, with no drag, until they leave the screen. On the ocean every piece splashes, even the smallest, and
+  bigger than on land.
 - **Smoke and fire** follow the stage too: `smoke` scales how much smoke there is (thin air at the edge of space:
   hardly any), `fire` false (space) means no fire, no smoke and no embers from hits or blasts, and the player's Flamer won't light; there, hits throw off
   more small chips instead.
@@ -356,10 +359,19 @@ applies to it unchanged. Each stage names its boss (`boss` in `stages/stages.gd`
 Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lantern) or cargo (Liner). They are in
 `WAVES` in `main.gd`, as ship names and places around the middle of the formation.
 
-- Each wave is picked at random, never the same twice in a row, and flies at one speed (25 to 45 px/s).
-- The next comes 3 s per ship of the last one later (`SPAWN_EVERY`), or 1 s after the sky is clear, but not while a ship
-  is still at the top (`TOP_CLEAR`).
-- A stage has `WAVES_PER_STAGE` (20) of them, then its boss (section 11). The HUD's WAVE bar counts them.
+- Each wave is picked at random, never the same twice in a row, and its ships share one speed (25 to 45 px/s; they
+  fly up to 3 x that to keep their places).
+- **One at a time**: the next comes only 1 s after every ship of the last one is gone (`WAVE_GAP`), shot down or
+  crashed. A wave never flies past or leaves the screen.
+- **It hunts the player** (`main._hunt`, `squad`): the whole formation comes in from the top together, fast (300 px/s, `ENTRY_SPEED`)
+  until every ship is mostly in sight, then settles with its
+  middle at a height of 100 to 170 px (`HOLD_Y`), and then follows the player across at up to 60 px/s
+  (`SQUAD_SPEED`), swaying a little, always with all of it on screen. Each ship keeps its place in the formation, so
+  escorts stay by their Lantern and keep being fed.
+- **Attack runs**: every 2 to 4.5 s (`RUN_EVERY`) one armed ship that is not a shield bearer breaks formation and flies
+  at a point 150 px above the player (`RUN_GAP`), beside it, following it and firing twice as often, for 3.5 s
+  (`RUN_TIME`); then it flies back to its place. Kamikazes still dive when they lose their lift.
+- A stage has `WAVES_PER_STAGE` (20) of them, then its boss (section 11). The HUD's BOSS bar counts them: full, the boss comes.
 - **Asteroids** (`rock.gd`, space only, `rocks` in `stages/stages.gd`): each wave allows 0 to 4 at once (`rock_max`,
   `main._spawn_rocks`), one during the boss; a new one comes from above every 2 to 6 s while there is room. A rock is a
   pixel body made from a generated image (`Rock.image`), one part, 2 hits per pixel (`TOUGH`), drifting at a constant

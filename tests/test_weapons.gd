@@ -565,17 +565,17 @@ func _mechanics() -> void:
 	var shield_at: Array = main._aim_end(Vector2(480, 400), Vector2.UP)
 	assert(hull_at[1] and shield_at[1] and shield_at[0].y > hull_at[0].y, "shield before hull")
 
-	# x-ray and slow time reach the ships and end
-	main.powers = {"X-RAY": 1.0, "SLOW TIME": 1.0}
+	# slow time reaches the ships and ends
+	main.powers = {"SLOW TIME": 1.0}
 	main._update_powers(0.1)
-	assert(e.material != null and e.slow == main.SLOW, "on")
+	assert(e.slow == main.SLOW, "on")
 	e.shield = 0.0
 	e.speed = 40.0
 	var y0: float = e.position.y
 	e._process(1.0)
 	assert(e.position.y - y0 < 40.0 * main.SLOW + 1.0, "enemies crawl")
 	main._update_powers(2.0)
-	assert(e.material == null and e.slow == 1.0, "off")
+	assert(e.slow == 1.0, "off")
 	e.free()
 
 	# invulnerable: shots stop without taking a pixel
@@ -709,7 +709,27 @@ func _mechanics() -> void:
 	assert(n == main.wave.size() and main.coming.is_empty(), "one formation, all of it")
 	main.spawn_t = 0.0
 	main._spawning(0.01)
-	assert(main.coming.is_empty(), "the next waits until the top is clear")
+	assert(main.coming.is_empty(), "the next waits until this one is gone")
+	# it doesn't fly past: it settles where it fits, follows the player, and its ships make attack runs
+	main.player.position = Vector2(800, 440)
+	var ran := false
+	var entered := -1
+	for k in 60 * 15:
+		main._hunt(1.0 / 60)
+		if entered < 0 and not main.squad.fast:
+			entered = k
+		for x in main.get_tree().get_nodes_in_group("enemies"):
+			x._tick(1.0 / 60)
+			ran = ran or x.run > 0.0
+		main._spawning(1.0 / 60)
+	var flying: Array = main.get_tree().get_nodes_in_group("enemies")
+	assert(flying.size() == n and main.coming.is_empty(), "all of it still here, nothing new")
+	assert(flying.all(func(x): return Rect2(Vector2.ZERO, main.VIEW).has_point(x.position)), "on screen")
+	assert(absf(main.squad.at.y - main.squad.y) < 1.0 and main.squad.at.x > 480, "settled, over toward the player")
+	assert(ran, "attack runs")
+	assert(entered >= 0 and entered < 90, "comes in fast, then slows: %d frames" % entered)
+	main.enemy_bullets.clear()
+	main.player.position = Vector2(180, 440)
 	var divers := 0
 	for k in 100:
 		main.coming = [["res://enemies/skew/skew.json", Vector2(480, -70)], ["res://enemies/liner/liner.json", Vector2(480, -70)]]

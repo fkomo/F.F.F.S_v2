@@ -18,7 +18,8 @@ const Stages := preload("res://stages/stages.gd")
 const Rock := preload("res://rock.gd")
 const Body := preload("res://destructible.gd")
 
-const VIEW := Vector2(960, 540)
+var VIEW := Vector2(960, 540)  # the play field: at least 960 x 540, grown to fill the window (_fit)
+var _fitted := Vector2i.ZERO  # window size VIEW was fitted to
 # Every ship in WAVES. Not in here, but kept: the Hammer and the Strider, which don't fit the alien style for now
 const ENEMY_TYPES := ["res://enemies/war_halo/war_halo.json", "res://enemies/warden/warden.json",
 	"res://enemies/kite/kite.json",
@@ -32,9 +33,15 @@ const BOSS_Y := 140.0  # where the boss hovers
 const BOSS_SHIELD := 500.0
 const BOSS_SHIELD_REGEN := 30.0  # per s, after 2 s without hits
 const COOL_RATE := 0.6  # heat lost per s when the weapon is not firing (overheated: must cool to 0)
-const SPAWN_EVERY := 3.0  # s until the next wave, per ship of the last one
+const WAVE_GAP := 1.0  # s after the last ship of a wave is gone until the next comes
+const SEA_SPLASH := 1.8  # splashes this x bigger on the ocean: we fly much lower over it than over land
 const COMING_GAP := 0.15  # s between the ships of a wave: building one takes a moment
-const TOP_CLEAR := 60.0  # no new wave while a ship is still above this y
+const HOLD_Y := Vector2(100.0, 170.0)  # the formation's middle settles at a height between these
+const SQUAD_SPEED := 60.0  # px/s the formation's middle moves at after the player, once it is in
+const ENTRY_SPEED := 300.0  # px/s it comes in from the top at, until all its ships are in sight
+const RUN_EVERY := Vector2(2.0, 4.5)  # s between attack runs: one armed ship breaks formation for the player
+const RUN_TIME := 3.5  # s an attack run lasts before the ship goes back to its place
+const RUN_GAP := 150.0  # an attack run aims this far above the player
 # Formations, each ship: [name, x, y] px from the middle of it, y ahead. One is picked at random
 const WAVES := [
 	[["lantern", 0, 0], ["kite", -120, 40], ["kite", 120, 40]],  # escort, shields fed by the lantern
@@ -67,7 +74,6 @@ const PULL_SPEED := 260.0  # px/s of what is drawn to the ship
 # Timed power-ups. time: s it lasts; the keys are also the names shown and the icons (pixui.gd ICONS13)
 const POWERS := {
 	"POINTER": {"time": 15.0, "color": Color("ff4d6d")},  # line to where the nose gun hits
-	"X-RAY": {"time": 15.0, "color": Color("73eff7")},  # weak points show (enemy.xray)
 	"INVULNERABLE": {"time": 5.0, "color": Color("ffcd75")},  # no pixel loss, rams hurt more
 	"SLOW TIME": {"time": 8.0, "color": Color("41a6f6")},  # enemies and their shots
 	"MAGNET": {"time": 15.0, "color": Color("b55cff")},  # crates and scrap come to the ship
@@ -178,7 +184,9 @@ var toast := {}  # last pickup message: {text, t: s left}, plus weapon and tier 
 var powers := {}  # power-ups at work: key into POWERS -> s left
 var scrap := []  # each: {pos, vel, left}
 var wave := []  # the last formation, an entry of WAVES
-var coming := []  # ships of it still to be launched, each: [path, position]
+var coming := []  # ships of it still to be launched, each: [path, place in the formation]
+var squad := {}  # the formation flying now, shared with its ships: {at: its middle, y: height it holds,
+	# left / right: its widest places, run_t: s to the next attack run}
 var wave_speed := 0.0
 var kills := 0
 var waves_done := 0  # formations launched in this stage
@@ -318,8 +326,29 @@ func _ready() -> void:
 	story = preload("res://story.gd").new()
 	story.main = self
 	add_child(story)
+	_fit()
 	_enter(stage)
 	story.intro(level)
+
+
+## Fits the play field to the window: the largest whole pixel scale that fits 960x540, and the field
+## grown at that scale to fill the whole window, so any screen shape gets a bigger field with square
+## pixels and no black bars (an odd window size leaves at most scale-1 px). Polled each frame (the
+## menu polls it while paused): once content_scale_size is set, a window resize fires no size_changed.
+func _fit() -> void:
+	if get_tree().root.size == _fitted:
+		return
+	_fitted = get_tree().root.size
+	var win := Vector2(_fitted)
+	var k := maxf(1.0, minf(floorf(win.x / 960.0), floorf(win.y / 540.0)))
+	VIEW = (win / k).floor().max(Vector2(960, 540))  # never smaller (and a headless run has no real window)
+	if get_tree().root.content_scale_size != Vector2i(VIEW):  # setting it fires size_changed again
+		get_tree().root.content_scale_size = Vector2i(VIEW)
+	ground.size = VIEW + Vector2(16, 16)
+	ground.material.set_shader_parameter("size", ground.size)
+	distort.size = VIEW
+	distort.material.set_shader_parameter("view", VIEW)
+	player.bounds = Rect2(Vector2.ZERO, VIEW)
 
 
 ## Starts stage `name`: its background and rules, an empty sky, and the ship back at the bottom, whole,
@@ -344,6 +373,7 @@ func _enter(name: String) -> void:
 		a.clear()
 	_gen_row = 0
 	wave = []
+	squad = {}
 	waves_done = 0
 	spawn_t = 2.0
 	boss_fight = false
@@ -393,6 +423,7 @@ func _alive() -> bool:
 
 
 func _process(delta: float) -> void:
+	_fit()
 	time += delta
 	laser_on = false
 	arcs.clear()
@@ -434,6 +465,7 @@ func _process(delta: float) -> void:
 	_rams()
 	_crashes_between(delta)
 	_move_rocks(delta)
+	_hunt(delta)
 	_separate()
 	_update_pickups(delta)
 	_move_scrap(delta)
@@ -456,8 +488,9 @@ func _process(delta: float) -> void:
 	hud.queue_redraw()
 
 
-## Formations (WAVES) until WAVES_PER_STAGE of them have come; then nothing new until the sky is clear,
-## the stage's boss comes and stays until it goes down, and the stage is won (_leave).
+## Formations (WAVES), one at a time: the next comes only once every ship of the last is gone (_hunt: they
+## don't fly past). After WAVES_PER_STAGE of them the stage's boss comes and stays until it goes down, and the
+## stage is won (_leave).
 func _spawning(delta: float) -> void:
 	if boss_fight:
 		if is_instance_valid(boss):
@@ -487,18 +520,18 @@ func _spawning(delta: float) -> void:
 			boss.shield_delay = 2.0
 			Sfx.play("shield_down", boss.position, 4.0)
 		return
-	var up := get_tree().get_nodes_in_group("enemies")
-	if up.is_empty() and coming.is_empty() and not wave.is_empty():  # all gone: don't keep the player waiting
-		spawn_t = minf(spawn_t, 1.0)
+	if coming.is_empty():
+		if not get_tree().get_nodes_in_group("enemies").is_empty():  # this wave first
+			spawn_t = WAVE_GAP
+			return
+		spawn_t = minf(spawn_t, WAVE_GAP)
 	spawn_t -= delta
 	if spawn_t > 0.0:
 		return
 	if coming.is_empty():
-		if up.any(func(e): return not e.intangible and e.position.y < TOP_CLEAR):
-			return
 		_next_wave()
 	_launch()
-	spawn_t = SPAWN_EVERY * wave.size() if coming.is_empty() else COMING_GAP
+	spawn_t = COMING_GAP
 
 
 ## The boss is down: once its reward is picked (or after LEAVE_WAIT s) the ship flies off the top of the
@@ -535,16 +568,48 @@ func _next_wave() -> void:
 	var xs := wave.map(func(s): return s[1])
 	var x := randf_range(70.0 - xs.min(), VIEW.x - 70.0 - xs.max())
 	var front: float = wave.map(func(s): return s[2]).max()
+	squad = {"fast": true, "at": Vector2(x, -70.0 - front), "y": randf_range(HOLD_Y.x, HOLD_Y.y), "left": xs.min(),
+		"right": xs.max(), "run_t": randf_range(RUN_EVERY.x, RUN_EVERY.y)}
 	for s in wave:
-		coming.append(["res://enemies/%s/%s.json" % [s[0], s[0]], Vector2(x + s[1], -70.0 - front + s[2])])
+		coming.append(["res://enemies/%s/%s.json" % [s[0], s[0]], Vector2(s[1], s[2])])
 
 
 func _launch() -> void:
 	var s: Array = coming.pop_front()
-	var e := spawn_enemy(s[0], s[1])
+	var e := spawn_enemy(s[0], squad.at + s[1])
 	e.speed = wave_speed
+	e.squad = squad
+	e.slot = s[1]
 	if _alive() and e.emitter < 0 and not e.guns.is_empty() and randf() < KAMIKAZE:
 		e.prey = player
+
+
+## The formation once a frame: once all of it is launched its middle comes down to its height and follows
+## the player across, keeping all of it on screen; the ships fly to their places in it (enemy._fly). Every
+## few seconds one armed ship that feeds no shields breaks formation for an attack run at the player.
+func _hunt(delta: float) -> void:
+	if squad.is_empty() or not coming.is_empty():
+		return
+	delta *= Enemy.slow
+	var tx: float = player.position.x if _alive() else VIEW.x / 2.0
+	tx = clampf(tx + sin(time * 0.7) * 60.0, 60.0 - squad.left, VIEW.x - 60.0 - squad.right)
+	var ships := get_tree().get_nodes_in_group("enemies").filter(func(e): return is_same(e.squad, squad) and not e.falling)
+	if squad.fast and (squad.at.y >= squad.y - 10.0 or ships.all(func(e): return e.position.y - e.H / 4.0 >= 0.0)):
+		squad.fast = false  # every ship mostly in sight (or it has arrived): from here at the hunting pace
+	squad.at += (Vector2(tx, squad.y) - squad.at).limit_length((ENTRY_SPEED if squad.fast else SQUAD_SPEED) * delta)
+	for e in ships:
+		if e.run > 0.0 and _alive():
+			e.run_to = (player.position + Vector2(e.run_side, -RUN_GAP)).clamp(Vector2(40, 40), VIEW - Vector2(40, 40))
+	squad.run_t -= delta
+	if squad.run_t > 0.0 or not _alive() or squad.at.y < squad.y - 10.0:
+		return
+	squad.run_t = randf_range(RUN_EVERY.x, RUN_EVERY.y)
+	var idle := ships.filter(func(e): return e.run <= 0.0 and e.emitter < 0 and not e.guns.is_empty() and not e.diving)
+	if not idle.is_empty():
+		var e: Node2D = idle.pick_random()
+		e.run = RUN_TIME
+		e.run_side = randf_range(40.0, 140.0) * (1.0 if randf() < 0.5 else -1.0)
+		e.run_to = e.position
 
 
 ## A WEAPONS entry at a tier: the base entry with that tier's overrides on top.
@@ -577,8 +642,6 @@ func _update_powers(delta: float) -> void:
 		if powers[n] <= 0.0:
 			powers.erase(n)
 	Enemy.slow = SLOW if _on("SLOW TIME") else 1.0
-	for e in get_tree().get_nodes_in_group("enemies"):
-		e.xray(_on("X-RAY"))
 	if _alive():
 		player.invulnerable = _on("INVULNERABLE")
 		player.shield_color = POWERS.REFLECTOR.color if _on("REFLECTOR") else Color(0.45, 0.85, 1.0)
@@ -1839,10 +1902,12 @@ func _on_crash(p: Vector2, k := 1.0, tex: Texture2D = null, rot := 0.0, tex_scal
 	for i in 4 + int(14 * k):
 		specks.append(Vector2.from_angle(randf() * TAU) * 16.0 * k * randf_range(1.0, 1.9))
 	_hit_buildings(p, 18.0 * k)
+	var b := SEA_SPLASH if rules.splash_all else 1.0  # low over the sea a splash looks bigger
+	var z := k * b
 	if kind == "water" and k < 0.12:  # a bit of debris: a little splash, no slick
-		rings.append({"pos": p, "r": 2.0, "grow": 26.0, "t": 0.0, "life": 0.6, "color": Color(0.8, 0.93, 1.0, 0.7)})
-		for i in 4:
-			_spark(p, Vector2.from_angle(randf() * TAU) * randf_range(20, 60), randf_range(0.2, 0.4), Color(0.85, 0.95, 1.0), 1.0, 3.0, 0.0, false)
+		rings.append({"pos": p, "r": 2.0 * b, "grow": 26.0 * b, "t": 0.0, "life": 0.6, "color": Color(0.8, 0.93, 1.0, 0.7)})
+		for i in 4 + int(2 * b):
+			_spark(p, Vector2.from_angle(randf() * TAU) * randf_range(20, 60) * b, randf_range(0.2, 0.4), Color(0.85, 0.95, 1.0), 1.0, 3.0, 0.0, false)
 		return
 	scars.append({"x": p.x, "gy": p.y - floorf(scroll), "r": 18.0 * k, "kind": kind, "t": 0.0,
 		"tex": null if kind == "water" else tex, "rot": rot, "scale": tex_scale, "specks": specks,
@@ -1854,22 +1919,22 @@ func _on_crash(p: Vector2, k := 1.0, tex: Texture2D = null, rot := 0.0, tex_scal
 	var n := func(count: float) -> int: return 2 + int(count * k)
 	Sfx.play("splash" if kind == "water" else "thud", p, linear_to_db(clampf(k, 0.25, 1.0)))
 	if kind == "water":
-		rings.append({"pos": p, "r": 8.0 * k, "grow": 80.0 * k, "t": 0.0, "life": 1.0, "color": Color(0.85, 0.95, 1.0, 0.9)})
-		rings.append({"pos": p, "r": 4.0 * k, "grow": 40.0 * k, "t": 0.0, "life": 1.6, "color": Color(0.55, 0.8, 0.9, 0.7)})
+		rings.append({"pos": p, "r": 8.0 * z, "grow": 80.0 * z, "t": 0.0, "life": 1.0, "color": Color(0.85, 0.95, 1.0, 0.9)})
+		rings.append({"pos": p, "r": 4.0 * z, "grow": 40.0 * z, "t": 0.0, "life": 1.6, "color": Color(0.55, 0.8, 0.9, 0.7)})
 		if k >= 0.5 and rules.splash_all:  # a wreck at sea: a broken foam ring and irregular bursts
-			rings.append({"pos": p, "r": 12.0 * k, "grow": 55.0 * k, "t": 0.0, "life": 1.4, "color": Color(0.92, 0.97, 1.0, 0.8),
+			rings.append({"pos": p, "r": 12.0 * z, "grow": 55.0 * z, "t": 0.0, "life": 1.4, "color": Color(0.92, 0.97, 1.0, 0.8),
 				"broken": randf() * TAU})
-			for i in 5:
-				var at := p + Vector2.from_angle(randf() * TAU) * randf_range(6.0, 16.0) * k
+			for i in 7:
+				var at := p + Vector2.from_angle(randf() * TAU) * randf_range(6.0, 16.0) * z
 				for j in 6:
-					_spark(at + _rnd(3.0 * k), _rnd(25.0 * k), randf_range(0.8, 1.6), Color(0.95, 0.98, 1.0, 0.6),
-						1.5 + k, 2.0, 6.0 * k, false)
-		for i in n.call(60):  # droplets thrown out
-			var v := Vector2.from_angle(randf() * TAU) * randf_range(40, 200) * (0.4 + 0.6 * k)
-			_spark(p + _rnd(4.0 * k), v, randf_range(0.4, 0.9), Color(0.8, 0.93, 1.0), 1.0, 2.5, 0.0, false)
-		for i in n.call(16):  # spray and foam hanging over the spot
-			_spark(p + _rnd(10.0 * k), _rnd(20.0 * k), randf_range(1.0, 1.8), Color(0.9, 0.97, 1.0, 0.55),
-				1.0 + k, 2.0, 9.0 * k, false)
+					_spark(at + _rnd(3.0 * z), _rnd(25.0 * z), randf_range(0.8, 1.6), Color(0.95, 0.98, 1.0, 0.6),
+						1.5 + z, 2.0, 6.0 * z, false)
+		for i in n.call(60 * b):  # droplets thrown out
+			var v := Vector2.from_angle(randf() * TAU) * randf_range(40, 200) * (0.4 + 0.6 * z)
+			_spark(p + _rnd(4.0 * z), v, randf_range(0.4, 0.9), Color(0.8, 0.93, 1.0), 1.0, 2.5, 0.0, false)
+		for i in n.call(16 * b):  # spray and foam hanging over the spot
+			_spark(p + _rnd(10.0 * z), _rnd(20.0 * z), randf_range(1.0, 1.8), Color(0.9, 0.97, 1.0, 0.55),
+				1.0 + z, 2.0, 9.0 * z, false)
 		return
 	if k >= 0.5:  # big wrecks burn; small chunks just thud
 		_explosion(p, (14.0 if kind == "land" else 10.0) * k)
@@ -2509,7 +2574,7 @@ func _draw_hud() -> void:
 	if boss_fight:
 		UI.text(hud, Vector2(s.position.x + 6, by), "BOSS", UI.RED if blink else UI.ORANGE)
 	else:
-		UI.text(hud, Vector2(s.position.x + 6, by), "WAVE", UI.STEEL)
+		UI.text(hud, Vector2(s.position.x + 6, by), "BOSS", UI.STEEL)  # fills up toward the boss
 	UI.gauge(hud, Vector2(s.position.x + 33, by - 1), WAVES_PER_STAGE, 1.0 if boss_fight or cleared else float(waves_done) / WAVES_PER_STAGE,
 		UI.RED if boss_fight else UI.ORANGE, 3, 4)
 	UI.text(hud, Vector2(s.position.x + 6, by + 12), level, UI.MIST)

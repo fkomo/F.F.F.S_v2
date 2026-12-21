@@ -87,7 +87,7 @@ and the mechanics into `docs/mechanics/`:
   (the boss) it comes down to that height and sweeps side to side instead of flying past. It also
   goes down once every fuel tank it carried has blown (`out_of_fuel()`); `health()` feeds the boss
   bar. A ship with `spin` turns as it flies. With `prey` set it dives instead of stalling
-  (`_dive`). How it goes down follows the stage's `falls` (`fallen()` is how far along). `slow` (static) is the speed of time for all enemies; `xray()` puts `xray.gdshader` on the sprite. A shield bearer feeds the shields of its neighbours (`links`, `fed`, `_link_tick`).
+  (`_dive`). How it goes down follows the stage's `falls` (`fallen()` is how far along). `slow` (static) is the speed of time for all enemies. A wave's ship has `squad` (the formation, shared) and `slot` (its place in it) and flies there; `run` / `run_to` send it on an attack run, and it is never removed for leaving the screen while it flies. A shield bearer feeds the shields of its neighbours (`links`, `fed`, `_link_tick`).
 - **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
   shield; with the shield up, shots and rams drain it instead of hull pixels. It also has the moves (`dash`, `charge`) and
   regrows what `repair()` was given. `mend()` makes it whole at once (a new stage); with `away` set it flies off the
@@ -101,14 +101,14 @@ and the mechanics into `docs/mechanics/`:
   `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
   shields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair; `_offer`: the boss's three;
-  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom, whole; `level` is the one played, `stage` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the intermezzo; `_fighting()` is false while a scene plays or the ship leaves), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, then the stage's boss: `_spawning`, `_next_wave`, `_launch`) + enemy
+  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom, whole; `level` is the one played, `stage` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the intermezzo; `_fighting()` is false while a scene plays or the ship leaves), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss: `_spawning`, `_next_wave`, `_launch`; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
   its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,
   `_fire_laser`, `_impact`, `_separate`, `_update_pickups`...).
 - **`sfx.gd`** (autoload `Sfx`): `play(name, pos, db)` from a pool of AudioStreamPlayer2D (pans by
   position), per-sound `GAP` rate limits, `loop()` for the weapons in `LOOPS` that hum on. Runs while paused.
   `set_volume()` drives the Master bus and saves to `user://settings.cfg`; the pause menu has a
-  VOLUME row for it. Weapons name their sound in `WEAPONS` (`sound`). New sounds: add to
+  VOLUME row for it. The same file keeps the SCREEN choice (`set_fullscreen()`). Weapons name their sound in `WEAPONS` (`sound`). New sounds: add to
   `tools/gen_sfx.py` and `NAMES`.
 - **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree;
   drawn by hand (no Controls) over a mosaic + scanline backdrop shader. Its STAGE row sets `main.stage`.
@@ -121,7 +121,6 @@ and the mechanics into `docs/mechanics/`:
   the canvas they are given, so a stand-in can record them without a window.
 - **`distort.gdshader`**: bends ships and ground around wells, along railgun shots and under nova waves, below the `fx` layer.
   `main._update_distort` feeds it and hides it when nothing bends. Headless runs report its compile errors.
-- **`xray.gdshader`**: darkens a hull and shows its marked weak points.
 - **`cheat.gd`**: cheat wheel, also a CanvasLayer that pauses the tree; open while Q is held, changes
   `main.slots`, `main.ammo` and `main.powers` directly.
 - **`pixui.gd`**: the oldschool UI kit for HUD and menu: built-in 5x7 bitmap font (`GLYPHS`, add
@@ -150,7 +149,14 @@ and the mechanics into `docs/mechanics/`:
   exactly: keep both in sync. Buildings are not in the shaders: `main._grow_buildings` places them via `site()` as the
   ground scrolls in (stages with `buildings`), draws them on the crash-site layer, and crashes flatten them.
 - Rendering: base viewport 960x540, window 1920x1080, stretch mode `canvas_items` (so text is
-  crisp), nearest filtering. Enemies fly down: sprite "front" is the bottom of the image.
+  crisp), integer scale, nearest filtering. `main._fit` picks the largest whole scale that fits 960x540 and
+  grows the field to fill the whole window at that scale (`content_scale_size`): `main.VIEW` is a var, at
+  least 960x540, so any screen shape gets a bigger field with square pixels and no black bars (3440x1440:
+  1720x720 at 2x). It is polled every frame, by the pause menu too, because once the game sets
+  `content_scale_size` a window resize fires no `size_changed`. Everything placed on screen goes by `VIEW`;
+  the pause menu, cheat wheel and story lines are laid out for 960x540 and shifted to the middle. Full screen is the borderless kind
+  (`WINDOW_MODE_FULLSCREEN`), picked in the pause menu and applied by a restart (`Sfx.set_fullscreen`, which saves it);
+  the window can't be resized, so the field only changes size then. Enemies fly down: sprite "front" is the bottom of the image.
 - `main.tscn` is only the root node with `main.gd`; everything else is built in code.
 
 ## 4. Ships and art
