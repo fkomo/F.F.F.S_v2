@@ -15,8 +15,7 @@ The Crescent's rules from `enemy-design.md` section 11 hold for all of them:
 - Aim for a time to kill like the Crescent's (about 40 to 60 s with the gun alone).
 
 ## One boss per scene
-Concepts to pick from are in `sketches/boss_concepts.png` and `sketches/boss_concepts_2.png`
-(`tools/boss_sketches.py` draws the second). The pairing below is a proposal, nothing is chosen.
+`tools/boss_sketches.py` draws a concept sheet to pick from into `sketches/boss_concepts_2.png`. The pairing below is a proposal, nothing is chosen.
 
 | Scene | Proposal | Why it fits | Scene-specific twist |
 |---|---|---|---|
