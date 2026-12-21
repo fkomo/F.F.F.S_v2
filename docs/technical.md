@@ -17,7 +17,8 @@ Run these from the project folder:
 ```powershell
 # run the game (or press F5 in the editor)
 godot --path .
-# self-tests; each prints "<name> tests OK", or a SCRIPT ERROR / assertion
+# self-tests; each prints "<name> tests OK". A failed assert prints a SCRIPT ERROR and the run goes on,
+# so look for those too; an error that isn't an assert can leave the run hanging
 godot --headless --path . -s res://tests/test_damage.gd
 godot --headless --path . -s res://tests/test_weapons.gd
 godot --headless --path . -s res://tests/test_player.gd
@@ -71,7 +72,10 @@ and the mechanics into `docs/mechanics/`:
   plates: parts with `armor` (hits per pixel, `hp`), restyled at load (`_style_plates`), capped at
   `MAX_ARMOR`; `hit()` sets `last_armored` so `main._impact` plays a ricochet. All pixel damage goes
   through `_damage()`. `regrow()` brings lost pixels back (`part0` is the undamaged ship; `grafted` parts hold until
-  their joint is strong enough). What `_load` reads is kept per def (`_loaded`), so only the first ship of a type is slow. A container (`cargo`) that comes off intact is emitted as `unloaded` instead of debris (`_unload`). `collide()` is pixel-exact overlap between two bodies. Subclasses implement
+  their joint is strong enough). What `_load` reads is kept per def (`_loaded`), so only the first ship of a type is slow.
+  `_init(def_path, image)` with an image builds a body from it instead (`_from_image`: one core part, nothing loose kept;
+  the asteroids). Shadows follow the stage's rules (`Stages.now`: offset, darkness, tint, how far a fall shrinks), and
+  `shadow_material` (static) is put on every new shadow (the cloud-top shadows). A container (`cargo`) that comes off intact is emitted as `unloaded` instead of debris (`_unload`). `collide()` is pixel-exact overlap between two bodies. Subclasses implement
   `_tick(delta)`. The flood fill scans the whole grid, but only when a joint broke, after a blast,
   or when the pixels around a cluster of fresh holes can't reach each other nearby (`_still_whole`;
   small loose crumbs drop without it, `_crumbs`). Ordinary hits skip it. On the boss it costs ~30 ms,
@@ -83,10 +87,11 @@ and the mechanics into `docs/mechanics/`:
   (the boss) it comes down to that height and sweeps side to side instead of flying past. It also
   goes down once every fuel tank it carried has blown (`out_of_fuel()`); `health()` feeds the boss
   bar. A ship with `spin` turns as it flies. With `prey` set it dives instead of stalling
-  (`_dive`). `slow` (static) is the speed of time for all enemies; `xray()` puts `xray.gdshader` on the sprite. A shield bearer feeds the shields of its neighbours (`links`, `fed`, `_link_tick`).
+  (`_dive`). How it goes down follows the stage's `falls` (`fallen()` is how far along). `slow` (static) is the speed of time for all enemies; `xray()` puts `xray.gdshader` on the sprite. A shield bearer feeds the shields of its neighbours (`links`, `fed`, `_link_tick`).
 - **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
   shield; with the shield up, shots and rams drain it instead of hull pixels. It also has the moves (`dash`, `charge`) and
-  regrows what `repair()` was given. Enemies get a weaker
+  regrows what `repair()` was given. `mend()` makes it whole at once (a new stage); with `away` set it flies off the
+  top of the screen by itself. Enemies get a weaker
   shield (`enemy.SHIELD`); each weapon's `shield` value is its drain on it.
 - **`main.gd`** is the whole game loop: input (LMB primary, RMB secondary; one weapon per slot, no
   switching; `slots` holds each one's weapon, tier and cooldown), weapons table `WEAPONS`
@@ -96,7 +101,7 @@ and the mechanics into `docs/mechanics/`:
   `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
   shields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair; `_offer`: the boss's three;
-  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), spawning (formations from `WAVES`, then the boss: `_spawning`, `_next_wave`, `_launch`) + enemy
+  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom, whole; `level` is the one played, `stage` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the intermezzo; `_fighting()` is false while a scene plays or the ship leaves), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, then the stage's boss: `_spawning`, `_next_wave`, `_launch`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
   its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,
   `_fire_laser`, `_impact`, `_separate`, `_update_pickups`...).
@@ -106,7 +111,12 @@ and the mechanics into `docs/mechanics/`:
   VOLUME row for it. Weapons name their sound in `WEAPONS` (`sound`). New sounds: add to
   `tools/gen_sfx.py` and `NAMES`.
 - **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree;
-  drawn by hand (no Controls) over a mosaic + scanline backdrop shader.
+  drawn by hand (no Controls) over a mosaic + scanline backdrop shader. Its STAGE row sets `main.stage`.
+- **`story.gd`**: the scenes without fighting, for now placeholders: the intro, an intermezzo between stages (runs
+  `main._enter` behind the black), the outro (any key: `main.new_run`). A scene is a list of timed steps; `busy()`,
+  `skip()`.
+- **`rock.gd`** (extends `destructible.gd`): an asteroid. `image(r)` draws a fresh one; it drifts, turns, and splits
+  into 2 or 3 pieces (`broke`) once worn down below `SPLIT`.
 - **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, novas, drones and the light on fuel tanks are drawn. Static functions that draw on
   the canvas they are given, so a stand-in can record them without a window.
 - **`distort.gdshader`**: bends ships and ground around wells, along railgun shots and under nova waves, below the `fx` layer.
@@ -119,14 +129,25 @@ and the mechanics into `docs/mechanics/`:
   13x13 colour `ICONS13` for the weapons and crates, `crate()`,
   `shape()` (cut corners / slants on the pixel grid), blade `frame()`s (chamfered, double accent
   outline), tier `insignia()` stars, gauges, key caps; Sweetie 16.
-- **`debris.gd`**: a torn-off piece: falls, shrinks, meets its shadow and crashes (`landed`).
-- **`terrain.gd`**: CPU copy of the shader's biome logic; `kind()` says water / sand / land under a
-  crash (splash, dust cloud or fire). Keep it in sync when editing `terrain.gdshader`.
-- **`terrain.gdshader`**: endless scrolling ground generated per pixel from noise (biomes, rivers,
-  lakes, roads on two noise contours, bridges where they cross rivers); `main.gd` feeds it `scroll`.
-  Buildings are not in the shader: `main._grow_buildings` places them beside roads via
-  `terrain.site()` as ground scrolls in, draws them on the crash-site layer, and crashes flatten
-  them.
+- **`debris.gd`**: a torn-off piece: falls, shrinks, meets its shadow and crashes (`landed`); or, by the stage's
+  `falls`, burns up on the way or drifts off without falling.
+- **`stages/stages.gd`**: the stages: `ORDER`, and for each its rules on top of `BASE` (`rules()`; `after()` gives the
+  next). A rule is a shader and ground script, scroll speed, shadows (`shadow`, `dark`, `tint`, `on_clouds`), how
+  things fall (`falls`: ground / far / burn / drift; `fall`, `sink`, `drag`), smoke and fire, `air` (how fast smoke
+  is carried), `splash_all`, `buildings`, `rocks` and `boss`. `Stages.now` (static) holds the current stage's, so
+  `destructible.gd`, `enemy.gd` and `debris.gd` can read them.
+- **Backgrounds**: one full-screen ColorRect whose shader `_enter` swaps; each takes `size`, `scroll`, `dim` and `seed`
+  and draws every pixel from noise. `terrain.gdshader` (Earth) and in `stages/`: `ocean`, `clouds`, `edge`, `space`,
+  `descent`, `wastes`, `city`. What they share is in includes: `noise.gdshaderinc` (hash, value noise, fbm, Bayer
+  dither `tone()`, Voronoi), `earth.gdshaderinc` (the Earth ground, also seen far below from the clouds and the edge of
+  space), `wastes.gdshaderinc` (also under the alien descent), `clouds.gdshaderinc` (cloud cover, also used by
+  `cloud_shadow.gdshader`, which shows shadows only on the cloud tops), `city.gdshaderinc`.
+- **Ground scripts**: the CPU side of a ground shader, for what lies under a point: `kind()` gives water / sand /
+  land / woods / road under a crash (splash, dust cloud or fire), `site()` a building to put there. `terrain.gd` is
+  the Earth's (and the base); `stages/ocean.gd` (all water), `stages/wastes.gd` (sand or crust),
+  `stages/city.gd` (the canal is water; towers and domes beside the streets). They repeat the shader's hash and noise
+  exactly: keep both in sync. Buildings are not in the shaders: `main._grow_buildings` places them via `site()` as the
+  ground scrolls in (stages with `buildings`), draws them on the crash-site layer, and crashes flatten them.
 - Rendering: base viewport 960x540, window 1920x1080, stretch mode `canvas_items` (so text is
   crisp), nearest filtering. Enemies fly down: sprite "front" is the bottom of the image.
 - `main.tscn` is only the root node with `main.gd`; everything else is built in code.
@@ -144,7 +165,7 @@ The full format is in [`enemies/README.md`](../enemies/README.md), the design ru
 | Folder | What |
 |---|---|
 | `enemies/<name>/` | enemies; the ones in play are listed in `ENEMY_TYPES` in `main.gd` |
-| `enemies/crescent/` | the boss (`BOSS` in `main.gd`) |
+| `enemies/crescent/` | the boss (`CRESCENT` in `stages/stages.gd`, every stage's `boss` for now) |
 | `enemies/plane/` | an old plane, kept only because the tests use it |
 | `enemies/hammer/`, `enemies/strider/` | kept but not spawned |
 | `player/` | the player ship Classic |
@@ -166,3 +187,8 @@ Test scripts extend SceneTree: set up in `_initialize()`; anything needing `get_
 inside the tree must run on the first `_process` frame. Nodes added during `_initialize` get
 `_ready` (which re-enables processing) later, so disable processing again in `_process` when
 driving `main`/`player` manually (as the screenshot harnesses did).
+
+`main.stage` is static: a test that needs a particular stage sets it before instantiating `main.tscn`
+(`test_weapons.gd` uses the Earth). `main._ready` starts the intro, so a test that runs `_leave` or the story
+clears `story.steps` first. `test_weapons.gd` `_stages()` checks every stage's background, ground and rules, falling
+debris, asteroids, the way to the next stage and the STAGE row.

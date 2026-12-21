@@ -94,12 +94,13 @@ cut, and an optional status lamp in the top rim. Leave at least 4 px free above 
 
 ## 5. HUD layout
 
-Every frame sits 6 px from the screen edge and is 58 px high, which leaves 42 px of content.
+Every frame sits 6 px from the screen edge and is 58 px high, which leaves 42 px of content. The kills frame is the
+one exception: 70 px, for the stage's name under its WAVE bar.
 
 | Frame | Place | Width | Accent | Content |
 |---|---|---|---|---|
 | Status | top left | 178 | cyan | shield and hull: icon, 16 segments, number |
-| Kills | top right | 138 | yellow | skull, 5-digit counter, WAVE bar (`BOSS_AFTER` segments) |
+| Kills | top right | 138 | yellow | skull, 5-digit counter, WAVE bar (`WAVES_PER_STAGE` segments, one per wave launched), the stage's name in mist |
 | Running down | under the status frame, no frame | - | each its own | DASH while the dash cools down, then each power-up: 8 segments and its name |
 | Boss | top centre, boss fight only | 346 | red | boss hull and shield: icon, 40 segments, number |
 | Primary | bottom left | 182 | weapon | weapon block, type word |
@@ -167,13 +168,15 @@ together.
 - **Esc** opens it and pauses the game. The mouse is kept inside the window while playing and can only
   leave it while this menu is open. The frozen game shows through as a 4 x 4 px mosaic, darkened,
   tinted navy and scanlined.
-- One 334 x 288 frame in blue: PAUSED, five buttons (192 x 19, 24 px apart), then the controls.
+- One 334 x 312 frame in blue: PAUSED, six buttons (192 x 19, 24 px apart), then the controls.
 - The selected button is lit blue with white text and two nudging yellow cursors, so the selection
   doesn't rely on colour alone.
 - Everything works with both mouse and keyboard: hover / click, or Up / Down and Enter / Space. Volume
   also takes Left / Right, the wheel, or a click on its bar.
 - SHIP shows the chosen player ship and switches it with Left / Right, the wheel, Enter or a click. The line under PAUSED
   says NEW SHIP AFTER RESTART while it isn't the one flying.
+- STAGE works the same way through the stages in their order (`Stages.ORDER`), for testing. The line under PAUSED says
+  NEW STAGE: RESUME RESTARTS while it isn't the one being played, and leaving the menu then restarts on it.
 - Sounds: `menu_move` when the selection or volume changes, `menu_select` on opening and activating.
 - The controls list (`HELP`) is the **only** place that names LMB and RMB during play. Update it
   whenever controls change.
@@ -184,6 +187,11 @@ An inner ring holds the power-ups of `POWERS`, icons only: a click starts one wi
 a running one has an outline in its colour. The wedge under the cursor is lit, and the hub says what a click does (and
 names the power-up). Letting go of Q, or the window losing
 focus, resumes. New weapons and power-ups appear on their own. Esc does nothing while it is open.
+
+**Story screens** (`story.gd`, a CanvasLayer over the HUD and under the menu): for now placeholders, plain black that
+fades in and out (0.8 s), with centred text: the game's title in the big font in yellow with an orange shadow and a
+steel line under it; a stage's name in white with a mist shadow, STAGE n under it; THE END with a blinking ANY KEY: A
+NEW RUN. Any key or mouse button skips to the end of the scene; Esc still pauses. No fighting while one plays.
 
 ## 9. Adding something
 
@@ -201,7 +209,7 @@ focus, resumes. New weapons and power-ups appear on their own. Esc does nothing 
 3. Keep the 6-px margin and 58-px height, and check it against the boss bar, which takes the top centre.
 
 **A menu button**: add it to `ITEMS` and to the `match` in `_activate()`, then make `BOX` taller by
-`ROW_H`. `VOL_ROW` and `SHIP_ROW` are indexes into `ITEMS`: adjust them if the button goes above those rows.
+`ROW_H`. `VOL_ROW`, `SHIP_ROW` and `STAGE_ROW` are indexes into `ITEMS`: adjust them if the button goes above those rows.
 
 ## 10. Tried and dropped
 

@@ -204,6 +204,9 @@ At each 1 px step a player shot checks:
    - Hot sparks, a chip in the hull's own colour, a flash and a "hit" tick play.
    - The shot loses 1 energy and continues if it has any left.
 
+An **asteroid** (space, [`enemy-design.md`](enemy-design.md) section 13) is met like a hull with no shield: every
+weapon chips it, the beams and the pointer stop on it, and it takes 2 hits per pixel. It is cover for both sides.
+
 Then, when the enemy updates:
 - explosive parts that were hit blow (see `enemy-design.md` section 5);
 - parts whose joints are broken tear off;
@@ -242,6 +245,7 @@ Against the player:
 - **Shield down**: shots hole the hull; lost wings or engines slow the ship and drag it
   sideways, and lost guns weaken its fire (section 5).
 - **Drones** can be hit too. A Gravity mirror and a tier 3 Nova send shots back.
+- **Asteroids** stop enemy shots too, and lose pixels to them.
 
 ## 9. Feedback every weapon must give
 
@@ -388,3 +392,5 @@ and a test.
 - **After the boss** three crates wait in the middle until one is taken; the others then go (`_offer`): FULL REPAIR,
   TIER UP for the weapon whose tier is lower, or RANDOM WEAPON, one you don't carry, at tier 1. The old one drops beside
   you as with any swap.
+- **Between stages** the ship comes back whole (`player.mend`: every pixel, full shield, no fire); its weapons, tiers
+  and ammo stay as they were.

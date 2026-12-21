@@ -1,6 +1,8 @@
 extends Node2D
 ## Game loop: player ship (flies toward the mouse; LMB fires the primary, RMB the secondary: one
-## weapon per slot, no switching; see WEAPONS), scrolling terrain,
+## weapon per slot, no switching; see WEAPONS), the stages of a run (stages/stages.gd: each its own
+## scrolling background and rules; WAVES_PER_STAGE waves, its boss, the ship flies off, an intermezzo
+## (story.gd), the next one), asteroids in space (rock.gd),
 ## shots both ways, enemy spawner, debris, explosions, crates (ammo, weapons, tiers), game over + restart,
 ## moves (A / D dash left / right, E ram boost), timed power-ups (POWERS), repair crates and scrap,
 ## Esc pause menu (menu.gd), hold Q for the cheat wheel (cheat.gd).
@@ -12,6 +14,9 @@ const Player := preload("res://player.gd")
 const Debris := preload("res://debris.gd")
 const Terrain := preload("res://terrain.gd")
 const Fx := preload("res://weapon_fx.gd")
+const Stages := preload("res://stages/stages.gd")
+const Rock := preload("res://rock.gd")
+const Body := preload("res://destructible.gd")
 
 const VIEW := Vector2(960, 540)
 # Every ship in WAVES. Not in here, but kept: the Hammer and the Strider, which don't fit the alien style for now
@@ -21,13 +26,12 @@ const ENEMY_TYPES := ["res://enemies/war_halo/war_halo.json", "res://enemies/war
 	"res://enemies/rift/rift.json", "res://enemies/eclipse/eclipse.json", "res://enemies/skew/skew.json",
 	"res://enemies/prism/prism.json"]
 const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json"}
-const BOSS := "res://enemies/crescent/crescent.json"
-const BOSS_AFTER := 10  # kills: then no more enemies, and the boss comes once the sky is clear
+const WAVES_PER_STAGE := 20  # then no more enemies, and the stage's boss comes once the sky is clear
+const LEAVE_WAIT := 25.0  # s the ship waits for the boss's reward to be picked before it flies off anyway
 const BOSS_Y := 140.0  # where the boss hovers
 const BOSS_SHIELD := 500.0
 const BOSS_SHIELD_REGEN := 30.0  # per s, after 2 s without hits
 const COOL_RATE := 0.6  # heat lost per s when the weapon is not firing (overheated: must cool to 0)
-const SCROLL_SPEED := 22.0  # ground px/s
 const SPAWN_EVERY := 3.0  # s until the next wave, per ship of the last one
 const COMING_GAP := 0.15  # s between the ships of a wave: building one takes a moment
 const TOP_CLEAR := 60.0  # no new wave while a ship is still above this y
@@ -149,6 +153,17 @@ const ENEMY_SHOT := {"speed": 240.0, "energy": 3, "crater": 1, "aim_error": 0.12
 
 static var ship := "CLASSIC"  # key into PLAYER_SHIPS, picked in the pause menu; static: survives the restart
 var flown := ship  # the one this run started with
+static var stage: String = Stages.ORDER[0]  # where a restart begins: the stage reached, or one picked in the pause menu
+var level := ""  # the stage being played
+var rules: Dictionary  # its rules, Stages.rules(level)
+var scroll := 0.0  # px the background has moved down since the stage began
+var story: CanvasLayer  # intro, intermezzos, outro (story.gd); no fighting while it plays
+var cleared := false  # the stage's boss is down: its reward, then the ship flies off
+var _cleared_t := 0.0
+var _seed := 0.0  # of the backgrounds
+var _cloud_shadow: ShaderMaterial  # shadows on the cloud tops, in the clouds stage
+var rock_max := 0  # asteroids at once in this wave (space)
+var rock_t := 0.0  # s until the next one may come
 var player: Node2D
 # One weapon per slot. weapon: key into WEAPONS, tier: 1..3, cooldown: s until it can fire again
 var slots: Array[Dictionary] = [{"weapon": "Gun", "tier": 1, "cooldown": 0.0}, {"weapon": "Rocket", "tier": 1, "cooldown": 0.0}]
@@ -167,7 +182,7 @@ var wave := []  # the last formation, an entry of WAVES
 var coming := []  # ships of it still to be launched, each: [path, position]
 var wave_speed := 0.0
 var kills := 0
-var wave_kills := 0  # kills since the last boss
+var waves_done := 0  # formations launched in this stage
 var boss: Node2D  # the boss while it fights
 var boss_fight := false
 var _boss_task := -1  # WorkerThreadPool task building the next boss
@@ -213,6 +228,7 @@ var buildings := []  # each: {w: world px centre, size, style, roof, ruin, t}
 var _gen_row := 0  # topmost building cell row generated so far
 const CELL := 16  # building grid, world px
 const ROOFS := [Color("8a3b2e"), Color("6e4a35"), Color("4d5866"), Color("7a6a4a")]
+const ALIEN_ROOFS := [Color("4c4360"), Color("5b5172"), Color("433e57")]  # the alien city's towers
 const MAX_SCARS := 80
 const SLICK_TIME := 12.0  # s an oil slick takes to fade
 const SMOKE_TIME := 7.0  # s a big wreck keeps smoking
@@ -238,7 +254,7 @@ const SHRAPNEL := 1.4  # flying fragments, x force
 const SHRAPNEL_SPEED := Vector2(240.0, 13.0)  # px/s: base + x force
 var flying := []  # tank fragments still aloft: {d: Debris, src: ship id, prev: last position}
 var shrapnel := []  # tank fragments in the air: {pos, vel, t, life, color, size, src}
-const AIR_SPEED := 70.0  # px/s the air streams down the screen past flying ships (smoke trails)
+const AIR_SPEED := 70.0  # px/s the air streams down the screen past flying ships (smoke trails), x the stage's `air`
 const MAX_PARTICLES := 1200
 const MAX_FLAMES := 700
 const JET := 900.0  # flames per s out of the flamer
@@ -256,10 +272,11 @@ func _ready() -> void:
 	ground.z_index = -10
 	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE  # else it swallows clicks (LMB restart)
 	ground.material = ShaderMaterial.new()
-	ground.material.shader = preload("res://terrain.gdshader")
-	ground.material.set_shader_parameter("size", ground.size)
-	terrain.seed = randf()
-	ground.material.set_shader_parameter("seed", terrain.seed)
+	_seed = randf()
+	_cloud_shadow = ShaderMaterial.new()
+	_cloud_shadow.shader = preload("res://stages/cloud_shadow.gdshader")
+	_cloud_shadow.set_shader_parameter("seed", _seed)
+	_cloud_shadow.set_shader_parameter("origin", ground.position)
 	add_child(ground)
 	scar_layer = Node2D.new()
 	scar_layer.z_index = -9
@@ -301,12 +318,68 @@ func _ready() -> void:
 	hud = Node2D.new()
 	hud.draw.connect(_draw_hud)
 	hud_layer.add_child(hud)
+	story = preload("res://story.gd").new()
+	story.main = self
+	add_child(story)
+	_enter(stage)
+	story.intro(level)
 
+
+## Starts stage `name`: its background and rules, an empty sky, and the ship back at the bottom, whole,
+## with the weapons and ammo it had.
+func _enter(name: String) -> void:
+	level = name
+	stage = name  # a restart begins here again
+	rules = Stages.rules(name)
+	Stages.now = rules
+	ground.material.shader = load(rules.shader)
+	ground.material.set_shader_parameter("size", ground.size)
+	ground.material.set_shader_parameter("seed", _seed)
+	terrain = load(rules.ground).new() if rules.ground else Terrain.new()
+	terrain.seed = _seed
+	Body.shadow_material = _cloud_shadow if rules.on_clouds else null
+	scroll = 0.0
+	for g in ["enemies", "debris", "rocks"]:
+		for n in get_tree().get_nodes_in_group(g):
+			n.queue_free()
+	for a in [scars, buildings, bullets, enemy_bullets, pickups, scrap, particles, flames, shrapnel, flying, rings,
+			wells, mines, strings, novas, coming, blasts, muzzles, rails]:
+		a.clear()
+	_gen_row = 0
+	wave = []
+	waves_done = 0
+	spawn_t = 2.0
+	boss_fight = false
+	boss = null
+	cleared = false
+	rock_max = 0
+	if _alive():
+		player.away = false
+		player.mend()
+		player.position = Vector2(VIEW.x / 2, VIEW.y - 60)
+		player.target = player.position
+		player.rotation = 0.0
+		player.shadow.material = Body.shadow_material
+		if is_inside_tree() and DisplayServer.get_name() != "headless":
+			get_viewport().warp_mouse(get_canvas_transform() * player.position)
+		heat = 0.0
+		overheated = false
+
+
+## After the outro: a new run from the first stage.
+func new_run() -> void:
+	stage = Stages.ORDER[0]
+	get_tree().reload_current_scene()
+
+
+## Fighting goes on: no intro, intermezzo or outro on the screen and the ship not on its way out.
+func _fighting() -> bool:
+	return not story.busy() and not cleared
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not _alive():
 		get_tree().reload_current_scene()
-	elif event is InputEventKey and event.pressed and not event.echo and _alive():
+	elif event is InputEventKey and event.pressed and not event.echo and _alive() and _fighting():
 		match event.physical_keycode:
 			KEY_A: _move(player.dash(Vector2.LEFT), "rocket")
 			KEY_D: _move(player.dash(Vector2.RIGHT), "rocket")
@@ -330,7 +403,8 @@ func _process(delta: float) -> void:
 	for s in slots:
 		s.cooldown -= delta
 	_update_powers(delta)
-	if _alive():
+	scroll += rules.scroll * delta
+	if _alive() and not player.away:
 		if player.dashing:
 			if (player.target - player.position).dot(player.dash_vel) < 0.0:  # flew past the cursor: take it along
 				get_viewport().warp_mouse(get_canvas_transform() * player.position)
@@ -338,7 +412,7 @@ func _process(delta: float) -> void:
 				_spark(player.position + _rnd(14.0), -player.dash_vel * 0.15, 0.25, UI.YELLOW if player.ramming else UI.CYAN, 1.0, 1.0)
 		player.target = get_global_mouse_position()
 		for i in slots.size():
-			if Input.is_mouse_button_pressed(TRIGGERS[i]):
+			if Input.is_mouse_button_pressed(TRIGGERS[i]) and _fighting():
 				_trigger(slots[i], delta)
 			else:
 				_release(slots[i])
@@ -349,7 +423,8 @@ func _process(delta: float) -> void:
 	if not heating:
 		heat = maxf(0.0, heat - COOL_RATE * delta)
 		overheated = overheated and heat > 0.0
-	ground.material.set_shader_parameter("scroll", time * SCROLL_SPEED)
+	ground.material.set_shader_parameter("scroll", scroll)
+	_cloud_shadow.set_shader_parameter("scroll", scroll)
 
 	_move_bullets(delta)
 	_move_wells(delta)
@@ -361,6 +436,7 @@ func _process(delta: float) -> void:
 	_move_flying()
 	_rams()
 	_crashes_between(delta)
+	_move_rocks(delta)
 	_separate()
 	_update_pickups(delta)
 	_move_scrap(delta)
@@ -369,7 +445,9 @@ func _process(delta: float) -> void:
 		if toast.t <= 0.0:
 			toast = {}
 
-	_spawning(delta)
+	if not story.busy():
+		_spawning(delta)
+		_spawn_rocks(delta)
 
 	for b in blasts:
 		b[2] += delta
@@ -381,19 +459,23 @@ func _process(delta: float) -> void:
 	hud.queue_redraw()
 
 
-## Formations (WAVES) until BOSS_AFTER kills; then nothing new until the sky is clear, the boss comes
-## and stays until it goes down, and the waves start over.
+## Formations (WAVES) until WAVES_PER_STAGE of them have come; then nothing new until the sky is clear,
+## the stage's boss comes and stays until it goes down, and the stage is won (_leave).
 func _spawning(delta: float) -> void:
 	if boss_fight:
 		if is_instance_valid(boss):
 			return
 		boss_fight = false  # a freed node doesn't compare equal to null, hence the flag
 		boss = null
-		wave_kills = 0
-	if wave_kills >= BOSS_AFTER:
-		coming.clear()
+		cleared = true
+		_cleared_t = 0.0
+	if cleared:
+		_leave(delta)
+		return
+	if waves_done >= WAVES_PER_STAGE and coming.is_empty():
 		if _boss_task < 0:  # building it takes ~0.3 s: do it off the main thread while the sky clears
-			_boss_task = WorkerThreadPool.add_task(func(): _boss_next = Enemy.new(BOSS))
+			var path: String = rules.boss
+			_boss_task = WorkerThreadPool.add_task(func(): _boss_next = Enemy.new(path))
 		if WorkerThreadPool.is_task_completed(_boss_task) and get_tree().get_nodes_in_group("enemies").is_empty():
 			WorkerThreadPool.wait_for_task_completion(_boss_task)
 			_boss_task = -1
@@ -422,8 +504,35 @@ func _spawning(delta: float) -> void:
 	spawn_t = SPAWN_EVERY * wave.size() if coming.is_empty() else COMING_GAP
 
 
+## The boss is down: once its reward is picked (or after LEAVE_WAIT s) the ship flies off the top of the
+## screen, and an intermezzo leads to the next stage; after the last one, the outro.
+func _leave(delta: float) -> void:
+	_cleared_t += delta
+	if not _alive() or (pickups.any(func(c): return c.choice != "") and _cleared_t < LEAVE_WAIT):
+		return
+	if not player.away:
+		player.away = true
+		Sfx.play("rocket", player.position)
+		return
+	if player.position.y > -player.H:
+		return
+	cleared = false
+	player.away = false
+	player.position.y = -1000.0  # out of sight until the next stage puts it back
+	player.set_process(false)
+	var next := Stages.after(level)
+	if next == "":
+		story.outro()
+	else:
+		story.intermezzo(next, func():
+			player.set_process(true)
+			_enter(next))
+
+
 ## Picks a formation, not the last one again, and lines it up above the screen where all of it fits.
 func _next_wave() -> void:
+	waves_done += 1
+	rock_max = randi_range(0, 4)
 	wave = WAVES.filter(func(w): return w != wave).pick_random()
 	wave_speed = randf_range(25.0, 45.0)
 	var xs := wave.map(func(s): return s[1])
@@ -478,9 +587,14 @@ func _update_powers(delta: float) -> void:
 		player.shield_color = POWERS.REFLECTOR.color if _on("REFLECTOR") else Color(0.45, 0.85, 1.0)
 
 
+## What the player's shots and beams hit: the enemies, and asteroids (cover until they are shot away).
+func _shootable() -> Array:
+	return get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("rocks")
+
+
 ## Where a shot from p along dir first meets a shield or hull. Returns [point, whether it does].
 func _aim_end(p: Vector2, dir: Vector2) -> Array:
-	var ships := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
+	var ships := _shootable().filter(func(e): return not e.intangible)
 	while _on_screen(p):
 		if ships.any(func(e): return e.shield_covers(p) or e.part_at(e.to_local(p)) >= 0):
 			return [p, true]
@@ -774,11 +888,11 @@ func _move_drones(delta: float) -> void:
 			to = to.clamp(Vector2(12, 12), VIEW - Vector2(12, 12))
 		d.pos = d.pos.move_toward(to, DRONE_SPEED * delta)
 		for k in d.trail.size():
-			d.trail[k].y += AIR_SPEED * delta
+			d.trail[k].y += _air() * delta
 		d.trail.insert(0, d.pos - d.dir * 6.0)
 		d.trail.resize(mini(d.trail.size(), DRONE_TRAIL))
 		if d.hits < w.hits and randf() < 12.0 * delta:  # the next shot kills it
-			_spark(d.pos, Vector2(0, AIR_SPEED) + _rnd(40.0), randf_range(0.2, 0.5), UI.ORANGE)
+			_spark(d.pos, Vector2(0, _air()) + _rnd(40.0), randf_range(0.2, 0.5), UI.ORANGE)
 		d.cool -= delta
 		var near: Array = [d.prey] if d.prey != null else _targets(d.pos, Vector2.UP, PI, w.reach)
 		d.dir = Vector2.UP.rotated(player.rotation) if near.is_empty() else d.pos.direction_to(near[0].position)
@@ -827,7 +941,6 @@ func _home(b: Dictionary, enemies: Array, delta: float) -> void:
 
 func _on_enemy_destroyed(pos: Vector2) -> void:
 	kills += 1
-	wave_kills += 1
 	if boss_fight:
 		_offer()
 		return
@@ -1074,13 +1187,13 @@ func _on_screen(p: Vector2) -> bool:
 
 ## Bullets move 1 px per step so they can't tunnel through thin parts.
 func _move_bullets(delta: float) -> void:
-	var enemies := get_tree().get_nodes_in_group("enemies")
+	var enemies := _shootable()
 	for b in bullets.duplicate():  # a cluster shell adds some
 		if b.w.has("fuse") and _near_enemy(enemies, b.pos, b.w.fuse):
 			_go_off(b)
 			continue
 		if b.w.has("homing"):
-			_home(b, enemies, delta)
+			_home(b, get_tree().get_nodes_in_group("enemies"), delta)
 		if b.w.has("accel"):
 			b.vel = b.vel.normalized() * minf(b.vel.length() + b.w.accel * delta, b.w.max_speed)
 			var back: Vector2 = b.pos - b.vel.normalized() * 4.0
@@ -1305,11 +1418,18 @@ func _crashes_between(delta: float) -> void:
 ## Enemy shots: the shield bubble absorbs them; with the shield down they chew hull pixels.
 func _move_enemy_bullets(delta: float) -> void:
 	var alive := _alive()
+	var rocks := get_tree().get_nodes_in_group("rocks")
 	for b in enemy_bullets:
 		var steps := maxi(1, ceili(b.vel.length() * delta))
 		var step: Vector2 = b.vel * delta / steps
 		for s in steps:
 			b.pos += step
+			for r in rocks:  # an asteroid in the way takes the shot
+				if r.hit(r.to_local(b.pos), ENEMY_SHOT.crater):
+					b.energy -= 1
+					_hit_fx(b.pos, b.vel.normalized(), ENEMY_SHOT.color, r.color_at(r.to_local(b.pos)), 2)
+			if b.energy <= 0:
+				break
 			if not alive:
 				continue
 			_hit_drones(b)
@@ -1332,6 +1452,71 @@ func _move_enemy_bullets(delta: float) -> void:
 				break
 	drones = drones.filter(func(d): return d.hits > 0)
 	enemy_bullets = enemy_bullets.filter(func(b): return b.energy > 0 and _on_screen(b.pos))
+
+
+## Asteroids now and then in the space stage: up to rock_max of this wave at once, from above the screen.
+func _spawn_rocks(delta: float) -> void:
+	if not rules.rocks:
+		return
+	rock_t -= delta
+	if rock_t > 0.0 or get_tree().get_nodes_in_group("rocks").size() >= (1 if boss_fight else rock_max):
+		return
+	rock_t = randf_range(2.0, 6.0)
+	var r := add_rock(Rock.image(randf_range(10.0, 30.0)), Vector2(randf_range(40, VIEW.x - 40), -40))
+	r.velocity = Vector2(randf_range(-25, 25), randf_range(25, 55))
+	r.big = true
+
+
+func add_rock(img: Image, pos: Vector2) -> Node2D:
+	var r := Rock.new(img)
+	r.position = pos
+	r.z_index = -1
+	r.add_to_group("bodies")
+	r.add_to_group("rocks")
+	r.debris.connect(_on_rock_piece)  # a piece shot off
+	r.broke.connect(_on_rock_piece)  # worn down: it splits
+	add_child(r)
+	return r
+
+
+## A piece of an asteroid: big enough, a rock of its own; else small debris that drifts off.
+func _on_rock_piece(img: Image, pos: Vector2, vel: Vector2, rot: float) -> void:
+	var n := 0
+	for y in img.get_height():
+		for x in img.get_width():
+			n += int(img.get_pixel(x, y).a > 0.5)
+	if n >= Rock.MIN_PX:
+		var r := add_rock(img, pos)
+		r.velocity = vel
+		r.rotation = rot
+	else:
+		_on_debris(img, pos, vel, rot)
+	for i in 3:  # rock dust
+		_spark(pos + _rnd(4.0), vel + _rnd(40.0), randf_range(0.5, 1.0), Color(Rock.COLORS[2], 0.6), 1.0, 0.0, 0.0, false)
+	if n >= Rock.SCRAP_PX:  # a big rock breaking up leaves a little scrap
+		scrap.append({"pos": pos, "vel": vel * 0.5 + _rnd(30.0), "left": SCRAP_TIME})
+
+
+## Asteroids against ships: where they touch both lose pixels (the player's shield takes it for the
+## ship while up), and the rock is nudged away. Enemies don't steer around them.
+func _move_rocks(delta: float) -> void:
+	var ships := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible and not e.is_queued_for_deletion())
+	if _alive() and not player.away:
+		ships.append(player)
+	for r in get_tree().get_nodes_in_group("rocks"):
+		if r.is_queued_for_deletion():
+			continue
+		for b in ships:
+			if r.position.distance_to(b.position) > (r.W + maxf(b.W, b.H)) * 0.71:
+				continue
+			var got: Array = [player.ram(r), Vector2.ZERO] if b == player else r.collide(b)
+			if got[0] > 0:
+				var at: Vector2 = b.position.lerp(r.position, 0.5)
+				r.velocity += b.position.direction_to(r.position) * minf(got[0], 20) * 40.0 * delta
+				if randf() < 0.3:
+					_hit_fx(at, r.position.direction_to(b.position), Color("ffcd75"), r.color_at(r.to_local(at)), 2)
+				if randf() < 0.1:
+					Sfx.play("hit", at, -2.0)
 
 
 ## Enemies push each other apart so they never overlap (falling wrecks don't count).
@@ -1379,7 +1564,7 @@ func _on_enemy_shoot(from: Vector2) -> void:
 ## parts off. With `split` (angles) it only marks the first hull pixel it meets, and a cutter `reach`
 ## px long burns on from there at each angle.
 func _fire_laser(w: Dictionary, delta: float) -> void:
-	var enemies := get_tree().get_nodes_in_group("enemies")
+	var enemies := _shootable()
 	_laser_acc += w.power * delta
 	var burn := maxi(1, int(_laser_acc))
 	_laser_acc = maxf(0.0, _laser_acc - burn)
@@ -1464,10 +1649,10 @@ func _on_fragment(img: Image, pos: Vector2, vel: Vector2, rot: float, air: float
 func _move_flying() -> void:
 	var bodies := get_tree().get_nodes_in_group("bodies")
 	for f in flying:
-		var d: Node2D = f.d
-		if not is_instance_valid(d) or not d.airborne():
+		if not is_instance_valid(f.d) or not f.d.airborne():  # gone (in space it may leave the screen aloft)
 			f.done = true
 			continue
+		var d: Node2D = f.d
 		var path: Vector2 = d.position - f.prev
 		var steps := maxi(1, ceili(path.length()))
 		for s in steps:
@@ -1505,10 +1690,15 @@ func _on_debris(img: Image, pos: Vector2, vel: Vector2, rot: float) -> Node2D:
 	d.size = sqrt(img.get_used_rect().get_area())
 	d.add_to_group("debris")
 	d.landed.connect(func(p: Vector2, size: float):
-		if size >= 4.0:  # specks vanish without a trace
-			_on_crash(p, clampf(size / 60.0, 0.12, 0.7), d.texture, d.rotation, d.scale.x))
+		if size >= 4.0 or rules.splash_all:  # specks vanish without a trace, but on the sea everything splashes
+			_on_crash(p, clampf(size / 60.0, 0.04 if rules.splash_all else 0.12, 0.7), d.texture, d.rotation, d.scale.x))
 	add_child(d)
 	return d
+
+
+## px/s the air streams down the screen here (none in space).
+func _air() -> float:
+	return AIR_SPEED * rules.air
 
 
 func _rnd(r: float) -> Vector2:
@@ -1539,6 +1729,10 @@ func _hit_fx(p: Vector2, dir: Vector2, color: Color, chip: Color, sparks := 3) -
 	if chip.a > 0:
 		_spark(p, (-dir).rotated(randf_range(-1.5, 1.5)) * randf_range(20, 90), randf_range(0.4, 0.8),
 			chip, 1.0, 2.0, 0.0, false)
+		if rules.drag <= 0.0:  # space: a spray of small bits that fly on and on
+			for i in 3:
+				_spark(p, (-dir).rotated(randf_range(-1.8, 1.8)) * randf_range(25, 110), randf_range(2.5, 4.0),
+					chip.darkened(randf() * 0.4), 1.0, 0.0, 0.0, false)
 	if randf() < 0.6:
 		muzzles.append([p, -dir, 0.0, color, 5.0])
 
@@ -1550,7 +1744,7 @@ func _explosion(p: Vector2, r: float) -> void:
 	for i in int(r * 2.5):
 		var v := Vector2.from_angle(randf() * TAU) * randf_range(0.3, 1.0) * r * 9.0
 		_spark(p + _rnd(r * 0.3), v, randf_range(0.25, 0.7), Color(1.0, randf_range(0.4, 0.85), 0.15), 1.0, 3.0)
-	for i in int(r * 0.8):
+	for i in int(r * 0.8 * rules.smoke):
 		var v := Vector2.from_angle(randf() * TAU) * randf_range(5, r * 2.5)
 		_spark(p + _rnd(r * 0.5), v, randf_range(0.6, 1.2), Color(0.3, 0.3, 0.32, 0.6), r * 0.25, 1.5, r * 0.6, false)
 
@@ -1633,7 +1827,7 @@ func _move_shrapnel(delta: float) -> void:
 					break
 			if f.t == INF:
 				break
-		if f.t >= f.life and f.t != INF and f.size >= 2:  # spent: falls out of the sky
+		if f.t >= f.life and f.t != INF and (f.size >= 2 or rules.splash_all):  # spent: falls out of the sky
 			var img := Image.create(f.size, f.size, false, Image.FORMAT_RGBA8)
 			img.fill(f.color)
 			_on_debris(img, f.pos, f.vel * 0.3, randf() * TAU)
@@ -1643,13 +1837,22 @@ func _move_shrapnel(delta: float) -> void:
 ## Something hits the ground: splash on water, sand cloud on sand, fire and dirt elsewhere.
 ## k: 1 = a whole stalled ship; debris passes less (by chunk size), so small bits make small hits.
 ## tex / rot / tex_scale: what fell, left lying burnt in the crater (sinks in water).
+## Where the ground is too far down or there is none, the stage decides instead (_far_end).
 func _on_crash(p: Vector2, k := 1.0, tex: Texture2D = null, rot := 0.0, tex_scale := 0.3) -> void:
-	var kind := terrain.kind(p - ground.position, time * SCROLL_SPEED)
+	if rules.falls != "ground":
+		_far_end(p, k)
+		return
+	var kind := terrain.kind(p - ground.position, scroll)
 	var specks := PackedVector2Array()  # scattered wreckage / dirt around the site
 	for i in 4 + int(14 * k):
 		specks.append(Vector2.from_angle(randf() * TAU) * 16.0 * k * randf_range(1.0, 1.9))
 	_hit_buildings(p, 18.0 * k)
-	scars.append({"x": p.x, "gy": p.y - floorf(time * SCROLL_SPEED), "r": 18.0 * k, "kind": kind, "t": 0.0,
+	if kind == "water" and k < 0.12:  # a bit of debris: a little splash, no slick
+		rings.append({"pos": p, "r": 2.0, "grow": 26.0, "t": 0.0, "life": 0.6, "color": Color(0.8, 0.93, 1.0, 0.7)})
+		for i in 4:
+			_spark(p, Vector2.from_angle(randf() * TAU) * randf_range(20, 60), randf_range(0.2, 0.4), Color(0.85, 0.95, 1.0), 1.0, 3.0, 0.0, false)
+		return
+	scars.append({"x": p.x, "gy": p.y - floorf(scroll), "r": 18.0 * k, "kind": kind, "t": 0.0,
 		"tex": null if kind == "water" else tex, "rot": rot, "scale": tex_scale, "specks": specks,
 		"pit": _blob(14, 0.7, 1.3, true), "rim": _blob(20, 1.25, 1.95, false),
 		"smoke": SMOKE_TIME if k >= 0.5 and kind != "water" else 0.0})
@@ -1661,6 +1864,14 @@ func _on_crash(p: Vector2, k := 1.0, tex: Texture2D = null, rot := 0.0, tex_scal
 	if kind == "water":
 		rings.append({"pos": p, "r": 8.0 * k, "grow": 80.0 * k, "t": 0.0, "life": 1.0, "color": Color(0.85, 0.95, 1.0, 0.9)})
 		rings.append({"pos": p, "r": 4.0 * k, "grow": 40.0 * k, "t": 0.0, "life": 1.6, "color": Color(0.55, 0.8, 0.9, 0.7)})
+		if k >= 0.5 and rules.splash_all:  # a wreck at sea: a broken foam ring and irregular bursts
+			rings.append({"pos": p, "r": 12.0 * k, "grow": 55.0 * k, "t": 0.0, "life": 1.4, "color": Color(0.92, 0.97, 1.0, 0.8),
+				"broken": randf() * TAU})
+			for i in 5:
+				var at := p + Vector2.from_angle(randf() * TAU) * randf_range(6.0, 16.0) * k
+				for j in 6:
+					_spark(at + _rnd(3.0 * k), _rnd(25.0 * k), randf_range(0.8, 1.6), Color(0.95, 0.98, 1.0, 0.6),
+						1.5 + k, 2.0, 6.0 * k, false)
 		for i in n.call(60):  # droplets thrown out
 			var v := Vector2.from_angle(randf() * TAU) * randf_range(40, 200) * (0.4 + 0.6 * k)
 			_spark(p + _rnd(4.0 * k), v, randf_range(0.4, 0.9), Color(0.8, 0.93, 1.0), 1.0, 2.5, 0.0, false)
@@ -1683,6 +1894,40 @@ func _on_crash(p: Vector2, k := 1.0, tex: Texture2D = null, rot := 0.0, tex_scal
 	elif k < 0.5:  # puff of smoke and earth
 		for i in n.call(6):
 			_spark(p + _rnd(3.0), _rnd(15.0), randf_range(0.6, 1.1), Color(0.3, 0.28, 0.25, 0.5), 1.5, 1.5, 6.0 * k, false)
+
+
+## What is left of a fall where the ground doesn't matter. "far" (clouds): far below, hazed, a tiny pale
+## puff and nothing that lasts; "burn": it has burnt up on the way, a last few embers; "drift" (space):
+## a wreck that drifted on blows up where it is, without smoke or fire.
+func _far_end(p: Vector2, k: float) -> void:
+	match rules.falls:
+		"far":
+			for i in 2 + int(6 * k):
+				_spark(p + _rnd(2.0 * k + 1.0), _rnd(6.0), randf_range(0.6, 1.2), Color(0.78, 0.8, 0.84, 0.35), 1.0, 1.0, 2.0 * k, false)
+			if k >= 0.5:
+				Sfx.play("thud", p, -16.0)
+		"burn":
+			for i in 3 + int(10 * k):
+				_spark(p + _rnd(4.0 * k), _rnd(40.0 * k + 10.0), randf_range(0.2, 0.5), Color(1.0, randf_range(0.45, 0.75), 0.2), 1.0, 2.0)
+		"drift":
+			if k >= 0.5:
+				_explosion(p, 16.0 * k)
+
+
+## Glowing streaks behind whatever burns up as it falls (stages where `falls` is "burn").
+func _burn_streaks() -> void:
+	if rules.falls != "burn":
+		return
+	for d in get_tree().get_nodes_in_group("debris"):
+		var k: float = d.fallen()
+		if k > 0.15 and k < 0.9 and randf() < 0.7:
+			_spark(d.position + _rnd(d.size * 0.2), Vector2(0, -randf_range(60, 120)) * d.scale.x, randf_range(0.1, 0.25),
+				Color(1.0, randf_range(0.5, 0.8), 0.25), 1.0, 0.0)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.falling and e.fallen() > 0.1:
+			for i in 3:
+				_spark(e.position + _rnd(e.W * 0.25 * e.scale.x), Vector2(0, -randf_range(80, 160)), randf_range(0.1, 0.3),
+					Color(1.0, randf_range(0.45, 0.8), 0.2), 1.0, 0.0)
 
 
 ## Unit outline of n points with radii in lo..hi: smooth = lumpy crater wall, else spiky ejecta rays.
@@ -1710,21 +1955,24 @@ func _place(shape: PackedVector2Array, p: Vector2, s: float) -> PackedVector2Arr
 	return out
 
 
-## Damaged spots on every ship trail smoke into the air stream; badly hit ones throw embers.
+## Damaged spots on every ship trail smoke into the air stream; badly hit ones throw embers. As much as
+## the stage's `smoke` and `fire` allow: thin air makes little smoke, space none.
 func _smoke_trails(delta: float) -> void:
+	if rules.smoke <= 0.0:
+		return
 	for b in get_tree().get_nodes_in_group("bodies"):
 		if b.is_queued_for_deletion():
 			continue
 		for i in b.smoke.size():
 			var heat: float = minf(b.smoke_heat[i], 10.0)
-			if randf() >= delta * (3.0 + 2.5 * heat):
+			if randf() >= delta * (3.0 + 2.5 * heat) * rules.smoke:
 				continue
 			var at: Vector2 = b.to_global(b.smoke[i] + Vector2(0.5, 0.5) - Vector2(b.W, b.H) / 2.0)
 			var g := randf_range(0.16, 0.3) if heat > 6.0 else randf_range(0.55, 0.72)  # light wisps, then black
-			_spark(at, Vector2(randf_range(-6, 6), AIR_SPEED * randf_range(0.8, 1.1)), randf_range(0.9, 1.5),
+			_spark(at, Vector2(randf_range(-6, 6), _air() * randf_range(0.8, 1.1)), randf_range(0.9, 1.5),
 				Color(g, g, g * 0.95, 0.95), 2.0, 0.0, 2.0 + 0.3 * heat, false)
-			if heat >= 5.0 and randf() < 0.3:
-				_spark(at, Vector2(randf_range(-20, 20), AIR_SPEED * 1.3), randf_range(0.15, 0.35),
+			if heat >= 5.0 and randf() < 0.3 and rules.fire:
+				_spark(at, Vector2(randf_range(-20, 20), _air() * 1.3), randf_range(0.15, 0.35),
 					Color(1.0, randf_range(0.4, 0.7), 0.15), 1.0, 1.0)
 
 
@@ -1759,13 +2007,13 @@ func _move_flames(delta: float) -> void:
 			for i in 4:
 				_flame(b.pos + _rnd(4.0), b.vel * 0.35 + _rnd(35.0), randf_range(0.15, 0.4), randf_range(4.0, 7.0))
 	for e in get_tree().get_nodes_in_group("bodies"):
-		if e.fire.is_empty():
+		if e.fire.is_empty() or not rules.fire:
 			continue
 		var burning: Array = e.fire.keys()
 		for k in clampi(burning.size() / 25, 1, 7):
 			var i: int = burning.pick_random()
 			var at: Vector2 = e.to_global(Vector2(i % e.W, i / e.W) + Vector2(0.5, 0.5) - Vector2(e.W, e.H) / 2.0)
-			_flame(at, Vector2(randf_range(-14, 14), randf_range(0.3, 1.0) * AIR_SPEED), randf_range(0.2, 0.5), randf_range(2.0, 5.0))
+			_flame(at, Vector2(randf_range(-14, 14), randf_range(0.3, 1.0) * _air()), randf_range(0.2, 0.5), randf_range(2.0, 5.0))
 	for f in flames:
 		f.t += delta
 		f.pos += f.vel * delta
@@ -1776,8 +2024,8 @@ func _move_flames(delta: float) -> void:
 						and (e.shield_covers(f.pos) or e.part_at(e.to_local(f.pos)) >= 0):
 					f.vel = f.vel.rotated(randf_range(1.2, 2.2) * (1 if randf() < 0.5 else -1)) * 0.25
 					break
-		if f.t >= f.life and randf() < 0.07:
-			_spark(f.pos, Vector2(0, AIR_SPEED * 0.4) + _rnd(8.0), randf_range(0.4, 0.8), Color(0.2, 0.18, 0.17, 0.3),
+		if f.t >= f.life and randf() < 0.07 * rules.smoke:
+			_spark(f.pos, Vector2(0, _air() * 0.4) + _rnd(8.0), randf_range(0.4, 0.8), Color(0.2, 0.18, 0.17, 0.3),
 				2.0, 0.5, 7.0, false)
 	flames = flames.filter(func(f): return f.t < f.life)
 
@@ -1818,6 +2066,7 @@ func _well_open(g: Dictionary) -> float:
 
 func _update_fx(delta: float) -> void:
 	_move_flames(delta)
+	_burn_streaks()
 	for r in rails:
 		r.t += delta
 	rails = rails.filter(func(r): return r.t < RAIL_TIME)
@@ -1826,24 +2075,25 @@ func _update_fx(delta: float) -> void:
 	for g in rings:
 		g.t += delta
 	rings = rings.filter(func(g): return g.t < g.life)
-	var sy := floorf(time * SCROLL_SPEED)
+	var sy := floorf(scroll)
 	for c in scars:
 		c.t += delta
 		if c.t < c.smoke and randf() < delta * 14.0:  # smoke column drifting off with the wind
 			var at := Vector2(c.x, c.gy + sy) + _rnd(c.r * 0.3)
 			var fade: float = 1.0 - c.t / c.smoke
-			_spark(at, Vector2(7.0, SCROLL_SPEED) + _rnd(4.0), randf_range(1.8, 3.0), Color(0.18, 0.17, 0.16, 0.4 * fade),
+			_spark(at, Vector2(7.0, rules.scroll) + _rnd(4.0), randf_range(1.8, 3.0), Color(0.18, 0.17, 0.16, 0.4 * fade),
 				2.0, 0.0, 7.0, false)
 			if randf() < 0.4 * fade:
-				_spark(at, Vector2(0, SCROLL_SPEED) + _rnd(10.0), randf_range(0.2, 0.5), Color(1.0, 0.55, 0.15), 1.0, 1.0)
+				_spark(at, Vector2(0, rules.scroll) + _rnd(10.0), randf_range(0.2, 0.5), Color(1.0, 0.55, 0.15), 1.0, 1.0)
 	scars = scars.filter(func(c): return c.gy + sy < VIEW.y + 60 and (c.kind != "water" or c.t < SLICK_TIME))
-	_grow_buildings()
+	if rules.buildings:
+		_grow_buildings()
 	for b in buildings:
 		if b.ruin:
 			b.t += delta
 			if b.t < SMOKE_TIME * 1.5 and randf() < delta * 10.0:  # burning ruin
 				var at := _screen(b.w) + _rnd(b.size.x * 0.3)
-				_spark(at, Vector2(6.0, SCROLL_SPEED) + _rnd(4.0), randf_range(1.5, 2.6), Color(0.2, 0.19, 0.18, 0.45),
+				_spark(at, Vector2(6.0, rules.scroll) + _rnd(4.0), randf_range(1.5, 2.6), Color(0.2, 0.19, 0.18, 0.45),
 					2.0, 0.0, 6.0, false)
 	buildings = buildings.filter(func(b): return _screen(b.w).y < VIEW.y + 40)
 	for q in particles:
@@ -1979,15 +2229,15 @@ func _draw_fx() -> void:
 
 ## World ground pixel -> screen (the ground rect sits at ground.position and scrolls down).
 func _screen(w: Vector2) -> Vector2:
-	return w + ground.position + Vector2(0, floorf(time * SCROLL_SPEED))
+	return w + ground.position + Vector2(0, floorf(scroll))
 
 
 ## Fills building cells down from the top of the screen as new ground scrolls in. Each candidate
 ## cell asks terrain.site() (CPU copy of the shader) whether a building fits beside a road there.
 func _grow_buildings() -> void:
-	var top := -40.0 - ground.position.y - floorf(time * SCROLL_SPEED)  # world y just above the screen
+	var top := -40.0 - ground.position.y - floorf(scroll)  # world y just above the screen
 	if buildings.is_empty() and _gen_row == 0:
-		_gen_row = int(ceil((VIEW.y + 40.0 - ground.position.y - floorf(time * SCROLL_SPEED)) / CELL))
+		_gen_row = int(ceil((VIEW.y + 40.0 - ground.position.y - floorf(scroll)) / CELL))
 	while _gen_row * CELL > top:
 		_gen_row -= 1
 		for cx in int(ground.size.x / CELL) + 1:
@@ -1997,11 +2247,12 @@ func _grow_buildings() -> void:
 			var style := terrain.site(w) - 1
 			if style < 0:
 				continue
-			var size := Vector2(randi_range(7, 10), randi_range(6, 8)) if style == 0 else \
-				(Vector2(randi_range(10, 15), randi_range(8, 11)) if style == 1 else Vector2.ONE * randi_range(6, 8))
+			var size: Vector2 = [Vector2(randi_range(7, 10), randi_range(6, 8)), Vector2(randi_range(10, 15), randi_range(8, 11)),
+				Vector2.ONE * randi_range(6, 8), Vector2(randi_range(7, 11), randi_range(7, 11)), Vector2.ONE * randi_range(7, 9)][style]
 			if randf() < 0.5:
 				size = Vector2(size.y, size.x)
-			buildings.append({"w": w, "size": size, "style": style, "roof": ROOFS.pick_random(), "ruin": false, "t": 0.0})
+			var roof: Color = (ALIEN_ROOFS if style >= 3 else ROOFS).pick_random()
+			buildings.append({"w": w, "size": size, "style": style, "roof": roof, "ruin": false, "t": 0.0})
 
 
 ## A crash of radius r at screen point p flattens every building it touches: each one blows up.
@@ -2021,7 +2272,8 @@ func _hit_buildings(p: Vector2, r: float) -> void:
 
 
 ## Buildings, top-down pixel art lit from the top-left like the ground (dimmed to sit in it):
-## pitched roofs (light and dark halves along the ridge), flat roofs with a vent, round tanks.
+## pitched roofs (light and dark halves along the ridge), flat roofs with a vent, round tanks; in the
+## alien city, slate-violet towers with a long cast shadow and domes with a beacon.
 ## Ruins: a scorched heap of rubble with a few roof chunks.
 func _draw_buildings() -> void:
 	const DIM := 0.75
@@ -2064,12 +2316,27 @@ func _draw_buildings() -> void:
 				scar_layer.draw_circle(c, rad, Color(0.45, 0.46, 0.44) * DIM)
 				scar_layer.draw_circle(c, rad - 1.0, Color(0.68, 0.68, 0.64) * DIM)
 				scar_layer.draw_circle(c - Vector2(1, 1), rad * 0.4, Color(0.85, 0.85, 0.8) * DIM)
+			3:  # alien tower: tall, so its shadow is long; a lit rim and a lighter top tier
+				scar_layer.draw_rect(Rect2(r.position + Vector2(3, 4), sz), Color(0, 0, 0, 0.35))
+				scar_layer.draw_rect(r, roof * 0.6 * DIM)
+				scar_layer.draw_rect(r.grow(-1), roof * DIM)
+				scar_layer.draw_rect(Rect2(r.position, Vector2(sz.x, 1)), roof.lightened(0.3) * DIM)
+				scar_layer.draw_rect(Rect2(r.position, Vector2(1, sz.y)), roof.lightened(0.2) * DIM)
+				scar_layer.draw_rect(Rect2(r.position + Vector2(2, 2), (sz / 2.0).floor()), roof.lightened(0.15) * DIM)
+			4:  # alien dome with a blinking beacon
+				var c := r.get_center()
+				var rad := sz.x / 2.0
+				scar_layer.draw_circle(c, rad, roof * 0.6 * DIM)
+				scar_layer.draw_circle(c, rad - 1.0, roof * DIM)
+				scar_layer.draw_circle(c - Vector2(1, 1), rad * 0.45, roof.lightened(0.25) * DIM)
+				if fmod(time + b.w.x * 0.01, 1.2) < 0.6:
+					scar_layer.draw_rect(Rect2(c.floor(), Vector2.ONE), Color(0.95, 0.45, 0.6))
 
 
 ## Crash sites, drawn on the ground layer so they scroll away with it.
 func _draw_scars() -> void:
 	_draw_buildings()
-	var sy := floorf(time * SCROLL_SPEED)
+	var sy := floorf(scroll)
 	for c in scars:
 		var p := Vector2(c.x, c.gy + sy).floor()
 		var r: float = c.r
@@ -2101,7 +2368,13 @@ func _draw() -> void:
 		var k: float = g.t / g.life
 		var col: Color = g.color
 		col.a *= 1.0 - k
-		draw_arc(g.pos.floor(), g.r + g.grow * g.t * (1.0 - 0.5 * k), 0, TAU, 40, col, 2.0 if k < 0.5 else 1.0)
+		var rr: float = g.r + g.grow * g.t * (1.0 - 0.5 * k)
+		if g.has("broken"):  # foam ring torn into arcs
+			for i in 5:
+				var a0: float = g.broken + i * TAU / 5
+				draw_arc(g.pos.floor(), rr, a0, a0 + TAU / 5 * 0.6, 8, col, 2.0 if k < 0.5 else 1.0)
+		else:
+			draw_arc(g.pos.floor(), rr, 0, TAU, 40, col, 2.0 if k < 0.5 else 1.0)
 	for q in particles:
 		if not q.glow:
 			_draw_particle(self, q)
@@ -2232,7 +2505,7 @@ func _draw_hud() -> void:
 		UI.text(hud, Vector2(56, y), rows[i][0], rows[i][2])
 
 	# top right: kills, and progress toward the next boss under it
-	s = UI.frame(hud, Rect2(VIEW.x - 6 - 138, 6, 138, 58), UI.YELLOW)
+	s = UI.frame(hud, Rect2(VIEW.x - 6 - 138, 6, 138, 70), UI.YELLOW)
 	UI.icon(hud, s.position + Vector2(6, 7), "skull", UI.MIST, 2)
 	UI.lcd(hud, Vector2(s.end.x - 7 - UI.big_width("00000", 2), s.position.y + 5), "%05d" % kills, UI.YELLOW, 2, UI.ORANGE)
 	var by := s.position.y + 29
@@ -2240,8 +2513,9 @@ func _draw_hud() -> void:
 		UI.text(hud, Vector2(s.position.x + 6, by), "BOSS", UI.RED if blink else UI.ORANGE)
 	else:
 		UI.text(hud, Vector2(s.position.x + 6, by), "WAVE", UI.STEEL)
-	UI.gauge(hud, Vector2(s.position.x + 33, by - 1), BOSS_AFTER, 1.0 if boss_fight else float(wave_kills) / BOSS_AFTER,
-		UI.RED if boss_fight else UI.ORANGE, 7, 4)
+	UI.gauge(hud, Vector2(s.position.x + 33, by - 1), WAVES_PER_STAGE, 1.0 if boss_fight or cleared else float(waves_done) / WAVES_PER_STAGE,
+		UI.RED if boss_fight else UI.ORANGE, 3, 4)
+	UI.text(hud, Vector2(s.position.x + 6, by + 12), level, UI.MIST)
 
 	# top centre: the boss's hull and shield while it fights
 	if boss_fight and is_instance_valid(boss):

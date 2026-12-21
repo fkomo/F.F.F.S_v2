@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless self-check of the weapons:
+## Headless self-check of the weapons, and of what main.gd adds around them (moves, power-ups, the boss, stages):
 ##   godot --headless --path . -s res://tests/test_weapons.gd
 
 const PLANE := "res://enemies/plane/plane.json"
@@ -21,6 +21,7 @@ func pixels(e) -> int:
 
 
 func _initialize() -> void:
+	load("res://main.gd").stage = "EARTH"  # most checks here are about the Earth's ground
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 
@@ -290,7 +291,7 @@ func _process(_d: float) -> bool:
 	var found := {}
 	for i in 4000:
 		var p := Vector2(randf_range(0, 960), randf_range(0, 540))
-		found[main.terrain.kind(p - main.ground.position, main.time * main.SCROLL_SPEED)] = p
+		found[main.terrain.kind(p - main.ground.position, main.scroll)] = p
 		if found.size() == 3:
 			break
 	main.buildings.clear()  # a building under the spot would add its own blast
@@ -316,7 +317,7 @@ func _process(_d: float) -> bool:
 		assert(chunk.is_queued_for_deletion(), "debris lands")
 		assert(main.particles.size() > 0 if side == 20 else main.particles.is_empty(), "impact sized by chunk")
 
-	main.time += 60.0  # the ground scrolls 1320 px: every site has left the screen
+	main.scroll += 1320.0  # every site has left the screen
 	main._update_fx(0.0)
 	assert(main.scars.is_empty(), "crash sites scroll away")
 
@@ -384,7 +385,7 @@ func _process(_d: float) -> bool:
 	main.blasts.clear()
 	main._hit_buildings(main._screen(Vector2(300, 300)) + Vector2(6, 0), 4.0)
 	assert(main.buildings[0].ruin and main.blasts.size() == 1, "crash flattens the building")
-	main.time += 60.0
+	main.scroll += 1320.0
 	main._update_fx(0.0)
 	assert(main.buildings.all(func(b): return main._screen(b.w).y < main.VIEW.y + 40), "scrolled-off buildings dropped")
 
@@ -516,12 +517,13 @@ func _process(_d: float) -> bool:
 	_field()
 	_mechanics()
 	_rear_weapons()
+	_stages()
 
-	# boss: after BOSS_AFTER kills no new waves; once the sky is clear the boss comes, hovers at
-	# BOSS_Y without flying past, and the waves start over once it is gone
+	# boss: after WAVES_PER_STAGE waves no new ones; once the sky is clear the boss comes, hovers at
+	# BOSS_Y without flying past, and once it is gone the stage is won
 	for x in main.get_tree().get_nodes_in_group("enemies"):
 		x.free()
-	main.wave_kills = main.BOSS_AFTER
+	main.waves_done = main.WAVES_PER_STAGE
 	main.set_process(false)
 	boss_frames = 0
 	return false
@@ -715,7 +717,7 @@ func _mechanics() -> void:
 	assert(used.size() == main.ENEMY_TYPES.size(), "nothing else")
 	clear_sky()
 	main.wave = []
-	main.wave_kills = 0
+	main.waves_done = 0
 	main.spawn_t = 0.0
 	for k in 120:
 		main._spawning(0.05)
@@ -1290,6 +1292,120 @@ func _field() -> void:
 	clear_sky()
 
 
+## Stages: each one's background, ground and rules; asteroids; the way from one stage to the next.
+func _stages() -> void:
+	clear_sky()
+	var St = main.Stages
+	assert(St.ORDER.size() == 8 and St.ORDER[0] == "OCEAN" and St.after(St.ORDER[-1]) == "", "eight stages, then the end")
+	for s in St.ORDER:
+		var r: Dictionary = St.rules(s)
+		assert(St.STAGES[s].keys().all(func(key): return St.BASE.has(key) or key == "shader"), s + ": no rule the base lacks")
+		main._enter(s)
+		assert(main.level == s and main.stage == s and St.now == main.rules and main.scroll == 0.0, s)
+		assert(main.ground.material.shader.resource_path == r.shader, s + ": its background")
+		assert(main.player.away == false and main.player.missing() == 0, s + ": the ship back, whole")
+		for y in range(0, 4000, 97):
+			for x in range(0, 960, 61):
+				var k: String = main.terrain.kind_w(Vector2(x, y))
+				assert(k in ["water", "sand", "land", "woods", "road"], s + ": " + k)
+				if s == "OCEAN":
+					assert(k == "water", "the ocean is all water")
+				if s == "ALIEN WASTES":
+					assert(k in ["sand", "land"], "the wastes: sand or crust")
+				if r.ground != "" and not r.buildings:
+					assert(main.terrain.site(Vector2(x, y)) == 0, s + ": no buildings")
+	main._enter("ALIEN CITY")
+	var sites := {}
+	for y in range(0, 3000, 7):
+		for x in range(0, 960, 7):
+			sites[main.terrain.site(Vector2(x, y))] = true
+	assert(sites.has(4) and sites.has(5), "the alien city: towers and domes beside the streets")
+
+	# debris: drifts off in space, burns up high in the air
+	main._enter("SPACE")
+	var img := Image.create(6, 6, false, Image.FORMAT_RGBA8)
+	img.fill(Color.GRAY)
+	var d = main._on_debris(img, Vector2(480, 300), Vector2(100, 0), 0.0)
+	for k in 60:
+		d._process(1.0 / 60)
+	assert(d.fallen() < 1.0 and d.position.x > 570.0 and not d.is_queued_for_deletion(), "space: no fall, no drag")
+	for k in 600:
+		d._process(1.0 / 60)
+	assert(d.is_queued_for_deletion(), "gone once off the screen")
+	main._enter("EDGE OF SPACE")
+	d = main._on_debris(img, Vector2(480, 300), Vector2.ZERO, 0.0)
+	for k in 60:
+		d._process(1.0 / 60)
+	assert(d.modulate.b < 0.9, "burning up: orange")
+	for k in 120:
+		if not d.is_queued_for_deletion():
+			d._process(1.0 / 60)
+	assert(d.is_queued_for_deletion() and d.modulate.a < 0.1, "burnt out before it lands")
+
+	# asteroids: cover that splits as it is shot away, and grinds what it touches
+	main._enter("SPACE")
+	seed(13)
+	var rock = main.add_rock(main.Rock.image(24.0), Vector2(480, 200))
+	assert(rock in main._shootable() and rock.hull == rock.TOUGH, "shootable, tougher than hull")
+	var whole: int = rock.count[0]
+	main._impact([rock], Vector2(480.5, 200.5), main.WEAPONS.Rocket)
+	assert(rock.count[0] < whole, "a rocket takes pixels off it")
+	for i in 6:
+		if not is_instance_valid(rock) or rock.is_queued_for_deletion():
+			break
+		main._impact([rock], rock.position + Vector2(randf_range(-8, 8), randf_range(-8, 8)), main.WEAPONS.Rocket)
+		rock._tick(1.0 / 60)
+	var rocks: Array = main.get_tree().get_nodes_in_group("rocks").filter(func(x): return not x.is_queued_for_deletion())
+	assert(rock.is_queued_for_deletion() and rocks.size() >= 1, "worn down, it splits into smaller rocks")
+	for x in rocks:
+		var n := 0
+		for c in x.count:
+			n += c
+		assert(n >= main.Rock.MIN_PX * 0.5, "no specks as rocks")
+	var big = main.add_rock(main.Rock.image(20.0), main.player.position + Vector2(12, -6))
+	var ship_px := pixels(main.player)
+	main.player.shield = 0.0
+	for k in 30:
+		main._move_rocks(1.0 / 60)
+	assert(pixels(main.player) < ship_px and big.velocity != Vector2.ZERO, "a rock on the ship grinds it, and is nudged off")
+	main.player.mend()
+
+	# a stage won: the reward, then off the top, an intermezzo and the next stage
+	main._enter("EARTH")
+	main.story.steps.clear()  # the game's intro is still on
+	main.cleared = true
+	main._cleared_t = 0.0
+	main._leave(1.0 / 60)
+	assert(main.player.away and not main._fighting(), "flies off, out of the player's hands")
+	for k in 300:
+		main.player._tick(1.0 / 60)
+		main._leave(1.0 / 60)
+		if main.story.busy():
+			break
+	assert(main.story.busy() and main.level == "EARTH" and not main.cleared, "off the top: the intermezzo")
+	main.story.skip()
+	assert(main.level == "CLOUDS" and main.player.position.y > 400.0 and not main.player.away, "the next stage, the ship at the bottom")
+	main.story.steps.clear()
+	main.story.intro("CLOUDS")
+	main.story.skip()
+	main.story._process(0.3)
+	assert(not main.story.busy(), "any key skips")
+
+	# pause menu: the STAGE row picks where a restart begins
+	var menu = main.get_children().filter(func(ch): return ch.has_method("_step_stage"))[0]
+	menu._step_stage(1)
+	assert(main.stage == "EDGE OF SPACE", "next stage")
+	menu._step_stage(-2)
+	assert(main.stage == "EARTH", "and back")
+	for k in St.ORDER.size():
+		menu._step_stage(1)
+	assert(main.stage == "EARTH", "wraps around")
+
+	main._enter("EARTH")  # the rest is about the Earth
+	main.player.set_process(true)
+	clear_sky()
+
+
 ## The boss is built on a worker thread that needs the main loop running, so this part polls.
 func _boss_check() -> bool:
 	main.set_process(false)
@@ -1310,7 +1426,7 @@ func _boss_check() -> bool:
 	assert(main.get_tree().get_nodes_in_group("enemies").size() == 1, "nothing else while the boss fights")
 	bs.free()
 	main._spawning(1.0)
-	assert(not main.boss_fight and main.wave_kills == 0, "boss gone: waves start over")
+	assert(not main.boss_fight and main.cleared, "boss gone: the stage is won")
 
 	print("weapon tests OK")
 	quit()

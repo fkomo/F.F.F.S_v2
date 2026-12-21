@@ -1,8 +1,9 @@
 # Bosses (one per stage)
 
-Each stage ends with a boss of its own ([`stages.md`](stages.md), "From one stage to the next"). Today
+Each stage ends with a boss of its own ([`game-design.md`](../game-design.md) section 3). Today
 there is one boss, the **Crescent** (`tools/gen_boss.py`, `enemies/crescent/`, `enemy-design.md`
-section 11); until the others exist, every stage uses it. Nothing below is built.
+section 11); until the others exist, every stage uses it: `boss` in `stages/stages.gd` names each stage's, all
+`CRESCENT` for now. Nothing else below is built.
 
 ## What every boss keeps
 The Crescent's rules from `enemy-design.md` section 11 hold for all of them:
@@ -40,4 +41,5 @@ The Crescent's rules from `enemy-design.md` section 11 hold for all of them:
 - [ ] Pick a boss per stage.
 - [ ] Build them one by one, each with its generator in `tools/` like `gen_boss.py`, its time to kill
       measured, and `enemy-design.md` section 11 describing it.
-- [ ] `main.gd`: the boss of the current stage instead of the one `BOSS`.
+- [x] `main.gd`: the boss of the current stage (`rules.boss`) instead of the one `BOSS`.
+- [ ] Set each stage's `boss` in `stages/stages.gd` as its boss is built.

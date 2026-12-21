@@ -88,7 +88,7 @@ func _initialize() -> void:
 	assert("parent" in e.load_error, "unknown parent should be reported")
 
 	# every enemy type: loads, shooting a turret silences it, losing half the lift parts -> it falls
-	for path in load("res://main.gd").ENEMY_TYPES + [load("res://main.gd").BOSS] + UNUSED:
+	for path in load("res://main.gd").ENEMY_TYPES + [load("res://stages/stages.gd").CRESCENT] + UNUSED:
 		var u := make(path)
 		assert(u.load_error == "", path + ": " + u.load_error)
 		var guns: int = u.gun_positions().size()
@@ -110,7 +110,7 @@ func _initialize() -> void:
 
 	# every enemy type: plates stay under the cap, and an undamaged resolve drops nothing (a plate
 	# must never cut a joint between other parts)
-	for path in load("res://main.gd").ENEMY_TYPES + [load("res://main.gd").BOSS] + UNUSED:
+	for path in load("res://main.gd").ENEMY_TYPES + [load("res://stages/stages.gd").CRESCENT] + UNUSED:
 		var u := make(path)
 		var plated := 0
 		var solid := 0

@@ -10,10 +10,28 @@ It is a proof of concept, made in Godot 4.8.
 
 ## How it is played
 
-You fly over an endless landscape while enemy ships come down the screen in formations, shooting at you. There
-are ten enemy types. After ten kills the sky clears and the boss arrives: the **Crescent**, a ship
-about ten times their size. Bring it down, pick your reward, and the waves start over. The game ends when your ship is
-destroyed.
+A run is eight stages, each a level of its own: **ocean, Earth, clouds, edge of space, space, alien descent, alien
+wastes, alien city**. In each one enemy ships come down the screen in formations, shooting at you; there are ten enemy
+types. After 20 waves the sky clears and the stage's boss arrives: for now always the **Crescent**, a ship about ten
+times their size. Bring it down and pick your reward; then your ship flies off the top of the screen, and after a short
+pause the next stage begins with your ship repaired and your weapons and ammo kept. The game ends when your ship is
+destroyed (a restart begins at the stage you reached) or after the last boss.
+
+![The eight stages](docs/screens/stages.png)
+
+Every stage plays by its own rules:
+
+- **Ocean**: you fly low, so shadows are close and dark; everything that falls splashes, and wrecks leave oil
+  slicks. The sea goes from calm to a heavy swell and back.
+- **Earth**: hills, woods, rivers and towns. Wrecks splash, raise dust or burn where they land, and flatten the
+  buildings they hit.
+- **Clouds**: high up, so wrecks fall a long way and vanish below; shadows fall on the cloud tops.
+- **Edge of space** and **alien descent**: too high for the ground to matter. No shadows, and whatever falls burns
+  up on the way. At the edge of space fire leaves hardly any smoke.
+- **Space**: nothing falls. No shadows, no fire, no smoke: pieces drift off at the speed they had, and a ship that
+  goes down tumbles on and blows up. **Asteroids** drift through: they stop shots from both sides until they are shot
+  away, break into smaller rocks, and grind any ship they touch, yours too. Enemies don't steer around them.
+- **Alien wastes** and **alien city**: the Earth's rules on an alien ground; the city has buildings too.
 
 | Input | Action |
 |---|---|
@@ -22,11 +40,12 @@ destroyed.
 | Right mouse button | fire the secondary weapon |
 | A / D | dash left / right |
 | E | ram boost: spend your whole shield on a charge straight through whatever is ahead |
-| Esc | pause menu: resume, volume, ship, restart, exit |
+| Esc | pause menu: resume, volume, ship, stage, restart, exit |
+| any key | skips the title and the pause between stages |
 | Q (hold) | cheat wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off |
 
 Your ship is the Classic or the Talon, a violet flying wing: pick it in the pause menu under SHIP. The new one
-flies after a restart.
+flies after a restart. Under STAGE you pick the stage to play; it starts when you leave the menu.
 
 ## Core mechanics
 

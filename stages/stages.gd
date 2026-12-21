@@ -1,0 +1,57 @@
+extends RefCounted
+## The stages of a run, in order, and the rules each one plays by (docs/game-design.md, "Stages").
+## main.gd picks one with enter(); `now` holds the rules of the one being played, so that ships,
+## debris and shadows (destructible.gd, enemy.gd, debris.gd) can read them without a reference to main.
+##
+## Keys of a stage:
+## - shader: its background, a full-screen ground rect (stages/*.gdshader, Earth: terrain.gdshader)
+## - ground: script that says what lies under a point (kind(): "water", "sand", "land"; site(): buildings),
+##   "" when nothing below matters: the ground is too far down, or there is none
+## - scroll: px/s the background moves down (its own layers may move faster or slower)
+## - shadow: how far ships' shadows fall, x destructible.SHADOW (0 = no shadows); dark: their darkness, x;
+##   tint: their colour; on_clouds: they show only where a cloud is under them (cloud_shadow.gdshader)
+## - falls: what happens to whatever goes down: "ground" (crashes on the ground: splash, dust or fire, by
+##   kind), "far" (a long drop through the clouds, a tiny hazed puff far below and nothing left), "burn"
+##   (burns up on the way as a glowing streak), "drift" (space: no falling at all, it drifts off)
+## - fall: how long a fall takes, x; sink: how small a falling thing gets by its end (destructible.lift_to);
+##   drag: how fast debris slows, x (0 = never)
+## - smoke: how much smoke trails and explosions make, x; fire: embers and flames licking off hulls
+## - air: px/s, x main.AIR_SPEED, that smoke and exhaust stream down the screen
+## - splash_all: every falling bit splashes, down to specks (the ocean)
+## - buildings: destructible buildings beside the roads or streets (main._grow_buildings)
+## - rocks: asteroids drift through the action (main._spawn_rocks)
+## - boss: the boss at its end
+
+const ORDER := ["OCEAN", "EARTH", "CLOUDS", "EDGE OF SPACE", "SPACE", "ALIEN DESCENT", "ALIEN WASTES", "ALIEN CITY"]
+const CRESCENT := "res://enemies/crescent/crescent.json"
+const BASE := {"ground": "", "scroll": 22.0, "shadow": 1.0, "dark": 1.0, "tint": Color.BLACK, "on_clouds": false,
+	"falls": "ground", "fall": 1.0, "sink": 0.6, "drag": 1.0, "smoke": 1.0, "fire": true, "air": 1.0, "splash_all": false,
+	"buildings": false, "rocks": false, "boss": CRESCENT}
+const STAGES := {
+	"OCEAN": {"shader": "res://stages/ocean.gdshader", "ground": "res://stages/ocean.gd", "scroll": 34.0,
+		"shadow": 0.6, "dark": 1.3, "splash_all": true},
+	"EARTH": {"shader": "res://terrain.gdshader", "ground": "res://terrain.gd", "buildings": true},
+	"CLOUDS": {"shader": "res://stages/clouds.gdshader", "shadow": 0.45, "on_clouds": true, "falls": "far", "fall": 2.2,
+		"sink": 0.2},
+	"EDGE OF SPACE": {"shader": "res://stages/edge.gdshader", "shadow": 0.0, "falls": "burn", "fall": 1.6, "sink": 0.3, "drag": 0.4,
+		"smoke": 0.12, "air": 0.5},
+	"SPACE": {"shader": "res://stages/space.gdshader", "scroll": 30.0, "shadow": 0.0, "falls": "drift", "drag": 0.0,
+		"smoke": 0.0, "fire": false, "air": 0.0, "rocks": true},
+	"ALIEN DESCENT": {"shader": "res://stages/descent.gdshader", "shadow": 0.0, "falls": "burn", "fall": 1.6, "sink": 0.3},
+	"ALIEN WASTES": {"shader": "res://stages/wastes.gdshader", "ground": "res://stages/wastes.gd",
+		"tint": Color(0.16, 0.0, 0.02)},
+	"ALIEN CITY": {"shader": "res://stages/city.gdshader", "ground": "res://stages/city.gd", "buildings": true},
+}
+
+static var now: Dictionary = rules("EARTH")
+
+
+## Every rule of a stage, its own on top of BASE.
+static func rules(stage: String) -> Dictionary:
+	return BASE.merged(STAGES[stage], true)
+
+
+## The stage after this one, "" after the last.
+static func after(stage: String) -> String:
+	var i := ORDER.find(stage)
+	return ORDER[i + 1] if i >= 0 and i + 1 < ORDER.size() else ""

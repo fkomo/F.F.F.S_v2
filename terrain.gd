@@ -1,5 +1,6 @@
 extends RefCounted
-## CPU copy of the ground classification in terrain.gdshader, so the game knows what a wreck hits.
+## CPU copy of the Earth ground's classification (stages/earth.gdshaderinc, drawn by terrain.gdshader), so the game
+## knows what a wreck hits (kind) and where buildings stand (site). The other stages' ground scripts in stages/ extend it.
 ## Uses Vector2/Vector3 (32-bit floats) like the GPU; tiny precision differences can only flip
 ## pixels sitting right on a biome edge. Keep in sync with the shader.
 

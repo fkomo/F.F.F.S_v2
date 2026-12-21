@@ -47,10 +47,36 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Repair or upgrade | the boss leaves three crates, you take one | [picture](mechanics/repair-or-upgrade.png) | `weapon-design.md` section 15 |
 | Kamikaze | some crippled enemies dive at you instead of stalling | [picture](mechanics/kamikaze.png) | `enemy-design.md` section 4 |
 | Waves | enemies come in formations, each ship with a job | [picture](mechanics/waves.png) | `enemy-design.md` section 13 |
+| Stages | eight levels, each with its own background and rules for shadows, falls, crashes, smoke and fire; 20 waves and a boss each, then the ship flies on, repaired | [picture](mechanics/stages.png) | `enemy-design.md` sections 4, 9, 10, 11; [`technical.md`](technical.md) section 3 |
+| Asteroids | rocks drift through space: cover for both sides, they break up and grind what they touch | [picture](mechanics/asteroids.png) | `enemy-design.md` section 13, `weapon-design.md` section 6 |
 
 Mechanics that aren't built yet belong in [`todo/`](todo/), with their pictures here.
 
-## 3. Checklist for a new mechanic
+## 3. Stages
+
+A run goes through eight stages in a fixed order (`ORDER` in `stages/stages.gd`), each a level with 20 waves and its
+own boss. The edge of space and the alien descent are transitions, but they play like the others. How each one treats
+shadows, falls and crashes is in [`enemy-design.md`](enemy-design.md) sections 4, 9 and 10. Every background is drawn
+per pixel from noise, lit from the top-left, with ordered dither instead of smooth gradients.
+
+![The eight stages](screens/stages.png)
+
+| Stage | Looks |
+|---|---|
+| Ocean | open sea at low altitude; the sea state follows the scroll, from calm (flat patches, ripple dashes, glints) to a heavy swell with whitecaps and back; cloud shadows |
+| Earth | hills, woods, sand, rivers, lakes and roads, with buildings beside the roads |
+| Clouds | the Earth far below under blue haze, two cloud layers above it (lower grey ones, upper bright ones, some see-through), three scroll speeds, faint cirrus |
+| Edge of space | the Earth tiny under deep blue haze with indigo patches, thin silver bands of high cloud, faint stars where it is darkest |
+| Space | black into dark purple nebula with magenta hot spots and dust lanes, a far belt of specks, stars in three layers; asteroids |
+| Alien descent | thick crimson haze over the dim wastes, violet-rust dust streaks casting shadows on it |
+| Alien wastes | cracked crust plates with violet light in some cracks, rose sand seas with wind ridges, black glass flows, ring formations with a glowing core, bone ridges, lonely outposts |
+| Alien city | curved blocks of rotated building grids with roofs of different heights, dark streets, teal growth with glowing specks, beacons and wells, one canal of cyan light; towers and domes beside the streets |
+
+Between stages the ship flies off the top of the screen, and a short scene without fighting (`story.gd`, a
+placeholder for now) names the next one; the run opens with an intro and ends with an outro. What these scenes will
+become is planned in [`todo/story.md`](todo/story.md), the bosses in [`todo/bosses.md`](todo/bosses.md).
+
+## 4. Checklist for a new mechanic
 
 - [ ] Picture in `docs/mechanics/<name>.png`, drawn before building.
 - [ ] It works with the damage model (pixels, parts, lasting damage) and doesn't sidestep it.

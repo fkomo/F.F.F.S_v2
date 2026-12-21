@@ -63,6 +63,14 @@ Design rules:
   - spins, sinks toward ground size and meets its shadow over **2 s**, on a gravity curve;
   - crashes. The crash makes a splash on water, a dust cloud on sand, or a fire with a crater
     on land, flattens any buildings it lands on, and leaves a wreck in a crash site.
+  - How it goes down depends on the stage (`stages/stages.gd`, rules `falls` and `fall`):
+    - `ground` (ocean, Earth, alien wastes and city): as above. On the ocean every crash is a splash; a wreck adds a
+      broken foam ring, bursts of spray and an oil slick.
+    - `far` (clouds): the fall takes 2.2 times as long and ends in a faint grey puff far below, with no crash site.
+    - `burn` (edge of space, alien descent): it glows orange, trails glowing streaks and fades out before it would land.
+      Nothing is left.
+    - `drift` (space): it doesn't fall. It keeps flying at the speed it had, tumbling, and blows up at the end of the
+      fall time.
 - **Kamikaze**: 35 % of the armed ships that come in waves (`KAMIKAZE`, `main._launch`), never a Lantern, a Liner or the
   boss, don't stall when they lose their lift. Such a ship drops its shield, stops shooting and dives at the player at
   260 px/s, turning at most 1.5 rad/s, with red brackets round it and an alarm. It can be shot and grinds what it
@@ -247,7 +255,12 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
   takes over the faintest). Light damage gives grey wisps; heavy damage gives black smoke and
   embers. Smoke streams down the screen in the air flow.
 - **Debris**: torn-off parts and fragments fall with shrinking size and a shadow, then crash
-  (a splash, dust, or a fire on land, scaled to their size).
+  (a splash, dust, or a fire on land, scaled to their size). Like ships, they follow the stage's `falls`
+  (section 4): they fall further through the clouds, burn up high in the air, and in space never fall but drift at a
+  constant speed, with no drag, until they leave the screen. On the ocean every piece splashes, even the smallest.
+- **Smoke and fire** follow the stage too: `smoke` scales how much smoke there is (thin air at the edge of space:
+  hardly any), `fire` false (space) means no fire, no smoke and no embers from hits or blasts; there, hits throw off
+  more small chips instead.
 - **Design rule**: big flat areas show this best. Pure detail with no parts behind it is just
   decoration. Make the readable silhouette match the skeleton.
 
@@ -256,13 +269,20 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
 - Flying ships are at altitude 1 and full size. Their shadow is **ground-sized** (60 %) and
   offset by (26, 44) px.
 - Falling ships and debris shrink to 60 % as they come down and meet the shadow on impact.
+- The stage changes this (`stages/stages.gd`):
+  - `shadow` scales the offset: 0.6 on the ocean (lower down), 0.45 over the clouds, 0 where there is no ground in
+    reach (edge of space, space, alien descent: no shadow at all).
+  - `dark` makes it darker (ocean), `tint` colours it (dark red on the alien wastes), `sink` is the size a falling
+    ship shrinks to (smaller the further the ground is).
+  - Over the clouds the shadows fall on the cloud tops: `stages/cloud_shadow.gdshader` shows a shadow only where a
+    cloud lies under it, fainter on thin veils.
 - **Design rule**: a clean silhouette makes a clean shadow. Thin details vanish in it.
 
 ## 11. Bosses
 
 The boss is an ordinary enemy body with `hover_y` set (`enemy.gd`), so every mechanic above
-applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.py`,
-`enemies/crescent/`):
+applies to it unchanged. Each stage names its boss (`boss` in `stages/stages.gd`); today every stage uses the
+**Crescent** (`tools/gen_boss.py`, `enemies/crescent/`):
 
 - **What it is:** a 560 x 250 px ship (~10x a normal enemy's area) made of 46 parts, with 12
   guns, 4 fuel tanks (crater radius 14, force ~23) and 16 % armor. Its plain hull takes 2 hits per pixel (`hull: 2`).
@@ -290,11 +310,12 @@ applies to it unchanged. The current boss is the **Crescent** (`tools/gen_boss.p
 
 **When it comes** (`main._spawning`):
 
-- After `BOSS_AFTER` (10) kills, no new enemies spawn.
+- After `WAVES_PER_STAGE` (20) waves, no new enemies spawn.
 - Once the sky is clear, the boss comes down to `BOSS_Y` and sweeps side to side. It never flies
   past; it stays until it is brought down (or the player dies).
-- When it is gone, it leaves a choice of three crates ([`weapon-design.md`](weapon-design.md) section 15) and the waves
-  start over.
+- When it is gone, it leaves a choice of three crates ([`weapon-design.md`](weapon-design.md) section 15). Once one is
+  taken (or after `LEAVE_WAIT`, 25 s) the player's ship flies off the top of the screen, and an intermezzo leads to the
+  next stage (`main._leave`); after the last stage, the outro.
 - It gets a shield of `BOSS_SHIELD` (500) that recharges at 30 per s after 2 s without hits,
   and fires every 1.2 to 2.2 s.
 - It is built on a worker thread while the sky clears, because loading it takes ~0.3 s.
@@ -338,6 +359,18 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
 - Each wave is picked at random, never the same twice in a row, and flies at one speed (25 to 45 px/s).
 - The next comes 3 s per ship of the last one later (`SPAWN_EVERY`), or 1 s after the sky is clear, but not while a ship
   is still at the top (`TOP_CLEAR`).
+- A stage has `WAVES_PER_STAGE` (20) of them, then its boss (section 11). The HUD's WAVE bar counts them.
+- **Asteroids** (`rock.gd`, space only, `rocks` in `stages/stages.gd`): each wave allows 0 to 4 at once (`rock_max`,
+  `main._spawn_rocks`), one during the boss; a new one comes from above every 2 to 6 s while there is room. A rock is a
+  pixel body made from a generated image (`Rock.image`), one part, 2 hits per pixel (`TOUGH`), drifting at a constant
+  speed and turning slowly.
+  - Shots from both sides stop on it and chip it (`main._shootable`), so it is cover until it is shot away.
+  - Where it touches a ship, enemy or player, both lose pixels (`collide`; the player's `ram`, so a raised shield takes
+    it), and the rock is nudged off. Enemies don't steer around rocks.
+  - Pieces shot off are rocks of their own if they have `MIN_PX` (90) pixels, else small debris. Below `SPLIT` (55 %)
+    of its pixels a rock breaks into 2 or 3 rocks that fly apart; one of `SCRAP_PX` (400) or more leaves a little
+    scrap.
+  - It is not a kill: no crate, and it doesn't count towards the waves.
 - **Design rules**
   - Every ship in `ENEMY_TYPES` is in at least one wave; the tests check it.
   - Ships need 0.9 x the sum of their half widths between them (`ENEMY_GAP`), or they push each other apart.

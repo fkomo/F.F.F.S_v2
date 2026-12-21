@@ -4,6 +4,7 @@ extends "res://destructible.gd"
 ## absorbs enemy shots; it recharges after SHIELD_DELAY s without a hit. Once it is down, shots
 ## hit the hull pixels.
 ## Moves: dash() bursts left or right; charge() spends the shield on a run that grinds through ships. repair() regrows lost pixels over time.
+## With `away` set (a stage is won) it flies straight off the top of the screen on its own.
 
 const MAX_SPEED := 640.0
 const DRIFT := 140.0  # px/s sideways pull per unit of lost lift/thrust imbalance
@@ -20,6 +21,7 @@ const RAM_TIME := 0.6  # s with a full shield
 const RAM_MIN := 40.0  # shield needed to charge
 const RAM_POWER := 3  # hits each enemy pixel takes in a charge, or from an invulnerable ship
 const HEAL_RATE := 40.0  # px/s regrown, plus what is still waiting: big repairs go faster
+const AWAY_SPEED := 420.0  # px/s it leaves a won stage at
 
 var target := Vector2.ZERO
 var bounds := Rect2(0, 0, 720, 480)
@@ -30,6 +32,7 @@ var dash_t := 0.0  # s of dash or charge left
 var dash_cool := 0.0
 var ramming := false
 var heal := 0  # px still to be regrown
+var away := false  # flying off the top of the screen, out of the player's hands
 var _heal_acc := 0.0
 
 
@@ -45,6 +48,12 @@ func _init(def_path: String) -> void:
 func _tick(delta: float) -> void:
 	dash_cool -= delta
 	_heal(delta)
+	if away:
+		velocity = velocity.move_toward(Vector2(0, -AWAY_SPEED), AWAY_SPEED * 2.0 * delta)
+		position += velocity * delta
+		rotation = lerp_angle(rotation, 0.0, delta * 4.0)
+		_shield_tick(delta)
+		return
 	dashing = dash_t > 0.0
 	if dashing:
 		dash_t -= delta
@@ -91,6 +100,16 @@ func charge() -> bool:
 	shield = 0.0
 	_since_hit = 0.0
 	return true
+
+
+## Whole again at once: every lost pixel back, the shield full (a new stage starts so).
+func mend() -> void:
+	heal = 0
+	regrow(missing())
+	fire.clear()
+	shield = SHIELD_MAX
+	knock = Vector2.ZERO
+	velocity = Vector2.ZERO
 
 
 func repair(px: int) -> void:
