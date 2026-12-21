@@ -80,7 +80,7 @@ Design rules:
 
 `"explosive": r` makes a part a **tank**. The first time any of its pixels is hit it goes up:
 
-- **How it shows**: a tank that can still blow has an orange light beating over it that sends out rings, so it reads as the
+- **How it shows**: a tank that can still blow has a soft orange glow over it, slowly breathing with a faint ring, so it reads as the
   thing to shoot (`Fx.tank`, drawn by `main._draw_fx` on enemies only). It needs no art, and ends when the tank blows.
 - **Inside the ship**
   - It blows a crater of radius `r` around the tank's centre. Plate pixels in the crater take
@@ -211,17 +211,18 @@ Design rules:
     `shield_color` of their own.
   - Keep the 3 s delay or longer. Constant pressure must be able to break a shield.
 
-**A field over other ships** (the Lantern). A part with `"field": r` is an emitter: it projects a round field of radius
-`r` (150) around its ship, on top of every ship's own shield.
+**Shield links** (the Lantern). A part with `"field": r` is an emitter: every frame it links to each ship flying
+within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
 
-- It has its own strength: **120**, back at 15/s after 3 s without a hit (`FIELD*`, `enemy.gd`). Every weapon drains
-  it by its `shield` value.
-- It stops what comes **from outside**: shots, beams, bolts, blasts, rings, fragments and shockwaves. A shot fired
-  inside it flies freely, and ships fly in and out, so getting inside is a way around it. A blast, ring or shockwave
-  drains it once for each ship it would have reached. Enemy shots pass.
-- It ends for good when less than half of the emitter is left (`EMITTER_DEATH`) or it is cut off, and when the ship
-  falls. Losing the emitter doesn't bring the ship down.
-- In code: `_field_at`, `_free_at`, `_cover` and `_soak` in `main.gd`.
+- A fed shield is **2.5 x** as strong and recharges 2.5 x as fast (`LINK_BOOST`), and it takes the bearer's cyan
+  (`LINK_COLOR`). The delay before it recharges stays. It goes back to the ship's own 0.2 s after the link breaks
+  (`LINK_HOLD`), and loses what is over its own maximum. A diving or falling ship, or one without a shield, is not fed.
+- **How it shows**: a faint cyan beam from the emitter to the edge of each fed ship, two pulses running out along
+  every beam, a ring sent out from the emitter with each pulse and a small one where it lands (`Fx.links`, drawn by
+  `main._draw_fx`). So it is plain which ship the shields come from.
+- The links end for good when less than half of the emitter is left (`EMITTER_DEATH`) or it is cut off, and when the
+  ship falls. Losing the emitter doesn't bring the ship down. Shots are not stopped by the links themselves: the
+  way through is to break the emitter, or to wear a fed shield down.
 
 ## 8. Guns
 
@@ -340,7 +341,7 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
 - **Design rules**
   - Every ship in `ENEMY_TYPES` is in at least one wave; the tests check it.
   - Ships need 0.9 x the sum of their half widths between them (`ENEMY_GAP`), or they push each other apart.
-  - Keep what a Lantern should cover within 150 px of it, and the whole wave under 130 px deep.
+  - Keep the ships a Lantern should feed within 150 px of it, and the whole wave under 130 px deep.
 
 ## 14. Pipeline
 

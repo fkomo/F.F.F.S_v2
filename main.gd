@@ -2,7 +2,7 @@ extends Node2D
 ## Game loop: player ship (flies toward the mouse; LMB fires the primary, RMB the secondary: one
 ## weapon per slot, no switching; see WEAPONS), scrolling terrain,
 ## shots both ways, enemy spawner, debris, explosions, crates (ammo, weapons, tiers), game over + restart,
-## moves (SPACE dash, SHIFT barrel roll, E ram boost), timed power-ups (POWERS), repair crates and scrap,
+## moves (A / D dash left / right, E ram boost), timed power-ups (POWERS), repair crates and scrap,
 ## Esc pause menu (menu.gd), hold Q for the cheat wheel (cheat.gd).
 ## Effects: particles (sparks, chips, smoke), muzzle flashes, tracers, explosions and the laser are
 ## drawn here, the special weapons by weapon_fx.gd; glowing ones on an additive layer (fx), the rest normally.
@@ -33,8 +33,8 @@ const COMING_GAP := 0.15  # s between the ships of a wave: building one takes a 
 const TOP_CLEAR := 60.0  # no new wave while a ship is still above this y
 # Formations, each ship: [name, x, y] px from the middle of it, y ahead. One is picked at random
 const WAVES := [
-	[["lantern", 0, 0], ["kite", -120, 40], ["kite", 120, 40]],  # escort under a field
-	[["liner", 0, 60], ["lantern", 0, -50], ["rift", -125, 10], ["rift", 125, 10]],  # convoy under a field
+	[["lantern", 0, 0], ["kite", -120, 40], ["kite", 120, 40]],  # escort, shields fed by the lantern
+	[["liner", 0, 60], ["lantern", 0, -50], ["rift", -125, 10], ["rift", 125, 10]],  # convoy, shields fed by the lantern
 	[["liner", 0, 0], ["eclipse", -115, 20], ["eclipse", 115, 20]],  # convoy
 	[["skew", -70, 0], ["skew", 70, 0]],  # patrol
 	[["eclipse", 0, 40], ["kite", -120, -40], ["kite", 120, -40]],  # spearhead
@@ -188,7 +188,7 @@ var arcs := []  # this frame's lightning, each: [from, to]
 var wells := []  # gravity wells, each: {pos, t: s left, w, eaten: enemy shots swallowed}
 var mines := []  # each: {pos, t: s until armed (or, latched, until it blows), w, ship: hull it sits on, at: local position there}
 var strings := []  # mines still to be dropped, each: {left, t: s to the next, w}
-var novas := []  # rings, each: {pos, t, w, met: ships it has reached, held: ships a field kept it from}
+var novas := []  # rings, each: {pos, t, w, met: ships it has reached}
 var drones := []  # each: {pos, hits, cool, prey: ship it circles, a: angle on that circle, dir: where it aims,
 	# trail: where its exhaust hangs, newest first}
 var drone_t := 0.0  # s the next drone has been under construction
@@ -308,8 +308,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().reload_current_scene()
 	elif event is InputEventKey and event.pressed and not event.echo and _alive():
 		match event.physical_keycode:
-			KEY_SPACE: _move(player.dash(), "rocket")
-			KEY_SHIFT: _move(player.dash(true), "rocket")
+			KEY_A: _move(player.dash(Vector2.LEFT), "rocket")
+			KEY_D: _move(player.dash(Vector2.RIGHT), "rocket")
 			KEY_E: _move(player.charge(), "nova")
 
 
@@ -478,12 +478,11 @@ func _update_powers(delta: float) -> void:
 		player.shield_color = POWERS.REFLECTOR.color if _on("REFLECTOR") else Color(0.45, 0.85, 1.0)
 
 
-## Where a shot from p along dir first meets a field, a shield or hull. Returns [point, whether it does].
+## Where a shot from p along dir first meets a shield or hull. Returns [point, whether it does].
 func _aim_end(p: Vector2, dir: Vector2) -> Array:
 	var ships := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
-	var free := _free_at(p)
 	while _on_screen(p):
-		if _field_at(p, free) or ships.any(func(e): return e.shield_covers(p) or e.part_at(e.to_local(p)) >= 0):
+		if ships.any(func(e): return e.shield_covers(p) or e.part_at(e.to_local(p)) >= 0):
 			return [p, true]
 		p += dir
 	return [p, false]
@@ -656,9 +655,7 @@ func _move_mines(delta: float) -> void:
 			continue
 		var to := _edge(prey[0], m.pos)
 		m.pos = m.pos.move_toward(to, MAGNET_SPEED * delta)
-		if m.pos.distance_to(to) < 1.0 and _cover(prey[0], m.pos):  # nothing to latch on to
-			gone.append(m)
-		elif m.pos.distance_to(to) < 1.0:
+		if m.pos.distance_to(to) < 1.0:
 			m.ship = prey[0]
 			m.at = m.ship.to_local(to)
 			m.t = w.latch
@@ -673,7 +670,7 @@ func _move_mines(delta: float) -> void:
 
 
 func _fire_nova(w: Dictionary, _delta := 0.0) -> void:
-	novas.append({"pos": player.position, "t": 0.0, "w": w, "met": [], "held": []})
+	novas.append({"pos": player.position, "t": 0.0, "w": w, "met": []})
 	_weapon_sound(w, player.position)
 	shake = minf(shake + 4.0, 6.0)
 	for i in 48:  # what the wave sweeps along
@@ -695,9 +692,9 @@ func _move_novas(delta: float) -> void:
 		var r := _nova_r(g)
 		if growing:
 			for e in get_tree().get_nodes_in_group("enemies"):
-				if e.intangible or g.met.has(e) or g.held.has(e) or g.pos.distance_to(_edge(e, g.pos)) > r:
+				if e.intangible or g.met.has(e) or g.pos.distance_to(_edge(e, g.pos)) > r:
 					continue
-				(g.met if _cover(e, g.pos) == null else g.held).append(e)
+				g.met.append(e)
 				_strip(e, g.pos, g.w)
 			if g.w.has("reflect"):
 				for b in enemy_bullets:
@@ -719,7 +716,7 @@ func _throw_back(b: Dictionary) -> void:
 ## Takes `energy` px off the side of ship e that faces p, as far as `reach` goes, or drains its shield.
 func _strip(e: Node2D, p: Vector2, w: Dictionary) -> void:
 	var at := _edge(e, p)
-	if _soak(e, p, at, w.shield):
+	if _soak(e, at, w.shield):
 		Sfx.play("shield", at)
 		return
 	var to: Vector2 = e.position - p
@@ -1052,13 +1049,9 @@ func _ricochet_fx(p: Vector2, dir: Vector2) -> void:
 	Sfx.play("ricochet", p)
 
 
-## What stops a shot at global p: a shield bearer's field it didn't start in (`free`, see _free_at), or the
-## shield of a ship. Drains it by cost and returns whose it is, null if nothing is there.
-func _absorb(enemies: Array, p: Vector2, cost: float, free: Array) -> Node2D:
-	var f := _field_at(p, free)
-	if f:
-		f.field_hit(p, cost)
-		return f
+## What stops a shot at global p: the shield of a ship. Drains it by cost and returns whose it is, null if
+## nothing is there.
+func _absorb(enemies: Array, p: Vector2, cost: float) -> Node2D:
 	for e in enemies:
 		if e.shield_covers(p):
 			e.shield_hit(p, cost)
@@ -1066,30 +1059,9 @@ func _absorb(enemies: Array, p: Vector2, cost: float, free: Array) -> Node2D:
 	return null
 
 
-## The shield bearer whose field covers p, or null. free: bearers whose field doesn't count.
-func _field_at(p: Vector2, free := []) -> Node2D:
-	for f in get_tree().get_nodes_in_group("bearers"):
-		if f.field_covers(p) and not free.has(f):
-			return f
-	return null
-
-
-## Bearers whose field covers p: a shot fired inside a field flies freely in it.
-func _free_at(p: Vector2) -> Array:
-	return get_tree().get_nodes_in_group("bearers").filter(func(f): return f.field_covers(p))
-
-
-## The bearer whose field stands between p and ship e, or null.
-func _cover(e: Node2D, p: Vector2) -> Node2D:
-	return _field_at(e.position, _free_at(p))
-
-
-## A blast or bolt from p reaching ship e at q: the field over e, or its own shield, takes it. false = the hull is open.
-func _soak(e: Node2D, p: Vector2, q: Vector2, cost: float) -> bool:
-	var f := _cover(e, p)
-	if f:
-		f.field_hit(q, cost)
-	elif e.shield_covers(q):
+## A blast or bolt reaching ship e at q: its shield takes it. false = the hull is open.
+func _soak(e: Node2D, q: Vector2, cost: float) -> bool:
+	if e.shield_covers(q):
 		e.shield_hit(q, cost)
 	else:
 		return false
@@ -1104,8 +1076,6 @@ func _on_screen(p: Vector2) -> bool:
 func _move_bullets(delta: float) -> void:
 	var enemies := get_tree().get_nodes_in_group("enemies")
 	for b in bullets.duplicate():  # a cluster shell adds some
-		if not b.has("free"):
-			b.free = _free_at(b.pos)
 		if b.w.has("fuse") and _near_enemy(enemies, b.pos, b.w.fuse):
 			_go_off(b)
 			continue
@@ -1120,7 +1090,7 @@ func _move_bullets(delta: float) -> void:
 		var step: Vector2 = b.vel * delta / steps
 		for s in steps:
 			b.pos += step
-			var sh := _absorb(enemies, b.pos, b.w.shield, b.free)
+			var sh := _absorb(enemies, b.pos, b.w.shield)
 			if sh:  # forcefield takes the whole shot
 				b.pos -= step  # what it sets off there happens outside
 				_hit_fx(b.pos, b.vel.normalized(), sh.shield_color, Color.TRANSPARENT)
@@ -1157,8 +1127,7 @@ func _move_bullets(delta: float) -> void:
 ## True within d px of an enemy's shield or hull.
 func _near_enemy(enemies: Array, p: Vector2, d: float) -> bool:
 	for e in enemies:
-		if not e.intangible and (_cover(e, p) != null \
-				or (e.to_local(p).abs() - Vector2(e.W, e.H) / 2.0).max(Vector2.ZERO).length() < d + e.SHIELD_GAP) \
+		if not e.intangible and ((e.to_local(p).abs() - Vector2(e.W, e.H) / 2.0).max(Vector2.ZERO).length() < d + e.SHIELD_GAP) \
 				and _edge(e, p).distance_to(p) < d:
 			return true
 	return false
@@ -1196,16 +1165,12 @@ func _blast_near(p: Vector2, w: Dictionary) -> void:
 		var q := _edge(e, p)
 		if q.distance_to(p) > BLAST_REACH:
 			continue
-		if not _soak(e, p, q, w.shield):
+		if not _soak(e, q, w.shield):
 			e.blast(e.to_local(q), w.end_blast)
 
 
-## Where a line from p toward ship e first meets a field over it, its shield or its hull (its centre if none).
+## Where a line from p toward ship e first meets its shield or its hull (its centre if none).
 func _edge(e: Node2D, p: Vector2) -> Vector2:
-	var f := _cover(e, p)
-	if f:
-		var k := Geometry2D.segment_intersects_circle(p, e.position, f.position, f.field_r)
-		return p.move_toward(e.position, maxf(0.0, k * p.distance_to(e.position) - 1.0))  # just outside it
 	var to: Vector2 = e.position - p
 	var dir := to.normalized()
 	var d := maxf(0.0, to.length() - maxf(e.W, e.H) * 0.75)
@@ -1235,8 +1200,7 @@ func _fire_arc(w: Dictionary, delta: float) -> void:
 		var best_d := reach
 		for e in nodes:
 			var wreck: bool = e is Debris
-			if from.distance_to(e.position) - (0.0 if wreck else maxf(e.W, e.H) * 0.75) > best_d \
-					and (wreck or _cover(e, from) == null):
+			if from.distance_to(e.position) - (0.0 if wreck else maxf(e.W, e.H) * 0.75) > best_d:
 				continue
 			var q: Vector2 = e.position if wreck else _edge(e, from)
 			if from.distance_to(q) < best_d:
@@ -1248,17 +1212,13 @@ func _fire_arc(w: Dictionary, delta: float) -> void:
 		arcs.append([shown, at])
 		shown = at  # drawn from strike to strike
 		nodes.erase(best)
-		var was := from
 		from = best.position
 		reach = ARC_HOP
 		if best is Debris:
 			continue
 		reach += maxf(best.W, best.H) / 2.0
-		var over := _cover(best, was) != null
-		if _soak(best, was, at, w.shield * k * delta):
+		if _soak(best, at, w.shield * k * delta):
 			Sfx.play("shield", at, -6.0)
-			if over:  # the bolt ends on a field
-				break
 		else:
 			best.stun = w.stun
 			for i in int(w.power * k * delta + randf()):  # on average that many px
@@ -1447,9 +1407,8 @@ func _fire_laser(w: Dictionary, delta: float) -> void:
 ## pixels or meets a shield. Returns where it ends and on what: "hull", "shield" or "" (nothing).
 func _ray(enemies: Array, w: Dictionary, p: Vector2, dir: Vector2, reach: float, burn: int, delta: float) -> Dictionary:
 	var gone := 0.0
-	var free := _free_at(p)
 	while gone < reach and _on_screen(p):
-		var sh := _absorb(enemies, p, w.shield * delta, free)
+		var sh := _absorb(enemies, p, w.shield * delta)
 		if sh:  # the beam splashes on the forcefield until it gives
 			_hit_fx(p - dir, dir, sh.shield_color, Color.TRANSPARENT, 1)
 			return {"end": p, "on": "shield"}
@@ -1478,8 +1437,6 @@ func _add_enemy(e: Node2D, pos: Vector2) -> Node2D:
 	e.dived.connect(func(p: Vector2): Sfx.play("overheat", p))
 	e.crashed.connect(func(p: Vector2): _on_crash(p, clampf(e.W / 120.0, 0.6, 2.5), e.texture, e.rotation, e.scale.x))
 	e.add_to_group("enemies")
-	if e.emitter >= 0:
-		e.add_to_group("bearers")
 	_add_body(e)
 	return e
 
@@ -1499,7 +1456,7 @@ func _on_fragment(img: Image, pos: Vector2, vel: Vector2, rot: float, air: float
 	var d := _on_debris(img, pos, vel, rot)
 	d.air = air
 	if air > 0.0:
-		flying.append({"d": d, "src": src, "prev": pos, "free": _free_at(pos)})
+		flying.append({"d": d, "src": src, "prev": pos})
 
 
 ## Thrown fragments still aloft smash into any ship but their own on the way (1 px steps along the
@@ -1515,13 +1472,6 @@ func _move_flying() -> void:
 		var steps := maxi(1, ceili(path.length()))
 		for s in steps:
 			var q: Vector2 = f.prev + path * float(s + 1) / steps
-			var over := _field_at(q, f.free)
-			if over:
-				over.field_hit(q, 4.0 + d.size)
-				d.drop_now()
-				d.vel *= 0.25
-				f.done = true
-				break
 			for b in bodies:
 				if b.get_instance_id() == f.src or b.is_queued_for_deletion():
 					continue
@@ -1626,10 +1576,6 @@ func _shockwave(source: Node2D, p: Vector2, r: float, size: int) -> void:
 		if gap > reach:
 			continue
 		var f := 1.0 - gap / reach
-		var over := _cover(b, p)
-		if over:  # a field keeps it from the ships inside, but costs its strength
-			over.field_hit(_edge(b, p), SHOCK_SHIELD * force * f)
-			continue
 		var dir := to.normalized() if to.length() > 0.01 else Vector2.DOWN
 		b.knock += dir * SHOCK_PUSH * force * f
 		b.rotation += randf_range(-0.25, 0.25) * f
@@ -1668,19 +1614,12 @@ func _fling_shrapnel(source: Node2D, p: Vector2, r: float, force: float) -> void
 func _move_shrapnel(delta: float) -> void:
 	var bodies := get_tree().get_nodes_in_group("bodies")
 	for f in shrapnel:
-		if not f.has("free"):
-			f.free = _free_at(f.pos)
 		f.t += delta
 		f.vel *= maxf(0.0, 1.0 - 1.0 * delta)
 		var steps := maxi(1, ceili(f.vel.length() * delta))
 		var step: Vector2 = f.vel * delta / steps
 		for s in steps:
 			f.pos += step
-			var over := _field_at(f.pos, f.free)
-			if over:
-				over.field_hit(f.pos, f.get("shield", 6.0))
-				f.t = INF
-				break
 			for b in bodies:
 				if b.get_instance_id() == f.src or b.is_queued_for_deletion():
 					continue
@@ -1806,7 +1745,6 @@ func _flame(pos: Vector2, vel: Vector2, life: float, size: float) -> void:
 ## off burning hull. The jet splashes off ships and shields and ends in wisps of smoke.
 func _move_flames(delta: float) -> void:
 	var enemies := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
-	var free := _free_at(player.position) if _alive() else []
 	var w := _slot_weapon(slots[PRIMARY])
 	if w.has("flame") and slots[PRIMARY].cooldown > 0.0 and _alive() and not player.gun_positions().is_empty():
 		var from: Vector2 = player.gun_positions()[0]
@@ -1833,9 +1771,8 @@ func _move_flames(delta: float) -> void:
 		f.pos += f.vel * delta
 		f.vel *= maxf(0.0, 1.0 - 1.2 * delta)
 		if f.vel.length_squared() > 10000.0:  # only the jet is this fast
-			var over := _field_at(f.pos, free) != null
 			for e in enemies:
-				if over or f.pos.distance_squared_to(e.position) < e.W * e.W + e.H * e.H \
+				if f.pos.distance_squared_to(e.position) < e.W * e.W + e.H * e.H \
 						and (e.shield_covers(f.pos) or e.part_at(e.to_local(f.pos)) >= 0):
 					f.vel = f.vel.rotated(randf_range(1.2, 2.2) * (1 if randf() < 0.5 else -1)) * 0.25
 					break
@@ -2000,6 +1937,9 @@ func _draw_fx() -> void:
 			fx.draw_circle(player.position, 42.0, Color(UI.YELLOW, 0.1))
 			fx.draw_arc(player.position, 42.0, 0, TAU, 40, Color(UI.YELLOW, 0.8), 2.0)
 	for e in get_tree().get_nodes_in_group("enemies"):
+		if not e.links.is_empty():
+			var from: Vector2 = e.emitter_pos()
+			Fx.links(fx, from, e.links.filter(func(l): return is_instance_valid(l)).map(func(l): return _edge(l, from)), e.LINK_COLOR, time)
 		if not e.intangible:
 			for p in e.skeleton.size():
 				if e.explosive[p] > 0:  # a tank that hasn't blown yet
@@ -2280,10 +2220,10 @@ func _draw_hud() -> void:
 	hud.draw_rect(Rect2(s.position.x + 4, s.position.y + 20, s.size.x - 8, 1), Color.BLACK)  # row divider
 	hud.draw_rect(Rect2(s.position.x + 4, s.position.y + 21, s.size.x - 8, 1), Color(UI.STEEL, 0.35))
 
-	# below it: what runs out, power-ups and the cooldown of dash and roll
+	# below it: what runs out, power-ups and the cooldown of the dash
 	var rows := []
 	if alive and player.dash_cool > 0.0:
-		rows.append(["DASH", 1.0 - player.dash_cool / player.dash_wait, UI.MIST])
+		rows.append(["DASH", 1.0 - player.dash_cool / player.DASH_WAIT, UI.MIST])
 	for n in powers:
 		rows.append([n, powers[n] / POWERS[n].time, POWERS[n].color])
 	for i in rows.size():

@@ -1252,63 +1252,34 @@ func _rear_weapons() -> void:
 	clear_sky()
 
 
-## A shield bearer's field: stops what comes from outside, with every kind of weapon, until it is down.
+## A shield bearer's links: a fed ship's shield takes more, until the emitter is lost.
 func _field() -> void:
 	clear_sky()
-	var ship = main.player
-	ship.position = Vector2(480, 500)
-	ship.rotation = 0.0
 	var lan = main.spawn_enemy("res://enemies/lantern/lantern.json", Vector2(480, 200))
-	lan.speed = 0
-	lan.shield = 0.0
 	var pal = main.spawn_enemy(PLANE, Vector2(590, 200))
-	pal.speed = 0
-	pal.shield = 0.0
-	var whole := pixels(pal)
-	var all := pixels(lan)
-	var fire := func(w: Dictionary, from: Vector2):
-		main.bullets.append({"pos": from, "vel": Vector2(0, -600), "energy": w.get("energy", 1), "w": w, "gone": 0.0})
-		for k in 40:
-			main._move_bullets(1.0 / 60)
-			main._move_shrapnel(1.0 / 60)
-	for wn in ["Gun", "Rocket", "Railgun", "Flak"]:
-		lan.field = lan.FIELD
-		fire.call(main.WEAPONS[wn], Vector2(590, 480))
-		assert(lan.field < lan.FIELD and pixels(pal) == whole and pixels(lan) == all, wn + " stops at the field")
-	# the beam
-	ship.position = Vector2(590, 500)
-	lan.field = lan.FIELD
-	for k in 5:
-		main._fire_laser(main.WEAPONS.Laser, 1.0 / 60)
-	assert(lan.field < lan.FIELD and pixels(pal) == whole and main.laser_end.y > 290, "laser stops at the field")
-	# blasts, bolts, rings and a tank going up
-	lan.field = lan.FIELD
-	main._blast_near(Vector2(480, 360), main.WEAPONS.Flak)
-	assert(lan.field < lan.FIELD and pixels(lan) == all, "blast outside")
-	ship.position = Vector2(480, 420)
-	lan.field = lan.FIELD
-	main.arcs.clear()
-	main._fire_arc(main._tiered(main.WEAPONS.Arc, 3), 0.1)
-	assert(main.arcs.size() == 1 and lan.field < lan.FIELD and lan.stun <= 0.0 and pal.stun <= 0.0, "bolt ends on the field")
-	lan.field = lan.FIELD
-	main._fire_nova(main._tiered(main.WEAPONS.Nova, 2))
-	for k in 60:
-		main._move_novas(1.0 / 60)
-	assert(lan.field < lan.FIELD and lan.position == Vector2(480, 200) and pixels(lan) == all, "ring")
-	lan.field = lan.FIELD
-	main._shockwave(ship, Vector2(480, 370), 20.0, 900)
-	assert(lan.field < lan.FIELD and pixels(lan) == all and lan.knock == Vector2.ZERO, "shockwave")
-	main.shrapnel.clear()
-	# a shot fired inside flies freely; so does everything once the field is down
-	lan.field = lan.FIELD
-	fire.call(main.WEAPONS.Gun, Vector2(590, 280))
-	assert(lan.field == lan.FIELD and pixels(pal) < whole, "fired from inside")
-	whole = pixels(pal)
-	lan.field = 10.0
-	fire.call(main.WEAPONS.Rocket, Vector2(590, 480))
-	assert(lan.field == 0.0 and pixels(pal) == whole, "breaks the field")
-	fire.call(main.WEAPONS.Gun, Vector2(590, 480))
-	assert(pixels(pal) < whole, "open")
+	for e in [lan, pal]:
+		e.speed = 0
+	var tick := func(dt: float):
+		lan._tick(1.0 / 60)
+		pal._tick(dt)
+	var fire := func(n: int):  # n gun rounds up into the plane; did its hull lose pixels?
+		var whole := pixels(pal)
+		for i in n:
+			main.bullets.append({"pos": Vector2(590, 480), "vel": Vector2(0, -600), "energy": 12, "w": main.WEAPONS.Gun, "gone": 0.0})
+			for k in 40:
+				main._move_bullets(1.0 / 60)
+		return pixels(pal) < whole
+	tick.call(1.0 / 60)
+	assert(lan.links == [pal] and pal.shield_max > pal.SHIELD, "linked")
+	pal.shield = pal.shield_max
+	var n := int(pal.SHIELD / main.WEAPONS.Gun.shield) + 5  # more than its own shield takes, less than a fed one
+	assert(not fire.call(n) and pal.shield > 0.0, "a fed shield holds")
+	for i in lan.joints[lan.emitter]:
+		lan._clear(i % lan.W, i / lan.W)
+	lan.resolve()
+	tick.call(0.3)
+	pal.shield = pal.shield_max
+	assert(lan.links.is_empty() and pal.shield_max == pal.SHIELD and fire.call(n), "emitter gone: its own shield breaks")
 
 	# containers: ammo outside, a weapon or a tier in the middle
 	main.pickups.clear()

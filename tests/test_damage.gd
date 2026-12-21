@@ -292,20 +292,22 @@ func _initialize() -> void:
 	assert(not tri.falling and tri.flight().z != 0.0, "one arm gone: wobbles on")
 	tri.free()
 
-	# Lantern: the field ends with its emitter, the ship flies on
+	# Lantern: a fed shield is stronger in the bearer's colour, its own again soon after (the links themselves need a
+	# running scene: test_weapons); no links once the emitter is lost, and the ship flies on
+	var pal := make()
+	pal.fed = pal.LINK_HOLD
+	pal._tick(1.0 / 60)
+	assert(pal.shield_max == pal.SHIELD * pal.LINK_BOOST and pal.shield_color == pal.LINK_COLOR, "fed")
+	pal.shield = pal.shield_max
+	pal._tick(0.3)
+	assert(pal.shield_max == pal.SHIELD and pal.shield == pal.SHIELD and pal.shield_color != pal.LINK_COLOR, "its own again")
+	pal.free()
 	var lan := make("res://enemies/lantern/lantern.json")
-	assert(lan.field_covers(Vector2(lan.field_r - 1, 0)) and not lan.field_covers(Vector2(lan.field_r + 1, 0)), "reach")
-	lan.field_hit(Vector2.ZERO, 50.0)
-	lan._tick(1.0)
-	assert(lan.field == lan.FIELD - 50.0, "no recharge right after a hit")
-	lan._tick(2.5)
-	assert(lan.field > lan.FIELD - 50.0, "then it recharges")
 	cut(lan, lan.joints[lan.emitter])
 	lan.resolve()
-	lan._tick(1.0 / 60)
-	assert(lan.count[lan.emitter] == 0 and lan.field == 0.0, "emitter cut off: no field")
 	lan._tick(5.0)
-	assert(lan.field == 0.0 and not lan.falling and not lan.is_queued_for_deletion(), "for good, but the ship flies on")
+	assert(lan.count[lan.emitter] == 0 and lan.links.is_empty() and not lan.falling and not lan.is_queued_for_deletion(),
+		"emitter cut off: no links, but the ship flies on")
 	lan.free()
 
 	# Liner: a container that comes off intact is cargo, a shot-up one is debris; one lost flies, two don't

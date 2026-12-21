@@ -5,8 +5,9 @@ extends "res://destructible.gd"
 ## player's; it collapses when the plane stalls. A boss (hover_y set) doesn't fly past: it comes
 ## down to hover_y and sweeps across the screen until it is brought down.
 ## A ship with `spin` (Triskel) turns all the time instead of banking; a lost arm makes it wobble.
-## A shield bearer (Lantern: a part with "field") also projects a round field over the ships around it, with
-## its own strength. It stops what comes in from outside (main._field_at, _cover) until its emitter is lost.
+## A shield bearer (Lantern: a part with "field") links to every ship within reach and feeds its shield:
+## LINK_BOOST x stronger and faster, in the bearer's colour, until its emitter is lost (links, fed; main draws
+## the links with Fx.link).
 
 ## A ship with `prey` set (main._launch) doesn't stall when it loses too much lift: it dives at the prey once,
 ## and goes down when it has missed.
@@ -18,11 +19,10 @@ signal crashed(pos: Vector2)  # hit the ground after a stall; main picks the eff
 const STALL := 0.6  # falls when lift < 60 % of the original
 const FALL_TIME := 2.0
 const SHIELD := 40.0  # the player's is 100
-const FIELD := 120.0  # strength of a shield bearer's field
-const FIELD_DELAY := 3.0  # s without a hit before it recharges
-const FIELD_REGEN := 15.0  # per s
-const FIELD_COLOR := Color(0.45, 0.94, 0.97)
-const EMITTER_DEATH := 0.5  # no field with less than this share of the emitter left
+const LINK_BOOST := 2.5  # a fed ship's shield: this x stronger, and recharges this x faster
+const LINK_HOLD := 0.2  # s a ship stays fed after its link breaks
+const LINK_COLOR := Color(0.45, 0.94, 0.97)
+const EMITTER_DEATH := 0.5  # no links with less than this share of the emitter left
 const DIVE_SPEED := 260.0
 const DIVE_TURN := 1.5  # rad/s
 const DIVE_TIME := 4.0  # s before it goes down anyway
@@ -38,8 +38,10 @@ var _dive_t := 0.0
 var fire_interval := Vector2(1.2, 2.6)  # random seconds between bursts
 var stun := 0.0  # s its guns stay silent (Arc)
 var pulled := 0.0  # s since a gravity well dragged it, counting down from 1 (main._pull)
-var field := 0.0
-var _field_hit_t := 99.0  # s since the field was last hit
+var links := []  # a shield bearer: the ships it feeds this frame
+var fed := 0.0  # s this ship's shield is still fed by a bearer
+var _boosted := false  # shield_max and shield_regen are LINK_BOOST x
+var _own_color := Color()  # shield_color while not fed
 var _spin := 0.0
 var _fall_t := 0.0
 var _fire_t := 1.0
@@ -54,8 +56,7 @@ func _init(def_path: String) -> void:
 	shield_regen = 10.0
 	shield_color = Color(1.0, 0.45, 0.6)
 	if emitter >= 0:
-		field = FIELD
-		shield_color = FIELD_COLOR
+		shield_color = LINK_COLOR
 
 
 func _process(delta: float) -> void:
@@ -104,36 +105,35 @@ func _dive(delta: float) -> bool:
 	return true
 
 
-## True if the field is up and global point p lies inside it.
-func field_covers(p: Vector2) -> bool:
-	return field > 0.0 and not intangible and p.distance_squared_to(position) < field_r * field_r
-
-
-## A hit on the field at global p: drains it.
-func field_hit(p: Vector2, cost: float) -> void:
-	field = maxf(0.0, field - cost)
-	_field_hit_t = 0.0
-	if flashes.is_empty() or flashes[-1][1] > 0.08:
-		flashes.append([to_local(p), 0.0])
-
-
-func _field_tick(delta: float) -> void:
-	if emitter < 0:
+## A shield bearer's links, once a frame: every ship flying within field_r of it gets its shield fed (fed),
+## until the emitter is lost or the bearer goes down.
+func _link_tick(delta: float) -> void:
+	fed -= delta
+	if fed > 0.0 and not _boosted:  # being fed: a stronger, faster shield in the bearer's colour
+		_boosted = true
+		_own_color = shield_color
+		shield_max *= LINK_BOOST
+		shield_regen *= LINK_BOOST
+		shield_color = LINK_COLOR
+	elif fed <= 0.0 and _boosted:
+		_boosted = false
+		shield_max /= LINK_BOOST
+		shield_regen /= LINK_BOOST
+		shield = minf(shield, shield_max)
+		shield_color = _own_color
+	links.clear()
+	if emitter < 0 or falling or intangible or count[emitter] < EMITTER_DEATH * total[emitter] or not is_inside_tree():
 		return
-	_field_hit_t += delta
-	if falling or count[emitter] < EMITTER_DEATH * total[emitter]:
-		field = 0.0
-	elif _field_hit_t >= FIELD_DELAY:
-		field = minf(FIELD, field + FIELD_REGEN * delta)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e != self and not e.intangible and not e.falling and not e.diving and e.shield_max > 0.0 \
+				and e.position.distance_to(position) < field_r:
+			links.append(e)
+			e.fed = LINK_HOLD
 
 
-func _draw() -> void:
-	super()
-	if field > 0.0 and not intangible:
-		var k := (0.3 + 0.7 * field / FIELD) * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.004))
-		draw_circle(Vector2.ZERO, field_r, Color(FIELD_COLOR, 0.1 * k))
-		draw_arc(Vector2.ZERO, field_r - 2.5, 0, TAU, 96, Color(FIELD_COLOR, 0.25 * k), 4.0)
-		draw_arc(Vector2.ZERO, field_r, 0, TAU, 96, Color(FIELD_COLOR, 0.9 * k), 1.0)
+## Where the links start: the emitter's centre, global.
+func emitter_pos() -> Vector2:
+	return to_global(centroid[emitter] - Vector2(W, H) / 2.0)
 
 
 ## 1 = intact, 0 = going down: the closest of the three ways down (critical parts, lift above
@@ -150,7 +150,7 @@ func health() -> float:
 
 func _tick(delta: float) -> void:
 	_fly(delta)
-	_field_tick(delta)
+	_link_tick(delta)
 	_shield_tick(delta)
 	var view := get_viewport_rect().size if is_inside_tree() else Vector2(INF, INF)
 	if position.y > view.y + H or position.x < -H or position.x > view.x + H:

@@ -28,13 +28,12 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Fuel tanks | one hit sets them off, and the blast reaches other ships | [picture](mechanics/fuel-tanks.png) | `enemy-design.md` section 5 |
 | Armor plates | stop gun rounds dead | [picture](mechanics/armor-plates.png) | `enemy-design.md` section 6 |
 | Shields | take hits before the hull and recharge | [picture](mechanics/shields.png) | `enemy-design.md` section 7 |
-| Shield carrier | the Lantern's field covers the ships around it until its emitter is lost | [picture](mechanics/shield-carrier.png) | `enemy-design.md` section 7 |
+| Shield carrier | the Lantern links to the ships around it and makes their shields stronger until its emitter is lost | [picture](mechanics/shield-carrier.png) | `enemy-design.md` section 7 |
 | Gun loss | a destroyed gun stops firing | [picture](mechanics/gun-loss.png) | `enemy-design.md` section 8 |
 | Ramming | touching ships grind each other's pixels away | [picture](mechanics/ramming.png) | `weapon-design.md` section 7 |
 | Crates | destroyed enemies drop ammo, weapons and tiers | [picture](mechanics/crates.png) | `weapon-design.md` section 4 |
 | Cargo ship | a container cut off the Liner intact becomes a crate | [picture](mechanics/cargo-ship.png) | `enemy-design.md` section 12 |
-| Side-dash | a quick burst the way you are moving | [picture](mechanics/side-dash.png) | `weapon-design.md` section 13 |
-| Barrel roll | a slower dash, edge-on: fewer pixels to hit | [picture](mechanics/barrel-roll.png) | `weapon-design.md` section 13 |
+| Side-dash | a quick burst left (A) or right (D) | [picture](mechanics/side-dash.png) | `weapon-design.md` section 13 |
 | Ram boost | the whole shield for a charge that grinds through ships | [picture](mechanics/ram-boost.png) | `weapon-design.md` section 13 |
 | Laser pointer | a line to the first hull, plate or shield ahead | [picture](mechanics/laser-pointer.png) | `weapon-design.md` section 14 |
 | X-ray | shows tanks, joints and critical parts | [picture](mechanics/x-ray.png) | `weapon-design.md` section 14 |

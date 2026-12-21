@@ -20,8 +20,7 @@ destroyed.
 | Mouse | fly: the ship follows the cursor, which stays inside the window until you pause |
 | Left mouse button | fire the primary weapon |
 | Right mouse button | fire the secondary weapon |
-| Space | dash the way you are moving |
-| Shift | barrel roll: a slower dash, but the ship turns edge-on and is hard to hit |
+| A / D | dash left / right |
 | E | ram boost: spend your whole shield on a charge straight through whatever is ahead |
 | Esc | pause menu: resume, volume, ship, restart, exit |
 | Q (hold) | cheat wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off |
@@ -41,7 +40,7 @@ flies after a restart.
   side. An enemy that loses too much lift stalls and crashes,
   or makes a last dive at you: watch for the red brackets.
 - **Guns can be shot off.** A destroyed gun stops firing.
-- **Fuel tanks explode.** They pulse with orange light: aim there. The blast tears a hole in the ship and throws burning pieces into the ships
+- **Fuel tanks explode.** They glow softly orange: aim there. The blast tears a hole in the ship and throws burning pieces into the ships
   around it, which can set off their tanks too. An enemy that has lost all its tanks goes down.
 - **Armor plates** stop gun rounds dead. Shoot around them, or use a rocket or the laser.
 
@@ -50,8 +49,8 @@ flies after a restart.
 Every ship has a shield that takes hits before its hull does. It recharges after a short time without
 being hit, so keep up the pressure. Once it is down, the hull is exposed.
 
-The **Lantern**, a ring around a big cyan orb, also puts a field over every ship near it. The field stops all shots
-from outside. Wear it down, or fly inside it, and shoot the orb: without it the field is gone for good.
+The **Lantern**, a ring around a big cyan orb, links to every ship near it with cyan beams and pulses, and makes their
+shields much stronger (they turn cyan). Shoot the orb: without it the links are gone for good.
 
 ### Cargo
 

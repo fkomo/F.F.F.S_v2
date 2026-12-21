@@ -1,6 +1,6 @@
 extends RefCounted
 ## How the special weapons look: fire, lightning, the railgun's discharge, gravity wells, mines, novas, drones
-## and the light on fuel tanks. Static functions drawing on an additive canvas (main.gd's fx layer; mine and drone are solid
+## the light on fuel tanks and shield bearers' links. Static functions drawing on an additive canvas (main.gd's fx layer; mine and drone are solid
 ## and go on the normal one); ci is untyped so that a recorder can stand in for it.
 ## The bending of the picture behind railgun shots, wells and novas is distort.gdshader.
 
@@ -251,13 +251,30 @@ static func drone_glow(ci, p: Vector2, dir: Vector2, trail: PackedVector2Array, 
 	ci.draw_circle(p + dir * 2.0, 1.2, Color(1, 1, 1, 0.5 + 0.4 * sin(time * 9.0)))
 
 
-## Light over a fuel tank that can still blow, r: about its radius. Beats like a heart and sends out a ring, so
-## it stands out as the thing to shoot.
+## Light over a fuel tank that can still blow, r: about its radius. A slow, soft glow with a faint ring, so it
+## reads as the thing to shoot without drawing the eye all the time.
 static func tank(ci, p: Vector2, r: float, time: float) -> void:
-	var k := pow(0.5 + 0.5 * sin(time * 7.0), 2.0)
+	var k := 0.5 + 0.5 * sin(time * 3.5)
 	var hot := Color(1.0, 0.5, 0.1)
-	ci.draw_circle(p, r * 1.6 + 5.0 * k, Color(hot, 0.08 + 0.14 * k))
-	ci.draw_circle(p, r, Color(hot, 0.15 + 0.4 * k))
-	ci.draw_circle(p, r * 0.5, Color(1.0, 0.85, 0.45, 0.25 + 0.65 * k))
-	var u := fposmod(time * 7.0 / TAU, 1.0)
-	ci.draw_arc(p, r * (0.8 + 1.4 * u) + 2.0, 0, TAU, 28, Color(1.0, 0.75, 0.3, 0.8 * (1.0 - u)), 1.5)
+	ci.draw_circle(p, r * 1.4 + 2.0 * k, Color(hot, 0.04 + 0.05 * k))
+	ci.draw_circle(p, r * 0.8, Color(hot, 0.1 + 0.12 * k))
+	ci.draw_circle(p, r * 0.4, Color(1.0, 0.85, 0.45, 0.2 + 0.25 * k))
+	var u := fposmod(time * 3.5 / TAU, 1.0)
+	ci.draw_arc(p, r * (0.8 + 0.8 * u) + 1.0, 0, TAU, 24, Color(1.0, 0.75, 0.3, 0.3 * (1.0 - u)), 1.0)
+
+
+## A shield bearer's links: a faint beam from its emitter to where each fed ship's shield or hull begins, pulses
+## running out along every beam, and a ring sent out from the emitter with each one, so the source is plain.
+static func links(ci, from: Vector2, ends: Array, col: Color, time: float) -> void:
+	var u0 := fposmod(time * 1.2, 1.0)
+	ci.draw_circle(from, 3.0, Color(col.lightened(0.5), 0.6 + 0.3 * (1.0 - u0)))
+	ci.draw_arc(from, 4.0 + 16.0 * u0, 0, TAU, 20, Color(col, 0.7 * (1.0 - u0)), 1.5)
+	for to in ends:
+		ci.draw_line(from, to, Color(col, 0.1), 3.0)
+		ci.draw_line(from, to, Color(col, 0.35), 1.0)
+		for i in 2:
+			var u := fposmod(time * 1.2 - i * 0.5, 1.0)
+			var q: Vector2 = from.lerp(to, u)
+			ci.draw_circle(q, 3.0, Color(col, 0.25 * (1.0 - 0.5 * u)))
+			ci.draw_circle(q, 1.3, Color(col.lightened(0.6), 0.9 * (1.0 - 0.5 * u)))
+		ci.draw_arc(to, 3.0 + 4.0 * u0, 0, TAU, 12, Color(col, 0.5 * u0), 1.0)  # each pulse lands

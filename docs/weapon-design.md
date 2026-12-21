@@ -350,13 +350,10 @@ Always available, no pickup needed (`player.gd`; the keys are read in `main._unh
 
 | Move | Key | What it does | Cost |
 |---|---|---|---|
-| Side-dash | Space | 1300 px/s for 0.16 s the way the ship is moving, some 200 px | 1.5 s cooldown |
-| Barrel roll | Shift | the same at 60 % speed, and the ship is 20 % as wide for 0.4 s | 2.5 s cooldown, shared with the dash |
+| Side-dash | A / D | 1300 px/s for 0.16 s straight left / right, some 200 px | 1.5 s cooldown |
 | Ram boost | E | 900 px/s straight ahead, 0.6 s with a full shield, less with less | the whole shield; needs 40 |
 
 - Lost engines make a dash shorter. A lost wing weakens it toward that side.
-- A roll is no invulnerability: the node is squeezed, so hull, shield and guns are all where you see them, and a
-  shot at the middle still hits.
 - In a ram boost each enemy pixel the ship touches takes 3 hits (`RAM_POWER`) a frame and your hull loses none to the
   contact. Shots still hurt, and the shield is at 0.
 - After flying past the cursor, the cursor comes along; otherwise the ship would fly straight back.
@@ -368,7 +365,7 @@ ones run side by side. They come from crates, or from the inner ring of the chea
 
 | Power-up | Time | Effect |
 |---|---|---|
-| POINTER | 15 s | a line from the nose gun to the first field, shield or hull (`_aim_end`) |
+| POINTER | 15 s | a line from the nose gun to the first shield or hull (`_aim_end`) |
 | X-RAY | 15 s | hulls go dark; tanks show orange, joints cyan, critical parts red, the core fainter (`enemy.xray`, `xray.gdshader`) |
 | INVULNERABLE | 5 s | the hull loses no pixels; rams take 3 hits per pixel and cost no shield. Shots still drain the shield |
 | OVERDRIVE | 8 s | shots cost no ammo, fuel or heat, and fire even when those are used up |

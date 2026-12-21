@@ -100,7 +100,7 @@ Every frame sits 6 px from the screen edge and is 58 px high, which leaves 42 px
 |---|---|---|---|---|
 | Status | top left | 178 | cyan | shield and hull: icon, 16 segments, number |
 | Kills | top right | 138 | yellow | skull, 5-digit counter, WAVE bar (`BOSS_AFTER` segments) |
-| Running down | under the status frame, no frame | - | each its own | DASH while dash and roll cool down, then each power-up: 8 segments and its name |
+| Running down | under the status frame, no frame | - | each its own | DASH while the dash cools down, then each power-up: 8 segments and its name |
 | Boss | top centre, boss fight only | 346 | red | boss hull and shield: icon, 40 segments, number |
 | Primary | bottom left | 182 | weapon | weapon block, type word |
 | Secondary | bottom right | 232 | weapon | weapon block, ammo readout |

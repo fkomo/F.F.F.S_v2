@@ -11,8 +11,8 @@ Each enemy is a folder with three files:
   when first hit), `critical: f` (the whole body dies when this part has less than f of its pixels
   left, e.g. the player's cockpit at 0.5; the core defaults to 0.45), `armor: n` (a plate: each
   pixel takes n hits, glances shots off, and is restyled as riveted steel; at most 35 % of the
-  ship, never the core or a critical part), `field: r` (an emitter: projects a shield of radius r over the ships
-  around it), `cargo: "ammo"` or `"prize"` (a container: cut off intact, it becomes a crate).
+  ship, never the core or a critical part), `field: r` (an emitter: feeds the shields of the ships
+  within r px of it), `cargo: "ammo"` or `"prize"` (a container: cut off intact, it becomes a crate).
   Optional for the whole ship: `hull: n` (1 to 3, default 1): every plain hull pixel takes n hits,
   the first ones only dent and blacken it. For bosses; plates stay far tougher.
   `spin: w`: it turns at w rad/s as it flies.

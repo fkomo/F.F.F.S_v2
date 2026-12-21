@@ -83,7 +83,7 @@ and the mechanics into `docs/mechanics/`:
   (the boss) it comes down to that height and sweeps side to side instead of flying past. It also
   goes down once every fuel tank it carried has blown (`out_of_fuel()`); `health()` feeds the boss
   bar. A ship with `spin` turns as it flies. With `prey` set it dives instead of stalling
-  (`_dive`). `slow` (static) is the speed of time for all enemies; `xray()` puts `xray.gdshader` on the sprite. A shield bearer (group `bearers`) carries the `field` over its neighbours.
+  (`_dive`). `slow` (static) is the speed of time for all enemies; `xray()` puts `xray.gdshader` on the sprite. A shield bearer feeds the shields of its neighbours (`links`, `fed`, `_link_tick`).
 - **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
   shield; with the shield up, shots and rams drain it instead of hull pixels. It also has the moves (`dash`, `charge`) and
   regrows what `repair()` was given. Enemies get a weaker
@@ -95,7 +95,7 @@ and the mechanics into `docs/mechanics/`:
   `_fire_arc`; `_release` fires what was charged; what stays in play has its own list and function: `wells`, `mines`,
   `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
-  shields and fields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair; `_offer`: the boss's three;
+  shields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair; `_offer`: the boss's three;
   `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), spawning (formations from `WAVES`, then the boss: `_spawning`, `_next_wave`, `_launch`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
   its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,

@@ -23,7 +23,7 @@ const VOL_ROW := 1
 const SHIP_ROW := 2
 const VOL_STEPS := 10
 # key caps + what they do; "|" separates caps in one row
-const HELP := [["MOUSE", "FLY"], ["LMB", "PRIMARY"], ["RMB", "SECONDARY"], ["SPACE", "DASH"], ["SHIFT", "BARREL ROLL"],
+const HELP := [["MOUSE", "FLY"], ["LMB", "PRIMARY"], ["RMB", "SECONDARY"], ["A|D", "DASH LEFT / RIGHT"],
 	["E", "RAM BOOST"], ["ESC", "RESUME"], ["Q", "HOLD: CHEATS"]]
 const BOX := Rect2(313, 123, 334, 288)
 const ROW0 := 196  # y of the first item plate

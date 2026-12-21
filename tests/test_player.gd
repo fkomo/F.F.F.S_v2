@@ -130,14 +130,13 @@ func pixels(p: Node) -> int:
 	return Array(p.count).reduce(func(a, c): return a + c, 0)
 
 
-## Dash, barrel roll, ram boost, and growing back what was lost.
+## Dash, ram boost, and growing back what was lost.
 func _moves() -> void:
 	const DT := 1.0 / 60
-	var go := func(p: Node) -> float:  # flies left, dashes; returns how far that took it
-		p.target = p.position + Vector2(-200, 0)
-		p._tick(DT)
-		assert(p.dash(), "dashes")
-		assert(not p.dash() and not p.dash(true), "one at a time")
+	var go := func(p: Node) -> float:  # dashes left; returns how far that took it
+		p.target = p.position
+		assert(p.dash(Vector2.LEFT), "dashes")
+		assert(not p.dash(Vector2.LEFT) and not p.dash(Vector2.RIGHT), "one at a time")
 		var x: float = p.position.x
 		while p.dash_t > 0.0:
 			p._tick(DT)
@@ -147,10 +146,12 @@ func _moves() -> void:
 	p.position = Vector2(600, 300)
 	var whole: float = go.call(p)
 	assert(whole > 100.0 and p.dashing, "a burst to the left")
-	assert(not p.dash(), "cools down")
+	assert(not p.dash(Vector2.RIGHT), "cools down")
 	for k in 100:
 		p._tick(DT)
-	assert(not p.dashing and p.dash(), "ready again")
+	assert(not p.dashing and p.dash(Vector2.RIGHT), "ready again")
+	p._tick(DT)
+	assert(p.dash_vel.x > 0.0, "and to the right")
 	for part in [WING_L, ENGINE_L]:
 		p = make()
 		p.bounds = Rect2(0, 0, 960, 540)
@@ -159,23 +160,6 @@ func _moves() -> void:
 			p._clear(i % p.W, i / p.W)
 		p.resolve()
 		assert(go.call(p) < whole * 0.8, "weaker with a lost wing on that side or a lost engine")
-
-	# barrel roll: thin for 0.4 s, so a shot at the wing misses; nothing else protects it
-	p = make()
-	p.shield = 0.0
-	p.target = p.position
-	var wing: Vector2 = p.position + p.guns[1] + Vector2(0.5, 0.5) - Vector2(p.W, p.H) / 2.0
-	assert(p.part_at(p.to_local(wing)) >= 0, "flat: hit")
-	p._moving = Vector2.UP
-	assert(p.dash(true), "rolls")
-	var thin := 0.0
-	for k in 40:
-		p._process(DT)
-		if p.roll_width() < 0.21:
-			thin += DT
-			assert(p.part_at(p.to_local(p.position + wing - Vector2(180, 400))) < 0, "edge-on: passes")
-			assert(p.color_at(p.to_local(p.position)).a > 0.0, "the middle can still be hit")
-	assert(absf(thin - 0.4) < 0.05 and is_equal_approx(p.scale.x, 1.0), "then flat again")
 
 	# ram boost: costs the shield, our hull stays whole, and it cuts through
 	p = make()
