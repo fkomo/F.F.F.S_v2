@@ -1,23 +1,23 @@
-# Scenes (backgrounds / levels)
+# Stages (backgrounds / levels)
 
 Today there is one ground: `terrain.gdshader`, endless Earth-like land seen from low altitude. The
-plan is several scenes, each a full-screen background with its own shader, palette and rules for what
+plan is several stages, each a full-screen background with its own shader, palette and rules for what
 happens on it (shadows, crashes, debris). Nothing below is built.
 
-A run goes through the scenes in a fixed order, each a level of its own that ends with its own boss:
+A run goes through the stages in a fixed order, each a level of its own that ends with its own boss:
 
 **Ocean -> Earth -> clouds -> edge of space -> space -> alien descent -> alien wastes -> alien city** (final).
 
-The edge of space and the alien descent are the transitions, but they play like the others: a scene
+The edge of space and the alien descent are the transitions, but they play like the others: a stage
 fixed somewhere in between its neighbours, not a fade from one to the other.
 
-Sketches are in `sketches/scene_*.png`, at game resolution (960x540 shown at 2x), light from the top-left
+Sketches are in `sketches/stage_*.png`, at game resolution (960x540 shown at 2x), light from the top-left
 like the current ground, with real ship sprites on top to judge how well the action reads. The ocean's
 dynamic sea state is a strip of three screens: the top is what scrolls in next.
 
-## Scenes
+## Stages
 
-### 1. Above the clouds: `sketches/scene_clouds.png`
+### 1. Above the clouds: `sketches/stage_clouds.png`
 - Higher altitude: the current terrain at about a third of the size under light blue haze, mostly
   visible between smallish clouds.
 - Clouds: soft masses of moderate size, four dithered tones (shadowed blue-grey up to white), lit on
@@ -25,12 +25,12 @@ dynamic sea state is a strip of three screens: the top is what scrolls in next.
   the flight direction.
 - Two cloud layers for a cloudier feel: a lower one of smaller, greyer, hazier clouds and an upper
   one of big bright clouds whose shadows fall on the lower layer and the ground.
-- Parallax, three speeds: the terrain slowest (much slower than the Earth scene's ground, it is far
+- Parallax, three speeds: the terrain slowest (much slower than the Earth stage's ground, it is far
   below), the lower clouds faster, the upper clouds fastest.
 - Some clouds are partly see-through: thin veils that show the terrain dimly through them.
-- Rules: see "How each scene behaves" below.
+- Rules: see "How each stage behaves" below.
 
-### 2. Space: `sketches/scene_space.png`
+### 2. Space: `sketches/stage_space.png`
 - Black into very dark purple nebula with magenta hot spots, banded with ordered dither instead of
   smooth gradients; faint dust lanes.
 - Stars in three layers (dim specks, bright pixels, a few crosses), tinted blue / white / warm;
@@ -38,9 +38,9 @@ dynamic sea state is a strip of three screens: the top is what scrolls in next.
 - No planet: it pulled the eye from the action.
 - Asteroids: a far belt of specks in the background, and big lumpy rocks drifting through the
   action (see "Asteroids" below).
-- Rules: see "How each scene behaves" below.
+- Rules: see "How each stage behaves" below.
 
-### 3. Alien city: `sketches/scene_alien_city.png`
+### 3. Alien city: `sketches/stage_alien_city.png`
 - Highly urbanised but organic: curved blocks of uneven size (Voronoi on warped coordinates),
   separated by dark streets; inside each block, rectangular buildings on a straight grid turned its
   own way, flat roofs of different heights with cast shadows.
@@ -52,7 +52,7 @@ dynamic sea state is a strip of three screens: the top is what scrolls in next.
 - One winding canal of cyan light is the only strong colour.
 - Rules: the same as the Earth ground, buildings included.
 
-### 4. Alien wastes (outskirts): `sketches/scene_alien_wastes.png`
+### 4. Alien wastes (outskirts): `sketches/stage_alien_wastes.png`
 - Nothing like the Earth ground: no elevation map, no water. Reddish, uninhabitable.
 - Cracked crust: plates of crimson, maroon and rust split by dark cracks; violet light seeps from
   some cracks.
@@ -64,17 +64,17 @@ dynamic sea state is a strip of three screens: the top is what scrolls in next.
 - Rules: the same as the Earth ground; ship shadows maybe tinted dark red.
 
 ### 5. Ocean: the dynamic sea state
-Water only, at lower altitude than the Earth scene. The sea changes while playing between the calm
+Water only, at lower altitude than the Earth stage. The sea changes while playing between the calm
 and swell sketches below, through the mix; how is under "Dynamic sea state".
-- **Swell** `sketches/scene_ocean_swell.png`: big swell bands across the flight direction, four
+- **Swell** `sketches/stage_ocean_swell.png`: big swell bands across the flight direction, four
   dithered tones, sparse whitecaps on the crests. The most wavy.
-- **Calm** `sketches/scene_ocean_calm.png`: open sea in flat tone patches, scattered short ripple
+- **Calm** `sketches/stage_ocean_calm.png`: open sea in flat tone patches, scattered short ripple
   dashes (classic pixel-art water), glints, cloud shadows. No swell.
-- **Mix** `sketches/scene_ocean_mix.png`: between calm and swell. The calm flat patches and ripple
+- **Mix** `sketches/stage_ocean_mix.png`: between calm and swell. The calm flat patches and ripple
   dashes, with a soft, longer swell that comes and goes in patches (four dithered tones) and a few
   whitecaps only where it is strongest. Roughness about 0.5.
 
-**Dynamic sea state** `sketches/scene_ocean_dynamic.png` (a strip of three screens, rough at the
+**Dynamic sea state** `sketches/stage_ocean_dynamic.png` (a strip of three screens, rough at the
 top easing to calm at the bottom): the ocean changes while playing, from wavy to calm and back.
 - One roughness value, 0 = calm (the calm sketch) to 1 = full swell (the swell sketch), drives
   everything together: swell strength and wavelength (shorter when rough), how much of the sea has
@@ -86,26 +86,26 @@ top easing to calm at the bottom): the ocean changes while playing, from wavy to
   if splashes, sounds or debris should grow with rough sea (optional).
 - Lots of splashes: irregular foam bursts with spray and a broken ring for wrecks, many small ones
   for bits of debris; oil slicks with a sheen where wrecks went down.
-- Rules: see "How each scene behaves" below.
+- Rules: see "How each stage behaves" below.
 
-### 6. Edge of space (between clouds and space): `sketches/scene_edge_of_space.png`
-- High above the clouds scene, where the air runs out. The same all through the level.
+### 6. Edge of space (between clouds and space): `sketches/stage_edge_of_space.png`
+- High above the clouds stage, where the air runs out. The same all through the level.
 - Earth far below: tiny land and cloud specks under deep blue haze, dithered darker in large slow
   patches towards indigo.
 - Thin silver wave bands of the high air (noctilucent clouds) across the flight direction.
 - Faint stars show through where the haze is darkest.
 
-### 7. Alien descent (between space and the alien wastes): `sketches/scene_alien_descent.png`
+### 7. Alien descent (between space and the alien wastes): `sketches/stage_alien_descent.png`
 - High in the alien planet's air, on the way down. The same all through the level.
 - Thick crimson haze, with the wastes dim below it (crust plates, violet-lit cracks, rose sand),
   clearer in some patches than in others.
 - Violet-rust dust streaks along the flight direction, casting shadows on the haze below.
 - No stars.
 
-## How each scene behaves
-- **Earth** (today) and both **alien** scenes: the same rules. Ships cast shadows on the ground,
-  falling parts crash there, crash kind (splash / dust / fire) comes from the scene's ground. The
-  alien scenes need a `terrain.gd` counterpart that says which kind lies under a point (the city and
+## How each stage behaves
+- **Earth** (today) and both **alien** stages: the same rules. Ships cast shadows on the ground,
+  falling parts crash there, crash kind (splash / dust / fire) comes from the stage's ground. The
+  alien stages need a `terrain.gd` counterpart that says which kind lies under a point (the city and
   crust burn, sand raises dust; the wastes have no water).
 - **Ocean**: the Earth rules with water everywhere, so every crash is a splash and leaves an oil
   slick (as on Earth water today), never a crater, fire or smoke on the surface, no buildings.
@@ -136,7 +136,7 @@ top easing to calm at the bottom): the ocean changes while playing, from wavy to
   - Alien descent: thick air, fire and smoke as on Earth.
 
 ## Asteroids (space)
-Big lumpy rocks that drift through the action in the space scene, made of pixels like ships.
+Big lumpy rocks that drift through the action in the space stage, made of pixels like ships.
 - **Collisions**: where a rock and a ship touch, both lose pixels, enemy or player alike, the way
   ships already ram each other (`_crashes_between`). Enemies don't steer around rocks, so the
   player can hide behind them or push enemies into them.
@@ -149,27 +149,27 @@ Big lumpy rocks that drift through the action in the space scene, made of pixels
   can leave a little scrap.
 - **How many**: a few at a time, more in some waves than in others, never filling the screen.
 
-## From one scene to the next
-- Each scene sets its number of waves, 20 for now (a wave is one formation from `main.WAVES`; today
-  the boss comes after `BOSS_AFTER` kills instead). After the last one comes the scene's own boss;
-  until new bosses exist, every scene uses the Crescent. The bosses are planned in
+## From one stage to the next
+- Each stage sets its number of waves, 20 for now (a wave is one formation from `main.WAVES`; today
+  the boss comes after `BOSS_AFTER` kills instead). After the last one comes the stage's own boss;
+  until new bosses exist, every stage uses the Crescent. The bosses are planned in
   [`bosses.md`](bosses.md).
 - Once the boss is down, the player's ship flies off the top of the screen.
 - A short intermezzo follows, with no fighting. Each one is different and tells a bit of a simple
   story; the run also opens with an intro and closes with an outro. All of them are planned in
   [`story.md`](story.md), with the placeholder used until they are made.
-- Then the next scene starts with its own waves. The ship starts it repaired (0 damage); weapons
-  and ammo carry over from the scene before.
+- Then the next stage starts with its own waves. The ship starts it repaired (0 damage); weapons
+  and ammo carry over from the stage before.
 
-## Choosing a scene
-For testing, a new pause-menu row, **SCENE**, picked left / right like **SHIP**
-(`menu.gd` `SHIP_ROW`, `main.PLAYER_SHIPS`). Changing it restarts the run on the chosen scene.
+## Choosing a stage
+For testing, a new pause-menu row, **STAGE**, picked left / right like **SHIP**
+(`menu.gd` `SHIP_ROW`, `main.PLAYER_SHIPS`). Changing it restarts the run on the chosen stage.
 
 ## Steps
-- [x] Sketches of the four scenes.
-- [x] Sketches of the two transition scenes: edge of space, alien descent.
-- [x] Rules per scene and how to choose one (above).
-- [ ] `SCENE` menu row and a scene setting in `main.gd`: one ground rect, the shader swapped per scene.
+- [x] Sketches of the four stages.
+- [x] Sketches of the two transition stages: edge of space, alien descent.
+- [x] Rules per stage and how to choose one (above).
+- [ ] `STAGE` menu row and a stage setting in `main.gd`: one ground rect, the shader swapped per stage.
 - [ ] Space: star / nebula shader, no shadows or crashes, side-flying debris without friction, no
       fire or smoke.
 - [ ] Space: asteroids as above (per-pixel damage, collisions with ships, cover from shots, split
@@ -178,10 +178,10 @@ For testing, a new pause-menu row, **SCENE**, picked left / right like **SHIP**
 - [ ] Ocean: shader with the dynamic sea state, terrain kind always water, splashes for all falling debris, closer shadows.
 - [ ] Alien wastes and alien city shaders, each with its `terrain.gd` counterpart.
 - [ ] Edge of space and alien descent shaders, debris that burns up as it falls, no shadows or crashes.
-- [ ] Scene sequence: 20 waves per scene, then the Crescent, the player flying off, the placeholder
-      intermezzo, the next scene with the ship repaired and its weapons and ammo kept.
+- [ ] Stage sequence: 20 waves per stage, then the Crescent, the player flying off, the placeholder
+      intermezzo, the next stage with the ship repaired and its weapons and ammo kept.
 - [ ] Intro, intermezzos and outro: `story.md`.
-- [ ] A boss of its own for each scene: `bosses.md`.
+- [ ] A boss of its own for each stage: `bosses.md`.
 - [ ] Alien city: destructible buildings beside the streets, like `main._grow_buildings`.
 - [ ] Docs: `technical.md` section 3, `game-design.md`, `enemy-design.md` sections 4, 9 and 10,
       `ui-design.md` (menu), `README.md`, new pictures in `docs/screens/`.
