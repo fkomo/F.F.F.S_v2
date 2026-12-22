@@ -1,7 +1,7 @@
 extends RefCounted
-## How the special weapons look: fire, lightning, the railgun's discharge, gravity wells, mines, novas, drones
-## the light on fuel tanks and shield bearers' links. Static functions drawing on an additive canvas (main.gd's fx layer; mine and drone are solid
-## and go on the normal one); ci is untyped so that a recorder can stand in for it.
+## How the special weapons look: fire, lightning, the railgun's discharge, gravity wells, mines, novas, drones,
+## enemy shots, the light on fuel tanks and shield bearers' links. Static functions drawing on an additive canvas (main.gd's fx
+## layer; mine, drone and enemy_shot are solid and go on the normal one); ci is untyped so that a recorder can stand in for it.
 ## The bending of the picture behind railgun shots, wells and novas is distort.gdshader.
 
 static var _puff: ImageTexture
@@ -157,6 +157,19 @@ static func well(ci, p: Vector2, r: float, k: float, col: Color, time: float, ri
 			var q := p + Vector2.from_angle(i * 2.4 + time * 6.0) * rim * k * (0.55 + 0.06 * (i % 5))
 			ci.draw_circle(q, 3.0, Color(1.0, 0.3, 0.4, 0.4))
 			ci.draw_circle(q, 1.2, Color(1.0, 0.75, 0.75))
+
+
+## Enemy shot: a solid ball with a dark rim, so it stands out on bright ground too, where light alone washes out.
+static func enemy_shot(ci, p: Vector2, col: Color) -> void:
+	ci.draw_circle(p, 4.0, Color("1a1c2c"))
+	ci.draw_circle(p, 3.0, col)
+
+
+## ... and its light on top: tail, halo and a white-hot core.
+static func enemy_shot_glow(ci, p: Vector2, vel: Vector2, col: Color) -> void:
+	ci.draw_line(p - vel * 0.05, p, Color(col, 0.45), 3.0)
+	ci.draw_circle(p, 6.0, Color(col, 0.25))
+	ci.draw_circle(p, 1.5, Color.WHITE)
 
 
 ## Mine: a dark ball with eight spikes.

@@ -240,6 +240,9 @@ Then, when the enemy updates:
 - aimed at the player with ±0.12 rad error; a ship that faces the player (`"face"`, [`enemy-design.md`](enemy-design.md)
   section 4) fires straight along its front instead, with the same error, so it only hits once it has turned to you;
 - every working gun fires together, every 1.2 to 2.6 s.
+- drawn to be dodged (`Fx.enemy_shot`, `Fx.enemy_shot_glow`): a solid pink ball, about 9 px wide with a dark rim, above ships and
+  smoke, with a white core, a halo and a short tail as light on top. The rim and the solid ball keep it readable on bright
+  ground, where light alone washes out. The look is wider than the hit: a shot still hits with the one pixel in its middle.
 
 Against the player:
 - **Shield up**: it absorbs each shot for 12 (out of 100), and recharges after 1 s without

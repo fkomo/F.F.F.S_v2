@@ -2216,10 +2216,7 @@ func _draw_fx() -> void:
 		fx.draw_line(tail.lerp(head, 0.75), head, Color.WHITE, 1.0)
 		fx.draw_circle(head, 2.5, Color(w.color, 0.35))
 	for b in enemy_bullets:
-		var head: Vector2 = b.pos.floor() + Vector2(0.5, 0.5)
-		fx.draw_line(head - b.vel * 0.05, head, Color(ENEMY_SHOT.color, 0.35), 2.0)
-		fx.draw_circle(head, 3.5, Color(ENEMY_SHOT.color, 0.25))
-		fx.draw_circle(head, 1.5, ENEMY_SHOT.color.lightened(0.5))
+		Fx.enemy_shot_glow(fx, b.pos.floor() + Vector2(0.5, 0.5), b.vel, ENEMY_SHOT.color)
 	if laser_on:
 		var c: Color = WEAPONS.Laser.color
 		var a := laser_from
@@ -2470,6 +2467,8 @@ func _draw() -> void:
 			var d: Vector2 = b.vel.normalized()
 			draw_line(b.pos - d * 4.0, b.pos, Color("8a8f98"), 2.0)
 			draw_line(b.pos - d * 1.0, b.pos + d, Color("e84a3c"), 2.0)
+	for b in enemy_bullets:  # last, so nothing hides them
+		Fx.enemy_shot(self, b.pos.floor() + Vector2(0.5, 0.5), ENEMY_SHOT.color)
 
 
 ## Oldschool cockpit HUD (pixui.gd): blade frames without titles, icon gauges, an LCD kill

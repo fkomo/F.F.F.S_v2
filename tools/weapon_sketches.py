@@ -83,12 +83,12 @@ def icon(d, x, y, name, c, s=1):
 
 
 # --- scene ---------------------------------------------------------------------------------------
-_GROUND = Image.open(os.path.join(REPO, "docs", "screens", "gameplay.png")).convert("RGB")
+_GROUND = Image.open(os.path.join(REPO, "docs", "screens", "sketch_ground.png")).convert("RGB")
 
 
 def ground(seed):
     """Crop of the real terrain (no ships or HUD in it), darkened so the effects read."""
-    x0, y0 = ((0, 400), (110, 480), (60, 440))[seed % 3]
+    x0, y0 = ((0, 0), (110, 80), (60, 40))[seed % 3]
     im = _GROUND.crop((x0, y0, x0 + PW * 2, y0 + PH * 2)).resize((PW, PH), Image.BOX)
     if seed % 2:
         im = im.transpose(Image.FLIP_LEFT_RIGHT)
