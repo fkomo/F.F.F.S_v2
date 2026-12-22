@@ -572,6 +572,10 @@ def urchin():
     rims = [c.part("rim_%d" % k, parent="hub", lift=.25, thrust=.25) for k in range(4)]
     eye = c.part("eye", parent="hub", critical=.5)
     n, guns, spines = 12, [], []
+    wedges = [[pol(C, C, 15, a - 6), pol(C, C, 22, a - 6), pol(C, C, 30, a - 8), pol(C, C, 34, a),
+               pol(C, C, 30, a + 8), pol(C, C, 22, a + 6), pol(C, C, 15, a + 6)] for a in range(75, 435, 30)]
+    for w in wedges:
+        c.add("poly", w, "gunmetal", 4, 2)
     for i in range(n):
         t, tip = 90 + i * 360 / n, 54 if i % 2 == 0 else 47
         spines.append(c.part("spine_%d" % i, parent="rim_%d" % (((i + 1) // 3) % 4)))
@@ -590,9 +594,9 @@ def urchin():
         c.assign("poly", arc_poly(11.5, 21.2, 45 + k * 90, 135 + k * 90), p)
     c.assign("ellipse", box(C, C, 11.5), 1)
     c.assign("ellipse", box(C, C, 8), eye)
-    for k in range(4):  # tabs between the spines
-        plate(c, "tab_%d" % k, "poly", arc_poly(12.5, 19.5, 47 + k * 90, 63 + k * 90), margin=0)
-        plate(c, "stud_%d" % k, "poly", arc_poly(12.5, 19.5, 117 + k * 90, 133 + k * 90), margin=0)
+    for i, w in enumerate(wedges):  # armour between the spines, on the rim; their roots stay bare
+        c.assign("poly", w, rims[i // 3 if i % 3 < 2 else (i // 3 + 1) % 4])
+        plate(c, "wedge_%d" % i, "poly", w, margin=0)
     c.save(os.path.join(ROOT, "enemies", "urchin"), "urchin", guns, spin=[0.25, 0.7])
 
 
@@ -623,7 +627,12 @@ def hive():
     at = [pol(C, C, 34, 30 + k * 60) for k in range(6)]
     cells = [c.part("cell_%d" % k, parent="comb", lift=1 / 6, thrust=1 / 6) for k in range(6)]
     wasps = [c.part("wasp_%d" % k, parent="cell_%d" % k, explosive=11) for k in range(6)]
-    for x, y in at:
+    # shells along the two outer sides of each cell, and a little round the corners (83 deg: a third of the next side)
+    shells = [[pol(x, y, r, 30 + k * 60 + d) for r, d in [(20, -83), (22.5, -60), (22.5, 0), (22.5, 60), (20, 83),
+                                                          (14, 83), (15, 60), (15, 0), (15, -60), (14, -83)]]
+              for k, (x, y) in enumerate(at)]
+    for (x, y), shell in zip(at, shells):
+        c.add("poly", shell, "gunmetal", 4, 2)
         c.add("poly", hexagon(x, y, 19.5, 30), "gold", 5, 3)
         c.add("poly", hexagon(x, y, 14.5, 30), "obsidian", -4, 2, solid=False)
     c.add("poly", hexagon(C, C, 20, 30), "gunmetal", 8, 5)
@@ -631,15 +640,14 @@ def hive():
     c.add("ellipse", box(C, C, 9.5), "redglass", 6, 6, "dome", solid=False)
     for k in range(6):
         glow(c, "ellipse", box(*pol(C, C, 14.5, k * 60), 1.2), "ember")
-    for (x, y), cell, w in zip(at, cells, wasps):
+    for (x, y), shell, cell, w in zip(at, shells, cells, wasps):
+        c.assign("poly", shell, cell)
         c.assign("poly", hexagon(x, y, 20.5, 30), cell)
         c.assign("poly", hexagon(x, y, 13.5, 30), w)
     c.assign("poly", hexagon(C, C, 19, 30), 1)
     c.assign("ellipse", box(C, C, 10), queen)
-    for k in (0, 2, 4):  # every other cell has an armoured lip outside
-        x, y = at[k]
-        a = 30 + k * 60
-        plate(c, "lip_%d" % k, "poly", arc_poly(15.5, 21, a - 62, a + 62, cx=x, cy=y), margin=1)
+    for k, shell in enumerate(shells):  # an armoured shell outside every cell; the notches between them stay bare
+        plate(c, "shell_%d" % k, "poly", shell, margin=1)
 
     def fill(im):  # the wasps, cut to their cells
         for (x, y), w in zip(at, wasps):
@@ -703,7 +711,8 @@ def serpent():
     c.groove([(m, 8), (m, 26)])
     both(c, "rect", (0, 0, 12, 36), fins)
     both(c, "poly", [(12, 45), (21, 45), (23, 55), (12, 55)], fangs)
-    plate(c, "brow", "poly", [(18, 10), (26, 10), (26, 24), (16, 24)], mirror=True, margin=2)
+    plate(c, "brow", "poly", [(20, 8), (25, 8), (25, 22), (14, 22), (14, 18)], mirror=True, margin=2)
+    plate(c, "horn", "poly", [(2, 6), (10, 13), (10, 32), (5, 28)], mirror=True, margin=2)  # outside of the fins
     c.save(folder, "serpent", [(17, 51), (38, 51)])
 
     for kind in ("gun", "plate", "tank", "tail"):
@@ -712,6 +721,8 @@ def serpent():
         if kind == "tail":
             c.add("poly", s([(24, 9), (20, 20), (18, 34), (22, 46)]), "teal", 6, 7, "ridge")
             c.add("poly", [(21, 21), (8, 8), (13, 34), (20, 32)], "gold", 4, 3, "ridge", mirror=True)
+            plate(c, "vane", "poly", [(7, 7), (13, 12), (13, 32), (12, 34)], mirror=True)
+            plate(c, "scale", "poly", [(20, 37), (35, 37), (34, 41), (21, 41)])
             glow(c, "line", [(m, 14), (m, 30)], "ember", width=2)
             c.save(folder, kind, [], own=True)
             continue
@@ -731,16 +742,19 @@ def serpent():
                 guns.append((x, 39))
             c.assign("ellipse", box(m, 26, 8), t)
             c.assign("rect", (22, 26, 33, 41), t)
+            plate(c, "scale", "poly", [(18, 11), (12, 20), (13, 36), (18, 42), (18, 36), (16, 32), (16, 20), (21, 14), (21, 11)],
+                mirror=True, margin=1)
         elif kind == "tank":
             t = c.part("cell", parent="hull", explosive=12)
             c.add("ellipse", box(m, 27, 9, 11), "obsidian", -2, 1, "flat", solid=False)
             glow(c, "ellipse", box(m, 27, 7, 9), "ember")
             for y in (24, 31):
                 c.paint("line", [(18, y), (37, y)], "obsidian", width=2)
-            c.assign("ellipse", box(m, 27, 8, 10), t)
+            c.assign("ellipse", box(m, 27, 8, 10), t)  # its sides stay bare: the easy place to cut the chain
         else:
-            plate(c, "scale", "poly", [(20, 16), (17, 22), (17, 34), (20, 39), (23, 39), (23, 16)], mirror=True, margin=2)
+            plate(c, "scale", "poly", [(20, 17), (17, 22), (17, 34), (20, 38), (23, 38), (23, 17)], mirror=True, margin=2)
             glow(c, "line", [(m, 16), (m, 38)], "ember", width=2)
+        plate(c, "fin_plate", "poly", [(3, 13), (10, 16), (10, 32), (5, 29)], mirror=True, margin=2)
         c.save(folder, kind, guns, own=True)
 
 

@@ -132,8 +132,8 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   the canvas they are given, so a stand-in can record them without a window.
 - **`distort.gdshader`**: bends ships and ground around wells, along railgun shots and under nova waves, below the `fx` layer.
   `main._update_distort` feeds it and hides it when nothing bends. Headless runs report its compile errors.
-- **`cheat.gd`**: cheat wheel, also a CanvasLayer that pauses the tree; open while Q is held, changes
-  `main.slots`, `main.ammo` and `main.powers` directly.
+- **`cheat.gd`**: cheat-wheel, also a CanvasLayer that pauses the tree; open while Q is held, changes
+  `main.slots`, `main.ammo` and `main.powers` directly, and calls `main.parade()` (one of every ship).
 - **`pixui.gd`**: the oldschool UI kit for HUD and menu: built-in 5x7 bitmap font (`GLYPHS`, add
   missing characters there) plus a bold proportional 9-px `BIG` font for headings, 7x7 `ICONS`,
   13x13 colour `ICONS13` for the weapons and crates, `crate()`,
@@ -165,7 +165,7 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   least 960x540, so any screen shape gets a bigger field with square pixels and no black bars (3440x1440:
   1720x720 at 2x). It is polled every frame, by the pause menu too, because once the game sets
   `content_scale_size` a window resize fires no `size_changed`. Everything placed on screen goes by `VIEW`;
-  the pause menu, cheat wheel and story lines are laid out for 960x540 and shifted to the middle. Full screen is the borderless kind
+  the pause menu, cheat-wheel and story lines are laid out for 960x540 and shifted to the middle. Full screen is the borderless kind
   (`WINDOW_MODE_FULLSCREEN`), picked in the pause menu and applied by a restart (`Sfx.set_fullscreen`, which saves it);
   the window can't be resized, so the field only changes size then. Enemies fly down: sprite "front" is the bottom of the image.
 - `main.tscn` is only the root node with `main.gd`; everything else is built in code.

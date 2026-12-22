@@ -1,7 +1,8 @@
 extends CanvasLayer
-## Cheat wheel: held open with Q, pauses the game. A click on a weapon puts it in its slot at tier 1 with
+## The cheat-wheel: held open with Q, pauses the game. A click on a weapon puts it in its slot at tier 1 with
 ## full ammo; every further click raises its tier, and after tier 3 it starts over at 1.
 ## The inner ring holds the power-ups: a click starts one with its full time, another click ends it.
+## The button under it sends in one of every enemy ship as one formation (main.parade).
 ## Runs while the tree is paused.
 
 const UI := preload("res://pixui.gd")
@@ -11,10 +12,12 @@ const R_POWER := 88.0
 const R_IN := 92.0  # the weapons' ring
 const R_OUT := 200.0
 const R_ICON := 148.0
+const PARADE := Rect2(400, 486, 160, 24)
 
 var main: Node  # the game whose slots it changes
 var sel := -1  # weapon under the cursor, index into main.WEAPONS
 var sel_power := -1  # power-up under the cursor, index into main.POWERS
+var on_parade := false  # cursor on the PARADE button
 var _ui: Node2D
 
 
@@ -40,6 +43,9 @@ func _input(event: InputEvent) -> void:
 				pick(main.WEAPONS.keys()[sel])
 			elif sel_power >= 0:
 				pick_power(main.POWERS.keys()[sel_power])
+			elif on_parade and main.can_parade():
+				main.parade()
+				Sfx.play("menu_select")
 	get_viewport().set_input_as_handled()  # Esc too: the pause menu stays shut
 
 
@@ -70,7 +76,8 @@ func close() -> void:
 
 
 func _point(p: Vector2) -> void:
-	sel = weapon_at(p)
+	on_parade = PARADE.has_point(p)
+	sel = -1 if on_parade else weapon_at(p)
 	sel_power = power_at(p)
 
 
@@ -139,6 +146,11 @@ func _draw_ui() -> void:
 		UI.text_centered(_ui, at.x, at.y + 8, w.name.to_upper(), UI.WHITE if i == sel else UI.MIST)
 		for t in 3:  # tier pips
 			_ui.draw_rect(Rect2(at.x - 11 + t * 8, at.y + 19, 6, 4), edge if carried and t < slot.tier else UI.SLATE)
+	var can: bool = main.can_parade()
+	UI.shape(_ui, PARADE, UI.YELLOW if on_parade and can else UI.SLATE, [3, 3, 3, 3])
+	UI.shape(_ui, PARADE.grow(-1), UI.NAVY if on_parade and can else UI.INK, [3, 3, 3, 3])
+	UI.text_centered(_ui, CENTER.x, PARADE.position.y + 9, "ONE OF EVERY SHIP" if can else "NOT NOW",
+		(UI.WHITE if on_parade else UI.MIST) if can else UI.STEEL)
 	_ui.draw_circle(CENTER, R_HUB, Color(UI.INK, 0.8))  # keeps the text readable over a ship
 	var powers: Array = main.POWERS.keys()
 	for i in powers.size():

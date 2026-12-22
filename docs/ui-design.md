@@ -8,11 +8,11 @@ How the HUD and the pause menu look, why, and what a new UI element has to follo
 | `pixui.gd` | the UI kit: colours, fonts, icons, frames, gauges, tier stars. Both screens draw only with it |
 | `main.gd` | `_draw_hud()` (layout of every HUD frame), `_hud_weapon()` (the weapon block), `KIND`, pickup messages (`toast`) |
 | `menu.gd` | the Esc pause menu: layout, backdrop shader, input |
-| `cheat.gd` | the cheat wheel (hold Q) |
+| `cheat.gd` | the cheat-wheel (hold Q) |
 
 Numbers are the current values in those files, in **viewport pixels** (the 960 x 540 screen, shown
 at 2x in the 1920 x 1080 window). On a bigger or differently shaped screen the field grows to fill it (`technical.md`
-section 3): the HUD keeps to the corners and the top middle, the pause menu and cheat wheel stay in the middle.
+section 3): the HUD keeps to the corners and the top middle, the pause menu and cheat-wheel stay in the middle.
 
 ---
 
@@ -189,12 +189,14 @@ together.
 - The controls list (`HELP`) is the **only** place that names LMB and RMB during play. Update it
   whenever controls change.
 
-**Cheat wheel** (`cheat.gd`): holding Q pauses the game and shows every weapon of `WEAPONS` as a wedge with its
+**Cheat-wheel** (`cheat.gd`): holding Q pauses the game and shows every weapon of `WEAPONS` as a wedge with its
 icon, name and three tier pips. Primaries are yellow, secondaries cyan; carried ones have a coloured outline.
 An inner ring holds the power-ups of `POWERS`, icons only: a click starts one with its full time, another ends it, and
 a running one has an outline in its colour. The wedge under the cursor is lit, and the hub says what a click does (and
 names the power-up). Letting go of Q, or the window losing
 focus, resumes. New weapons and power-ups appear on their own. Esc does nothing while it is open.
+The button under the wheel, ONE OF EVERY SHIP, sends in the formation of `main.parade()` (`enemy-design.md` section 13). It lights up under the
+cursor; while the boss is there, the stage is won or a story scene plays it is grey, says NOT NOW and does nothing.
 
 **Story screens** (`story.gd`, a CanvasLayer over the HUD and under the menu): for now placeholders, plain black that
 fades in and out (0.8 s), with centred text: the game's title in the big font in yellow with an orange shadow and a

@@ -210,12 +210,12 @@ Design rules:
     | Eclipse | front of the ring, and the outer half of its rear |
     | Skew | outer edge and spine of the blade, outside of the pod |
     | Prism | outer facets of all four shards |
-    | Urchin | tabs on the rim, between the spines |
-    | Hive | outer lip of every other cell |
+    | Urchin | twelve wedges on the rim, between the spines; the roots of the spines are bare |
+    | Hive | a shell round the outside of all six cells; the notches between them are bare |
     | Maw | brow; the outside of each jaw |
-    | Serpent | brow of the head; both sides of the plate links |
+    | Serpent | brow and fins of the head; both sides of the gun and plate links; end of the tail; fins of every link. The body of the tank link is bare |
 
-    Most ships are 15 to 35 % plated (Urchin, Hive and Maw's skull under 10 %); each keeps its weak point (core, eye, dome or tank) and some hull bare.
+    Most ships are 15 to 35 % plated (the Serpent's tank link 10 %, Maw's skull under 10 %); each keeps its weak point (core, eye, dome or tank) and some hull bare.
 
 ## 7. Shields
 
@@ -342,7 +342,7 @@ applies to it unchanged. Each stage names its boss (`boss` in `stages/stages.gd`
 
 **When it comes** (`main._spawning`):
 
-- After `WAVES_PER_STAGE` (20) waves, no new enemies spawn.
+- After `WAVES_PER_STAGE` (10) waves, no new enemies spawn.
 - Once the sky is clear, the boss comes down to `BOSS_Y` and sweeps side to side, moving up and down up to 40 px
   around it as it goes (`BOSS_BOB`, `enemy.gd`). It never flies
   past; it stays until it is brought down (or the player dies).
@@ -403,7 +403,10 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
 - **Attack runs**: every 2 to 4.5 s (`RUN_EVERY`) one armed ship that is not a shield bearer breaks formation and flies
   at a point 150 px above the player (`RUN_GAP`), beside it, following it and firing twice as often, for 3.5 s
   (`RUN_TIME`); then it flies back to its place. Kamikazes still dive when they lose their lift.
-- A stage has `WAVES_PER_STAGE` (20) of them, then its boss (section 11). The HUD's BOSS bar counts them: full, the boss comes.
+- A stage has `WAVES_PER_STAGE` (10) of them, then its boss (section 11). The HUD's BOSS bar counts them: full, the boss comes.
+- **One of every ship** (`main.parade()`, only from the cheat-wheel, for testing): all of `ENEMY_TYPES` in rows of 7
+  (`PARADE_ROW`), 115 px apart (`PARADE_GAP`). It replaces the formation that is there (no kills, no loot), is not in `WAVES`, so it never
+  comes by itself, and doesn't count as a wave. The next wave comes once it is gone.
 - **Asteroids** (`rock.gd`, space only, `rocks` in `stages/stages.gd`): each wave allows 0 to 4 at once (`rock_max`,
   `main._spawn_rocks`), one during the boss; a new one comes from above every 2 to 6 s while there is room. A rock is a
   pixel body made from a generated image (`Rock.image`), one part, 2 hits per pixel (`TOUGH`), drifting at a constant

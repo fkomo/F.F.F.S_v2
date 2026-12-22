@@ -96,22 +96,40 @@
 			"color": "#ff0034"
 		},
 		{
-			"name": "lip_0",
+			"name": "shell_0",
 			"parent": "cell_0",
 			"armor": 5,
 			"color": "#4cff5b"
 		},
 		{
-			"name": "lip_2",
-			"parent": "cell_2",
+			"name": "shell_1",
+			"parent": "cell_1",
 			"armor": 5,
 			"color": "#6000ff"
 		},
 		{
-			"name": "lip_4",
-			"parent": "cell_4",
+			"name": "shell_2",
+			"parent": "cell_2",
 			"armor": 5,
 			"color": "#ffc34c"
+		},
+		{
+			"name": "shell_3",
+			"parent": "cell_3",
+			"armor": 5,
+			"color": "#00fff4"
+		},
+		{
+			"name": "shell_4",
+			"parent": "cell_4",
+			"armor": 5,
+			"color": "#ff4cd1"
+		},
+		{
+			"name": "shell_5",
+			"parent": "cell_5",
+			"armor": 5,
+			"color": "#74ff00"
 		}
 	]
 }

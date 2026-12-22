@@ -52,14 +52,14 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Jaws | the Maw aims with a thin line, opens its jaws and burns a beam; then its throat is bare | [picture](mechanics/jaws.png) | `enemy-design.md` section 14 |
 | Chain | the Serpent is a chain of ships: cut it, and the rear dives at you | [picture](mechanics/chain.png) | `enemy-design.md` section 14 |
 | Waves | enemies come in formations, each ship with a job; a wave stays and hunts the player, one at a time | [picture](mechanics/waves.png) | `enemy-design.md` section 13 |
-| Stages | eight levels, each with its own background and rules for shadows, falls, crashes, smoke and fire; 20 waves and a boss each, then the ship flies on, repaired | [picture](mechanics/stages.png) | `enemy-design.md` sections 4, 9, 10, 11; [`technical.md`](technical.md) section 3 |
+| Stages | eight levels, each with its own background and rules for shadows, falls, crashes, smoke and fire; 10 waves and a boss each, then the ship flies on, repaired | [picture](mechanics/stages.png) | `enemy-design.md` sections 4, 9, 10, 11; [`technical.md`](technical.md) section 3 |
 | Asteroids | rocks drift through space: cover for both sides, they break up and grind what they touch | [picture](mechanics/asteroids.png) | `enemy-design.md` section 13, `weapon-design.md` section 6 |
 
 Mechanics that aren't built yet belong in [`todo/`](todo/), with their pictures here.
 
 ## 3. Stages
 
-A run goes through eight stages in a fixed order (`ORDER` in `stages/stages.gd`), each a level with 20 waves and its
+A run goes through eight stages in a fixed order (`ORDER` in `stages/stages.gd`), each a level with 10 waves and its
 own boss. The edge of space and the alien descent are transitions, but they play like the others. How each one treats
 shadows, falls and crashes is in [`enemy-design.md`](enemy-design.md) sections 4, 9 and 10. Every background is drawn
 per pixel from noise, lit from the top-left, with ordered dither instead of smooth gradients.

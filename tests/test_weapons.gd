@@ -470,7 +470,7 @@ func _process(_d: float) -> bool:
 	for n in sfx.NAMES:
 		assert(sfx.streams[n] is AudioStreamWAV, n)
 	assert(sfx.streams["laser"].loop_mode == AudioStreamWAV.LOOP_FORWARD, "laser hum loops")
-	# cheat wheel: picks any weapon for its slot with full ammo, further clicks cycle its tier
+	# cheat-wheel: picks any weapon for its slot with full ammo, further clicks cycle its tier
 	var cheat = main.get_children().filter(func(ch): return ch.has_method("weapon_at"))[0]
 	var slots0: Array = main.slots.duplicate(true)
 	var ammo0: Dictionary = main.ammo.duplicate()
@@ -494,6 +494,34 @@ func _process(_d: float) -> bool:
 		assert(main.powers[pn] == main.POWERS[pn].time, "full time")
 		cheat.pick_power(pn)
 		assert(not main.powers.has(pn), "second click ends it")
+	# its button: one of every ship in one formation, in sight and not pushing each other, that counts for no wave
+	cheat._point(cheat.PARADE.get_center())
+	assert(cheat.on_parade and cheat.sel == -1 and cheat.sel_power == -1, "the button, no weapon")
+	cheat._point(cheat.CENTER + Vector2(0, -130))
+	assert(cheat.sel == 0 and not cheat.on_parade, "a weapon, not the button")
+	clear_sky()
+	var intro: Array = main.story.steps.duplicate()  # it is still on
+	main.story.steps.clear()
+	main.boss_fight = true
+	assert(not main.can_parade(), "not with the boss there")
+	main.boss_fight = false
+	assert(main.can_parade())
+	var waves0: int = main.waves_done
+	main.parade()
+	main.parade()  # a second click starts over
+	assert(main.coming.map(func(c): return c[0]) == main.ENEMY_TYPES, "one of each")
+	assert(main.squad.right - main.squad.left <= 960.0 - 140.0, "all of it fits across")
+	for c1 in main.coming:
+		for c2 in main.coming:
+			assert(c1 == c2 or c1[1].distance_to(c2[1]) >= 120.0 * main.ENEMY_GAP, "room between %s and %s" % [c1[0], c2[0]])
+	for k in main.ENEMY_TYPES.size():
+		main._spawning(1.0)
+	assert(wave_ships().size() == main.ENEMY_TYPES.size(), "all there")
+	assert(main.waves_done == waves0 and not main.WAVES.has(main.wave), "none of the stage's waves")
+	clear_sky()
+	main.wave = []
+	main.squad = {}
+	main.story.steps.assign(intro)
 
 	# volume: menu row steps it in tenths and drives the master bus; 0 mutes
 	var vol0: float = sfx.volume

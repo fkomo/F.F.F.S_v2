@@ -13,7 +13,7 @@ It is a proof of concept, made in Godot 4.8.
 A run is eight stages, each a level of its own: **ocean, Earth, clouds, edge of space, space, alien descent, alien
 wastes, alien city**. In each one enemy ships come in formations, shooting at you; there are fourteen enemy
 types. A formation doesn't fly past: it stays, follows you around the top of the screen and sends ships out to attack you, and the
-next one comes only when all of it is shot down. After 20 waves the sky clears and the stage's boss arrives: for now always the **Crescent**, a ship about ten
+next one comes only when all of it is shot down. After 10 waves the sky clears and the stage's boss arrives: for now always the **Crescent**, a ship about ten
 times their size. Bring it down and pick your reward; then your ship flies off the top of the screen, and after a short
 pause the next stage begins with your ship repaired and your weapons and ammo kept. The game ends when your ship is
 destroyed (a restart begins at the stage you reached) or after the last boss.
@@ -43,7 +43,7 @@ Every stage plays by its own rules:
 | E | ram boost: spend your whole shield on a charge straight through whatever is ahead |
 | Esc | pause menu: resume, volume, screen (window or full screen), ship, stage, restart, exit |
 | any key | skips the title and the pause between stages |
-| Q (hold) | cheat wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off |
+| Q (hold) | cheat-wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off. The button below sends in one of every enemy ship at once |
 
 Your ship is the Classic or the Talon, a violet flying wing: pick it in the pause menu under SHIP. The new one
 flies after a restart. Under STAGE you pick the stage to play; it starts when you leave the menu. SCREEN switches
@@ -86,7 +86,8 @@ fire**: that is your moment to move.
 
 - The **Urchin** flings its own spines at you. They hole any ship they meet, its friends too, and grow back after a few
   seconds unless you shot them off. While they are gone, its green eye is bare: hit it.
-- The **Hive** has no guns but launches six wasps, one by one. Hit a cell with a wasp still inside and it blows up.
+- The **Hive** has no guns but launches six wasps, one by one. Hit a cell with a wasp still inside and it blows up. Armour covers its outside:
+  aim for the notches between the cells.
 - The **Maw** turns slowly after you. A thin line means it is aiming: get out of it, because then the jaws open and a beam burns.
   While they are open, shoot down its glowing throat.
 - The **Serpent** is a chain of links behind a head. Shoot out a link, the glowing one is easiest, and the rear half dives at

@@ -6,6 +6,24 @@
 		{
 			"name": "hull",
 			"color": "#ffffff"
+		},
+		{
+			"name": "vane_l",
+			"parent": "hull",
+			"armor": 5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "vane_r",
+			"parent": "hull",
+			"armor": 5,
+			"color": "#b44cff"
+		},
+		{
+			"name": "scale",
+			"parent": "hull",
+			"armor": 5,
+			"color": "#ffdf00"
 		}
 	]
 }

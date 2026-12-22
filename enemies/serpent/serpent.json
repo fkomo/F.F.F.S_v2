@@ -52,6 +52,18 @@
 			"parent": "skull",
 			"armor": 5,
 			"color": "#78ff4c"
+		},
+		{
+			"name": "horn_l",
+			"parent": "fin_l",
+			"armor": 5,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "horn_r",
+			"parent": "fin_r",
+			"armor": 5,
+			"color": "#ff884c"
 		}
 	]
 }

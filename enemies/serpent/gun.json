@@ -30,6 +30,30 @@
 			"name": "turret",
 			"parent": "hull",
 			"color": "#ffdf00"
+		},
+		{
+			"name": "scale_l",
+			"parent": "hull",
+			"armor": 5,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "scale_r",
+			"parent": "hull",
+			"armor": 5,
+			"color": "#ff0089"
+		},
+		{
+			"name": "fin_plate_l",
+			"parent": "fin_l",
+			"armor": 5,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "fin_plate_r",
+			"parent": "fin_r",
+			"armor": 5,
+			"color": "#0a00ff"
 		}
 	]
 }

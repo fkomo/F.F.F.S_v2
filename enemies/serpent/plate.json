@@ -28,6 +28,18 @@
 			"parent": "hull",
 			"armor": 5,
 			"color": "#4ce1ff"
+		},
+		{
+			"name": "fin_plate_l",
+			"parent": "fin_l",
+			"armor": 5,
+			"color": "#ff0089"
+		},
+		{
+			"name": "fin_plate_r",
+			"parent": "fin_r",
+			"armor": 5,
+			"color": "#78ff4c"
 		}
 	]
 }

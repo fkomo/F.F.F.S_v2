@@ -136,7 +136,7 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 - One weapon per slot at a time, no switching; `slots` in `main.gd` holds each slot's `weapon`, `tier`
   (1-3) and `cooldown`. What each tier does is in section 3.
 - The game starts with Gun and Rocket, both at tier 1. Other weapons and tiers come from crates (below),
-  or from the cheat wheel (hold Q, `cheat.gd`), which gives any weapon at any tier with full ammo.
+  or from the cheat-wheel (hold Q, `cheat.gd`), which gives any weapon at any tier with full ammo.
 - **Primary** is LMB, **secondary** RMB. Each slot has its own cooldown (`1 / rate`), so both fire together.
 - `_trigger()` runs every frame a slot's button is held. It checks the throttles the weapon has in the
   table (cooldown, ammo, heat), charges for the shot and calls the weapon's `fire` method.
@@ -374,7 +374,7 @@ Always available, no pickup needed (`player.gd`; the keys are read in `main._unh
 ## 14. Power-ups
 
 `POWERS` in `main.gd`; `powers` holds the seconds left. A second one of the same kind starts its time over, different
-ones run side by side. They come from crates, or from the inner ring of the cheat wheel (hold Q).
+ones run side by side. They come from crates, or from the inner ring of the cheat-wheel (hold Q).
 
 | Power-up | Time | Effect |
 |---|---|---|

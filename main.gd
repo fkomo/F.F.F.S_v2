@@ -5,7 +5,7 @@ extends Node2D
 ## (story.gd), the next one), asteroids in space (rock.gd),
 ## shots both ways, enemy spawner (most ships are enemy.gd, MINDS lists those with a script of their own), debris, explosions, crates (ammo, weapons, tiers), game over + restart,
 ## moves (A / D dash left / right, E ram boost), timed power-ups (POWERS), repair crates and scrap,
-## Esc pause menu (menu.gd), hold Q for the cheat wheel (cheat.gd).
+## Esc pause menu (menu.gd), hold Q for the cheat-wheel (cheat.gd).
 ## Effects: particles (sparks, chips, smoke), muzzle flashes, tracers, explosions and the laser are
 ## drawn here, the special weapons by weapon_fx.gd; glowing ones on an additive layer (fx), the rest normally.
 
@@ -32,7 +32,7 @@ const MINDS := {"urchin": preload("res://urchin.gd"), "hive": preload("res://hiv
 	"maw": preload("res://maw.gd"), "serpent": preload("res://serpent.gd")}
 const WASP := "res://enemies/hive/wasp.json"
 const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json"}
-const WAVES_PER_STAGE := 20  # then no more enemies, and the stage's boss comes once the sky is clear
+const WAVES_PER_STAGE := 10  # then no more enemies, and the stage's boss comes once the sky is clear
 const LEAVE_WAIT := 25.0  # s the ship waits for the boss's reward to be picked before it flies off anyway
 const BOSS_Y := 140.0  # where the boss hovers
 const BOSS_SHIELD := 500.0
@@ -68,6 +68,8 @@ const WAVES := [
 	[["maw", -110, 0], ["lantern", 0, 0], ["maw", 110, 0]],  # crossfire, shields fed by the lantern
 	[["serpent", 0, 50], ["kite", -190, 0], ["kite", 190, 0]],
 ]
+const PARADE_ROW := 7  # the cheat-wheel's formation of every ship: ships per row ...
+const PARADE_GAP := 115.0  # ... and px between them
 const KAMIKAZE := 0.35  # share of the armed ships that dive at the player instead of stalling
 const ENEMY_GAP := 0.9  # enemies keep this * (sum of half-widths) apart
 # What a destroyed enemy drops, one roll per kill (the boss: a choice of three, see _offer). A tier
@@ -576,11 +578,35 @@ func _leave(delta: float) -> void:
 			_enter(next))
 
 
-## Picks a formation, not the last one again, and lines it up above the screen where all of it fits.
+## Picks a formation, not the last one again.
 func _next_wave() -> void:
 	waves_done += 1
 	rock_max = randi_range(0, 4)
-	wave = WAVES.filter(func(w): return w != wave).pick_random()
+	_line_up(WAVES.filter(func(w): return w != wave).pick_random())
+
+
+## The cheat-wheel's button works only while waves come, not with the boss there, the stage won or a scene playing.
+func can_parade() -> bool:
+	return _fighting() and not boss_fight
+
+
+## One of every ship in ENEMY_TYPES in one formation, in place of the one that is there. Not one of the stage's waves.
+func parade() -> void:
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.queue_free()
+	coming.clear()
+	var ships := []
+	for i in ENEMY_TYPES.size():
+		var row := i / PARADE_ROW
+		var n := mini(PARADE_ROW, ENEMY_TYPES.size() - row * PARADE_ROW)
+		ships.append([ENEMY_TYPES[i].get_file().get_basename(), (i % PARADE_ROW - (n - 1) / 2.0) * PARADE_GAP, -row * PARADE_GAP])
+	_line_up(ships)
+	spawn_t = 0.0
+
+
+## Lines a formation up above the screen where all of it fits; _spawning launches its ships.
+func _line_up(ships: Array) -> void:
+	wave = ships
 	wave_speed = randf_range(25.0, 45.0)
 	var xs := wave.map(func(s): return s[1])
 	var x := randf_range(70.0 - xs.min(), VIEW.x - 70.0 - xs.max())
@@ -2718,7 +2744,7 @@ func _draw_hud() -> void:
 	else:
 		UI.text(hud, Vector2(s.position.x + 6, by), "BOSS", UI.STEEL)  # fills up toward the boss
 	UI.gauge(hud, Vector2(s.position.x + 33, by - 1), WAVES_PER_STAGE, 1.0 if boss_fight or cleared else float(waves_done) / WAVES_PER_STAGE,
-		UI.RED if boss_fight else UI.ORANGE, 3, 4)
+		UI.RED if boss_fight else UI.ORANGE, 7, 4)
 	UI.text(hud, Vector2(s.position.x + 6, by + 12), level, UI.MIST)
 
 	# top centre: the boss's hull and shield while it fights

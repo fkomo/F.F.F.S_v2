@@ -155,52 +155,76 @@
 			"color": "#00fff4"
 		},
 		{
-			"name": "tab_0",
+			"name": "wedge_0",
 			"parent": "rim_0",
 			"armor": 5,
 			"color": "#ff4cd1"
 		},
 		{
-			"name": "stud_0",
+			"name": "wedge_1",
 			"parent": "rim_0",
 			"armor": 5,
 			"color": "#74ff00"
 		},
 		{
-			"name": "tab_1",
+			"name": "wedge_2",
 			"parent": "rim_1",
 			"armor": 5,
 			"color": "#4c69ff"
 		},
 		{
-			"name": "stud_1",
+			"name": "wedge_3",
 			"parent": "rim_1",
 			"armor": 5,
 			"color": "#ff2000"
 		},
 		{
-			"name": "tab_2",
-			"parent": "rim_2",
+			"name": "wedge_4",
+			"parent": "rim_1",
 			"armor": 5,
 			"color": "#4cff97"
 		},
 		{
-			"name": "stud_2",
+			"name": "wedge_5",
 			"parent": "rim_2",
 			"armor": 5,
 			"color": "#b500ff"
 		},
 		{
-			"name": "tab_3",
-			"parent": "rim_3",
+			"name": "wedge_6",
+			"parent": "rim_2",
 			"armor": 5,
 			"color": "#feff4c"
 		},
 		{
-			"name": "stud_3",
-			"parent": "rim_3",
+			"name": "wedge_7",
+			"parent": "rim_2",
 			"armor": 5,
 			"color": "#00b3ff"
+		},
+		{
+			"name": "wedge_8",
+			"parent": "rim_3",
+			"armor": 5,
+			"color": "#ff4c96"
+		},
+		{
+			"name": "wedge_9",
+			"parent": "rim_3",
+			"armor": 5,
+			"color": "#1eff00"
+		},
+		{
+			"name": "wedge_10",
+			"parent": "rim_3",
+			"armor": 5,
+			"color": "#6a4cff"
+		},
+		{
+			"name": "wedge_11",
+			"parent": "rim_0",
+			"armor": 5,
+			"color": "#ff7500"
 		}
 	]
 }

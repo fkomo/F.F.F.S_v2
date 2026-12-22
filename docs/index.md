@@ -9,7 +9,7 @@ Which document to read before a change, and which to update after it.
 | [`game-design.md`](game-design.md) | every mechanic in the game with its picture; the stages; new-mechanic checklist |
 | [`enemy-design.md`](enemy-design.md) | how ships take damage, fly, explode and shield; enemies and the boss; new-enemy checklist |
 | [`weapon-design.md`](weapon-design.md) | the weapons in the game, how shots meet shields / plates / hull, enemy fire, moves, power-ups, repair; new-weapon checklist |
-| [`ui-design.md`](ui-design.md) | HUD, pause menu and cheat wheel: style rules, colours, layout, states; UI checklist |
+| [`ui-design.md`](ui-design.md) | HUD, pause menu and cheat-wheel: style rules, colours, layout, states; UI checklist |
 | [`enemies/README.md`](../enemies/README.md) | file format of a ship (sprite, part mask, json) |
 
 These hold the design rules and describe the game **as it is now**. Everything new or not built yet is in
