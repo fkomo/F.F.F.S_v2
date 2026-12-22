@@ -1,0 +1,117 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"spin": [
+		0.15,
+		0.45
+	],
+	"parts": [
+		{
+			"name": "comb",
+			"color": "#ffffff"
+		},
+		{
+			"name": "queen",
+			"parent": "comb",
+			"critical": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "cell_0",
+			"parent": "comb",
+			"lift": 0.16666666666666666,
+			"thrust": 0.16666666666666666,
+			"color": "#b44cff"
+		},
+		{
+			"name": "cell_1",
+			"parent": "comb",
+			"lift": 0.16666666666666666,
+			"thrust": 0.16666666666666666,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "cell_2",
+			"parent": "comb",
+			"lift": 0.16666666666666666,
+			"thrust": 0.16666666666666666,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "cell_3",
+			"parent": "comb",
+			"lift": 0.16666666666666666,
+			"thrust": 0.16666666666666666,
+			"color": "#ff0089"
+		},
+		{
+			"name": "cell_4",
+			"parent": "comb",
+			"lift": 0.16666666666666666,
+			"thrust": 0.16666666666666666,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "cell_5",
+			"parent": "comb",
+			"lift": 0.16666666666666666,
+			"thrust": 0.16666666666666666,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "wasp_0",
+			"parent": "cell_0",
+			"explosive": 11,
+			"color": "#ff884c"
+		},
+		{
+			"name": "wasp_1",
+			"parent": "cell_1",
+			"explosive": 11,
+			"color": "#00ff9f"
+		},
+		{
+			"name": "wasp_2",
+			"parent": "cell_2",
+			"explosive": 11,
+			"color": "#f04cff"
+		},
+		{
+			"name": "wasp_3",
+			"parent": "cell_3",
+			"explosive": 11,
+			"color": "#c9ff00"
+		},
+		{
+			"name": "wasp_4",
+			"parent": "cell_4",
+			"explosive": 11,
+			"color": "#4ca5ff"
+		},
+		{
+			"name": "wasp_5",
+			"parent": "cell_5",
+			"explosive": 11,
+			"color": "#ff0034"
+		},
+		{
+			"name": "lip_0",
+			"parent": "cell_0",
+			"armor": 5,
+			"color": "#4cff5b"
+		},
+		{
+			"name": "lip_2",
+			"parent": "cell_2",
+			"armor": 5,
+			"color": "#6000ff"
+		},
+		{
+			"name": "lip_4",
+			"parent": "cell_4",
+			"armor": 5,
+			"color": "#ffc34c"
+		}
+	]
+}

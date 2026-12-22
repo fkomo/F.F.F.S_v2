@@ -32,4 +32,7 @@ first is the nose gun the laser fires from) and `"tail": [x, y]`, the muzzle its
 
 `tools/gen_ships.py` generates the enemies (War Halo, Warden, Kite, Lantern, Liner, Triskel, Rift, Eclipse, Skew, Prism, and the unused Hammer and Strider) with the hard-surface renderer in `tools/hs.py`; `tools/gen_sprites.py` the Classic player ship and the old test plane, `tools/talon.py` the Talon, `tools/gen_boss.py` the Crescent boss. Edit the
 script and run it again (it overwrites the folder), or paint the PNGs by hand and stop using the generator.
+A folder can hold more bodies that go with its ship: `<body>.json`, `<body>.png` and `<body>_parts.png` in the same format
+(the Hive's `wasp`, the Maw's `jaw`, the Serpent's `gun`, `plate`, `tank` and `tail` links). Pixels in a glow colour of
+`tools/hs.py` pulse with light in the game.
 After changing PNGs, reimport: `docs/technical.md` section 2.

@@ -172,6 +172,41 @@ static func enemy_shot_glow(ci, p: Vector2, vel: Vector2, col: Color) -> void:
 	ci.draw_circle(p, 1.5, Color.WHITE)
 
 
+## A gun about to fire: a point of light swelling at its muzzle. k: 0..1.
+static func warm_up(ci, p: Vector2, k: float, col: Color) -> void:
+	ci.draw_circle(p, 2.0 + 5.0 * k, Color(col, 0.35 * k))
+	ci.draw_circle(p, 0.5 + 1.8 * k, Color(col.lightened(0.6), k))
+
+
+## The Maw's beam: while it aims (on = false) a thin blinking line, brighter as k nears 1; then the burning thing.
+static func maw_beam(ci, a: Vector2, b: Vector2, on: bool, k: float, col: Color, time: float) -> void:
+	if not on:
+		ci.draw_line(a, b, Color(col, (0.25 + 0.6 * k) * (1.0 if fmod(time, 0.12) < 0.08 else 0.4)), 1.0)
+		return
+	var w := 1.0 + 0.15 * sin(time * 50.0)
+	ci.draw_line(a, b, Color(1.0, 0.25, 0.15, 0.25), 22.0 * w)
+	ci.draw_line(a, b, Color(col, 0.55), 13.0 * w)
+	ci.draw_line(a, b, Color(1.0, 0.95, 0.8), 6.0 * w)
+	for q in [[a, 11.0], [b, 9.0]]:
+		ci.draw_circle(q[0], q[1] * w, Color(col, 0.5))
+		ci.draw_circle(q[0], q[1] * 0.5, Color.WHITE)
+
+
+## The light on a flung spine: its tip, and a streak behind it. half: from its middle to the tip.
+static func spine(ci, p: Vector2, dir: Vector2, half: float) -> void:
+	var col := Color("b4ff6a")
+	ci.draw_line(p - dir * (half + 16.0), p + dir * half, Color(col, 0.3), 4.0)
+	ci.draw_circle(p + dir * half, 5.0, Color(col, 0.35))
+	ci.draw_circle(p + dir * half, 1.5, Color.WHITE)
+
+
+## The player's engine fire at p, blowing along dir. k: thrust left in that engine, more when it climbs.
+static func exhaust(ci, p: Vector2, dir: Vector2, k: float, time: float) -> void:
+	var l := (5.0 + 2.0 * float(int(time * 24.0) % 3)) * k
+	ci.draw_line(p, p + dir * l * 1.6, Color(0.2, 0.5, 1.0, 0.45), 4.0)
+	ci.draw_line(p, p + dir * l, Color(0.5, 0.9, 1.0, 0.8), 2.0)
+
+
 ## Mine: a dark ball with eight spikes.
 static func mine(ci, p: Vector2) -> void:
 	for i in 8:

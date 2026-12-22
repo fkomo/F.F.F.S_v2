@@ -23,6 +23,11 @@ extends "res://destructible.gd"
 ## A ship with `prey` set (main._launch) doesn't stall when it loses too much lift: it dives at the prey once,
 ## and goes down when it has missed.
 
+## Hooks for ships with ways of their own: `_course` (where it flies), `_turn`, `_fire`, `limbs` (bodies that move with
+## it) and `charge_points` (what glows before it fires). urchin.gd, hive.gd, wasp.gd, maw.gd, serpent.gd use them.
+
+signal flung(img: Image, pos: Vector2, vel: Vector2, rot: float)  # threw a piece of itself (urchin.gd)
+signal launched(pos: Vector2, rot: float)  # sent out a wasp (hive.gd)
 signal shoot(pos: Vector2, dir: Vector2)  # dir zero: aimed at the player (main._on_enemy_shoot)
 signal dived(pos: Vector2)  # it gave up flying and goes for its prey
 signal crashed(pos: Vector2)  # hit the ground after a stall; main picks the effect by terrain
@@ -41,11 +46,21 @@ const WOBBLE := 60.0  # px/s a spinning or facing ship is swung around per unit 
 const SPIN_HOLD := Vector2(2.0, 6.0)  # s a spinning ship keeps turning one way before it turns the other
 const SPIN_ACCEL := 1.5  # rad/s per s it changes its turn at, so it slows down before it turns back
 const FACE_TURN := 0.8  # rad/s a ship with `face` turns toward the player at
+const CHARGE_TIME := 0.4  # s its guns glow before it fires
+const BLACKOUT := 3.0  # per s its lights fade at as it goes down
 const SWAY := Vector2(15.0, 10.0)  # px/s a ship drifts to and fro across, and in a formation up and down too
 const BOSS_BOB := 40.0  # px the boss moves up and down around hover_y as it sweeps
 
 static var slow := 1.0  # time runs this fast for every enemy (the SLOW TIME power-up)
 static var mark := Vector2.INF  # where the player is, for the ships that face it (main sets it); INF: no one
+static var quarry: Node2D  # the player's ship, for what dives at it without having been given a prey
+var minor := false  # part of another enemy, or launched by one: no kill, no crate, no scrap
+var led := false  # moved by another body (limb.gd): nothing pushes, drags or links to it
+var kin := 0  # bodies with the same number belong together and don't touch each other; 0 = on its own
+var charge := 0.0  # 0..1 as it is about to fire, for the glow at charge_points()
+var veiled := false  # its tank doesn't glow: something covers it
+var beam := {}  # a beam it aims or fires: {from, dir, on}; main._move_beams adds `end` and does the damage
+var face_turn := FACE_TURN
 var speed := 40.0
 var hover_y := NAN  # set: stay at this height and sweep side to side (the boss)
 var squad := {}  # set: flies in this formation (main.squad) at its place `slot` from the middle, never past
@@ -135,7 +150,7 @@ func _link_tick(delta: float) -> void:
 	if emitter < 0 or falling or intangible or count[emitter] < EMITTER_DEATH * total[emitter] or not is_inside_tree():
 		return
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if e != self and not e.intangible and not e.falling and not e.diving and e.shield_max > 0.0 \
+		if e != self and not e.led and not e.intangible and not e.falling and not e.diving and e.shield_max > 0.0 \
 				and e.position.distance_to(position) < field_r:
 			links.append(e)
 			e.fed = LINK_HOLD
@@ -163,7 +178,8 @@ func _tick(delta: float) -> void:
 	_link_tick(delta)
 	_shield_tick(delta)
 	var view := get_viewport_rect().size if is_inside_tree() else Vector2(INF, INF)
-	if (falling or squad.is_empty()) and (position.y > view.y + H or position.x < -H or position.x > view.x + H):
+	lamp_power = move_toward(lamp_power, 0.0 if falling or stun > 0.0 else 1.0, BLACKOUT * delta)
+	if (falling or squad.is_empty() and not led) and (position.y > view.y + H or position.x < -H or position.x > view.x + H):
 		queue_free()
 
 
@@ -193,14 +209,31 @@ func _fly(delta: float) -> void:
 	if diving or f.x < STALL or out_of_fuel():
 		if _dive(delta):
 			return
-		diving = false
-		falling = true
-		intangible = true  # it is below the bullets now
-		shield = 0.0
-		z_index = -2  # sinks below the planes still flying
-		_spin = 3.0 * (signf(f.z) if f.z != 0.0 else 1.0)
+		_go_down(f.z)
 		return
 	_turn(delta)
+	velocity = _course(delta, f)
+	position += velocity * delta
+	stun -= delta
+	pulled -= delta
+	charge = 0.0
+	_fire(delta)
+
+
+## It stalls: from here on it only falls. z: which side it lost more of (flight()).
+func _go_down(z := 0.0) -> void:
+	diving = false
+	falling = true
+	intangible = true  # it is below the bullets now
+	shield = 0.0
+	charge = 0.0
+	beam = {}
+	z_index = -2  # sinks below the planes still flying
+	_spin = 3.0 * (signf(z) if z != 0.0 else 1.0)
+
+
+## The velocity it flies at this frame. f: flight().
+func _course(delta: float, f: Vector3) -> Vector2:
 	var pace := speed * (0.35 + 0.65 * f.y)  # lost thrust slows it
 	var sway := Vector2(cos(_t * 1.5) * SWAY.x, sin(_t * 1.1) * SWAY.y)
 	if not squad.is_empty():  # to its place in the formation, or at the player on an attack run
@@ -216,16 +249,35 @@ func _fly(delta: float) -> void:
 		velocity = (Vector2(tx, hover_y + sin(_t * 0.4) * BOSS_BOB) - position).limit_length(pace)
 	if not _banks():  # lopsided losses swing it sideways instead
 		velocity += Vector2(f.z * WOBBLE, 0).rotated(rotation)
-	position += velocity * delta
+	return velocity
 
-	stun -= delta
-	pulled -= delta
-	_fire_t -= delta * (2.0 if run > 0.0 else 1.0)  # an attack run fires twice as often
-	if _fire_t <= 0.0 and stun <= 0.0 and position.y > 0:
+
+## Counts down to the next shots, glowing just before them, and fires every working gun.
+func _fire(delta: float) -> void:
+	if _reload(delta, CHARGE_TIME):
 		_fire_t = randf_range(fire_interval.x, fire_interval.y)
 		var ahead := front.rotated(rotation) if faces else Vector2.ZERO
 		for g in gun_positions():
 			shoot.emit(g, ahead)
+
+
+## Runs the time to the next shots down (`charge` rises over its last `warn` s). True once it may fire.
+func _reload(delta: float, warn: float) -> bool:
+	_fire_t -= delta * (2.0 if run > 0.0 else 1.0)  # an attack run fires twice as often
+	if stun > 0.0 or position.y <= 0:
+		return false
+	charge = clampf(1.0 - _fire_t / warn, 0.0, 1.0)
+	return _fire_t <= 0.0
+
+
+## Where it glows before it fires, global.
+func charge_points() -> PackedVector2Array:
+	return gun_positions()
+
+
+## Bodies that belong to this ship and move with it (limb.gd), made once; main puts them in the scene.
+func limbs() -> Array:
+	return []
 
 
 ## True for a ship that banks on lopsided losses: one that neither spins nor faces the player.
@@ -244,6 +296,6 @@ func _turn(delta: float) -> void:
 		rotation += turn_rate * delta
 	elif faces:
 		if mark.is_finite():
-			rotation = rotate_toward(rotation, position.angle_to_point(mark) - front.angle(), FACE_TURN * delta)
+			rotation = rotate_toward(rotation, position.angle_to_point(mark) - front.angle(), face_turn * delta)
 	else:  # lost lift on the left (turn > 0) -> nose swings toward -x (positive rotation, nose = +y)
 		rotation = lerp_angle(rotation, flight().z * 0.8 * clampf(120.0 / W, 0.35, 1.0), delta * 2.0)  # big ships bank less

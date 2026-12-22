@@ -1,0 +1,33 @@
+{
+	"sprite": "plate.png",
+	"mask": "plate_parts.png",
+	"guns": [],
+	"parts": [
+		{
+			"name": "hull",
+			"color": "#ffffff"
+		},
+		{
+			"name": "fin_l",
+			"parent": "hull",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "fin_r",
+			"parent": "hull",
+			"color": "#b44cff"
+		},
+		{
+			"name": "scale_l",
+			"parent": "hull",
+			"armor": 5,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "scale_r",
+			"parent": "hull",
+			"armor": 5,
+			"color": "#4ce1ff"
+		}
+	]
+}

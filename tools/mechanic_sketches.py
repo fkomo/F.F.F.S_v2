@@ -621,6 +621,103 @@ def facing(sc, t):
         arrow(sc, (172, 200), (220, 200), CYAN)
 
 
+def spines(sc, t):
+    p = me(sc, (150, 205), 0.8)
+    s = sc.ship("urchin", (150, 75), 0.9)
+    low = ["spine_%d" % i for i in (1, 0, 11)]
+    if t == 1:
+        for n in low:
+            q = max(cells(s, "urchin", n), key=lambda c: math.dist(c, s.pos))
+            sc.dot(q, 5, SHOT, 120)
+            sc.dot(q, 2, WHITE)
+    else:
+        for n, move in zip(low, ((-28, 45), (0, 40), (28, 45))):
+            tear(sc, s, "urchin", [n], move)
+        target(sc, s.pos, 12)
+
+
+def launcher(sc, t):
+    p = me(sc, (150, 205), 0.8)
+    s = sc.ship("hive", (95, 75), 1.0)
+    out = cells(s, "hive", "wasp_0")
+    if t == 1:
+        for q in out:
+            s.px[q[0] - s.ox, q[1] - s.oy] = (0, 0, 0, 0)
+        for q, rot in (((190, 95), 20), ((225, 60), -10)):
+            sc.ship("hive/wasp", q, 1.0, rot=rot)
+        shot(sc, (180, 140), toward((190, 95), p.pos))
+        arrow(sc, (138, 98), (168, 97), MIST)
+    else:
+        q = centre(s, "hive", "wasp_0")
+        holes(sc, s, [(q[0] - s.pos[0], q[1] - s.pos[1])], 17)
+        sc.dot(q, 24, ORANGE, 90)
+        sc.dot(q, 11, WHITE, 230)
+        bits(sc, q, 24, 46)
+        tracer(sc, (p.pos[0], p.pos[1] - 30), (q[0], q[1] + 22), YELLOW)
+
+
+def maw_ship(sc, pos, open_):
+    s = sc.ship("maw", pos, 1.0)
+    for side in (-1, 1):
+        j = Ship("maw/jaw", pos, 1.0)
+        rot = 28 if open_ else 0
+        im = j.img if side < 0 else j.img.transpose(Image.FLIP_LEFT_RIGHT)
+        hinge = (33, 16) if side < 0 else (26, 16)
+        w = Image.new("RGBA", (260, 260), (0, 0, 0, 0))
+        w.paste(im, (130 - hinge[0], 130 - hinge[1]))
+        j.img = w.rotate(rot * side, Image.NEAREST)
+        j.px = j.img.load()
+        j.ox, j.oy = pos[0] + 22 * side - 130, pos[1] - 27 - 130
+        sc.ships.insert(0, j)
+    return s
+
+
+def jaws(sc, t):
+    maw_ship(sc, (150, 65), t == 2)
+    if t == 1:
+        me(sc, (150, 205), 0.8)
+        sc.glow_line((150, 122), (150, 178), ORANGE, 1, 255)
+    else:
+        me(sc, (245, 205), 0.8)
+        for w, col, k in ((20, RED, 70), (12, ORANGE, 150), (5, WHITE, 255)):
+            sc.fd.line([(150, 67), (150, PH)], fill=a(col, k), width=w)
+        sc.dot((150, 66), 9, WHITE)
+        arrow(sc, (172, 205), (208, 205), CYAN)
+
+
+def chain(sc, t):
+    p = me(sc, (90, 205), 0.7)
+    at = [(225, 100), (228, 72), (212, 47), (184, 36), (154, 40), (126, 50), (98, 58)]
+    for i in reversed(range(7)):
+        kind = ["serpent", "serpent/gun", "serpent/plate", "serpent/tank", "serpent/gun", "serpent/plate", "serpent/tail"][i]
+        q, ahead = at[i], at[i - 1] if i else (215, 130)
+        if t == 2 and i == 3:
+            continue
+        if t == 2 and i > 3:
+            q = [(100, 140), (118, 116), (140, 98)][i - 4]
+            ahead = [p.pos, (100, 140), (118, 116)][i - 4]
+        sc.ship(kind, q, 0.85, rot=90 - math.degrees(math.atan2(ahead[1] - q[1], ahead[0] - q[0])))
+    if t == 1:
+        target(sc, at[3], 13)
+    else:
+        sc.dot(at[3], 20, ORANGE, 90)
+        sc.dot(at[3], 9, WHITE, 230)
+        bits(sc, at[3], 22, 40)
+        target(sc, p.pos, 32, RED)
+
+
+def warning(sc, t):
+    p = me(sc, (150, 205), 0.8)
+    s = sc.ship("rift", (150, 75), 1.0)
+    for x, y in json.load(open(os.path.join(REPO, "enemies", "rift", "rift.json"), encoding="utf-8"))["guns"]:
+        q = (s.ox + x, s.oy + y)
+        if t == 1:
+            sc.dot(q, 7, SHOT, 130)
+            sc.dot(q, 2.5, WHITE)
+        else:
+            shot(sc, off(q, 0, 45), toward(q, off(q, 0, 50)))
+
+
 # file name, colour, drawing, panels: (title, caption of up to 2 lines)
 MECHANICS = [
     ("pixel-damage", YELLOW, pixel_damage, [("SHOOT", "EVERY HIT REMOVES THE PIXELS IT HITS.", ""),
@@ -681,6 +778,16 @@ MECHANICS = [
                              ("STEP ASIDE", "IT CAN'T TURN AS FAST AS YOU FLY.", "SKEWS COME MIRRORED TOO.")]),
     ("asteroids", ORANGE, asteroids, [("COVER", "ROCKS STOP SHOTS FROM BOTH SIDES", "UNTIL THEY ARE SHOT AWAY."),
                                       ("IT BREAKS UP", "PIECES FLY APART AND GRIND", "WHATEVER THEY HIT.")]),
+    ("warning-lights", SHOT, warning, [("GUNS GLOW", "A SHIP IS ABOUT TO FIRE.", ""),
+                                       ("THEN IT FIRES", "MOVE BEFORE THE SHOTS COME.", "")]),
+    ("spines", GREEN, spines, [("SPINES GLOW", "THE URCHIN FLINGS THE SPINES", "ON YOUR SIDE."),
+                               ("EYE BARE", "SPINES HOLE ANY SHIP. UNTIL THEY GROW", "BACK, HIT THE EYE.")]),
+    ("launcher", YELLOW, launcher, [("LAUNCH", "THE HIVE SENDS OUT ITS WASPS", "ONE BY ONE."),
+                                    ("HIT A FULL CELL", "A WASP STILL INSIDE BLOWS UP,", "AND THE CELL WITH IT.")]),
+    ("jaws", ORANGE, jaws, [("THIN LINE", "JAWS SHUT: IT AIMS.", "GET OUT OF THE LINE."),
+                            ("BEAM", "THE JAWS OPEN AND IT BURNS. SHOOT", "THE THROAT WHILE IT IS BARE.")]),
+    ("chain", RED, chain, [("ONE SHIP", "LINKS FOLLOW THE HEAD.", "SHOOT ONE OUT."),
+                           ("CUT IN TWO", "THE FRONT FLIES ON, THE REAR", "DIVES AT YOU.")]),
 ]
 
 

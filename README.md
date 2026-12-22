@@ -11,7 +11,7 @@ It is a proof of concept, made in Godot 4.8.
 ## How it is played
 
 A run is eight stages, each a level of its own: **ocean, Earth, clouds, edge of space, space, alien descent, alien
-wastes, alien city**. In each one enemy ships come in formations, shooting at you; there are ten enemy
+wastes, alien city**. In each one enemy ships come in formations, shooting at you; there are fourteen enemy
 types. A formation doesn't fly past: it stays, follows you around the top of the screen and sends ships out to attack you, and the
 next one comes only when all of it is shot down. After 20 waves the sky clears and the stage's boss arrives: for now always the **Crescent**, a ship about ten
 times their size. Bring it down and pick your reward; then your ship flies off the top of the screen, and after a short
@@ -76,6 +76,21 @@ being hit, so keep up the pressure. Once it is down, the hull is exposed.
 
 The **Lantern**, a ring around a big cyan orb, links to every ship near it with cyan beams and pulses, and makes their
 shields much stronger (they turn cyan). Shoot the orb: without it the links are gone for good.
+
+### Watch the lights
+
+Lights on a ship run and pulse while it is healthy, and go out where it is shot up. **Guns glow pink just before they
+fire**: that is your moment to move.
+
+### Ships with tricks of their own
+
+- The **Urchin** flings its own spines at you. They hole any ship they meet, its friends too, and grow back after a few
+  seconds unless you shot them off. While they are gone, its green eye is bare: hit it.
+- The **Hive** has no guns but launches six wasps, one by one. Hit a cell with a wasp still inside and it blows up.
+- The **Maw** turns slowly after you. A thin line means it is aiming: get out of it, because then the jaws open and a beam burns.
+  While they are open, shoot down its glowing throat.
+- The **Serpent** is a chain of links behind a head. Shoot out a link, the glowing one is easiest, and the rear half dives at
+  you. Shoot the head and all of it goes down.
 
 ### Cargo
 

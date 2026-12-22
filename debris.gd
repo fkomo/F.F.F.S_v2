@@ -19,6 +19,8 @@ var vel := Vector2.ZERO
 var spin := 0.0
 var size := 1.0  # ~ chunk edge in px; scales the impact
 var air := 0.0
+var glide := false  # a flung spine: keeps its speed and heading while aloft
+var pace := 1.0  # how fast time runs for it (main: slow time, for a flung spine)
 var _t := 0.0
 var _fall := 1.4
 var _shadow: Sprite2D
@@ -43,12 +45,14 @@ func fallen() -> float:
 
 
 func _process(delta: float) -> void:
+	delta *= pace
 	_t += delta
 	position += vel * delta
 	var drag: float = Stages.now.drag
 	if _t < air:  # still flying out at full height
-		vel *= maxf(0.0, 1.0 - 0.6 * drag * delta)
-		rotation += spin * 2.0 * delta
+		if not glide:
+			vel *= maxf(0.0, 1.0 - 0.6 * drag * delta)
+			rotation += spin * 2.0 * delta
 		if _shadow:
 			Body.lift_to(self, _shadow, 1.0)
 		return

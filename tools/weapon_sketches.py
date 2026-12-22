@@ -97,9 +97,10 @@ def ground(seed):
 
 class Ship:
     def __init__(self, name, pos, scale=0.6, rot=0.0, shield=False, player=False):
+        name, _, body = name.partition("/")  # "maw/jaw": a second body in a ship's folder
         folder = os.path.join(REPO, "player" if player else os.path.join("enemies", name))
-        spr = Image.open(os.path.join(folder, "sprite.png")).convert("RGBA")
-        prt = Image.open(os.path.join(folder, "parts.png")).convert("RGBA")
+        spr = Image.open(os.path.join(folder, body + ".png" if body else "sprite.png")).convert("RGBA")
+        prt = Image.open(os.path.join(folder, body + "_parts.png" if body else "parts.png")).convert("RGBA")
         size = (max(1, round(spr.width * scale)), max(1, round(spr.height * scale)))
         self.img, self.parts = spr.resize(size, Image.NEAREST), prt.resize(size, Image.NEAREST)
         if rot:

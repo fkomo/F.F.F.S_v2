@@ -33,7 +33,7 @@ bad-input case. Messages about leaked objects or Vulkan can be ignored.
 Generators (they overwrite their output; reimport afterwards):
 
 ```powershell
-python tools/gen_ships.py     # all enemies but the boss
+python tools/gen_ships.py     # all enemies but the boss (names as arguments: only those)
 python tools/gen_sprites.py   # Classic player ship + old test plane
 python tools/talon.py         # the Talon, the second player ship
 python tools/gen_boss.py enemies/crescent   # the Crescent boss (without the folder: preview only)
@@ -48,9 +48,8 @@ and the mechanics into `docs/mechanics/`:
 | `tools/weapon_sketches.py` | sheets of the last five weapons, Broadside to Nova (names as arguments draw only those); the sheets of the first eight are kept as pictures only |
 | `tools/mechanic_sketches.py` | one picture per mechanic ([`game-design.md`](game-design.md)); names as arguments draw only those |
 | `tools/boss_sketches.py`, `tools/crescent_sketches.py` | boss concepts |
-| `tools/enemy_sketches.py` | one sheet per new enemy idea ([`todo/enemies.md`](todo/enemies.md)); names as arguments draw only those |
 
-The weapon, mechanic and enemy sheets take their ground from `docs/screens/sketch_ground.png`, a piece of an old screenshot without ships.
+The weapon and mechanic sheets take their ground from `docs/screens/sketch_ground.png`, a piece of an old screenshot without ships.
 
 ## 3. Architecture
 
@@ -79,7 +78,8 @@ The weapon, mechanic and enemy sheets take their ground from `docs/screens/sketc
   `_init(def_path, null, true)` loads the def x-mirrored (`flipped`; kept in `_loaded` under its own key).
   `_init(def_path, image)` with an image builds a body from it instead (`_from_image`: one core part, nothing loose kept;
   the asteroids). Shadows follow the stage's rules (`Stages.now`: offset, darkness, tint, how far a fall shrinks), and
-  `shadow_material` (static) is put on every new shadow (the cloud-top shadows). A container (`cargo`) that comes off intact is emitted as `unloaded` instead of debris (`_unload`). `collide()` is pixel-exact overlap between two bodies. Subclasses implement
+  `shadow_material` (static) is put on every new shadow (the cloud-top shadows). A container (`cargo`) that comes off intact is emitted as `unloaded` instead of debris (`_unload`). `collide()` is pixel-exact overlap between two bodies. `_find_lamps()` marks the pixels in a glow colour once per def, and a child sprite (`lights`, `lights.gdshader`) pulses them, scaled by
+  `lamp_power`. Subclasses implement
   `_tick(delta)`. The flood fill scans the whole grid, but only when a joint broke, after a blast,
   or when the pixels around a cluster of fresh holes can't reach each other nearby (`_still_whole`;
   small loose crumbs drop without it, `_crumbs`). Ordinary hits skip it. On the boss it costs ~30 ms,
@@ -94,6 +94,11 @@ The weapon, mechanic and enemy sheets take their ground from `docs/screens/sketc
   one way, now the other), one with `faces` turns its `front` toward `mark` (static, where main says the player is) and
   fires along it (`shoot` carries the direction; zero means aimed at the player), the rest bank. With `prey` set it dives instead of stalling
   (`_dive`). How it goes down follows the stage's `falls` (`fallen()` is how far along). `slow` (static) is the speed of time for all enemies. A wave's ship has `squad` (the formation, shared) and `slot` (its place in it) and flies there; `run` / `run_to` send it on an attack run, and it is never removed for leaving the screen while it flies. A shield bearer feeds the shields of its neighbours (`links`, `fed`, `_link_tick`).
+  Ships with ways of their own override `_course`, `_turn`, `_fire`, `limbs` or `charge_points`: `urchin.gd` (flings spines, `flung`),
+  `hive.gd` (`launched`) and its `wasp.gd`, `maw.gd` (sets `beam`), `serpent.gd`. `charge` and `charge_points()` are the glow before firing.
+- **`limb.gd`** (extends `enemy.gd`): a body of its own that belongs to a `host` and goes where that puts it: the Maw's jaws
+  (`maw._place` pins them), the Serpent's links (`serpent_link.gd` trails the link `ahead`). It shares the host's shield.
+  `minor` bodies are no kill, `led` ones are not pushed or dragged, bodies of one `kin` ignore each other.
 - **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
   shield; with the shield up, shots and rams drain it instead of hull pixels. It also has the moves (`dash`, `charge`) and
   regrows what `repair()` was given. `mend()` makes it whole at once (a new stage); with `away` set it flies off the
@@ -107,7 +112,7 @@ The weapon, mechanic and enemy sheets take their ground from `docs/screens/sketc
   `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
   shields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair; `_offer`: the boss's three;
-  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom, whole; `level` is the one played, `stage` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the intermezzo; `_fighting()` is false while a scene plays or the ship leaves), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss: `_spawning`, `_next_wave`, `_launch`; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs) + enemy
+  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom, whole; `level` is the one played, `stage` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the intermezzo; `_fighting()` is false while a scene plays or the ship leaves), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss: `_spawning`, `_next_wave`, `_launch`; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
   its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,
   `_fire_laser`, `_impact`, `_separate`, `_update_pickups`...).
@@ -123,7 +128,7 @@ The weapon, mechanic and enemy sheets take their ground from `docs/screens/sketc
   `skip()`.
 - **`rock.gd`** (extends `destructible.gd`): an asteroid. `image(r)` draws a fresh one; it drifts, turns, and splits
   into 2 or 3 pieces (`broke`) once worn down below `SPLIT`.
-- **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, novas, drones, enemy shots and the light on fuel tanks are drawn. Static functions that draw on
+- **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, novas, drones, enemy shots, the glow before they fire, the Maw's beam, spines, engine fire and the light on fuel tanks are drawn. Static functions that draw on
   the canvas they are given, so a stand-in can record them without a window.
 - **`distort.gdshader`**: bends ships and ground around wells, along railgun shots and under nova waves, below the `fx` layer.
   `main._update_distort` feeds it and hides it when nothing bends. Headless runs report its compile errors.

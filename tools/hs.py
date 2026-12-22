@@ -249,14 +249,19 @@ class Canvas:
                     if m[y][x] and self.S[y][x]:
                         self.P[y][x] = part
 
-    def save(self, folder, name, guns, **props):
-        """Writes sprite.png, parts.png and <name>.json (format: enemies/README.md).
+    def save(self, folder, name, guns, own=False, over=None, **props):
+        """Writes sprite.png, parts.png and <name>.json (format: enemies/README.md). own: a second body in a ship's
+        folder (a jaw, a link): <name>.png and <name>_parts.png instead. over(image): paints on the rendered sprite.
         Pixels never assigned belong to the first part (the core). props: keys for the whole ship."""
         import colorsys
         import json
         import os
         os.makedirs(folder, exist_ok=True)
-        self.render().save(os.path.join(folder, "sprite.png"))
+        sprite, parts_png = (name + ".png", name + "_parts.png") if own else ("sprite.png", "parts.png")
+        im = self.render()
+        if over:
+            over(im)
+        im.save(os.path.join(folder, sprite))
         cols = []
         for i in range(len(self.parts)):  # distinct, exact mask colours
             if i == 0:
@@ -271,7 +276,7 @@ class Canvas:
             for x in range(self.w):
                 if self.S[y][x]:
                     mp[x, y] = cols[max(self.P[y][x], 1) - 1] + (255,)
-        mask.save(os.path.join(folder, "parts.png"))
+        mask.save(os.path.join(folder, parts_png))
         parts = []
         for i, p in enumerate(self.parts):
             d = dict(p)
@@ -283,5 +288,5 @@ class Canvas:
             snapped.append((best[1], best[2]))
         guns = snapped
         with open(os.path.join(folder, name + ".json"), "w") as f:
-            json.dump({"sprite": "sprite.png", "mask": "parts.png", "guns": [[round(x), round(y)] for x, y in guns],
+            json.dump({"sprite": sprite, "mask": parts_png, "guns": [[round(x), round(y)] for x, y in guns],
                        **props, "parts": parts}, f, indent="\t")

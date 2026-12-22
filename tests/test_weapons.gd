@@ -705,7 +705,7 @@ func _mechanics() -> void:
 	main.spawn_t = 0.0
 	for k in 120:
 		main._spawning(0.05)
-	var n: int = main.get_tree().get_nodes_in_group("enemies").size()
+	var n: int = wave_ships().size()
 	assert(n == main.wave.size() and main.coming.is_empty(), "one formation, all of it")
 	main.spawn_t = 0.0
 	main._spawning(0.01)
@@ -721,10 +721,12 @@ func _mechanics() -> void:
 			entered = k
 		heights[main.squad.y] = true
 		for x in main.get_tree().get_nodes_in_group("enemies"):
+			if x.is_queued_for_deletion():
+				continue
 			x._tick(1.0 / 60)
 			ran = ran or x.run > 0.0
 		main._spawning(1.0 / 60)
-	var flying: Array = main.get_tree().get_nodes_in_group("enemies")
+	var flying: Array = wave_ships()
 	assert(flying.size() == n and main.coming.is_empty(), "all of it still here, nothing new")
 	assert(flying.all(func(x): return Rect2(Vector2.ZERO, main.VIEW).has_point(x.position)), "on screen")
 	assert(main.squad.in and main.squad.at.x > 480, "settled, over toward the player")
@@ -749,7 +751,7 @@ func _mechanics() -> void:
 	main.spawn_t = 9.0
 	main._spawning(0.5)
 	main._spawning(0.6)
-	assert(main.wave != last and main.get_tree().get_nodes_in_group("enemies").size() == 1, "sky empty: another one soon")
+	assert(main.wave != last and wave_ships().size() == 1, "sky empty: another one soon")
 	main.coming.clear()
 	main.spawn_t = 99
 	clear_sky()
@@ -774,6 +776,210 @@ func _mechanics() -> void:
 	assert(e.falling and not e.diving, "missed: it falls")
 	e.free()
 	clear_sky()
+	ships_with_ways()
+
+
+## Ships of the wave itself: no jaws, links or wasps.
+func wave_ships() -> Array:
+	return main.get_tree().get_nodes_in_group("enemies").filter(func(x): return not x.minor)
+
+
+func tick_all(s: float) -> void:
+	for k in ceili(s * 60):
+		for x in main.get_tree().get_nodes_in_group("enemies"):
+			if not x.is_queued_for_deletion():
+				x._tick(1.0 / 60)
+
+
+func wipe(x: Node, p: int) -> void:
+	cut_px(x, range(x.W * x.H).filter(func(i): return x.part[i] == p + 1))
+
+
+func cut_px(x: Node, px: Array) -> void:
+	for i in px:
+		x._clear(i % x.W, i / x.W)
+	x.resolve()
+
+
+## Urchin, Hive, Maw and Serpent.
+func ships_with_ways() -> void:
+	var E := load("res://enemy.gd")
+	var ship = main.player
+	ship.mend()
+	E.mark = Vector2(480, 440)
+	E.quarry = ship
+
+	# Urchin: flings the spines on the player's side, slower than a shot; they grow back, a shot-off one doesn't
+	var u = main.spawn_enemy("res://enemies/urchin/urchin.json", Vector2(480, 150))
+	u.speed = 0.0
+	var whole: int = pixels(u)
+	var off: Dictionary = u._spines[0]
+	cut_px(u, off.px)
+	var left: int = pixels(u)
+	assert(left < whole, "a spine shot off")
+	u._fire_t = 0.3
+	u._tick(1.0 / 60)
+	assert(u.charge > 0.0 and not u.charge_points().is_empty(), "glows first")
+	u._fire_t = 0.0
+	u._tick(1.0 / 60)
+	assert(main.flying.size() >= 3 and main.flying.size() <= u.FLING, "a volley: %d" % main.flying.size())
+	assert(main.flying.all(func(f): return f.d.vel.y > 0.0 and f.d.vel.length() < main.ENEMY_SHOT.speed), "toward the player, slower than a shot")
+	assert(main.enemy_bullets.is_empty() and pixels(u) < left, "no shots: pieces of itself")
+	u._fire_t = 99.0
+	for k in 60 * 7:
+		u._tick(1.0 / 60)
+	assert(pixels(u) == left, "grown back, all but the lost one: %d of %d" % [pixels(u), left])
+	# a spine holes another ship in its way, not its own
+	clear_sky()
+	u = main.spawn_enemy("res://enemies/urchin/urchin.json", Vector2(480, 120))
+	var other := plane_at(480)
+	other.position.y = 300
+	var o0: int = pixels(other)
+	u._fire_t = 0.0
+	u._tick(1.0 / 60)
+	var u0: int = pixels(u)
+	for k in 90:
+		for f in main.flying:
+			if is_instance_valid(f.d):
+				f.d._process(1.0 / 60)
+		main._move_flying()
+	assert(pixels(other) < o0 and pixels(u) == u0, "holes the ship in its way only")
+	clear_sky()
+
+	# Hive: launches a wasp every few seconds, at most OUT_MAX in the air; a full cell blows, an empty one doesn't
+	var h = main.spawn_enemy("res://enemies/hive/hive.json", Vector2(480, 150))
+	h.speed = 0.0
+	h.shield = 0.0
+	var tanks := func(): return range(h.skeleton.size()).filter(func(p): return h.explosive[p] > 0)
+	assert(tanks.call().size() == 6, "six full cells")
+	h._fire_t = 0.0
+	h._tick(1.0 / 60)
+	assert(h.out.size() == 1 and tanks.call().size() == 5, "one launched")
+	assert(not h.falling and h.count[0] > 0, "and nothing blew")
+	for k in 60 * 12:
+		h._tick(1.0 / 60)
+	assert(h.out.size() == h.OUT_MAX, "never more than that")
+	assert(h.out.all(func(w): return w.minor and w.shield_max == 0.0), "wasps: no kills, no shields")
+	var had: int = main.kills
+	h.out[0].destroyed.emit(Vector2.ZERO)
+	assert(main.kills == had, "a wasp counts for nothing")
+	var full: int = tanks.call()[0]
+	var ring: int = h.skeleton[full]
+	var blew := []
+	h.exploded.connect(func(_p, _r): blew.append(1))
+	h.hit(h.centroid[full] + Vector2(0.5, 0.5) - Vector2(h.W, h.H) / 2.0, 1)
+	h.resolve()
+	assert(blew.size() >= 1 and h.count[ring] < h.total[ring], "a full cell blows")
+	clear_sky()
+
+	# Maw: aims first, then burns; turns slowly; the jaws are its own, share its shield and can be shot away
+	var m = main.spawn_enemy("res://enemies/maw/maw.json", Vector2(480, 150))
+	m.speed = 0.0
+	assert(m.jaws.size() == 2 and m.jaws[1].flipped and m.kin != 0 and m.jaws[0].kin == m.kin, "two jaws")
+	m.jaws[0].shield_hit(m.jaws[0].position, 10.0)
+	assert(is_equal_approx(m.shield, m.shield_max - 10.0), "one shield")
+	var at: Vector2 = m.position
+	main._separate()
+	assert(m.position == at, "jaws don't push it")
+	m._tick(1.0 / 60)
+	assert(m.veiled and m.beam.is_empty(), "shut")
+	ship.shield = ship.shield_max
+	m._phase_t = 0.0
+	m._tick(1.0 / 60)
+	main._move_beams(1.0 / 60)
+	assert(m.phase == m.AIM and not m.beam.on and ship.shield == ship.shield_max, "only a line at first")
+	for k in 60 * 1.3:
+		m._tick(1.0 / 60)
+		main._move_beams(1.0 / 60)
+	assert(m.phase == m.BEAM and m.beam.on and m.gape > 0.9 and not m.veiled, "open, burning")
+	assert(ship.shield < ship.shield_max and m.beam.end.y > 380.0, "drains the shield")
+	ship.shield = 0.0
+	var sp: int = pixels(ship)
+	for k in 12:
+		m._tick(1.0 / 60)
+		main._move_beams(1.0 / 60)
+	assert(pixels(ship) < sp, "then burns the hull")
+	m._tick(1.0 / 60)
+	assert(m.beam.has("end"), "still known where it ends when it is drawn")
+	E.mark = Vector2(900, 150)
+	var r0: float = m.rotation
+	for k in 60:
+		m._tick(1.0 / 60)
+	assert(absf(m.rotation - r0) > 0.1 and absf(m.rotation - r0) <= m.TURN + 0.01, "turns slowly")
+	E.mark = Vector2(480, 440)
+	m._phase_t = 0.0
+	m.stun = 0.5
+	m._tick(1.0 / 60)
+	assert(m.beam.is_empty() and m.phase == m.SHUT, "stunned: no beam")
+	for k in 60:
+		m._tick(1.0 / 60)
+		for j in m.jaws:
+			j._tick(1.0 / 60)
+	assert(m.stun <= 0.0 and m.jaws[0].stun <= 0.0, "and it wears off")
+	for j in m.jaws:
+		j.shield = 0.0
+	m.shield = 0.0
+	m.jaws[0].free()
+	m.jaws[1].free()
+	m._tick(1.0 / 60)
+	assert(not m.falling and not m.veiled, "flies on without jaws, the throat bare")
+	m.hit(m.centroid[m.explosive.find(12)] + Vector2(0.5, 0.5) - Vector2(m.W, m.H) / 2.0, 1)
+	m.resolve()
+	m._tick(1.0 / 60)
+	assert(m.falling or m.is_queued_for_deletion(), "the throat is its only tank")
+	clear_sky()
+
+	# Serpent: the links trail the head at their distance; a lost link splits it, a lost head ends it
+	for lost in ["link", "head"]:
+		var s = main.spawn_enemy("res://enemies/serpent/serpent.json", Vector2(480, 200))
+		var links: Array = main.get_tree().get_nodes_in_group("enemies").filter(func(x): return x.led)
+		links.sort_custom(func(a, b): return a.process_priority < b.process_priority)
+		assert(links.size() == 6 and wave_ships().size() == 1, "one ship, six links")
+		for k in 60 * 6:
+			s._tick(1.0 / 60)
+			for l in links:
+				l._tick(1.0 / 60)
+		var chain := [s] + links
+		for k in links.size():
+			assert(absf(chain[k + 1].position.distance_to(chain[k].position) - links[k].GAP) < 0.1, "no gaps")
+			assert(not links[k].falling and links[k].shield == s.shield, "one shield")
+		var gone = links[2] if lost == "link" else s
+		had = main.kills
+		wipe(gone, 0)
+		assert(gone.is_queued_for_deletion(), "shot out")
+		assert(main.kills == had + int(lost == "head"), "only the head is a kill")
+		chain.erase(gone)
+		for x in chain:
+			x._tick(1.0 / 60)
+		if lost == "link":
+			assert(not s.falling and not links[1].falling and links[1].led, "the front flies on")
+			assert(links[3].diving and links[3].shield == 0.0, "the rear dives")
+			var near: float = links[3].position.distance_to(ship.position)
+			for k in 20:
+				for x in chain:
+					x._tick(1.0 / 60)
+			assert(links[3].position.distance_to(ship.position) < near and links[5].cut and not links[5].falling, "at the player, tail in tow")
+			ship.position = Vector2(900, 20)
+			for k in 10:
+				for x in chain:
+					x._tick(1.0 / 60)
+			assert(links[3].falling and links[5].falling and not s.falling, "missed: down it goes")
+		else:
+			tick_all(0.2)
+			assert(links.all(func(l): return l.falling), "without the head all of it falls")
+		clear_sky()
+
+	# lights: a ship's lamps go out as it goes down
+	var pl := plane_at(300)
+	pl.lamp_power = 1.0
+	pl._go_down()
+	for k in 30:
+		pl._tick(1.0 / 60)
+	assert(pl.lamp_power == 0.0, "dark")
+	clear_sky()
+	assert(main.spawn_enemy("res://enemies/prism/prism.json", Vector2(480, 150)).lights != null, "has lamps")
+	clear_sky()
+	ship.mend()
 
 
 func clear_sky() -> void:

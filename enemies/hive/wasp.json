@@ -1,0 +1,36 @@
+{
+	"sprite": "wasp.png",
+	"mask": "wasp_parts.png",
+	"guns": [
+		[
+			14,
+			25
+		]
+	],
+	"face": true,
+	"parts": [
+		{
+			"name": "body",
+			"color": "#ffffff"
+		},
+		{
+			"name": "wing_l",
+			"parent": "body",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "wing_r",
+			"parent": "body",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#b44cff"
+		},
+		{
+			"name": "sting",
+			"parent": "body",
+			"color": "#ffdf00"
+		}
+	]
+}

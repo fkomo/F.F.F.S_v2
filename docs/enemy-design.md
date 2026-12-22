@@ -16,7 +16,7 @@ the current tuning; their source is named so you can check them.
 - Enemies fly **down the screen**: the nose is at the **bottom** of the sprite. The player is
   below and shoots **up**, so the bottom edge of a sprite is the face it shows the player. A ship whose front is
   elsewhere says so with `"front"` (the Skew: its armoured blade, on the left; section 4).
-- Current enemies are 120 x 120 px on a 960 x 540 screen, except the boss, the Lantern (90 x 90, the ship about 76) and the Liner (74 x 74, the ship about 60). Smaller reads as a fighter, bigger as
+- Current enemies are 120 x 120 px on a 960 x 540 screen, except the boss, the Lantern (90 x 90, the ship about 76), the Liner (74 x 74, the ship about 60), the links of the Serpent (56 x 56) and the Hive's wasps (30 x 30). Smaller reads as a fighter, bigger as
   a heavy. Mind the screen: a sprite much over ~200 px leaves the player little room.
 - Light comes from the **top-left** (sprites, terrain and buildings all agree). Keep shading
   consistent.
@@ -72,19 +72,20 @@ Design rules:
       Nothing is left.
     - `drift` (space): it doesn't fall. It keeps flying at the speed it had, tumbling, and blows up at the end of the
       fall time.
-- **Kamikaze**: 35 % of the armed ships that come in waves (`KAMIKAZE`, `main._launch`), never a Lantern, a Liner or the
-  boss, don't stall when they lose their lift. Such a ship drops its shield, stops shooting and dives at the player at
+- **Kamikaze**: 35 % of the armed ships that come in waves (`KAMIKAZE`, `main._launch`), never a Lantern, a Liner, a Hive, a
+  Maw, a Serpent or the boss, don't stall when they lose their lift. Such a ship drops its shield, stops shooting and dives at the player at
   260 px/s, turning at most 1.5 rad/s, with red brackets round it and an alarm. It can be shot and grinds what it
   rams. Once it is past the player, or after 4 s, it falls like any other. Out of fuel, it just falls (`_dive`, `enemy.gd`).
 - **How a ship turns** (`enemy._turn`). Velocity never comes from where the nose points: every ship flies wherever it is
   headed (its place in the formation, an attack run, the boss's sweep), in any direction.
   - Most ships (Kite, Liner, the boss) **bank** toward lost lift and fire at the player.
-  - `"spin": [lo, hi]` (Lantern, Triskel, Warden, War Halo): it **spins** all the time instead of banking, at a speed
+  - `"spin": [lo, hi]` (Lantern, Triskel, Warden, War Halo, Urchin, Hive): it **spins** all the time instead of banking, at a speed
     picked from that range (rad/s), either way round. Every 2 to 6 s (`SPIN_HOLD`) it eases round (`SPIN_ACCEL`,
     1.5 rad/s per s) to the other way, at a new speed from the range. Its guns fire at the player whatever way they point.
-  - `"face": true` (Rift, Prism, Eclipse, Skew): it **turns slowly to face the player** with its `"front"`, at most
-    0.8 rad/s (`FACE_TURN`, toward `Enemy.mark`, where main says the player is), and fires only **straight ahead**,
+  - `"face": true` (Rift, Prism, Eclipse, Skew, Maw): it **turns slowly to face the player** with its `"front"`, at most
+    0.8 rad/s (`FACE_TURN`; the Maw 0.5, a wasp 5; toward `Enemy.mark`, where main says the player is), and fires only **straight ahead**,
     along its front. A player who keeps moving stays out of its line of fire.
+  - The Serpent's head flies the way it points, and its links trail it (section 14).
   - Lopsided losses swing a spinning or facing ship sideways instead of banking it (`WOBBLE`).
   - `"mirror": true` (Skew): half of them come x-mirrored (`main.spawn_enemy`; `flipped` in `destructible.gd` flips the
     sprite, mask, guns, tail and front at load and keeps that copy apart in the cache). Plates are styled after the flip,
@@ -142,9 +143,12 @@ Design rules:
   | Skew fuel cell | 107 | 10 |
   | Eclipse drive | 190 | 14 |
   | Prism heart | 234 | 15 |
+  | Maw throat | 349 | 19 |
+  | Hive, each full cell | 498 or so | 22 |
+  | Serpent tank link | 281 | 17 |
   | Crescent, each of 4 | 508 to 525 | 23 |
 
-  The War Halo, Rift, Triskel, Lantern and Liner have no tank. Eclipse, Skew and Prism have only one, so a
+  The War Halo, Rift, Triskel, Lantern, Liner and Urchin have no tank. Eclipse, Skew, Prism and Maw have only one, so a
   single hit on it brings them down once the shield is gone. If that proves too easy, make it a plain part.
 
 - **Design rules**
@@ -206,8 +210,12 @@ Design rules:
     | Eclipse | front of the ring, and the outer half of its rear |
     | Skew | outer edge and spine of the blade, outside of the pod |
     | Prism | outer facets of all four shards |
+    | Urchin | tabs on the rim, between the spines |
+    | Hive | outer lip of every other cell |
+    | Maw | brow; the outside of each jaw |
+    | Serpent | brow of the head; both sides of the plate links |
 
-    Most ships are 15 to 35 % plated; each keeps its weak point (core, eye, dome or tank) and some hull bare.
+    Most ships are 15 to 35 % plated (Urchin, Hive and Maw's skull under 10 %); each keeps its weak point (core, eye, dome or tank) and some hull bare.
 
 ## 7. Shields
 
@@ -254,11 +262,13 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
   dies when it is shot away or its part is lost.
 - Enemies fire bursts from all working guns every 1.2 to 2.6 s: at the player, or straight ahead for a ship that
   faces it (section 4).
+- **They warn**: for the last 0.4 s before a burst a pink light swells at every muzzle that is about to fire
+  (`CHARGE_TIME`, `charge`, `charge_points()`; drawn by `Fx.warm_up`). A ship with an attack of its own glows longer (section 14).
 - An Arc hit on bare hull silences all of a ship's guns for 1 s (`stun`). A ship dragged by
   Gravity (`pulled`) rams others instead of keeping its distance; the boss can't be dragged.
 - **Design rules**
-  - At least **4 guns** (checked by the tests), except a shield bearer (the Lantern has 2) and a cargo ship (the Liner has
-    none): list such a ship in `FEW_GUNS` in `tests/test_damage.gd`. The **first gun on a non-core part**.
+  - At least **4 guns** (checked by the tests), except a shield bearer (the Lantern has 2), a cargo ship (the Liner has
+    none) and ships with an attack of their own (section 14: Hive none, Maw 1, Serpent's head 2): list such a ship in `FEW_GUNS` in `tests/test_damage.gd`. The **first gun on a non-core part**.
   - Put guns on parts the player wants to tear off anyway (wing tips, turrets), so damage
     visibly weakens the ship.
   - A gun on a plate is hard to silence. Use that sparingly, for heavies and bosses.
@@ -278,6 +288,11 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
 - **Smoke and fire** follow the stage too: `smoke` scales how much smoke there is (thin air at the edge of space:
   hardly any), `fire` false (space) means no fire, no smoke and no embers from hits or blasts, and the player's Flamer won't light; there, hits throw off
   more small chips instead.
+- **Lights**: everything painted in a glow colour of `tools/hs.py` (`LAMPS` in `destructible.gd` lists them) is a lamp. A pulse of
+  light runs over them from the front of the ship to its rear, or round one that spins (`lights.gdshader`; found at load,
+  no work per ship). They are tied to the pixels: a lamp that is shot off or charred is dark. All of them flicker and go
+  out when the ship goes down, and while an Arc stuns it (`lamp_power`). The player's ship has them too, and engine
+  fire that shrinks with every engine pixel lost (`exhausts()`).
 - **Design rule**: big flat areas show this best. Pure detail with no parts behind it is just
   decoration. Make the readable silhouette match the skeleton.
 
@@ -400,21 +415,66 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
     of its pixels a rock breaks into 2 or 3 rocks that fly apart; one of `SCRAP_PX` (400) or more leaves a little
     scrap.
   - It is not a kill: no crate, and it doesn't count towards the waves.
+- Wasps count as part of the wave: it is not over while one flies. Jaws and links are gone with their ship.
 - **Design rules**
   - Every ship in `ENEMY_TYPES` is in at least one wave; the tests check it.
   - Ships need 0.9 x the sum of their half widths between them (`ENEMY_GAP`), or they push each other apart.
   - Keep the ships a Lantern should feed within 150 px of it, and the whole wave under 130 px deep.
 
-## 14. Pipeline
+## 14. Ships with ways of their own
+
+Most enemies are a plain `enemy.gd`. These have a script each (`MINDS` in `main.gd`), which overrides only what is special.
+
+**Urchin** (`urchin.gd`): spins; twelve spines round a bare eye (critical). Its shots are pieces of itself.
+
+- Every 2 to 3.2 s it flings up to 5 spines (`FLING`) that point to the player's side, at 200 px/s, leaning toward the player. Their tips
+  glow for 0.6 s first.
+- A flung spine is debris that flies tip first for 3 s (`SPINE_AIR`) and holes the first ship it meets, other enemies
+  too, but not its own: a crater of 4, or 4 + its size off a shield. Then it drops.
+- It grows back after 4 s, over 2 s, from the root out. A spine the player shot off doesn't.
+
+**Hive** (`hive.gd`): spins, unarmed; six cells round the dome with the queen (critical). The cells carry the lift.
+
+- A wasp in its cell is a tank: one hit blows the cell off. A launched one leaves only the ring, and nothing to blow.
+- It launches the wasp nearest the player every 3 s, after a 0.8 s glow, with at most 3 in the air (`OUT_MAX`). With all
+  six gone it hangs on, harmless.
+- A **wasp** (`wasp.gd`) is quick (150 px/s), dances above the player and fires one gun straight ahead. It has no shield and is no
+  kill: no crate, no scrap.
+
+**Maw** (`maw.gd`): turns after the player at 0.5 rad/s. Its throat is its only tank, behind two plated jaws.
+
+- Every 2 to 3.5 s it aims: a thin line for 1.1 s, a rising hum, and the jaws start to open. Then a beam burns for 1.5 s while it
+  turns at only 0.22 rad/s, so stepping aside works.
+- The beam (`BEAM`, `main._move_beams`) ends at the first asteroid or at the player. It drains 65 of the shield per s, then burns about 45
+  craters of 1 px per s into the hull. It doesn't hurt other enemies. A Reflector or invulnerability stops it at no cost. Arc's stun breaks it off.
+- The throat is open to fire while the jaws are, or for good once one is shot off.
+
+**Serpent** (`serpent.gd`, `serpent_link.gd`): a head (critical) and six links: gun, plate, tank, gun, plate, tail.
+
+- The head flies the way it points, at 130 px/s, winding to and fro round its place in the formation. Each link stays 35 px behind the one ahead.
+- They share one shield of 80 (`CHAIN_SHIELD`), so any hit drains it.
+- A link that is shot out splits it: the front flies on, the rest loses the shield and dives at the player like a kamikaze, once, led by its first
+  link. The tank link is the easy place. If the link right behind the head goes, the rest just falls.
+- Without its head all of it falls. Only the head is a kill.
+
+**Bodies that belong to a ship** (jaws, links) are `limb.gd`: each has its own pixels, holes and tear-offs, takes shots like
+any ship, and is put in its place by its `host` every frame. They share the host's shield and stun, don't push or grind their own ship (`kin`),
+can't be dragged by Gravity (`led`), and fall when it is lost. `limbs()` makes them, `main.spawn_enemy` adds them.
+
+**Design rule**: such an attack warns first, can be dodged, and leaves the ship open while it lasts.
+
+## 15. Pipeline
 
 1. Design in `tools/gen_ships.py` (hard-surface renderer `tools/hs.py`).
    - Use `c.part()` for parts with their properties.
    - Use `c.assign()` to give regions to parts, `plate()` for armor and `turret()` for guns.
-   - Save with `c.save(folder, name, guns)`.
-2. Run `python tools/gen_ships.py`, then reimport:
+   - Save with `c.save(folder, name, guns)`; a second body in the same folder (a jaw, a link) with `own=True`.
+   - Add it to `SHIPS`. What should shine goes in with `glow()`: it becomes a lamp (section 9).
+2. Run `python tools/gen_ships.py <name>`, then reimport:
    `godot --headless --editor --quit-after 300 --path .`.
 3. Add the json path to `ENEMY_TYPES` in `main.gd` and the ship to a formation in `WAVES` (section 13). The Hammer and the Strider are not in it: they are kept, but don't
    fit the alien style for now. The tests still check them (`UNUSED` in `tests/test_damage.gd`).
+   A ship that needs a script of its own goes in `MINDS` too (section 14), with tests in `ships_with_ways` (`tests/test_weapons.gd`).
 4. Run the three test suites ([`technical.md`](technical.md) section 2). The damage test checks every enemy type for:
    - loading;
    - guns, and that a destroyed turret stops firing;
@@ -424,13 +484,13 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
    - nothing dropping off when intact;
    - plates holding for exactly `armor` hits.
 
-## 15. Checklist for a new enemy
+## 16. Checklist for a new enemy
 
 - [ ] Nose at the bottom, light from the top-left, size fits its role.
 - [ ] Core plus a clear skeleton. Narrow joints where tear-offs should happen.
 - [ ] One readable weak point (critical part or tank) reachable by a skilled player.
 - [ ] Lift spread over 2+ parts; losing half of them makes it fall.
-- [ ] At least 4 guns (fewer only for shield bearers and cargo ships, section 8), the first on a non-core part, on parts worth shooting off.
+- [ ] At least 4 guns (fewer only for the ships named in section 8), the first on a non-core part, on parts worth shooting off.
 - [ ] Tanks sized for the blast you want. For big ships, decide whether one tank kills or only
       wounds, and whether tanks chain. Remember: losing the last tank always brings it down.
 - [ ] At least one plate (the tests require it), all plates together under 35 %, never on the core or critical parts, with an open line to the

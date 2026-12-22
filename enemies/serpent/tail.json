@@ -1,0 +1,11 @@
+{
+	"sprite": "tail.png",
+	"mask": "tail_parts.png",
+	"guns": [],
+	"parts": [
+		{
+			"name": "hull",
+			"color": "#ffffff"
+		}
+	]
+}

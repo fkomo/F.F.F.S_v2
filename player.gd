@@ -112,6 +112,22 @@ func mend() -> void:
 	velocity = Vector2.ZERO
 
 
+## Where its engines burn, for the fire main.gd draws: [the rear end of each (global), how strong 0..].
+func exhausts() -> Array:
+	var out := []
+	for p in skeleton.size():
+		if thrust[p] <= 0.0 or count[p] == 0:
+			continue
+		var c: Vector2 = centroid[p]
+		var x := int(c.x)
+		for y in range(H - 1, -1, -1):
+			if part[y * W + x] == p + 1:
+				out.append([to_global(Vector2(x + 0.5, y + 1.0) - Vector2(W, H) / 2.0),
+					float(count[p]) / total[p] * clampf(1.0 - velocity.y / 400.0, 0.5, 2.0)])
+				break
+	return out
+
+
 func repair(px: int) -> void:
 	heal = mini(heal + px, missing())
 

@@ -1,0 +1,206 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			59,
+			111
+		],
+		[
+			37,
+			98
+		],
+		[
+			14,
+			85
+		],
+		[
+			14,
+			60
+		],
+		[
+			14,
+			33
+		],
+		[
+			37,
+			21
+		],
+		[
+			59,
+			7
+		],
+		[
+			82,
+			21
+		],
+		[
+			105,
+			33
+		],
+		[
+			104,
+			59
+		],
+		[
+			105,
+			85
+		],
+		[
+			82,
+			98
+		]
+	],
+	"spin": [
+		0.25,
+		0.7
+	],
+	"parts": [
+		{
+			"name": "hub",
+			"color": "#ffffff"
+		},
+		{
+			"name": "rim_0",
+			"parent": "hub",
+			"lift": 0.25,
+			"thrust": 0.25,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "rim_1",
+			"parent": "hub",
+			"lift": 0.25,
+			"thrust": 0.25,
+			"color": "#b44cff"
+		},
+		{
+			"name": "rim_2",
+			"parent": "hub",
+			"lift": 0.25,
+			"thrust": 0.25,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "rim_3",
+			"parent": "hub",
+			"lift": 0.25,
+			"thrust": 0.25,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "eye",
+			"parent": "hub",
+			"critical": 0.5,
+			"color": "#ff0089"
+		},
+		{
+			"name": "spine_0",
+			"parent": "rim_0",
+			"color": "#78ff4c"
+		},
+		{
+			"name": "spine_1",
+			"parent": "rim_0",
+			"color": "#0a00ff"
+		},
+		{
+			"name": "spine_2",
+			"parent": "rim_1",
+			"color": "#ff884c"
+		},
+		{
+			"name": "spine_3",
+			"parent": "rim_1",
+			"color": "#00ff9f"
+		},
+		{
+			"name": "spine_4",
+			"parent": "rim_1",
+			"color": "#f04cff"
+		},
+		{
+			"name": "spine_5",
+			"parent": "rim_2",
+			"color": "#c9ff00"
+		},
+		{
+			"name": "spine_6",
+			"parent": "rim_2",
+			"color": "#4ca5ff"
+		},
+		{
+			"name": "spine_7",
+			"parent": "rim_2",
+			"color": "#ff0034"
+		},
+		{
+			"name": "spine_8",
+			"parent": "rim_3",
+			"color": "#4cff5b"
+		},
+		{
+			"name": "spine_9",
+			"parent": "rim_3",
+			"color": "#6000ff"
+		},
+		{
+			"name": "spine_10",
+			"parent": "rim_3",
+			"color": "#ffc34c"
+		},
+		{
+			"name": "spine_11",
+			"parent": "rim_0",
+			"color": "#00fff4"
+		},
+		{
+			"name": "tab_0",
+			"parent": "rim_0",
+			"armor": 5,
+			"color": "#ff4cd1"
+		},
+		{
+			"name": "stud_0",
+			"parent": "rim_0",
+			"armor": 5,
+			"color": "#74ff00"
+		},
+		{
+			"name": "tab_1",
+			"parent": "rim_1",
+			"armor": 5,
+			"color": "#4c69ff"
+		},
+		{
+			"name": "stud_1",
+			"parent": "rim_1",
+			"armor": 5,
+			"color": "#ff2000"
+		},
+		{
+			"name": "tab_2",
+			"parent": "rim_2",
+			"armor": 5,
+			"color": "#4cff97"
+		},
+		{
+			"name": "stud_2",
+			"parent": "rim_2",
+			"armor": 5,
+			"color": "#b500ff"
+		},
+		{
+			"name": "tab_3",
+			"parent": "rim_3",
+			"armor": 5,
+			"color": "#feff4c"
+		},
+		{
+			"name": "stud_3",
+			"parent": "rim_3",
+			"armor": 5,
+			"color": "#00b3ff"
+		}
+	]
+}

@@ -1,0 +1,22 @@
+{
+	"sprite": "jaw.png",
+	"mask": "jaw_parts.png",
+	"guns": [],
+	"parts": [
+		{
+			"name": "hinge",
+			"color": "#ffffff"
+		},
+		{
+			"name": "jaw",
+			"parent": "hinge",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "guard",
+			"parent": "jaw",
+			"armor": 5,
+			"color": "#b44cff"
+		}
+	]
+}

@@ -31,6 +31,8 @@ extends Sprite2D
 ## Smoke: damaged spots (`smoke`) that main.gd trails smoke from, thicker the more hits they took.
 ## Stages (stages/stages.gd `now`) set where shadows fall and how dark, and how small a thing on the ground
 ## looks (`sink`); in the clouds a shadow shows only on a cloud (shadow_material).
+## Lights: the pixels in the ship painters' glow colours (LAMPS) pulse, drawn by lights.gdshader on a sprite over the
+## hull; a lamp that is shot off or charred goes dark, and `lamp_power` 0 puts them all out.
 ## A body can also be made from a bare image (rock.gd): one core part, no shield, never "dying" on its own.
 
 const Stages := preload("res://stages/stages.gd")
@@ -70,6 +72,10 @@ const FIRE_TICK := 0.1  # s between burning steps
 const FIRE_MAX := 600  # burning px per body
 const FIRE_STEP := 0.3  # s less burning for each pixel the fire has spread
 const FLAMES := [Color("ffcd75"), Color("ef7d57"), Color("f4f4f4"), Color("b13e53")]
+# The glow colours of tools/hs.py (GLOWS): whatever is painted in them is a light
+const LAMPS := ["0a3a5a", "1278b0", "2ab8f0", "7ae4ff", "e8fcff", "1a4a08", "3a9a12", "6cd828", "b4ff6a", "f4ffd8",
+	"4a0840", "9a1488", "e030c8", "ff7ae8", "ffe0fa", "5a1404", "b03a08", "f07418", "ffb860", "fff4d0",
+	"4a0408", "a00c14", "e82a24", "ff7a5a", "ffe0d0"]
 const N4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const JOINT_REACH := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 	Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]
@@ -127,6 +133,9 @@ var flashes := []  # shield impacts: [local position, age]
 var smoke := PackedVector2Array()  # damaged spots: x, y in sprite px
 var smoke_heat := PackedFloat32Array()  # hits taken around each spot
 var _since_hit := 99.0
+var lights: Sprite2D  # the pulsing lamps over the hull, null if it has none
+var lamp_power := 1.0  # 0..1: how much of the lamps' light is on
+var _lamps: ImageTexture  # which pixels are lamps (red) and when each is brightest (green), shared by all of one def
 var _field: Array  # [mask: PackedByteArray, texture, width, height, image], shared by all of one def until damaged
 var _stale := Rect2i()  # sprite px that came or went since the shield was last shaped
 static var _fields := {}
@@ -134,7 +143,7 @@ static var shadow_material: Material  # set for every new shadow (main.gd: the c
 # What _load and _drop_specks fill in, kept per def: reading a ship pixel by pixel takes ~50 ms
 const LOADED := ["W", "H", "img", "part", "skeleton", "count", "total", "lift", "thrust", "explosive", "armor", "hp",
 	"hull", "critical", "_tank0", "cargo", "emitter", "field_r", "spin", "faces", "front", "mirrors", "side", "centroid",
-	"joints", "guns", "gun_px", "tail", "tail_px", "_lift0", "_thrust0", "_seen", "_holes"]
+	"joints", "guns", "gun_px", "tail", "tail_px", "_lift0", "_thrust0", "_seen", "_holes", "_lamps"]
 static var _loaded := {}
 var _lift0 := 0.0
 var _thrust0 := 0.0
@@ -175,6 +184,14 @@ func _init(def_path: String, image: Image = null, flip := false) -> void:
 	grafted.resize(skeleton.size())
 	burn.resize(W * H)
 	shadow = make_shadow(self)
+	if _lamps != null:
+		lights = Sprite2D.new()
+		lights.texture = _lamps
+		lights.material = ShaderMaterial.new()
+		lights.material.shader = preload("res://lights.gdshader")
+		lights.material.set_shader_parameter("hull", tex)
+		lights.material.set_shader_parameter("shift", randf())  # two of a kind don't blink as one
+		add_child(lights)
 	if image != null:
 		_field = []  # no shield
 	else:
@@ -372,6 +389,8 @@ func _process(delta: float) -> void:
 		position += knock * delta
 		knock = knock.move_toward(Vector2.ZERO, maxf(knock.length() * 4.0, 60.0) * delta)
 	lift_to(self, shadow, altitude)
+	if lights:
+		lights.material.set_shader_parameter("power", lamp_power)
 
 
 ## Sets plain hull within r px of a local position burning for `secs`; plates don't burn. spread: chance
@@ -871,7 +890,18 @@ func _unload(px: PackedInt32Array) -> bool:
 
 
 ## Cuts pixels out into a separate debris image and emits it.
-func _drop(px: PackedInt32Array, power: float, throw := Vector2.ZERO, air := -1.0) -> void:
+func _drop(px: PackedInt32Array, push: float, throw := Vector2.ZERO, air := -1.0) -> void:
+	var cut := _cut_out(px)
+	var local: Vector2 = cut[1]
+	if air >= 0.0:  # a tank fragment: thrown along `throw`
+		fragment.emit(cut[0], to_global(local), throw + velocity, rotation, air)
+		return
+	var vel := local.rotated(rotation).normalized() * randf_range(0.5, 1.0) * push + velocity
+	debris.emit(cut[0], to_global(local), vel, rotation)
+
+
+## Takes pixels off the ship into an image of their own. Returns [image, its middle (local)].
+func _cut_out(px: PackedInt32Array) -> Array:
 	var lo := Vector2i(W, H)
 	var hi := Vector2i(-1, -1)
 	for i in px:
@@ -885,12 +915,7 @@ func _drop(px: PackedInt32Array, power: float, throw := Vector2.ZERO, air := -1.
 		var y := i / W
 		chunk.set_pixel(x - lo.x, y - lo.y, img.get_pixel(x, y))
 		_clear(x, y)
-	var local := Vector2(lo) + Vector2(size) / 2.0 - Vector2(W, H) / 2.0
-	if air >= 0.0:  # a tank fragment: thrown along `throw`
-		fragment.emit(chunk, to_global(local), throw + velocity, rotation, air)
-		return
-	var vel := local.rotated(rotation).normalized() * randf_range(0.5, 1.0) * power + velocity
-	debris.emit(chunk, to_global(local), vel, rotation)
+	return [chunk, Vector2(lo) + Vector2(size) / 2.0 - Vector2(W, H) / 2.0]
 
 
 ## A tank just blew a crater of radius r at sprite pixel c: the hull around it, out to FRACTURE x r,
@@ -1186,6 +1211,7 @@ func _load(def_path: String) -> String:
 			plated += total[p]
 	if plated > MAX_ARMOR * solid:  # a ship must stay killable
 		return "%d%% of the ship is armored, max %d%%" % [100 * plated / solid, int(MAX_ARMOR * 100)]
+	_find_lamps()
 	_style_plates()
 	for g in def.get("guns", []):
 		var v := Vector2(W - 1 - g[0] if flipped else g[0], g[1])
@@ -1236,6 +1262,26 @@ func _from_image(image: Image) -> String:
 	side.append(0.0)
 	joints = [[]]
 	return ""
+
+
+## Marks the pixels painted in a glow colour, before plates are restyled. A light runs from the front of the ship to
+## its rear, or round the middle of one that spins.
+func _find_lamps() -> void:
+	var glow := {}
+	for c in LAMPS:
+		glow[Color(c).to_rgba32()] = true
+	var im: Image
+	for y in H:
+		for x in W:
+			var p := part[y * W + x] - 1
+			if p < 0 or armor[p] > 0 or not glow.has(img.get_pixel(x, y).to_rgba32()):
+				continue
+			if im == null:
+				im = Image.create(W, H, false, Image.FORMAT_RGBA8)
+			var at := Vector2(x + 0.5, y + 0.5) - Vector2(W, H) / 2.0
+			var k := at.angle() / TAU if spin != Vector2.ZERO else -at.dot(front) / maxf(W, H)
+			im.set_pixel(x, y, Color(1.0, fposmod(k, 1.0), 0.0))
+	_lamps = ImageTexture.create_from_image(im) if im != null else null
 
 
 ## Plate look for armored pixels, so plates read as plates at a glance: a dark outline, a bright

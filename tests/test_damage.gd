@@ -5,7 +5,7 @@ extends SceneTree
 const Enemy := preload("res://enemy.gd")
 const PLANE := "res://enemies/plane/plane.json"
 const UNUSED := ["res://enemies/hammer/hammer.json", "res://enemies/strider/strider.json"]  # kept, not spawned
-const FEW_GUNS := {"lantern.json": 2, "liner.json": 0}  # shield bearer and cargo ship; all others have 4
+const FEW_GUNS := {"lantern.json": 2, "liner.json": 0, "hive.json": 0, "maw.json": 1, "serpent.json": 2}  # all others have 4
 enum { CORE, WING_L, WING_R, TAIL_L, TAIL_R, ENGINE_L, ENGINE_R, TANK }
 
 
@@ -335,8 +335,8 @@ func _initialize() -> void:
 	for path in load("res://main.gd").ENEMY_TYPES:
 		var u := make(path)
 		var name: String = path.get_file().get_basename()
-		assert(u.faces == (name in ["rift", "prism", "eclipse", "skew"]), name + ": faces the player")
-		assert((u.spin != Vector2.ZERO) == (name in ["lantern", "triskel", "warden", "war_halo"]), name + ": spins")
+		assert(u.faces == (name in ["rift", "prism", "eclipse", "skew", "maw"]), name + ": faces the player")
+		assert((u.spin != Vector2.ZERO) == (name in ["lantern", "triskel", "warden", "war_halo", "urchin", "hive"]), name + ": spins")
 		assert(u.mirrors == (name == "skew"), name + ": mirrors")
 		u.free()
 

@@ -215,6 +215,9 @@ SOUNDS = {
         (env(tone(0.6, 160, 900, "sine", vib=0.1, vib_hz=30), 0.005, 1.0, 1.6), 0.8, 0),
         (env(lowpass(noise(0.6), 0.1, 0.6), 0.02, 1.0, 1.8), 0.7, 0)), 32, 2),
     "drones": lambda: crush(env(tone(0.05, 1700, 800, "square", 0.25), 0.001, 1.0, 1.5), 24, 2),
+    "beam_up": lambda: crush(mix(
+        (env(tone(1.0, 110, 760, "saw", vib=0.04, vib_hz=22), 0.7, 1.0, 0.6), 0.45, 0),
+        (env(tone(1.0, 220, 1520, "sine"), 0.8, 1.0, 0.6), 0.5, 0)), 24, 2),
 }
 
 if __name__ == "__main__":

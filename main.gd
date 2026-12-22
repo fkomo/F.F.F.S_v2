@@ -3,7 +3,7 @@ extends Node2D
 ## weapon per slot, no switching; see WEAPONS), the stages of a run (stages/stages.gd: each its own
 ## scrolling background and rules; WAVES_PER_STAGE waves, its boss, the ship flies off, an intermezzo
 ## (story.gd), the next one), asteroids in space (rock.gd),
-## shots both ways, enemy spawner, debris, explosions, crates (ammo, weapons, tiers), game over + restart,
+## shots both ways, enemy spawner (most ships are enemy.gd, MINDS lists those with a script of their own), debris, explosions, crates (ammo, weapons, tiers), game over + restart,
 ## moves (A / D dash left / right, E ram boost), timed power-ups (POWERS), repair crates and scrap,
 ## Esc pause menu (menu.gd), hold Q for the cheat wheel (cheat.gd).
 ## Effects: particles (sparks, chips, smoke), muzzle flashes, tracers, explosions and the laser are
@@ -25,7 +25,12 @@ const ENEMY_TYPES := ["res://enemies/war_halo/war_halo.json", "res://enemies/war
 	"res://enemies/kite/kite.json",
 	"res://enemies/lantern/lantern.json", "res://enemies/liner/liner.json", "res://enemies/triskel/triskel.json",
 	"res://enemies/rift/rift.json", "res://enemies/eclipse/eclipse.json", "res://enemies/skew/skew.json",
-	"res://enemies/prism/prism.json"]
+	"res://enemies/prism/prism.json", "res://enemies/urchin/urchin.json", "res://enemies/hive/hive.json",
+	"res://enemies/maw/maw.json", "res://enemies/serpent/serpent.json"]
+# Ships with ways of their own; every other one is a plain enemy.gd
+const MINDS := {"urchin": preload("res://urchin.gd"), "hive": preload("res://hive.gd"), "wasp": preload("res://wasp.gd"),
+	"maw": preload("res://maw.gd"), "serpent": preload("res://serpent.gd")}
+const WASP := "res://enemies/hive/wasp.json"
 const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json"}
 const WAVES_PER_STAGE := 20  # then no more enemies, and the stage's boss comes once the sky is clear
 const LEAVE_WAIT := 25.0  # s the ship waits for the boss's reward to be picked before it flies off anyway
@@ -56,6 +61,12 @@ const WAVES := [
 	[["war_halo", 0, 0], ["rift", -130, 30], ["rift", 130, 30]],
 	[["lantern", 0, 0], ["war_halo", 0, 110], ["prism", -125, 30], ["prism", 125, 30]],  # siege
 	[["kite", 0, 60], ["kite", -115, 0], ["kite", 115, 0], ["skew", -230, -60], ["skew", 230, -60]],  # wedge
+	[["urchin", 0, 40], ["eclipse", -130, -20], ["eclipse", 130, -20]],
+	[["urchin", -90, 0], ["urchin", 90, 0]],
+	[["hive", 0, 0], ["rift", -130, 40], ["rift", 130, 40]],  # carrier with escort
+	[["maw", 0, 0], ["triskel", -145, 0], ["triskel", 145, 0]],
+	[["maw", -110, 0], ["lantern", 0, 0], ["maw", 110, 0]],  # crossfire, shields fed by the lantern
+	[["serpent", 0, 50], ["kite", -190, 0], ["kite", 190, 0]],
 ]
 const KAMIKAZE := 0.35  # share of the armed ships that dive at the player instead of stalling
 const ENEMY_GAP := 0.9  # enemies keep this * (sum of half-widths) apart
@@ -157,6 +168,9 @@ const WEAPONS := {
 # enemy shots a Gravity mirror or a Nova throws back
 const SPAT := {"crater": 2, "shield": 10.0, "color": Color("b55cff")}
 const ENEMY_SHOT := {"speed": 240.0, "energy": 3, "crater": 1, "aim_error": 0.12, "color": Color("ff4d6d")}
+const BEAM := {"shield": 65.0, "power": 45.0, "crater": 1, "color": Color("ff8a3c")}  # the Maw's: shield drained, holes burnt / s
+const BEAM_SIDES := [0.0, -4.0, 4.0]  # its rays, px off the middle
+const SPINE_AIR := 3.0  # s a flung spine flies before it drops
 
 static var ship := "CLASSIC"  # key into PLAYER_SHIPS, picked in the pause menu; static: survives the restart
 var flown := ship  # the one this run started with
@@ -464,6 +478,7 @@ func _process(delta: float) -> void:
 	_move_enemy_bullets(delta * Enemy.slow)
 	_move_shrapnel(delta)
 	_move_flying()
+	_move_beams(delta * Enemy.slow)
 	_rams()
 	_crashes_between(delta)
 	_move_rocks(delta)
@@ -583,7 +598,7 @@ func _launch() -> void:
 	e.speed = wave_speed
 	e.squad = squad
 	e.slot = s[1]
-	if _alive() and e.emitter < 0 and not e.guns.is_empty() and randf() < KAMIKAZE:
+	if _alive() and e.emitter < 0 and e.kin == 0 and not e.guns.is_empty() and randf() < KAMIKAZE:
 		e.prey = player
 
 
@@ -652,6 +667,7 @@ func _update_powers(delta: float) -> void:
 		if powers[n] <= 0.0:
 			powers.erase(n)
 	Enemy.slow = SLOW if _on("SLOW TIME") else 1.0
+	Enemy.quarry = player if _alive() else null
 	Enemy.mark = player.position if _alive() and not player.away else Vector2.INF
 	if _alive():
 		player.invulnerable = _on("INVULNERABLE")
@@ -1412,7 +1428,7 @@ func _fire_arc(w: Dictionary, delta: float) -> void:
 
 ## Drags a ship toward a point. The boss is too heavy.
 func _pull(e: Node2D, to: Vector2, speed: float, delta: float) -> void:
-	if is_nan(e.hover_y):
+	if is_nan(e.hover_y) and not e.led:
 		e.position += (to - e.position).limit_length(speed * delta)
 		e.pulled = 1.0
 
@@ -1461,7 +1477,7 @@ func _crashes_between(delta: float) -> void:
 			var a: Node2D = es[i]
 			var b: Node2D = es[j]
 			var d := a.position.distance_to(b.position)
-			if maxf(a.pulled, b.pulled) < PULLING or d > (a.W + b.W) * 0.71 \
+			if maxf(a.pulled, b.pulled) < PULLING or (a.kin != 0 and a.kin == b.kin) or d > (a.W + b.W) * 0.71 \
 					or a.is_queued_for_deletion() or b.is_queued_for_deletion():
 				continue
 			if a.shield > 0.0 and b.shield > 0.0:
@@ -1592,6 +1608,8 @@ func _separate() -> void:
 		for j in range(i + 1, es.size()):
 			var a: Node2D = es[i]
 			var b: Node2D = es[j]
+			if (a.kin != 0 and a.kin == b.kin) or (a.led and b.led):
+				continue
 			var dragged := maxf(a.pulled, b.pulled)
 			if dragged >= PULLING:  # meant to collide, see _crashes_between
 				continue
@@ -1602,8 +1620,12 @@ func _separate() -> void:
 				var push := (d / l if l > 0.01 else Vector2.RIGHT) * (min_d - l) * 0.5
 				if dragged > 0.0:  # just let go: drift apart instead of jumping
 					push = push.limit_length(2.0)
-				a.position += push
-				b.position -= push
+				if a.led or b.led:  # a limb stays where its ship puts it, so the other one gives way alone
+					push *= 2.0
+				if not a.led:
+					a.position += push
+				if not b.led:
+					b.position -= push
 
 
 ## Player vs enemy planes: overlapping pixels grind away (see player.ram). Falling planes are below us.
@@ -1674,25 +1696,37 @@ func _ray(enemies: Array, w: Dictionary, p: Vector2, dir: Vector2, reach: float,
 	return {"end": p, "on": ""}
 
 
+## Which script flies a ship.
+func _mind(def_path: String) -> GDScript:
+	return MINDS.get(def_path.get_file().get_basename(), Enemy)
+
+
 ## A ship with "mirror" comes x-mirrored half the time (destructible `flipped`).
 func spawn_enemy(def_path: String, pos: Vector2) -> Node2D:
-	var ship := Enemy.new(def_path)
+	var mind := _mind(def_path)
+	var ship: Node2D = mind.new(def_path)
 	if ship.mirrors and randf() < 0.5:
 		ship.free()
-		ship = Enemy.new(def_path, true)
+		ship = mind.new(def_path, true)
 	var e := _add_enemy(ship, pos)
 	e.speed = randf_range(25.0, 45.0)
+	for l in e.limbs():
+		_add_enemy(l, l.position)
+		move_child(l, e.get_index())  # drawn under it
 	return e
 
 
 func _add_enemy(e: Node2D, pos: Vector2) -> Node2D:
 	e.position = pos
 	e.shoot.connect(_on_enemy_shoot)
-	e.destroyed.connect(_on_enemy_destroyed)
+	if not e.minor:
+		e.destroyed.connect(_on_enemy_destroyed)
+		e.debris.connect(_drop_scrap.bind(e))
 	e.unloaded.connect(_on_unloaded)
-	e.debris.connect(_drop_scrap.bind(e))
+	e.flung.connect(_on_flung.bind(e.get_instance_id()))
+	e.launched.connect(_on_launched.bind(e))
 	e.dived.connect(func(p: Vector2): Sfx.play("overheat", p))
-	e.crashed.connect(func(p: Vector2): _on_crash(p, clampf(e.W / 120.0, 0.6, 2.5), e.texture, e.rotation, e.scale.x))
+	e.crashed.connect(func(p: Vector2): _on_crash(p, clampf(e.W / 120.0, 0.25, 2.5), e.texture, e.rotation, e.scale.x))
 	e.add_to_group("enemies")
 	_add_body(e)
 	return e
@@ -1716,6 +1750,85 @@ func _on_fragment(img: Image, pos: Vector2, vel: Vector2, rot: float, air: float
 		flying.append({"d": d, "src": src, "prev": pos})
 
 
+## An Urchin's spine: a piece of it that flies on straight, tip first, and holes any ship but its own.
+func _on_flung(img: Image, pos: Vector2, vel: Vector2, rot: float, src: int) -> void:
+	var d := _on_debris(img, pos, vel, rot)
+	d.air = SPINE_AIR
+	d.glide = true
+	flying.append({"d": d, "src": src, "prev": pos, "spine": true})
+	_muzzle(pos, vel.normalized(), Color("b4ff6a"), 5.0)
+	Sfx.play("rocket", pos, -6.0)
+
+
+## A wasp leaves its cell in the Hive, facing the way it sat in it.
+func _on_launched(pos: Vector2, rot: float, hive: Node2D) -> void:
+	var e := spawn_enemy(WASP, pos)
+	e.rotation = rot
+	hive.out.append(e)
+	_muzzle(pos, Vector2.DOWN.rotated(rot), Color("ffcd75"), 8.0)
+	Sfx.play("drones", pos, 6.0)
+
+
+## What the Maws aim and burn: each beam runs from the throat to the first asteroid, shield or hull of the player's in
+## its way (`end`). It drains the shield, then burns holes; a Reflector just stops it.
+func _move_beams(delta: float) -> void:
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.beam.is_empty() or e.is_queued_for_deletion():
+			continue
+		var b: Dictionary = e.beam
+		if b.on:
+			loops["laser"] = [time + 0.15, b.from]
+			e.set_meta("burn", e.get_meta("burn", 0.0) + BEAM.power * delta)
+		var hits := int(e.get_meta("burn", 0.0)) if b.on else 0
+		if hits > 0:
+			e.set_meta("burn", e.get_meta("burn") - hits)
+		var drained := false
+		for i in BEAM_SIDES.size() if b.on else 1:
+			var p: Vector2 = b.from + b.dir.orthogonal() * BEAM_SIDES[i]
+			var on := _beam_end(p, b.dir)
+			if i == 0:
+				b.end = on[0]
+			if not b.on or on[1] == null:
+				continue
+			var at: Vector2 = on[0]
+			if on[1] == player and player.shield_covers(at):
+				if not drained and not _on("REFLECTOR") and not player.invulnerable:
+					player.shield_hit(at, BEAM.shield * delta)
+				drained = true
+				if randf() < 0.4:
+					_hit_fx(at, b.dir, player.shield_color, Color.TRANSPARENT, 1)
+				continue
+			if (hits + i) % BEAM_SIDES.size() == 0 and hits > 0 or hits >= BEAM_SIDES.size():  # the rays take turns
+				var c: Color = on[1].color_at(on[1].to_local(at))
+				if on[1].hit(on[1].to_local(at), BEAM.crater):
+					_hit_fx(at, b.dir, BEAM.color, c, 2)
+					if on[1] == player:
+						Sfx.play("hit_player", at)
+
+
+## Follows a Maw's beam from p. Returns [where it ends, what it meets: the player, an asteroid or null].
+func _beam_end(p: Vector2, dir: Vector2) -> Array:
+	var things := get_tree().get_nodes_in_group("rocks")
+	if _alive() and not player.away:
+		things.append(player)
+	var far := VIEW.length()
+	var met: Node2D = null
+	for t in things:  # only the stretch of the beam that passes a thing is followed px by px
+		var to: Vector2 = t.position - p
+		var reach := maxf(t.W, t.H) * 0.75 + 10.0
+		if absf(to.cross(dir)) > reach:
+			continue
+		var d := maxf(0.0, to.dot(dir) - reach)
+		while d < minf(far, to.dot(dir) + reach):
+			var q := p + dir * d
+			if t.shield_covers(q) or t.part_at(t.to_local(q)) >= 0:
+				far = d
+				met = t
+				break
+			d += 1.0
+	return [p + dir * far, met]
+
+
 ## Thrown fragments still aloft smash into any ship but their own on the way (1 px steps along the
 ## path since last frame): a hole sized by the chunk, or a shield hit; the chunk then drops.
 func _move_flying() -> void:
@@ -1725,6 +1838,8 @@ func _move_flying() -> void:
 			f.done = true
 			continue
 		var d: Node2D = f.d
+		if f.has("spine"):
+			d.pace = Enemy.slow
 		var path: Vector2 = d.position - f.prev
 		var steps := maxi(1, ceili(path.length()))
 		for s in steps:
@@ -1736,7 +1851,7 @@ func _move_flying() -> void:
 				if b.shield_covers(q):
 					b.shield_hit(q, 4.0 + d.size)
 					hit = true
-				elif b.hit(b.to_local(q), clampi(int(d.size / 6.0), 1, 4)):
+				elif b.hit(b.to_local(q), 4 if f.has("spine") else clampi(int(d.size / 6.0), 1, 4)):
 					_hit_fx(q, path.normalized(), Color(1.0, 0.6, 0.2), b.color_at(b.to_local(q)), 4)
 					Sfx.play("hit", q)
 					hit = true
@@ -2261,13 +2376,24 @@ func _draw_fx() -> void:
 		if not e.links.is_empty():
 			var from: Vector2 = e.emitter_pos()
 			Fx.links(fx, from, e.links.filter(func(l): return is_instance_valid(l)).map(func(l): return _edge(l, from)), e.LINK_COLOR, time)
-		if not e.intangible:
+		if e.charge > 0.0 and not e.intangible:
+			for q in e.charge_points():
+				Fx.warm_up(fx, q, e.charge, ENEMY_SHOT.color)
+		if e.beam.has("end"):
+			Fx.maw_beam(fx, e.beam.from, e.beam.end, e.beam.on, e.charge, BEAM.color, time)
+		if not e.intangible and not e.veiled:
 			for p in e.skeleton.size():
 				if e.explosive[p] > 0:  # a tank that hasn't blown yet
 					Fx.tank(fx, e.to_global(e.centroid[p] - Vector2(e.W, e.H) / 2.0), sqrt(e.total[p] / PI), time)
 		if e.diving:  # closing brackets: this one is coming for you
 			for i in 4:
 				fx.draw_arc(e.position, 62.0, time * 4.0 + i * PI / 2, time * 4.0 + i * PI / 2 + 0.8, 10, Color(1.0, 0.3, 0.35, 0.9), 2.0)
+	for f in flying:
+		if f.has("spine") and is_instance_valid(f.d):
+			Fx.spine(fx, f.d.position, f.d.vel.normalized(), f.d.size * 0.5)
+	if _alive():
+		for q in player.exhausts():
+			Fx.exhaust(fx, q[0], Vector2.DOWN.rotated(player.rotation), q[1], time)
 	for m in muzzles:
 		var k: float = m[2] / MUZZLE_TIME
 		var col: Color = (m[3] as Color).lightened(0.5)

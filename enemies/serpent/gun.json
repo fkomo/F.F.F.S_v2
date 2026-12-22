@@ -1,0 +1,35 @@
+{
+	"sprite": "gun.png",
+	"mask": "gun_parts.png",
+	"guns": [
+		[
+			24,
+			39
+		],
+		[
+			30,
+			39
+		]
+	],
+	"parts": [
+		{
+			"name": "hull",
+			"color": "#ffffff"
+		},
+		{
+			"name": "fin_l",
+			"parent": "hull",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "fin_r",
+			"parent": "hull",
+			"color": "#b44cff"
+		},
+		{
+			"name": "turret",
+			"parent": "hull",
+			"color": "#ffdf00"
+		}
+	]
+}

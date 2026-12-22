@@ -1,0 +1,27 @@
+{
+	"sprite": "tank.png",
+	"mask": "tank_parts.png",
+	"guns": [],
+	"parts": [
+		{
+			"name": "hull",
+			"color": "#ffffff"
+		},
+		{
+			"name": "fin_l",
+			"parent": "hull",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "fin_r",
+			"parent": "hull",
+			"color": "#b44cff"
+		},
+		{
+			"name": "cell",
+			"parent": "hull",
+			"explosive": 12,
+			"color": "#ffdf00"
+		}
+	]
+}

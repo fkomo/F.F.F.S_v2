@@ -1,10 +1,11 @@
 """Enemy ships in the hard-surface style (tools/hs.py): sprite + part mask + skeleton json.
 
-Run:  python tools/gen_ships.py   (then open the project in the Godot editor once to import)
+Run:  python tools/gen_ships.py [names]   (all without names; then open the project in the Godot editor once to import)
 Front = bottom of the image: enemies fly down.
 """
 import math
 import os
+import sys
 
 import hs
 
@@ -563,17 +564,190 @@ def liner():
     c.save(os.path.join(ROOT, "enemies", "liner"), "liner", [])
 
 
+def urchin():
+    """Ball of twelve spines around an eye (critical). The spines are its shots (urchin.gd): a gun on every tip.
+    The rim they grow from carries the lift."""
+    c = hs.Canvas()
+    c.part("hub")
+    rims = [c.part("rim_%d" % k, parent="hub", lift=.25, thrust=.25) for k in range(4)]
+    eye = c.part("eye", parent="hub", critical=.5)
+    n, guns, spines = 12, [], []
+    for i in range(n):
+        t, tip = 90 + i * 360 / n, 54 if i % 2 == 0 else 47
+        spines.append(c.part("spine_%d" % i, parent="rim_%d" % (((i + 1) // 3) % 4)))
+        c.add("poly", [pol(C, C, 17, t - 17), pol(C, C, 30, t - 7), pol(C, C, tip, t - 1), pol(C, C, tip, t + 1),
+                       pol(C, C, 30, t + 7), pol(C, C, 17, t + 17)], "chitin", 5, 4, "ridge")
+        c.paint("poly", [pol(C, C, tip - 10, t - 5), pol(C, C, tip, t - 1), pol(C, C, tip, t + 1), pol(C, C, tip - 10, t + 5)], "ivory")
+        guns.append(pol(C, C, tip - 2, t))
+    c.add("ellipse", box(C, C, 21), "chitin", 6, 9, "dome")
+    for i in range(n):  # sockets the spines grow from
+        glow(c, "ellipse", box(*pol(C, C, 16.5, 90 + i * 360 / n), 1.4), "acid")
+    c.add("ellipse", box(C, C, 10.5), "obsidian", -2, 1, "flat", solid=False)
+    glow(c, "ellipse", box(C, C, 7), "acid")
+    for i, p in enumerate(spines):
+        c.assign("poly", arc_poly(20, 60, 75 + i * 30, 105 + i * 30), p)
+    for k, p in enumerate(rims):
+        c.assign("poly", arc_poly(11.5, 21.2, 45 + k * 90, 135 + k * 90), p)
+    c.assign("ellipse", box(C, C, 11.5), 1)
+    c.assign("ellipse", box(C, C, 8), eye)
+    for k in range(4):  # tabs between the spines
+        plate(c, "tab_%d" % k, "poly", arc_poly(12.5, 19.5, 47 + k * 90, 63 + k * 90), margin=0)
+        plate(c, "stud_%d" % k, "poly", arc_poly(12.5, 19.5, 117 + k * 90, 133 + k * 90), margin=0)
+    c.save(os.path.join(ROOT, "enemies", "urchin"), "urchin", guns, spin=[0.25, 0.7])
+
+
+def wasp():
+    """What the Hive launches: 30 px, one gun in the sting."""
+    c = hs.Canvas(30, 30)
+    c.part("body")
+    w = pair(c, "wing", parent="body", lift=.5, thrust=.5)
+    sting = c.part("sting", parent="body")
+    c.add("poly", [(13, 8), (3, 4), (3, 14), (12, 17)], "obsidian", 3, 3, "ridge", mirror=True)
+    c.add("poly", [(14.5, 3), (10, 11), (11, 19), (14, 27), (15, 27), (18, 19), (19, 11)], "gold", 5, 4, "ridge")
+    for y in (10, 14):
+        c.paint("line", [(9, y), (20, y)], "obsidian")
+    glow(c, "ellipse", box(14.5, 19, 1.5), "magenta")
+    both(c, "rect", (0, 0, 9, 29), w)
+    c.assign("rect", (0, 21, 29, 29), sting)
+    c.save(os.path.join(ROOT, "enemies", "hive"), "wasp", [(14.5, 25)], own=True, face=True)
+    return c.render()
+
+
+def hive():
+    """Honeycomb carrier: six cells with a wasp each (a tank until hive.gd launches it), round the dome with the
+    queen (critical). What fills a cell goes with its wasp and leaves an open ring. The cells carry the lift."""
+    bug = wasp()
+    c = hs.Canvas()
+    c.part("comb")
+    queen = c.part("queen", parent="comb", critical=.5)
+    at = [pol(C, C, 34, 30 + k * 60) for k in range(6)]
+    cells = [c.part("cell_%d" % k, parent="comb", lift=1 / 6, thrust=1 / 6) for k in range(6)]
+    wasps = [c.part("wasp_%d" % k, parent="cell_%d" % k, explosive=11) for k in range(6)]
+    for x, y in at:
+        c.add("poly", hexagon(x, y, 19.5, 30), "gold", 5, 3)
+        c.add("poly", hexagon(x, y, 14.5, 30), "obsidian", -4, 2, solid=False)
+    c.add("poly", hexagon(C, C, 20, 30), "gunmetal", 8, 5)
+    c.add("ellipse", box(C, C, 11), "obsidian", -2, 1, "flat", solid=False)
+    c.add("ellipse", box(C, C, 9.5), "redglass", 6, 6, "dome", solid=False)
+    for k in range(6):
+        glow(c, "ellipse", box(*pol(C, C, 14.5, k * 60), 1.2), "ember")
+    for (x, y), cell, w in zip(at, cells, wasps):
+        c.assign("poly", hexagon(x, y, 20.5, 30), cell)
+        c.assign("poly", hexagon(x, y, 13.5, 30), w)
+    c.assign("poly", hexagon(C, C, 19, 30), 1)
+    c.assign("ellipse", box(C, C, 10), queen)
+    for k in (0, 2, 4):  # every other cell has an armoured lip outside
+        x, y = at[k]
+        a = 30 + k * 60
+        plate(c, "lip_%d" % k, "poly", arc_poly(15.5, 21, a - 62, a + 62, cx=x, cy=y), margin=1)
+
+    def fill(im):  # the wasps, cut to their cells
+        for (x, y), w in zip(at, wasps):
+            for by in range(30):
+                for bx in range(30):
+                    px, py = round(x - 14.5) + bx, round(y - 14.5) + by
+                    if bug.getpixel((bx, by))[3] and 0 <= px < 120 and 0 <= py < 120 and c.P[py][px] == w:
+                        im.putpixel((px, py), bug.getpixel((bx, by)))
+    c.save(os.path.join(ROOT, "enemies", "hive"), "hive", [], over=fill, spin=[0.15, 0.45])
+
+
+def maw():
+    """Skull with a burning throat (tank), covered by two plated jaws that are bodies of their own (jaw, the left
+    one; maw.gd mirrors, places and swings them round HINGE)."""
+    c = hs.Canvas()
+    c.part("skull")
+    pods = pair(c, "pod", parent="skull", lift=.5, thrust=.5)
+    throat = c.part("throat", parent="skull", explosive=12)
+    c.add("poly", sym([(40, 40), (45, 74), (C, 84)]), "obsidian", 2, 3)
+    for k in range(3):
+        c.add("ellipse", box(C, 60, 15 - k * 3), "gunmetal" if k % 2 == 0 else "obsidian", -1, 1, "flat", solid=False)
+    glow(c, "ellipse", box(C, 60, 7), "ember")
+    c.add("poly", sym([(46, 8), (30, 18), (28, 34), (42, 44)]), "gunmetal", 11, 6)
+    c.add("ellipse", box(37, 32, 6), "steel", 3, 3, "dome", solid=False, mirror=True)
+    glow(c, "rect", (49, 9, 70, 11), "ember")
+    glow(c, "rect", (46, 30, 51, 32), "red", mirror=True)
+    c.groove([(C, 14), (C, 40)])
+    both(c, "rect", (0, 0, 43, 46), pods)
+    c.assign("ellipse", box(C, 60, 10), throat)
+    plate(c, "brow", "poly", [(47, 14), (57, 14), (57, 27), (47, 27)], mirror=True, margin=2)
+    c.save(os.path.join(ROOT, "enemies", "maw"), "maw", [(C, 61)], face=True)
+
+    c = hs.Canvas(60, 104)
+    c.part("hinge")
+    jaw = c.part("jaw", parent="hinge")
+    c.add("poly", [(33, 8), (19, 20), (13, 44), (22, 70), (41, 90), (54, 94), (52, 78), (55, 66), (51, 54), (55, 42),
+                   (51, 30), (54, 16)], "crimson", 9, 9, "ridge")
+    glow(c, "line", [(44, 34), (43, 54), (48, 76)], "ember", width=1)
+    c.add("ellipse", box(33, 16, 7), "steel", 3, 3, "dome", solid=False)
+    c.assign("rect", (0, 0, 59, 103), jaw)
+    c.assign("ellipse", box(33, 16, 10), 1)
+    plate(c, "guard", "poly", [(12, 26), (11, 46), (20, 72), (40, 93), (56, 97), (55, 85), (44, 81), (30, 66), (22, 46), (23, 28)],
+          margin=1)
+    c.save(os.path.join(ROOT, "enemies", "maw"), "jaw", [], own=True)
+
+
+def serpent():
+    """A chain of bodies (serpent.gd): the head, and the links that follow it: gun, plate, tank, tail."""
+    folder, S, m = os.path.join(ROOT, "enemies", "serpent"), 56, 27.5
+
+    def s(left):
+        return left + [(S - 1 - x, y) for x, y in reversed(left)]
+    c = hs.Canvas(S, S)
+    c.part("skull", critical=.6)
+    fins = pair(c, "fin", parent="skull", lift=.5, thrust=.5)
+    fangs = pair(c, "fang", parent="skull")
+    c.add("poly", s([(20, 6), (12, 18), (10, 32), (17, 44), (24, 52)]), "teal", 7, 9, "ridge")
+    c.add("poly", [(12, 16), (3, 8), (6, 28), (12, 34)], "gold", 4, 3, "ridge", mirror=True)
+    c.add("poly", [(17, 42), (15, 54), (22, 49)], "gold", 4, 3, "ridge", mirror=True)
+    glow(c, "poly", [(15, 28), (21, 33), (21, 37), (16, 34)], "ember", mirror=True)
+    c.groove([(m, 8), (m, 26)])
+    both(c, "rect", (0, 0, 12, 36), fins)
+    both(c, "poly", [(12, 45), (21, 45), (23, 55), (12, 55)], fangs)
+    plate(c, "brow", "poly", [(18, 10), (26, 10), (26, 24), (16, 24)], mirror=True, margin=2)
+    c.save(folder, "serpent", [(17, 51), (38, 51)])
+
+    for kind in ("gun", "plate", "tank", "tail"):
+        c = hs.Canvas(S, S)
+        c.part("hull")
+        if kind == "tail":
+            c.add("poly", s([(24, 9), (20, 20), (18, 34), (22, 46)]), "teal", 6, 7, "ridge")
+            c.add("poly", [(21, 21), (8, 8), (13, 34), (20, 32)], "gold", 4, 3, "ridge", mirror=True)
+            glow(c, "line", [(m, 14), (m, 30)], "ember", width=2)
+            c.save(folder, kind, [], own=True)
+            continue
+        c.add("poly", s([(20, 9), (13, 20), (14, 36), (21, 45)]), "teal", 7, 8, "ridge")
+        c.add("rect", (22, 5, 33, 11), "gunmetal", 2, 2)
+        c.add("poly", [(14, 20), (5, 15), (7, 27), (14, 33)], "gold", 4, 3, "ridge", mirror=True)
+        fins = pair(c, "fin", parent="hull")
+        both(c, "rect", (0, 12, 12, 34), fins)
+        guns = []
+        if kind == "gun":
+            t = c.part("turret", parent="hull")
+            c.add("ellipse", box(m, 26, 8), "obsidian", 1, 1, "flat", solid=False)
+            c.add("ellipse", box(m, 26, 6.5), "gunmetal", 4, 4, "dome", solid=False)
+            glow(c, "ellipse", box(m, 24, 1.5), "ember")
+            for x in (24, 30):
+                c.add("line", [(x, 26), (x, 40)], "steel", 5, 1, "flat", width=2)
+                guns.append((x, 39))
+            c.assign("ellipse", box(m, 26, 8), t)
+            c.assign("rect", (22, 26, 33, 41), t)
+        elif kind == "tank":
+            t = c.part("cell", parent="hull", explosive=12)
+            c.add("ellipse", box(m, 27, 9, 11), "obsidian", -2, 1, "flat", solid=False)
+            glow(c, "ellipse", box(m, 27, 7, 9), "ember")
+            for y in (24, 31):
+                c.paint("line", [(18, y), (37, y)], "obsidian", width=2)
+            c.assign("ellipse", box(m, 27, 8, 10), t)
+        else:
+            plate(c, "scale", "poly", [(20, 16), (17, 22), (17, 34), (20, 39), (23, 39), (23, 16)], mirror=True, margin=2)
+            glow(c, "line", [(m, 16), (m, 38)], "ember", width=2)
+        c.save(folder, kind, guns, own=True)
+
+
+SHIPS = [war_halo, warden, hammer, strider, kite, rift, eclipse, prism, triskel, skew, lantern, liner, urchin, hive, maw, serpent]
+
 if __name__ == "__main__":
-    war_halo()
-    warden()
-    hammer()
-    strider()
-    kite()
-    rift()
-    eclipse()
-    prism()
-    triskel()
-    skew()
-    lantern()
-    liner()
+    for ship in SHIPS:
+        if not sys.argv[1:] or ship.__name__ in sys.argv[1:]:
+            ship()
     print("ships written")

@@ -1,0 +1,57 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			17,
+			51
+		],
+		[
+			38,
+			51
+		]
+	],
+	"parts": [
+		{
+			"name": "skull",
+			"critical": 0.6,
+			"color": "#ffffff"
+		},
+		{
+			"name": "fin_l",
+			"parent": "skull",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "fin_r",
+			"parent": "skull",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#b44cff"
+		},
+		{
+			"name": "fang_l",
+			"parent": "skull",
+			"color": "#ffdf00"
+		},
+		{
+			"name": "fang_r",
+			"parent": "skull",
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "brow_l",
+			"parent": "skull",
+			"armor": 5,
+			"color": "#ff0089"
+		},
+		{
+			"name": "brow_r",
+			"parent": "skull",
+			"armor": 5,
+			"color": "#78ff4c"
+		}
+	]
+}

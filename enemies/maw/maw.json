@@ -1,0 +1,49 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			59,
+			61
+		]
+	],
+	"face": true,
+	"parts": [
+		{
+			"name": "skull",
+			"color": "#ffffff"
+		},
+		{
+			"name": "pod_l",
+			"parent": "skull",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "pod_r",
+			"parent": "skull",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#b44cff"
+		},
+		{
+			"name": "throat",
+			"parent": "skull",
+			"explosive": 12,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "brow_l",
+			"parent": "skull",
+			"armor": 5,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "brow_r",
+			"parent": "skull",
+			"armor": 5,
+			"color": "#ff0089"
+		}
+	]
+}
