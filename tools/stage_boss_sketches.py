@@ -1,7 +1,7 @@
 """Boss ideas, one per stage: each drawn in the hard-surface style (tools/hs.py) over its stage, in the middle of its
 attack, with its part map and two steps of being shot apart.
-run: python tools/stage_boss_sketches.py [stage ...] -> docs/todo/sketches/boss_<stage>.png; without names all of them
-and the overview, boss_ideas.png. The ideas are in docs/todo/bosses.md. Sketches only: nothing here is used by the game."""
+run: python tools/stage_boss_sketches.py [stage | final_1..5 ...] -> docs/todo/sketches/boss_<name>.png; without names
+all of them and the overviews, boss_ideas.png and boss_finals.png (five to choose from for the last stage). The ideas are in docs/todo/bosses.md. Sketches only: nothing here is used by the game."""
 import colorsys
 import math
 import os
@@ -373,93 +373,246 @@ def splinter():
     return c.done()
 
 
-def emblem(c, k, x, y):
-    """The sign of the boss whose attack this lock brings back, in light on a dark disc."""
-    def ray(mat, pts, w=3):
-        c.glow("line", [(x + px, y + py) for px, py in pts], mat, False, w)
-    if k == 0:  # Orrery: a ring round a heart
-        c.glow("ring", box(x, y, 14), "magenta", False, 3)
-        c.glow("ellipse", box(x, y, 5), "magenta")
-    elif k == 1:  # Splinter: a star of blades
-        for a in range(0, 180, 45):
-            r = 15 if a % 90 == 0 else 10
-            ray("acid", [pol(0, 0, r, a), pol(0, 0, r, a + 180)], 3)
-    elif k == 2:  # Crescent
-        c.glow("poly", [pol(x, y + 5, 16, a) for a in range(180, 361, 15)] + [pol(x, y + 11, 13, a) for a in range(345, 194, -15)], "red")
-    elif k == 3:  # Trident: three hulls on a foil
-        for dx, y1 in ((-10, 8), (0, 14), (10, 8)):
-            ray("plasma", [(dx, -10), (dx, y1)])
-        ray("plasma", [(-10, -3), (10, -3)])
-    elif k == 4:  # Sunder: two rails and the slug
-        ray("red", [(-7, -13), (-7, 13)], 4)
-        ray("red", [(7, -13), (7, 13)], 4)
-        c.glow("ellipse", box(x, y + 2, 2.5), "ember")
-    elif k == 5:  # Thunderhead: a bolt
-        ray("plasma", [(5, -14), (-5, 1), (4, 1), (-5, 14)], 4)
-    elif k == 7:  # Helios: a sun
-        c.glow("ellipse", box(x, y, 6), "ember")
-        for a in range(0, 360, 45):
-            ray("ember", [pol(0, 0, 9, a), pol(0, 0, 15, a)], 2)
+def revolver():
+    c = Cv(600, 316)
+    C, cy = c.c, 138
+    c.part("yoke")
+    pin = c.part("firing_pin", parent="yoke", critical=.45)
+    drum = c.part("drum", parent="yoke")
+    cham = [c.part("chamber_%d" % k, parent="drum", explosive=13) for k in range(6)]
+    wing, tip = c.pair("wing", parent="yoke", lift=.35, thrust=.2), c.pair("wingtip", parent="wing_", lift=.15, thrust=.3)
+    brl, lip = c.part("barrel", parent="yoke"), c.pair("cheek", parent="yoke", armor=5)
+    edge = c.pair("wing_plate", parent="wing_", armor=5)
+    c.add("poly", [(C - 100, 62), (C - 190, 44), (C - 296, 84), (C - 286, 116), (C - 206, 122), (C - 104, 176)], "gunmetal", 5, 9, "bevel", True, wing, 1, True)
+    c.add("poly", [(C - 112, 78), (C - 188, 62), (C - 250, 84), (C - 200, 100), (C - 114, 136)], "crimson", 3, 5, "bevel", False, None, 1, True)
+    for k in range(5):
+        c.groove([(C - 126 - k * 24, 68 + k), (C - 134 - k * 24, 132 - k * 7)], 1.3, 1, True)
+    c.add("poly", [(C - 112, 184), (C - 206, 132), (C - 272, 124), (C - 268, 138), (C - 204, 150), (C - 114, 200)], "steel", 4, 4, "bevel", True, edge, 1, True)
+    c.add("poly", [(C - 262, 52), (C - 288, 66), (C - 298, 120), (C - 288, 190), (C - 274, 214), (C - 260, 186), (C - 254, 112)], "steel", 7, 9, "bevel", True, tip, 1, True)
+    c.glow("line", [(C - 284, 66), (C - 262, 57)], "ember", True, 4)
+    c.glow("line", [(C - 275, 140), (C - 275, 192)], "red", True, 3)
+    c.gun(C - 170, 104, 26, c.pair("wing_gun", parent="wing_"), True, 9, "gold")
+    c.guns += [(C - 274, 212), (C + 274, 212)]
+    c.add("ellipse", box(C, cy, 134), "gunmetal", 5, 8)  # yoke, with the drum turning inside
+    for k in range(24):
+        c.groove([pol(C, cy, 121, k * 15), pol(C, cy, 133, k * 15)], 1.3)
+    c.add("poly", [(C - 34, 250), (C + 34, 250), (C + 28, 300), (C + 36, 302), (C + 36, 314), (C - 36, 314), (C - 36, 302), (C - 28, 300)], "steel", 7, 8, "bevel", True, brl)
+    c.add("rect", (C - 14, 252, C + 14, 316), "obsidian", -5, 2, "bevel", False)
+    c.guns += [(C - 20, 312), (C + 20, 312)]
+    c.add("poly", arc_poly(116, 140, 100, 140, C, cy), "steel", 5, 4, "bevel", True, lip, 1, True)
+    c.add("ellipse", box(C, cy, 117), "obsidian", -3, 2, "bevel", False)
+    c.add("ellipse", box(C, cy, 112), "steel", 10, 18, "dome", False, drum)
+    for k in range(6):
+        a = 90 + k * 60
+        x, y = pol(C, cy, 113, a + 30)  # flutes between the chambers
+        c.add("ellipse", box(x, y, 19), "obsidian", -4, 5, "bevel", False)
+        x, y = pol(C, cy, 71, a)
+        c.add("ellipse", box(x, y, 31), "gold", 2, 3, "bevel", False, cham[k])
+        c.add("ellipse", box(x, y, 26), "obsidian", -4, 3, "bevel", False)
+        mat = ("red", "plasma", "ember", "acid", "magenta", "ember")[k]
+        c.glow("ring", box(x, y, 21), mat, False, 3)
+        for i in range((1, 3, 6, 5, 2, 4)[k]):  # what is loaded: one to six rounds
+            n = (1, 3, 6, 5, 2, 4)[k]
+            c.glow("ellipse", box(*pol(x, y, 0 if n == 1 else 11, a + i * 360 / n), 8 if n == 1 else 3.6), mat)
+    c.add("poly", [pol(C, cy, 37, k * 60) for k in range(6)], "gunmetal", 5, 5, "bevel", False, pin)
+    c.add("ellipse", box(C, cy, 24), "crimson", 6, 12, "dome", False)
+    c.glow("ellipse", box(C, cy, 9), "ember")
+    return c.done()
 
 
-def threshold():
-    c = Cv(640, 318)
-    C, cy, top = c.c, 160, 6
-    c.part("keystone")
-    eye = c.part("eye", parent="keystone", critical=.4)
-    at = [(C + 248 * math.cos(math.radians(k * 45)), cy + 116 * math.sin(math.radians(k * 45))) for k in range(8)]
-    node, seg, order = {}, {}, ((7, top), (0, 7), (1, 0), (2, 1), (5, top), (4, 5), (3, 4))
-    for k, near in order:  # the frame hangs from the keystone, down both sides; the last one closes it
-        up = "keystone" if near == top else "lock_%d" % near
-        seg[k] = near, c.part("beam_%d" % k, parent=up, lift=.06, thrust=.06)
-        node[k] = c.part("lock_%d" % k, parent="beam_%d" % k, lift=.08, thrust=.08)
-    seg[8] = 2, c.part("beam_8", parent="lock_3")
-    plate = {k: c.part("plate_%d" % k, parent="beam_%d" % k, armor=6) for k in (7, 0, 1, 2, 5, 4, 3, 8)}
-    fuel = {k: c.part("cell_%d" % k, parent="beam_%d" % k, explosive=15) for k in (7, 5, 2, 8)}
-    for k, (near, part) in seg.items():
-        a, b = at[near], at[3 if k == 8 else k]
-        n = math.dist(a, b)
-        u = ((b[0] - a[0]) / n, (b[1] - a[1]) / n)
-        v = (-u[1], u[0])
-        if (a[0] + v[0] * 9 - C) ** 2 + (a[1] + v[1] * 9 - cy) ** 2 < (a[0] - C) ** 2 + (a[1] - cy) ** 2:
-            v = (-v[0], -v[1])  # v points out of the gate
+def vise():
+    c = Cv(800, 318)
+    C = c.c
+    c.part("engine")
+    heart = c.part("heart", parent="engine", critical=.45)
+    pis = [c.pair("piston_%d" % k, parent="engine") for k in range(2)]
+    jaw = c.pair("jaw", parent="piston_0_", lift=.4, thrust=.4)
+    end = c.pair("jaw_end", parent="jaw_", lift=.1, thrust=.1)
+    teeth, back = [c.pair("tooth_%d" % k, parent="jaw_" if k < 3 else "jaw_end_", armor=5) for k in range(5)], c.pair("jaw_back", parent="jaw_", armor=5)
+    oil, pack = c.pair("oil", parent="engine", explosive=15), c.pair("cell", parent="jaw_", explosive=20)
+    for k, y in enumerate((52, 112)):  # polished rods in their cylinders
+        c.add("rect", (C - 270, y - 7, C - 60, y + 7), "ivory", 7, 7, "dome", True, pis[k], 1, True)
+        c.add("rect", (C - 172, y - 14, C - 60, y + 14), "gunmetal", 7, 12, "dome", True, pis[k], 1, True)
+        for x in (C - 168, C - 130, C - 92):
+            c.add("rect", (x - 4, y - 16, x + 4, y + 16), "crimson", 3, 2, "bevel", True, pis[k], 1, True)
+    c.add("poly", [(C - 250, 14), (C - 352, 8), (C - 396, 62), (C - 396, 214), (C - 358, 312), (C - 300, 316), (C - 262, 270), (C - 250, 180)], "gunmetal", 8, 14, "bevel", True, jaw, 1, True)
+    c.post += [("rect", (0, 214, C - 230, 318), end[0], 1), ("rect", (C + 230, 214, c.w, 318), end[1], 1)]
+    c.add("poly", [(C - 268, 32), (C - 344, 28), (C - 374, 72), (C - 374, 196), (C - 336, 282), (C - 300, 284), (C - 276, 250), (C - 268, 176)], "crimson", 3, 6, "bevel", False, None, 1, True)
+    c.add("poly", [(C - 284, 48), (C - 336, 44), (C - 356, 80), (C - 356, 190), (C - 326, 262), (C - 304, 262), (C - 288, 236), (C - 284, 170)], "gunmetal", 3, 6, "bevel", False, None, 1, True)
+    for k in range(6):
+        c.add("line", [(C - 350, 172 + k * 11), (C - 294, 172 + k * 11)], "ember" if k % 2 else "obsidian", -1, 1, "flat", False, None, 4, True)
+    c.add("poly", [(C - 386, 74), (C - 400, 86), (C - 400, 196), (C - 386, 206)], "steel", 5, 4, "bevel", True, back, 1, True)
+    for k in range(5):  # teeth
+        y = 34 + k * 56
+        c.add("poly", [(C - 262, y - 6), (C - 236, y + 2), (C - 214, y + 24), (C - 236, y + 46), (C - 262, y + 50)], "steel", 7, 8, "ridge", True, teeth[k], 1, True)
+    c.tank(C - 320, 108, 16, 26, "ember", pack, True)
+    c.gun(C - 330, 276, 24, c.pair("claw_gun", parent="jaw_end_"), True, 10, "gold")
+    c.gun(C - 306, 62, 18, c.pair("jaw_gun", parent="jaw_"), True, 8)
+    c.add("poly", [(C - 48, 6), (C - 78, 30), (C - 82, 128), (C - 50, 172), (C + 50, 172), (C + 82, 128), (C + 78, 30), (C + 48, 6)], "gunmetal", 9, 11)
+    c.add("poly", [(C - 40, 16), (C - 62, 36), (C - 64, 74), (C + 64, 74), (C + 62, 36), (C + 40, 16)], "crimson", 3, 5, "bevel", False)
+    for x in (C - 28, C, C + 28):
+        c.glow("rect", box(x, 12, 9, 3), "ember")
+    for k in range(4):
+        c.groove([(C - 44, 32 + k * 9), (C + 44, 32 + k * 9)], 1.6, 2)
+    c.tank(C - 56, 110, 8, 18, "ember", oil, True)
+    c.add("ellipse", box(C, 122, 36), "obsidian", 1, 3, "bevel", False, heart)
+    c.add("ring", box(C, 122, 32), "gold", 4, 2, "bevel", False, None, 5)
+    c.glow("ellipse", box(C, 122, 19), "red")
+    c.paint("line", [(C - 32, 122), (C + 32, 122)], "obsidian", False, 3)
+    c.paint("line", [(C, 90), (C, 154)], "obsidian", False, 3)
+    return c.done()
 
-        def q(d, e):
-            return a[0] + u[0] * d + v[0] * e, a[1] + u[1] * d + v[1] * e
-        c.add("poly", [q(0, -19), q(n, -19), q(n, 19), q(0, 19)], "gunmetal", 6, 7, "bevel", True, part)
-        c.add("poly", [q(24, 9), q(n - 24, 9), q(n - 34, 27), q(34, 27)], "steel", 5, 5, "bevel", True, plate[k])
-        c.add("poly", [q(22, -8), q(n - 22, -8), q(n - 22, 6), q(22, 6)], "violet", 3, 3, "bevel", False)
-        c.add("line", [q(0, -16), q(n, -16)], "gold", 4, 2, "bevel", False, None, 5)
-        c.glow("line", [q(26, -11), q(n - 26, -11)], "plasma", False, 2)
-        for i in range(int(n // 13)):
-            d = 28 + i * 13
-            if d < n - 28 and not (k in fuel and abs(d - n / 2) < 18):
-                c.add("line", [q(d, -5), q(d + 4, 3)], "gold", 2, 1, "flat", False, None, 2)
-        if k in fuel:
-            c.tank(*q(n / 2, -1), 13, 8, "ember", fuel[k])
-    for k, part in node.items():
-        x, y = at[k]
-        a = math.atan2(y - cy, (x - C) * .5)
-        for d in (-.55, 0, .55):  # horns pointing out of the gate
-            r = 47 if d else 62
-            tip = (x + math.cos(a + d) * r, y + math.sin(a + d) * r * .8)
-            v = (-math.sin(a + d) * 8, math.cos(a + d) * 8)
-            c.add("poly", [(x + v[0], y + v[1]), tip, (x - v[0], y - v[1])], "ivory" if d else "gold", 5, 5, "ridge", True, part)
-        if k in (1, 2, 3):
-            c.guns.append((x, y + 44))
-        c.add("poly", [pol(x, y, 34, 22.5 + i * 45) for i in range(8)], "steel", 8, 7, "bevel", True, part)
-        c.add("poly", [pol(x, y, 27, 22.5 + i * 45) for i in range(8)], "gold", 3, 4, "bevel", False)
-        c.add("ellipse", box(x, y, 21), "obsidian", -5, 3, "bevel", False)
-        emblem(c, k, x, y)
-        for dx in (-26, 26):
-            c.guns.append((x + dx, y + 12))
-    x, y = at[top]
-    c.add("poly", [(x, y - 44), (x - 26, y - 30), (x - 62, y - 40), (x - 56, y - 6), (x - 38, y + 26), (x, y + 52), (x + 38, y + 26), (x + 56, y - 6), (x + 62, y - 40), (x + 26, y - 30)], "gunmetal", 9, 9)
-    c.add("poly", [(x, y - 36), (x - 24, y - 22), (x - 48, y - 28), (x - 44, y - 6), (x - 30, y + 20), (x, y + 41), (x + 30, y + 20), (x + 44, y - 6), (x + 48, y - 28), (x + 24, y - 22)], "gold", 4, 7, "ridge", False)
-    c.add("ellipse", box(x, y, 29, 22), "obsidian", -4, 3, "bevel", False, eye)
-    c.add("ellipse", box(x, y, 25, 18), "ivory", 8, 16, "dome", False)
-    c.glow("ellipse", box(x, y, 12), "magenta")
-    c.paint("ellipse", box(x, y, 3.5, 10), "obsidian")
+
+def pendulum():
+    c = Cv(640, 400)
+    C, py = c.c, 72
+    c.part("mount")
+    piv = c.part("bearing", parent="mount", critical=.45)
+    wing, pod = c.pair("wing", parent="mount", lift=.35), c.pair("engine", parent="wing_", lift=.15, thrust=.5)
+    arm = [c.part("arm_%d" % k, parent="bearing" if k == 0 else "arm_%d" % (k - 1)) for k in range(4)]
+    head, edge = c.part("blade", parent="arm_3"), c.part("edge", parent="blade", armor=6)
+    guard, fuel, cell = c.pair("guard", parent="mount", armor=5), c.pair("tank", parent="wing_", explosive=17), c.part("blade_cell", parent="blade", explosive=20)
+    A = 118.0  # where the swing is, deg
+
+    def at(d, e=0.0):
+        a = math.radians(A)
+        return C + math.cos(a) * d - math.sin(a) * e, py + math.sin(a) * d + math.cos(a) * e
+    c.add("poly", [(C - 40, 34), (C - 150, 22), (C - 252, 54), (C - 262, 82), (C - 150, 92), (C - 40, 116)], "teal", 5, 9, "bevel", True, wing, 1, True)
+    c.add("poly", [(C - 50, 46), (C - 150, 34), (C - 226, 58), (C - 150, 66), (C - 50, 76)], "gunmetal", 3, 4, "bevel", False, None, 1, True)
+    for k in range(7):
+        c.groove([(C - 74 - k * 22, 40), (C - 80 - k * 22, 88)], 1.2, 1, True)
+    c.add("poly", [(C - 236, 26), (C - 262, 30), (C - 282, 70), (C - 274, 124), (C - 258, 144), (C - 244, 120), (C - 236, 76)], "steel", 7, 9, "bevel", True, pod, 1, True)
+    c.glow("line", [(C - 260, 32), (C - 238, 29)], "plasma", True, 4)
+    c.guns += [(C - 258, 142), (C + 258, 142)]
+    c.gun(C - 196, 76, 24, c.pair("wing_gun", parent="wing_"), True, 9, "gold")
+    c.tank(C - 118, 60, 16, 10, "ember", fuel, True)
+    c.add("poly", [(C - 34, 4), (C - 58, 30), (C - 62, 96), (C - 36, 122), (C + 36, 122), (C + 62, 96), (C + 58, 30), (C + 34, 4)], "gunmetal", 7, 10)
+    for x in (C - 18, C + 18):
+        c.glow("rect", box(x, 8, 9, 3), "plasma")
+    c.add("poly", arc_poly(44, 60, 150, 205, C, py), "steel", 6, 5, "bevel", True, guard, 1, True)
+    for k in range(4):  # the arm: a girder of four links, each a place to cut it
+        d0, d1 = 26 + k * 50, 80 + k * 50
+        for e in (-9, 9):
+            c.add("line", [at(d0, e), at(d1, e)], "steel", 6, 3, "bevel", True, arm[k], 7)
+        for i in range(4):
+            c.add("line", [at(d0 + 4 + i * 13, -9), at(d0 + 16 + i * 13, 9)], "gunmetal", 3, 2, "bevel", True, arm[k], 4)
+        if k:
+            c.add("ellipse", box(*at(d0 + 2), 14), "gold", 6, 7, "dome", True, arm[k])
+            c.glow("ellipse", box(*at(d0 + 2), 4), "red")
+    c.add("ellipse", box(C, py, 40), "obsidian", 2, 3, "bevel", False, piv)
+    c.add("ellipse", box(C, py, 35), "gold", 6, 6, "bevel", False)
+    for k in range(8):
+        c.bolt(*pol(C, py, 29, k * 45))
+    c.add("ellipse", box(C, py, 21), "obsidian", -2, 2, "bevel", False)
+    c.glow("ellipse", box(C, py, 13), "plasma")
+    # the blade: a great axe head, its edge along the circle it swings on
+    c.add("poly", [at(214, -16), at(222, -40), at(232, -96), at(246, -128)] + [at(math.cos(t) * 304, math.sin(t) * 304) for t in [math.radians(-26 + k * 4) for k in range(14)]] + [at(246, 128), at(232, 96), at(222, 40), at(214, 16)], "teal", 8, 16, "bevel", True, head)
+    c.add("poly", [at(230, -34), at(244, -88), at(262, -84)] + [at(math.cos(t) * 284, math.sin(t) * 284) for t in [math.radians(-15 + k * 3) for k in range(11)]] + [at(262, 84), at(244, 88), at(230, 34)], "gunmetal", 3, 5, "bevel", False)
+    rim = [math.radians(-26 + k * 4) for k in range(14)]
+    c.add("poly", [at(math.cos(t) * 306, math.sin(t) * 306) for t in rim] + [at(math.cos(t) * 292, math.sin(t) * 292) for t in reversed(rim)], "ivory", 5, 5, "ridge", True, edge)
+    c.glow("line", [at(math.cos(t) * 288, math.sin(t) * 288) for t in rim[1:-1]], "plasma", False, 3)
+    c.tank(*at(256), 14, 14, "ember", cell)
+    c.guns += [at(254, -92), at(254, 92)]
+    return c.done()
+
+
+def husk():
+    c = Cv(620, 318)
+    C = c.c
+    c.part("fighter")
+    pit = c.part("cockpit", parent="fighter", critical=.5)
+    fw = c.pair("fighter_wing", parent="fighter", lift=.5, thrust=.5)
+    mid = c.pair("cruiser", parent="fighter")
+    mw, mf, mp = c.pair("cruiser_wing", parent="cruiser_"), c.pair("cruiser_tank", parent="cruiser_", explosive=13), c.pair("cruiser_plate", parent="cruiser_wing_", armor=5)
+    out = c.pair("hull", parent="cruiser_")
+    ow, ot = c.pair("hull_wing", parent="hull_"), c.pair("hull_tip", parent="hull_wing_")
+    of, op, bow = c.pair("hull_tank", parent="hull_wing_", explosive=19), c.pair("hull_plate", parent="hull_wing_", armor=5), c.pair("bow_plate", parent="hull_", armor=6)
+    # the dreadnought
+    c.add("poly", [(C - 96, 40), (C - 210, 70), (C - 300, 140), (C - 306, 196), (C - 270, 214), (C - 190, 190), (C - 96, 226)], "gunmetal", 6, 12, "bevel", True, ow, 1, True)
+    c.post += [("rect", (0, 0, C - 228, 318), ot[0], 1), ("rect", (C + 228, 0, c.w, 318), ot[1], 1)]
+    c.add("poly", [(C - 104, 60), (C - 206, 88), (C - 278, 146), (C - 200, 150), (C - 104, 176)], "steel", 3, 6, "bevel", False, None, 1, True)
+    for k in range(6):
+        c.groove([(C - 118 - k * 24, 66 + k * 9), (C - 122 - k * 24, 172 - k * 5)], 1.3, 1, True)
+    c.add("poly", [(C - 106, 232), (C - 190, 200), (C - 266, 224), (C - 262, 238), (C - 188, 220), (C - 104, 256)], "steel", 5, 5, "bevel", True, op, 1, True)
+    c.add("poly", [(C, 8), (C - 60, 4), (C - 104, 34), (C - 112, 220), (C - 60, 290), (C, 316), (C + 60, 290), (C + 112, 220), (C + 104, 34), (C + 60, 4)], "gunmetal", 9, 12, "bevel")
+    c.post += [("rect", (C - 112, 0, C, 318), out[0], 1), ("rect", (C, 0, C + 112, 318), out[1], 1)]
+    for x in (C - 78, C - 46):
+        c.glow("rect", box(x, 14, 10, 4), "ember", True)
+    c.add("poly", [(C, 316), (C - 60, 290), (C - 88, 252), (C - 60, 262), (C, 292)], "steel", 5, 6, "bevel", True, bow, 1, True)
+    c.tank(C - 160, 128, 20, 13, "ember", of, True)
+    c.gun(C - 214, 146, 28, c.pair("great_gun", parent="hull_wing_"), True, 12, "gold")
+    c.gun(C - 128, 196, 26, c.pair("hull_gun", parent="hull_wing_"), True, 10, "gold")
+    c.gun(C - 280, 178, 22, c.pair("tip_gun", parent="hull_tip_"), True, 8)
+    # the cruiser docked in it
+    c.add("poly", [(C, 30), (C - 78, 44), (C - 92, 120), (C - 84, 210), (C, 276), (C + 84, 210), (C + 92, 120), (C + 78, 44)], "obsidian", -7, 3, "bevel", False)
+    c.add("poly", [(C - 30, 62), (C - 70, 66), (C - 84, 124), (C - 76, 196), (C - 62, 200), (C - 50, 160), (C - 30, 176)], "teal", 9, 8, "bevel", True, mw, 1, True)
+    c.add("poly", [(C - 74, 126), (C - 79, 150), (C - 72, 190), (C - 64, 190), (C - 64, 126)], "ivory", 3, 3, "bevel", True, mp, 1, True)
+    c.add("poly", [(C, 38), (C - 34, 48), (C - 42, 120), (C - 36, 220), (C, 266), (C + 36, 220), (C + 42, 120), (C + 34, 48)], "teal", 10, 9, "bevel", True)
+    c.post += [("poly", [(C, 38), (C - 34, 48), (C - 42, 120), (C - 36, 220), (C, 266)], mid[0], 1), ("poly", [(C, 38), (C + 34, 48), (C + 42, 120), (C + 36, 220), (C, 266)], mid[1], 1)]
+    for x in (C - 16, C + 16):
+        c.glow("rect", box(x, 50, 9, 3), "plasma")
+    c.tank(C - 60, 94, 8, 13, "ember", mf, True)
+    c.gun(C - 27, 218, 20, c.pair("cruiser_gun", parent="cruiser_"), True, 6, "ivory")
+    # and the fighter in that
+    c.add("poly", [(C, 84), (C - 27, 92), (C - 34, 150), (C - 26, 196), (C, 214), (C + 26, 196), (C + 34, 150), (C + 27, 92)], "obsidian", -8, 3, "bevel", False)
+    c.add("poly", [(C - 6, 104), (C - 28, 98), (C - 31, 140), (C - 20, 176), (C - 6, 160)], "crimson", 9, 5, "bevel", True, fw, 1, True)
+    c.add("poly", [(C, 92), (C - 10, 100), (C - 12, 150), (C, 208), (C + 12, 150), (C + 10, 100)], "crimson", 13, 7, "bevel", True)
+    c.post.append(("poly", [(C, 92), (C - 10, 100), (C - 12, 150), (C, 208), (C + 12, 150), (C + 10, 100)], 1, 1))
+    c.add("ellipse", box(C, 152, 6, 14), "glass", 4, 5, "dome", True, pit)
+    c.glow("rect", box(C, 98, 6, 3), "red")
+    c.glow("line", [(C - 25, 104), (C - 27, 140)], "red", True, 2)
+    c.guns += [(C - 20, 174), (C + 20, 174)]
+    return c.done()
+
+
+def blacksun():
+    c = Cv(420, 318)
+    C, cy = c.c, 158
+    c.part("cage")
+    heart = c.part("heart", parent="cage", critical=.4)
+    shell = [c.part("shell_%d" % k, parent="cage") for k in range(12)] + [c.part("cap_%d" % k, parent="shell_%d" % (k * 2)) for k in range(6)]
+    claw = [c.part("flare_%d" % k, parent="cage", lift=1 / 8, thrust=1 / 8) for k in range(8)]
+    plate, fuel = [c.part("hood_%d" % k, parent="flare_%d" % k, armor=5) for k in range(8)], [c.part("cell_%d" % k, parent="cage", explosive=12) for k in range(4)]
+    R = 112
+    for k in range(8):  # flares: hooked arms round the sun, all bent the same way
+        a = 22.5 + k * 45
+        sx = 1.42 if k in (0, 3, 4, 7) else 1.05
+        q = [pol(0, 0, R + d, a + b) for d, b in ((-6, 0), (14, 1), (30, 5), (42, 12), (48, 22))]
+        q = curve([(C + (x - 0) * (1 + (sx - 1) * i / 4), cy + y * (1 if i < 3 else .97)) for i, (x, y) in enumerate(q)], 24)
+        for i, (x, y) in enumerate(q):
+            c.add("ellipse", box(x, y, 13 - i * .47), "steel", .5 if i else 4, 12 - i * .45, "dome", True, claw[k])
+        c.glow("line", q[3:20], "ember", False, 3)
+        c.add("poly", arc_poly(R + 2, R + 17, a - 10, a + 9, C, cy), "gunmetal", 7, 5, "bevel", True, plate[k])
+        c.guns.append(q[-2])
+    c.add("ellipse", box(C, cy, R + 7), "gunmetal", 6, 6)
+    for k in range(36):
+        c.groove([pol(C, cy, R, k * 10), pol(C, cy, R + 7, k * 10)], 1.2)
+    c.glow("ellipse", box(C, cy, R - 1), "ember")
+    c.add("ellipse", box(C, cy, R - 3), "obsidian", 20, R * .95, "dome", False)
+    for k in range(12):
+        c.post.append(("poly", arc_poly(60, R - 1, k * 30, k * 30 + 30, C, cy), shell[k], 1))
+        c.groove([pol(C, cy, 61, k * 30), pol(C, cy, R - 4, k * 30)], 3, 2)
+        c.add("poly", arc_poly(70, R - 13, k * 30 + 6, k * 30 + 24, C, cy), "gunmetal", 1.5, 3, "bevel", False)
+    for k in range(6):
+        c.post.append(("poly", arc_poly(24, 60, k * 60, k * 60 + 60, C, cy), shell[12 + k], 1))
+        c.groove([pol(C, cy, 25, k * 60), pol(C, cy, 59, k * 60)], 3, 2)
+        c.add("poly", arc_poly(32, 52, k * 60 + 10, k * 60 + 50, C, cy), "gunmetal", 1.5, 3, "bevel", False)
+    c.add("ring", box(C, cy, 62), None, -4, 1, "flat", False, None, 3)
+    for k in range(4):
+        c.tank(*pol(C, cy, R + 4, k * 90), 8, 8, "ember", fuel[k])
+    c.add("ellipse", box(C, cy, 24), "crimson", 2, 4, "bevel", False, heart)
+    c.add("ellipse", box(C, cy, 18), "obsidian", -2, 2, "bevel", False)
+    c.glow("ellipse", box(C, cy, 11), "ember")
+    # what shows where the shell is gone: the fire inside
+    un = Image.new("RGBA", (c.w, c.h), (0, 0, 0, 0))
+    px, ramp = un.load(), [hs.hexc(v) for v in hs.GLOWS["ember"]]
+    for y in range(c.h):
+        for x in range(c.w):
+            d = math.hypot(x - C, y - cy)
+            if d < R - 1:
+                w = 4.6 - 3 * d / R + .45 * (math.sin(x * .13 + 1.7 * math.sin(y * .071)) + math.sin(y * .11 + 1.9 * math.sin(x * .057 + 1))) + (hs.BAYER[y % 4][x % 4] / 16 - .5)
+                px[x, y] = ramp[max(1, min(4, round(w)))] + (255,)
+    c.under = un
     return c.done()
 
 
@@ -690,32 +843,77 @@ def s_wastes(s, boss, me):
     s.sprite(me, 560, 462)
 
 
-def s_city(s, boss, me):
-    rng, cx, cy = s.rng, 480, 162
-    violet, pink, cyan = (120, 60, 210), (224, 80, 220), (110, 215, 255)
-    im = s.im.load()
-    for y in range(cy - 118, cy + 119):  # through the gate: another sky, winding into the middle
-        for x in range(cx - 250, cx + 251):
-            u, v = (x - cx) / 248, (y - cy) / 116
-            r = math.hypot(u, v)
-            if r < .98:
-                w = .5 + .5 * math.sin(3 * math.atan2(v, u) + 9 * math.log(r + .08)) + (hs.BAYER[y % 4][x % 4] / 16 - .5) * .5
-                k = 0 if w < .35 else 1 if w < .7 else 2 if w < .98 else 3
-                im[x, y] = ((8, 5, 20), (30, 14, 62), (76, 34, 138), (170, 84, 220))[k] + (255,)
-                if rng.random() < .006:
-                    im[x, y] = (255, 240, 255, 255)
-    s.disc(cx, cy, 54, 26, (246, 214, 255), 210, 12)
-    s.sprite(boss, 480, 160, 1)
-    s.disc(299 + 6, 80, 40, 40, cyan, 70, 12)  # the two locks at work shine
-    s.disc(728, 162, 40, 40, pink, 90, 12)
-    for x, y, x1 in ((392, 178, 318), (420, 190, 402)):  # Thunderhead's lightning
-        s.bolt((x, y), (x1, SH), cyan)
-    for x, y, r, vx, vy in ((560, 360, 17, .22, .97), (668, 420, 24, .5, .86), (628, 300, 13, .5, .86)):  # Orrery's rocks
-        s.line([(x - vx * 120, y - vy * 120), (x, y)], pink, 2, 7)
-        s.sprite(rock(rng, r), x, y, .5)
-    s.sprite(me, 492, 462)
-    for x, y in ((478, 372), (500, 398), (250, 330), (712, 330)):
+def s_revolver(s, boss, me):
+    s.sprite(boss, 480, 160)
+    s.layer(lambda d: [d.arc(box(480, 140, 152), a, a + 9, fill=(255, 196, 92, 230), width=3) for a in range(196, 262, 15)])  # it turns a chamber on
+    s.layer(lambda d: d.polygon([pol(480, 140, 162, 274), pol(480, 140, 142, 274), pol(480, 140, 152, 284)], fill=(255, 196, 92, 255)))
+    s.disc(480, 322, 40, 26, (255, 120, 70), 190, 9)  # a single great shell out of the barrel, and the case it left
+    s.line([(480, 322), (480, 392)], (255, 150, 80), 12, 14)
+    s.disc(480, 400, 17, 24, (232, 42, 36), 255, 1)
+    s.disc(480, 398, 9, 15, (255, 224, 208), 255, 1)
+    s.layer(lambda d: [d.line([(x, k), (x, k + 8)], fill=SHOT + (220,), width=2) for x in (444, 516) for k in range(330, SH, 16)])
+    for x, y, vx in ((305, 270, -.1), (322, 330, -.1), (655, 270, .1), (640, 330, .1), (206, 300, 0), (754, 300, 0)):
+        s.shot(x, y, vx, 1)
+    s.sprite(me, 590, 455)
+
+
+def s_vise(s, boss, me):
+    s.layer(lambda d: d.rectangle((246, 180, 714, SH), fill=SHOT + (26,)))
+    for m in (-1, 1):  # the jaws rush in from the sides
+        for k in range(9):
+            y, x = 60 + k * 30, 480 + m * 398
+            s.layer(lambda d: d.line([(x, y), (x + m * s.rng.randint(24, 74), y)], fill=(210, 224, 244, 130), width=2))
+        for k in range(3):
+            x = 480 + m * (188 - k * 26)
+            s.layer(lambda d: d.line([(x, 262), (x - m * 13, 276), (x, 290)], fill=SHOT + (240 - k * 60,), width=4))
+    s.sprite(boss, 480, 160)
+    for x, y in ((398, 330), (562, 330), (440, 385), (520, 385)):
         s.shot(x, y)
+    for x, y in ((165, 370), (178, 440), (782, 370), (795, 440)):
+        s.shot(x, y)
+    s.sprite(me, 480, 455)
+    s.line([(480, 422), (480, 156)], (120, 220, 255), 2, 3)  # between the jaws the way to the heart is open
+    s.spray(480, 150, 16, [(255, 255, 255), (255, 190, 120)], 40)
+
+
+def s_pendulum(s, boss, me):
+    px, py = 480, 72
+    for k in range(16):  # the swing behind the blade
+        a = 112 - k * 3.6
+        s.layer(lambda d: d.arc(box(px, py, 300), a - 27, a + 22, fill=(110, 215, 255, 100 - k * 6), width=16))
+    s.layer(lambda d: [d.arc(box(px, py, 306), a, a + 2.4, fill=SHOT + (220,), width=3) for a in range(148, 184, 5)])
+    s.sprite(boss, 480, 200)
+    for x, y in ((222, 215), (222, 270), (738, 215), (738, 270), (676, 190), (690, 330)):
+        s.shot(x, y)
+    s.sprite(me, 640, 448)
+
+
+def s_husk(s, boss, me):
+    s.sprite(boss, 480, 162)
+    for x, y in ((266, 210), (270, 262), (276, 322), (350, 262), (360, 322), (372, 390), (610, 262), (600, 322), (588, 390), (694, 210), (690, 262), (684, 322), (200, 240), (760, 240), (453, 330), (507, 330)):
+        s.shot(x, y, (480 - x) / 900, 1)
+    s.sprite(me, 480, 455)
+
+
+def s_blacksun(s, boss, me):
+    c = boss.cv
+    s.im = Image.blend(s.im, Image.new("RGBA", s.im.size, (2, 2, 7, 255)), .8)  # it has put the city's lights out
+    hot, gone = (255, 176, 84), ("shell_2", "shell_3", "shell_7", "cap_1", "shell_11")
+    lit = background("alien_city")
+    shafts = Image.new("L", (SW, SH), 0)
+    d = ImageDraw.Draw(shafts)
+    for a0, a1 in ((60, 120), (210, 240), (330, 360)):  # every hole you make in it lets light out
+        d.polygon([(480, 164)] + [pol(480, 164, 620, a) for a in range(a0 + 3, a1 - 2, 3)], fill=190)
+    d.ellipse(box(480, 164, 190), fill=90)
+    shafts = shafts.filter(ImageFilter.GaussianBlur(7))
+    s.im.paste(Image.blend(lit, Image.new("RGBA", lit.size, hot + (255,)), .34), (0, 0), shafts)
+    s.disc(480, 164, 150, 142, hot, 110, 22)
+    im = c.under.copy()
+    im.alpha_composite(without(c, boss, gone))
+    s.sprite(im, 480, 164, 0)
+    for x, y in ((150, 330), (232, 424), (318, 300), (742, 300), (806, 420), (690, 452), (420, 340), (548, 360)):
+        s.shot(x, y)
+    s.sprite(me, 505, 452, .6)
 
 
 BOSSES = {  # stage: name, line, drawing, scene, parts lost at each step (with their children), what the steps are
@@ -738,9 +936,23 @@ BOSSES = {  # stage: name, line, drawing, scene, parts lost at each step (with t
                       ("blade_1", "blade_3", "blade_4", "blade_9", "cell_0"), tuple("blade_%d" % k for k in (0, 1, 2, 3, 4, 6, 8, 9, 10, 12)) + ("cell_0", "cell_2"),
                       "Blades shot on the way never come back", "Few blades: it folds them into a spear and dives"),
     "alien_wastes": ("CRESCENT", "", None, s_wastes, (), (), "", ""),  # in the game already: only its scene, no sheet
-    "alien_city": ("THRESHOLD", "The gate they came through. Seven locks, one for each boss you beat: each brings its attack back through the gate.", threshold, s_city,
-                   ("lock_3", "plate_7", "cell_2"), ("beam_4", "beam_0", "plate_7", "cell_5"),
-                   "Break a lock and that attack is gone for good", "Too few to hold it: the gate runs wild and pulls"),
+}
+FINALS = {  # five to choose from for the last stage, the alien city; the same columns
+    "final_1": ("REVOLVER", "Six chambers, six weapons. The drum clicks round and whatever sits at the barrel fires next.", revolver, s_revolver,
+                ("chamber_1", "chamber_4", "wingtip_r"), ("chamber_1", "chamber_2", "chamber_4", "chamber_5", "wing_l", "wing_plate_r"),
+                "Blow a chamber: that turn is a click, and a breather", "Last rounds: it spins and fires without aiming"),
+    "final_2": ("VISE", "Two jaws as tall as half the screen slam together on you. Only while they are open is the heart in reach.", vise, s_vise,
+                ("tooth_1_l", "tooth_2_l", "cell_r", "tooth_3_r"), ("piston_0_l", "piston_1_l", "tooth_1_r", "cell_r"),
+                "Knock teeth out and there is a gap to stand in", "One jaw off its pistons: the other swings wild"),
+    "final_3": ("PENDULUM", "A blade on a long arm swings back and forth, and with every hit faster and lower. Find the rhythm.", pendulum, s_pendulum,
+                ("engine_l", "tank_r", "edge"), ("blade", "wing_l", "arm_3"),
+                "Without its edge the blade shoves, but can't cut", "Cut the arm mid-swing: the blade flies off, ahead"),
+    "final_4": ("HUSK", "A dreadnought. Inside it a cruiser. Inside that a fighter as quick as you, with your own weapons.", husk, s_husk,
+                ("hull_l", "hull_r"), ("cruiser_l", "cruiser_r"),
+                "The wreck breaks open and the cruiser flies out", "Last phase, a duel: one small red ship against you"),
+    "final_5": ("BLACK SUN", "It puts out the light: the screen goes dark. Every hole you shoot in its shell lets a beam of light out.", blacksun, s_blacksun,
+                ("shell_2", "shell_3", "cap_1", "flare_1", "shell_8"), tuple("shell_%d" % k for k in (0, 1, 2, 3, 5, 6, 8, 9, 10)) + ("cap_2", "cap_4", "flare_1", "flare_6", "flare_4"),
+                "The more you hit it, the more you can see", "Its fire is loose: now it's the light that burns"),
 }
 
 
@@ -783,6 +995,10 @@ def shot_apart(c, img, lost, seed):
     char.putalpha(img.getchannel("A"))
     out.paste(char, (0, 0), near)
     out.putalpha(ImageChops.subtract(img.getchannel("A"), cut))
+    if hasattr(c, "under"):
+        im = c.under.copy()
+        im.alpha_composite(out)
+        return im
     # nothing hangs in the air: whatever lost its hold on the biggest piece falls away too
     a, left, best = out.load(), set(), []
     left = {q for q in solid if a[q][3]}
@@ -829,22 +1045,23 @@ def part_map(c):
 
 
 def build(stage):
-    name, line, draw, scene, lost1, lost2, say1, say2 = BOSSES[stage]
+    place = "alien_city" if stage in FINALS else stage
+    name, line, draw, scene, lost1, lost2, say1, say2 = (BOSSES | FINALS)[stage]
     if not draw:
-        s = Scene(stage, 5)
+        s = Scene(place, 5)
         scene(s, picture("enemies/crescent/sprite.png"), picture("player/sprite.png"))
         return s.im.convert("RGB").tobytes()
     c = draw()
     img = c.render()
     img.cv = c  # the scenes that show a part missing need it
-    s = Scene(stage, 5)
+    s = Scene(place, 5)
     scene(s, img, picture("player/sprite.png"))
     sheet = Image.new("RGBA", (SW, SH + 56 + 232), INK + (255,))
     sheet.paste(s.im, (0, 56))
     d = ImageDraw.Draw(sheet)
     f = {n: ImageFont.load_default(n) for n in (24, 15, 13)}
     d.text((14, 5), name, PAPER, f[24])
-    d.text((946, 12), stage.replace("_", " ").upper(), DIM, f[15], anchor="ra")
+    d.text((946, 12), (place + "  " + stage[6:] if place != stage else place).replace("_", " ").upper(), DIM, f[15], anchor="ra")
     d.text((14, 34), line, DIM, f[15])
     y0 = SH + 56
     tiles = ((part_map(c), "Yellow: weak point  orange: tanks  grey: armour  red: guns"), (shot_apart(c, img, lost1, 1), say1), (shot_apart(c, img, lost2, 2), say2))
@@ -866,15 +1083,22 @@ def build(stage):
     return s.im.convert("RGB").tobytes()
 
 
+def overview(path, titles, scenes):
+    rows = (len(scenes) + 1) // 2
+    im = Image.new("RGB", (SW * 2 + 8, (SH + 34) * rows), INK)
+    d = ImageDraw.Draw(im)
+    for i, (t, b) in enumerate(zip(titles, scenes)):
+        x, y = i % 2 * (SW + 8), i // 2 * (SH + 34)
+        d.text((x + 10, y + 5), t, PAPER, ImageFont.load_default(20))
+        im.paste(Image.frombytes("RGB", (SW, SH), b), (x, y + 34))
+    im.save(os.path.join(OUT, path), optimize=True)
+
+
 if __name__ == "__main__":
-    names = sys.argv[1:] or list(BOSSES)
+    names = sys.argv[1:] or list(BOSSES) + list(FINALS)
     with Pool() as pool:
         scenes = pool.map(build, names, 1)
-    if names == list(BOSSES):
-        im = Image.new("RGB", (SW * 2 + 8, (SH + 34) * 4), INK)
-        d = ImageDraw.Draw(im)
-        for i, (n, b) in enumerate(zip(names, scenes)):
-            x, y = i % 2 * (SW + 8), i // 2 * (SH + 34)
-            d.text((x + 10, y + 5), "%d  %s: %s" % (i + 1, n.replace("_", " ").upper(), BOSSES[n][0]), PAPER, ImageFont.load_default(20))
-            im.paste(Image.frombytes("RGB", (SW, SH), b), (x, y + 34))
-        im.save(os.path.join(OUT, "boss_ideas.png"), optimize=True)
+    if not sys.argv[1:]:
+        n = len(BOSSES)
+        overview("boss_ideas.png", ["%d  %s: %s" % (i + 1, k.replace("_", " ").upper(), BOSSES[k][0]) for i, k in enumerate(BOSSES)], scenes[:n])
+        overview("boss_finals.png", ["%s  %s" % (k[6:], FINALS[k][0]) for k in FINALS], scenes[n:])
