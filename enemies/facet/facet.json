@@ -1,0 +1,110 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			58,
+			85
+		],
+		[
+			61,
+			85
+		],
+		[
+			58,
+			81
+		],
+		[
+			61,
+			81
+		]
+	],
+	"face": true,
+	"parts": [
+		{
+			"name": "hull",
+			"color": "#ffffff"
+		},
+		{
+			"name": "arm_l",
+			"parent": "hull",
+			"lift": 0.3,
+			"thrust": 0.1,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "arm_r",
+			"parent": "hull",
+			"lift": 0.3,
+			"thrust": 0.1,
+			"color": "#b44cff"
+		},
+		{
+			"name": "mirror_l",
+			"parent": "arm_l",
+			"lift": 0.2,
+			"glass": [
+				-0.82,
+				0.57
+			],
+			"color": "#ffdf00"
+		},
+		{
+			"name": "mirror_r",
+			"parent": "arm_r",
+			"lift": 0.2,
+			"glass": [
+				0.82,
+				0.57
+			],
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "core",
+			"parent": "hull",
+			"critical": 0.5,
+			"color": "#ff0089"
+		},
+		{
+			"name": "drive",
+			"parent": "hull",
+			"thrust": 0.8,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "lance",
+			"parent": "hull",
+			"color": "#0a00ff"
+		},
+		{
+			"name": "keel",
+			"parent": "hull",
+			"armor": 5,
+			"color": "#ff884c"
+		},
+		{
+			"name": "shoulder_l",
+			"parent": "hull",
+			"armor": 5,
+			"color": "#00ff9f"
+		},
+		{
+			"name": "shoulder_r",
+			"parent": "hull",
+			"armor": 5,
+			"color": "#f04cff"
+		},
+		{
+			"name": "tip_l",
+			"parent": "mirror_l",
+			"armor": 5,
+			"color": "#c9ff00"
+		},
+		{
+			"name": "tip_r",
+			"parent": "mirror_r",
+			"armor": 5,
+			"color": "#4ca5ff"
+		}
+	]
+}

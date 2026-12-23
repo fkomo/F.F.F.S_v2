@@ -95,7 +95,8 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   fires along it (`shoot` carries the direction; zero means aimed at the player), the rest bank. With `prey` set it dives instead of stalling
   (`_dive`). How it goes down follows the stage's `falls` (`fallen()` is how far along). `slow` (static) is the speed of time for all enemies. A wave's ship has `squad` (the formation, shared) and `slot` (its place in it) and flies there; `run` / `run_to` send it on an attack run, and it is never removed for leaving the screen while it flies. A shield bearer feeds the shields of its neighbours (`links`, `fed`, `_link_tick`).
   Ships with ways of their own override `_course`, `_turn`, `_fire`, `limbs` or `charge_points`: `urchin.gd` (flings spines, `flung`),
-  `hive.gd` (`launched`) and its `wasp.gd`, `maw.gd` (sets `beam`), `serpent.gd`. `charge` and `charge_points()` are the glow before firing.
+  `hive.gd` (`launched`) and its `wasp.gd`, `maw.gd` (sets `beam`), `serpent.gd`, `lancer.gd` (`lane`), `wraith.gd` (`unseen`, `faded.gdshader`), `lodestone.gd` (`lode`), `facet.gd`,
+  `gemini.gd` (`wire`), `colony.gd` (`budded`) and its `cell.gd`, a body made from the piece that came off. `charge` and `charge_points()` are the glow before firing.
 - **`limb.gd`** (extends `enemy.gd`): a body of its own that belongs to a `host` and goes where that puts it: the Maw's jaws
   (`maw._place` pins them), the Serpent's links (`serpent_link.gd` trails the link `ahead`). It shares the host's shield.
   `minor` bodies are no kill, `led` ones are not pushed or dragged, bodies of one `kin` ignore each other.
@@ -112,7 +113,7 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
   shields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair; `_offer`: the boss's three;
-  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom, whole; `level` is the one played, `stage` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the intermezzo; `_fighting()` is false while a scene plays or the ship leaves), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss: `_spawning`, `_next_wave`, `_launch`; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`) + enemy
+  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom, whole; `level` is the one played, `stage` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the intermezzo; `_fighting()` is false while a scene plays or the ship leaves), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss: `_spawning`, `_next_wave`, `_launch`; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`), Gemini's wires (`_move_wires`), the Lodestone's pull (`_bend`, `_lure`), mirrors (`_glance`, `_bystanders`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
   its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,
   `_fire_laser`, `_impact`, `_separate`, `_update_pickups`...).
@@ -128,12 +129,12 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `skip()`.
 - **`rock.gd`** (extends `destructible.gd`): an asteroid. `image(r)` draws a fresh one; it drifts, turns, and splits
   into 2 or 3 pieces (`broke`) once worn down below `SPLIT`.
-- **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, novas, drones, enemy shots, the glow before they fire, the Maw's beam, spines, engine fire and the light on fuel tanks are drawn. Static functions that draw on
+- **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, novas, drones, enemy shots, the glow before they fire, the Maw's beam, the Lancer's lane, Gemini's wire, the Lodestone's rings, spines, engine fire and the light on fuel tanks are drawn. Static functions that draw on
   the canvas they are given, so a stand-in can record them without a window.
 - **`distort.gdshader`**: bends ships and ground around wells, along railgun shots and under nova waves, below the `fx` layer.
   `main._update_distort` feeds it and hides it when nothing bends. Headless runs report its compile errors.
 - **`cheat.gd`**: cheat-wheel, also a CanvasLayer that pauses the tree; open while Q is held, changes
-  `main.slots`, `main.ammo` and `main.powers` directly, and calls `main.parade()` (one of every ship).
+  `main.slots`, `main.ammo` and `main.powers` directly, and calls `main.send()` (a formation of `WAVES`).
 - **`pixui.gd`**: the oldschool UI kit for HUD and menu: built-in 5x7 bitmap font (`GLYPHS`, add
   missing characters there) plus a bold proportional 9-px `BIG` font for headings, 7x7 `ICONS`,
   13x13 colour `ICONS13` for the weapons and crates, `crate()`,

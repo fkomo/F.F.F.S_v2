@@ -758,7 +758,186 @@ def serpent():
         c.save(folder, kind, guns, own=True)
 
 
-SHIPS = [war_halo, warden, hammer, strider, kite, rift, eclipse, prism, triskel, skew, lantern, liner, urchin, hive, maw, serpent]
+def lancer():
+    """A drill with three engines behind it (lancer.gd). The edges of the drill and the shoulders are armoured, the rear is bare."""
+    c = hs.Canvas()
+    c.part("hull")
+    fins = pair(c, "fin", parent="hull", lift=.5)
+    eng = [c.part("engine_%d" % i, parent="hull", thrust=1 / 3) for i in range(3)]
+    tank = c.part("fuel", parent="hull", explosive=13)
+    drill = c.part("drill", parent="hull")
+    c.add("poly", [(48, 30), (26, 14), (30, 42), (48, 58)], "crimson", 5, 5, "ridge", mirror=True)
+    for x in (47, C):
+        c.add("rect", (x - 6, 6, x + 6, 28), "gunmetal", 5, 3, mirror=x != C)
+        glow(c, "rect", (x - 3, 6, x + 3, 11), "ember", mirror=x != C)
+    c.add("poly", sym([(46, 22), (42, 44), (46, 66), (52, 72)]), "obsidian", 7, 6)
+    glow(c, "ellipse", box(C, 44, 5, 8), "ember")
+    c.add("poly", sym([(41, 62), (40, 72), (C, 116)]), "steel", 11, 12, "ridge")
+    for y in (70, 79, 88, 97):  # the drill's thread
+        w = (116 - y) * 0.42
+        c.groove([(C - w, y - 3), (C + w, y + 5)], 2, 2)
+    both(c, "poly", [(44, 24), (20, 8), (24, 48), (42, 60)], fins)
+    for i, x in enumerate((47, C, W - 1 - 47)):
+        c.assign("rect", (x - 6, 5, x + 6, 21), eng[i])
+    c.assign("ellipse", box(C, 44, 6, 9), tank)
+    c.assign("rect", (30, 66, 89, 119), drill)
+    plate(c, "edge", "poly", [(38, 71), (45, 71), (59, 103), (59, 118)], mirror=True, margin=1)
+    plate(c, "shoulder", "poly", [(24, 10), (27, 14), (32, 41), (44, 55), (44, 60), (28, 44)], mirror=True, margin=1)
+    c.save(os.path.join(ROOT, "enemies", "lancer"), "lancer", [])
+
+
+def wraith():
+    """Manta that fades out (wraith.gd). Two guns under the reactor (critical); each wing is half its lift."""
+    c = hs.Canvas()
+    c.part("spine")
+    wings = pair(c, "wing", parent="spine", lift=.5, thrust=.5)
+    eye = c.part("reactor", parent="spine", critical=.5)
+    guns = pair(c, "gun", parent="spine")
+    c.add("poly", sym([(56, 12), (44, 26), (22, 32), (3, 62), (10, 60), (16, 74), (26, 66), (34, 84), (44, 74), (51, 98),
+                       (C, 112)]), "violet", 8, 12, "ridge")
+    c.add("poly", sym([(56, 22), (50, 40), (50, 70), (56, 92)]), "obsidian", 5, 5, "ridge", solid=False)
+    c.groove([(44, 32), (22, 50), (14, 66)], mirror=True)
+    c.groove([(46, 44), (36, 60), (34, 76)], mirror=True)
+    glow(c, "line", [(47, 30), (28, 42), (10, 58)], "magenta", mirror=True)
+    glow(c, "poly", [(52, 74), (57, 80), (57, 86), (53, 82)], "magenta", mirror=True)
+    glow(c, "ellipse", box(C, 46, 4, 7), "magenta")
+    both(c, "poly", [(47, 0), (47, 88), (0, 100), (0, 20)], wings)
+    both(c, "poly", [(48, 74), (58, 74), (58, 96), (48, 96)], guns)
+    c.assign("ellipse", box(C, 46, 5, 8), eye)
+    plate(c, "claw", "poly", [(2, 66), (10, 62), (16, 77), (26, 69), (34, 87), (45, 77), (45, 68), (35, 77), (27, 60), (17, 67),
+                               (12, 54), (2, 58)], mirror=True)
+    c.save(os.path.join(ROOT, "enemies", "wraith"), "wraith", [(54, 82), (65, 82), (54, 90), (65, 90)], face=True)
+
+
+def lodestone():
+    """A dark core (critical) in a gold ring with a magnet pole at either end (lodestone.gd): the guns sit on the poles."""
+    c = hs.Canvas()
+    c.part("shell")
+    ring = pair(c, "ring", parent="shell", lift=.5, thrust=.5)
+    poles = c.part("pole_l", parent="ring_l"), c.part("pole_r", parent="ring_r")
+    core = c.part("core", parent="shell", critical=.5)
+    c.add("ring", box(C, C, 54, 30), "gold", 5, 3, width=10)
+    for k in range(12):
+        x, y = C + math.cos((k + .5) * math.pi / 6) * 49, C + math.sin((k + .5) * math.pi / 6) * 25
+        glow(c, "ellipse", box(x, y, 1.5), "magenta")
+    at = [(18, 34), (101, 85)]
+    for x, y in at:
+        c.add("ellipse", box(x, y, 11), "gunmetal", 6, 5, "dome")
+        glow(c, "ellipse", box(x, y, 3.5), "magenta")
+    c.add("ellipse", box(C, C, 24), "violet", 8, 8, "dome")
+    c.add("ellipse", box(C, C, 16), "obsidian", -5, 2, "flat", solid=False)
+    glow(c, "ellipse", box(C, C, 8), "magenta")
+    c.add("ellipse", box(C, C, 4), "obsidian", -1, 1, "flat", solid=False)
+    c.assign("rect", (0, 0, C, 119), ring[0])
+    c.assign("rect", (C, 0, 119, 119), ring[1])
+    c.assign("ellipse", box(C, C, 24), 1)
+    for (x, y), p in zip(at, poles):
+        c.assign("ellipse", box(x, y, 11), p)
+    c.assign("ellipse", box(C, C, 9), core)
+    lower = [(C + math.cos(math.radians(k)) * 58, C + math.sin(math.radians(k)) * 34) for k in range(100, 194, 6)]
+    inner = [(C + math.cos(math.radians(k)) * 38, C + math.sin(math.radians(k)) * 17) for k in range(190, 96, -6)]
+    plate(c, "band", "poly", lower + inner, margin=2)
+    plate(c, "band_r", "poly", [(W - 1 - x, W - 1 - y) for x, y in lower + inner], margin=2)
+    plate(c, "cheek", "poly", arc_poly(17, 26, 148, 212), mirror=True, margin=2)
+    c.save(os.path.join(ROOT, "enemies", "lodestone"), "lodestone", at + [(x, y + 6) for x, y in at], spin=[.2, .5])
+
+
+def facet():
+    """Two mirrors in front of a small ship (facet.gd). "glass": the way each mirror faces; shots glance off that side."""
+    c = hs.Canvas()
+    c.part("hull")
+    arms = pair(c, "arm", parent="hull", lift=.3, thrust=.1)
+    glass = [c.part("mirror_l", parent="arm_l", lift=.2, glass=[-.82, .57]),
+             c.part("mirror_r", parent="arm_r", lift=.2, glass=[.82, .57])]
+    core = c.part("core", parent="hull", critical=.5)
+    drive = c.part("drive", parent="hull", thrust=.8)
+    muzzle = c.part("lance", parent="hull")
+    c.add("poly", sym([(52, 8), (44, 24), (48, 60), (54, 74)]), "obsidian", 7, 7, "ridge")
+    c.add("line", [(50, 40), (28, 58)], "gunmetal", 3, 2, width=6, mirror=True)
+    c.add("line", [(52, 60), (42, 80)], "gunmetal", 3, 2, width=6, mirror=True)
+    c.add("rect", (56, 66, 63, 88), "gunmetal", 4, 2)
+    glow(c, "rect", (58, 84, 61, 87), "plasma")
+    c.add("poly", [(4, 38), (12, 34), (55, 94), (54, 110), (50, 108)], "steel", 4, 3, mirror=True)  # the frames
+    c.add("poly", [(8, 42), (13, 39), (53, 96), (52, 104)], "glass", 5, 3, solid=False, mirror=True)
+    for t in (.25, .5, .75):
+        x, y = 8 + 44 * t, 38 + 62 * t
+        c.groove([(x - 3, y + 4), (x + 7, y - 4)], mirror=True)
+    c.add("ellipse", box(C, 40, 9.5), "obsidian", -2, 1, "flat", solid=False)
+    glow(c, "ellipse", box(C, 40, 6.5), "plasma")
+    glow(c, "rect", (54, 11, 65, 13), "plasma")
+    both(c, "line", [(47, 42), (28, 58)], arms, width=8)
+    both(c, "line", [(48, 66), (42, 80)], arms, width=8)
+    both(c, "poly", [(0, 34), (12, 30), (57, 92), (57, 116), (48, 112)], glass)
+    c.assign("rect", (56, 74, 63, 90), muzzle)
+    c.assign("ellipse", box(C, 40, 7.5), core)
+    c.assign("rect", (50, 6, 69, 18), drive)
+    plate(c, "keel", "rect", (50, 54, 69, 70), margin=2)
+    plate(c, "shoulder", "poly", [(52, 18), (44, 24), (46, 40), (50, 34), (54, 29), (56, 18)], mirror=True, margin=1)
+    plate(c, "tip", "poly", [(2, 36), (13, 32), (21, 46), (12, 54)], mirror=True, margin=1)  # upper end of each mirror
+    c.save(os.path.join(ROOT, "enemies", "facet"), "facet", [(58, 85), (61, 85), (58, 81), (61, 81)], face=True)
+
+
+def gemini():
+    """One of the twins, the left one (gemini.gd makes the other of the mirrored copy). The emitter on its right holds the wire."""
+    c = hs.Canvas(56, 100)
+    c.part("hull")
+    horns = c.part("horn_t", parent="hull", lift=.5, thrust=.5), c.part("horn_b", parent="hull", lift=.5, thrust=.5)
+    core = c.part("core", parent="hull", critical=.5)
+    em = c.part("spark", parent="hull")
+    c.add("poly", [(30, 4), (14, 16), (5, 42), (8, 70), (24, 96), (22, 74), (30, 62), (36, 50), (30, 38), (24, 26)],
+          "gold", 7, 8, "ridge")
+    c.add("poly", [(20, 34), (38, 40), (44, 50), (38, 60), (20, 66)], "obsidian", 5, 4)
+    c.add("ellipse", box(43, 50, 6), "steel", 4, 3, "dome")
+    glow(c, "ellipse", box(44, 50, 3.5), "magenta")
+    glow(c, "ellipse", box(28, 50, 4), "magenta")
+    c.groove([(20, 18), (12, 42), (15, 72)])
+    c.assign("rect", (0, 0, 55, 33), horns[0])
+    c.assign("rect", (0, 67, 55, 99), horns[1])
+    c.assign("ellipse", box(28, 50, 5), core)
+    c.assign("ellipse", box(44, 50, 6.5), em)
+    plate(c, "edge", "poly", [(3, 34), (13, 34), (13, 66), (3, 66)], margin=1)
+    plate(c, "blade_t", "poly", [(30, 2), (12, 15), (4, 33), (12, 33), (20, 20), (30, 10)], margin=1)
+    plate(c, "blade_b", "poly", [(4, 67), (13, 67), (18, 80), (24, 90), (26, 99), (8, 80)], margin=1)
+    c.save(os.path.join(ROOT, "enemies", "gemini"), "gemini", [])
+
+
+def colony():
+    """Seven cells on necks, a nucleus with a gun in each (colony.gd). It dies with the middle one (critical); a cell that comes
+    off with a live nucleus flies on. No lift: it doesn't stall."""
+    c = hs.Canvas()
+    c.part("middle")
+    core = c.part("nucleus", parent="middle", critical=.5)
+    at = [(*pol(C, C, d, a), r) for a, d, r in ((20, 42, 14), (78, 43, 13), (140, 43, 14), (196, 44, 12), (255, 42, 14), (318, 43, 13))]
+    for x, y, _ in at:
+        c.add("line", [(C, C), (x, y)], "teal", 3, 3, width=9)
+    guns, cells = [], []
+    for i, (x, y, r) in enumerate([(C, C, 17)] + at):
+        c.add("ellipse", box(x, y, r), "teal", 7, 8, "dome")
+        c.add("ellipse", box(x, y, r * .55), "obsidian", -3, 1, "flat", solid=False)
+        glow(c, "ellipse", box(x, y, r * .36), "acid")
+        for k in range(5):
+            c.bolt(*pol(x, y, r * .78, k * 72 + i * 25))
+    for i, (x, y, r) in enumerate(at):
+        cells.append(c.part("cell_%d" % i, parent="middle", thrust=1 / 6))
+        n = c.part("nucleus_%d" % i, parent="cell_%d" % i)
+        c.assign("line", [(C, C), (x, y)], cells[-1], width=11)
+        c.assign("ellipse", box(x, y, r + 2), cells[-1])
+        c.assign("ellipse", box(x, y, r * .55), n)
+        guns.append((x, y))
+    guns.append((C, C))
+    c.assign("ellipse", box(C, C, 18), 1)
+    c.assign("ellipse", box(C, C, 9), core)
+    for i, (x, y, r) in enumerate(at):  # a shell on the outer side of every cell
+        t = math.degrees(math.atan2(y - C, x - C))
+        plate(c, "shell_%d" % i, "poly", arc_poly(r * .62, r * 1.2, t - 112, t + 112, cx=x, cy=y, n=20), margin=1)
+    for i in range(6):  # and between the necks
+        a = [20, 78, 140, 196, 255, 318, 380][i:i + 2]
+        plate(c, "guard_%d" % i, "poly", arc_poly(11.5, 19, a[0] + 19, a[1] - 19), margin=1)
+    c.save(os.path.join(ROOT, "enemies", "colony"), "colony", guns, spin=[.12, .35])
+
+
+SHIPS = [war_halo, warden, hammer, strider, kite, rift, eclipse, prism, triskel, skew, lantern, liner, urchin, hive, maw, serpent,
+         lancer, wraith, lodestone, facet, gemini, colony]
 
 if __name__ == "__main__":
     for ship in SHIPS:

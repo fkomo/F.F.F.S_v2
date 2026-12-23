@@ -1,0 +1,71 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			54,
+			82
+		],
+		[
+			65,
+			82
+		],
+		[
+			54,
+			90
+		],
+		[
+			65,
+			90
+		]
+	],
+	"face": true,
+	"parts": [
+		{
+			"name": "spine",
+			"color": "#ffffff"
+		},
+		{
+			"name": "wing_l",
+			"parent": "spine",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "wing_r",
+			"parent": "spine",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#b44cff"
+		},
+		{
+			"name": "reactor",
+			"parent": "spine",
+			"critical": 0.5,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "gun_l",
+			"parent": "spine",
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "gun_r",
+			"parent": "spine",
+			"color": "#ff0089"
+		},
+		{
+			"name": "claw_l",
+			"parent": "wing_l",
+			"armor": 5,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "claw_r",
+			"parent": "wing_r",
+			"armor": 5,
+			"color": "#0a00ff"
+		}
+	]
+}

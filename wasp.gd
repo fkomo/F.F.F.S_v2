@@ -7,8 +7,8 @@ const AGILE := 5.0  # rad/s it turns at
 var _way := randf() * TAU  # where in its dance it is
 
 
-func _init(def_path: String, flip := false) -> void:
-	super(def_path, flip)
+func _init(def_path: String, flip := false, image: Image = null) -> void:
+	super(def_path, flip, image)
 	shield_max = 0.0
 	shield = 0.0
 	minor = true

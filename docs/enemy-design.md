@@ -16,7 +16,7 @@ the current tuning; their source is named so you can check them.
 - Enemies fly **down the screen**: the nose is at the **bottom** of the sprite. The player is
   below and shoots **up**, so the bottom edge of a sprite is the face it shows the player. A ship whose front is
   elsewhere says so with `"front"` (the Skew: its armoured blade, on the left; section 4).
-- Current enemies are 120 x 120 px on a 960 x 540 screen, except the boss, the Lantern (90 x 90, the ship about 76), the Liner (74 x 74, the ship about 60), the links of the Serpent (56 x 56) and the Hive's wasps (30 x 30). Smaller reads as a fighter, bigger as
+- Current enemies are 120 x 120 px on a 960 x 540 screen, except the boss, the Lantern (90 x 90, the ship about 76), the Liner (74 x 74, the ship about 60), the links of the Serpent (56 x 56) the Hive's wasps (30 x 30) and each of the Gemini (56 x 100). Smaller reads as a fighter, bigger as
   a heavy. Mind the screen: a sprite much over ~200 px leaves the player little room.
 - Light comes from the **top-left** (sprites, terrain and buildings all agree). Keep shading
   consistent.
@@ -73,17 +73,17 @@ Design rules:
     - `drift` (space): it doesn't fall. It keeps flying at the speed it had, tumbling, and blows up at the end of the
       fall time.
 - **Kamikaze**: 35 % of the armed ships that come in waves (`KAMIKAZE`, `main._launch`), never a Lantern, a Liner, a Hive, a
-  Maw, a Serpent or the boss, don't stall when they lose their lift. Such a ship drops its shield, stops shooting and dives at the player at
+  Maw, a Serpent, a Lancer, a Gemini or the boss, don't stall when they lose their lift. Such a ship drops its shield, stops shooting and dives at the player at
   260 px/s, turning at most 1.5 rad/s, with red brackets round it and an alarm. It can be shot and grinds what it
   rams. Once it is past the player, or after 4 s, it falls like any other. Out of fuel, it just falls (`_dive`, `enemy.gd`).
 - **How a ship turns** (`enemy._turn`). Velocity never comes from where the nose points: every ship flies wherever it is
   headed (its place in the formation, an attack run, the boss's sweep), in any direction.
   - Most ships (Kite, Liner, the boss) **bank** toward lost lift and fire at the player.
-  - `"spin": [lo, hi]` (Lantern, Triskel, Warden, War Halo, Urchin, Hive): it **spins** all the time instead of banking, at a speed
+  - `"spin": [lo, hi]` (Lantern, Triskel, Warden, War Halo, Urchin, Hive, Lodestone, Colony): it **spins** all the time instead of banking, at a speed
     picked from that range (rad/s), either way round. Every 2 to 6 s (`SPIN_HOLD`) it eases round (`SPIN_ACCEL`,
     1.5 rad/s per s) to the other way, at a new speed from the range. Its guns fire at the player whatever way they point.
-  - `"face": true` (Rift, Prism, Eclipse, Skew, Maw): it **turns slowly to face the player** with its `"front"`, at most
-    0.8 rad/s (`FACE_TURN`; the Maw 0.5, a wasp 5; toward `Enemy.mark`, where main says the player is), and fires only **straight ahead**,
+  - `"face": true` (Rift, Prism, Eclipse, Skew, Maw, Wraith, Facet): it **turns slowly to face the player** with its `"front"`, at most
+    0.8 rad/s (`FACE_TURN`; the Maw 0.5, the Facet 0.4, a wasp 5; toward `Enemy.mark`, where main says the player is), and fires only **straight ahead**,
     along its front. A player who keeps moving stays out of its line of fire.
   - The Serpent's head flies the way it points, and its links trail it (section 14).
   - Lopsided losses swing a spinning or facing ship sideways instead of banking it (`WOBBLE`).
@@ -146,9 +146,10 @@ Design rules:
   | Maw throat | 349 | 19 |
   | Hive, each full cell | 498 or so | 22 |
   | Serpent tank link | 281 | 17 |
+  | Lancer fuel | 191 | 14 |
   | Crescent, each of 4 | 508 to 525 | 23 |
 
-  The War Halo, Rift, Triskel, Lantern, Liner and Urchin have no tank. Eclipse, Skew, Prism and Maw have only one, so a
+  The War Halo, Rift, Triskel, Lantern, Liner, Urchin, Wraith, Lodestone, Facet, Gemini and Colony have no tank. Eclipse, Skew, Prism, Maw and Lancer have only one, so a
   single hit on it brings them down once the shield is gone. If that proves too easy, make it a plain part.
 
 - **Design rules**
@@ -214,8 +215,14 @@ Design rules:
     | Hive | a shell round the outside of all six cells; the notches between them are bare |
     | Maw | brow; the outside of each jaw |
     | Serpent | brow and fins of the head; both sides of the gun and plate links; end of the tail; fins of every link. The body of the tank link is bare |
+    | Lancer | both edges of the drill, outer edge of the shoulders |
+    | Wraith | a trim along the trailing edge of the wings |
+    | Lodestone | most of the ring, both cheeks of the shell; the poles are bare |
+    | Facet | shoulders and keel, the upper end of each mirror |
+    | Gemini | the whole outer edge of both |
+    | Colony | a shell round every cell, the middle one between the necks; the necks are bare |
 
-    Most ships are 15 to 35 % plated (the Serpent's tank link 10 %, Maw's skull under 10 %); each keeps its weak point (core, eye, dome or tank) and some hull bare.
+    Most ships are 15 to 35 % plated (the Serpent's tank link 10 %, the Wraith 11 %, Maw's skull under 10 %); each keeps its weak point (core, eye, dome or tank) and some hull bare.
 
 ## 7. Shields
 
@@ -225,6 +232,7 @@ Design rules:
   - It always fits the hull that is left: every hole, torn-off part or regrown pixel changes it too. Only the damaged spot
     is redone (`_reshape_field`, `destructible.gd`); while the shield is down the changes add up until just before it returns.
   - It collapses when the ship stalls.
+  - The Wraith and the Facet have none (section 14), so a Lantern can't feed them.
 - A shot that hits the shield stops there; the hull takes nothing.
 
   | Weapon | Shield drain |
@@ -268,7 +276,7 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
   Gravity (`pulled`) rams others instead of keeping its distance; the boss can't be dragged.
 - **Design rules**
   - At least **4 guns** (checked by the tests), except a shield bearer (the Lantern has 2), a cargo ship (the Liner has
-    none) and ships with an attack of their own (section 14: Hive none, Maw 1, Serpent's head 2): list such a ship in `FEW_GUNS` in `tests/test_damage.gd`. The **first gun on a non-core part**.
+    none) and ships with an attack of their own (section 14: Hive, Lancer and Gemini none, Maw 1, Serpent's head 2): list such a ship in `FEW_GUNS` in `tests/test_damage.gd`. The **first gun on a non-core part**.
   - Put guns on parts the player wants to tear off anyway (wing tips, turrets), so damage
     visibly weakens the ship.
   - A gun on a plate is hard to silence. Use that sparingly, for heavies and bosses.
@@ -387,7 +395,7 @@ applies to it unchanged. Each stage names its boss (`boss` in `stages/stages.gd`
 ## 13. Waves
 
 Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lantern) or cargo (Liner). They are in
-`WAVES` in `main.gd`, as ship names and places around the middle of the formation.
+`WAVES` in `main.gd`, each under a short name and numbered by its place there (add new ones at the end), as ship names and places around the middle of the formation.
 
 - Each wave is picked at random, never the same twice in a row, and its ships share one speed (25 to 45 px/s; they
   fly up to 3 x that to keep their places).
@@ -404,9 +412,8 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
   at a point 150 px above the player (`RUN_GAP`), beside it, following it and firing twice as often, for 3.5 s
   (`RUN_TIME`); then it flies back to its place. Kamikazes still dive when they lose their lift.
 - A stage has `WAVES_PER_STAGE` (10) of them, then its boss (section 11). The HUD's BOSS bar counts them: full, the boss comes.
-- **One of every ship** (`main.parade()`, only from the cheat-wheel, for testing): all of `ENEMY_TYPES` in rows of 7
-  (`PARADE_ROW`), 115 px apart (`PARADE_GAP`). It replaces the formation that is there (no kills, no loot), is not in `WAVES`, so it never
-  comes by itself, and doesn't count as a wave. The next wave comes once it is gone.
+- **Picking one** (`main.send()`, only from the cheat-wheel, for testing): the formation takes the place of the one that is there (no kills, no
+  loot) and doesn't count as a wave. The next wave comes once it is gone.
 - **Asteroids** (`rock.gd`, space only, `rocks` in `stages/stages.gd`): each wave allows 0 to 4 at once (`rock_max`,
   `main._spawn_rocks`), one during the boss; a new one comes from above every 2 to 6 s while there is room. A rock is a
   pixel body made from a generated image (`Rock.image`), one part, 2 hits per pixel (`TOUGH`), drifting at a constant
@@ -418,7 +425,7 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
     of its pixels a rock breaks into 2 or 3 rocks that fly apart; one of `SCRAP_PX` (400) or more leaves a little
     scrap.
   - It is not a kill: no crate, and it doesn't count towards the waves.
-- Wasps count as part of the wave: it is not over while one flies. Jaws and links are gone with their ship.
+- Wasps and cells of a Colony count as part of the wave: it is not over while one flies. Jaws and links are gone with their ship.
 - **Design rules**
   - Every ship in `ENEMY_TYPES` is in at least one wave; the tests check it.
   - Ships need 0.9 x the sum of their half widths between them (`ENEMY_GAP`), or they push each other apart.
@@ -460,6 +467,48 @@ Most enemies are a plain `enemy.gd`. These have a script each (`MINDS` in `main.
   link. The tank link is the easy place. If the link right behind the head goes, the rest just falls.
 - Without its head all of it falls. Only the head is a kill.
 
+**Lancer** (`lancer.gd`): no guns, a drill in front of three engines and a fuel tank.
+
+- Every 2.5 to 4.5 s it turns to the player and marks its lane for 1 s (`lane`, drawn by `Fx.lane`); for the last 0.4 s it no longer turns.
+  Then it charges down the lane at 500 px/s and grinds what it rams.
+- It stops 95 px above the bottom edge, hangs there for 0.6 s and climbs back to its place at 90 px/s, tail up: the moment for the Tailgun,
+  Broadside, Mines, or a shot from above it. An Arc stun makes it start over.
+
+**Wraith** (`wraith.gd`): four guns, no shield. It fades to 13 % and is solid only from 0.7 s before a burst (three volleys) to 0.8 s after it.
+
+- After each burst it slips to another spot up to 150 px off its place. It can be hit all the time.
+- Damaged pixels never fade (`faded.gdshader` compares the hull with the undamaged one). Its shadow doesn't either; where a stage has no
+  shadows its lamps glimmer instead.
+- While it is faded (`unseen`), homing shots, drones, the aimed Tailgun and magnetic mines don't find it. Arc does.
+
+**Lodestone** (`lodestone.gd`): spins; a core (critical) in a ring with a pole at each end, which carry its guns. Each pole is half of its pull (`lode`).
+
+- Rounds and rockets within 160 px (`BEND_R`) turn toward it, the more the closer (`main._bend`). Beams, flames and the Railgun don't.
+- Within 280 px it drags the player's ship off its cursor at up to 40 px/s, at most 110 px (`main._lure`, `player.lure`). It drifts back outside.
+- Shoot the poles off, or stun it with an Arc, and the pull is gone.
+
+**Facet** (`facet.gd`): turns after the player at 0.4 rad/s, fires straight ahead between two mirrors, and has no shield.
+
+- A mirror is a part with `"glass": [x, y]`, the way it faces. A plain round or a laser that meets it from the front glances off, once, with half
+  its energy left, and can then hit anyone, the player too (`main._glance`, `_bystanders`). The mirror takes nothing.
+- What bursts or burns (rockets, flak, mines, flames, Nova) and the Railgun damage it like any hull, and so does a shot from behind.
+
+**Gemini** (`gemini.gd`): two ships, two kills, the second made x-mirrored by the first. Side by side in their place they are harmless.
+
+- Every 2.5 to 4 s they open to 260 px apart in 1.2 s, the wire between their emitters only sparking. Then it burns while they sweep down the
+  screen at 115 px/s, following the player across at 45, and back up.
+- The live wire (`WIRE`, `main._move_wires`) drains 65 of a shield per s, then cuts about 55 craters of 1 px per s into whatever lies across it,
+  enemies and asteroids too. There is always room to pass beside it. A Reflector or invulnerability takes it at no cost.
+- Without one emitter there is no wire. With one ship gone, the other comes for the player at 190 px/s and whips 90 px of loose wire about.
+
+**Colony** (`colony.gd`, `cell.gd`): spins; seven cells on thin necks, each with a nucleus that is its gun. It has no lift, so it never stalls; it
+dies with the nucleus in the middle (critical).
+
+- A piece of 150 px or more that comes off with more than half of a nucleus flies on as a ship of its own (`budded`), made from its own pixels,
+  damage and plates included. One without falls.
+- When the middle dies, all the other live cells go free at once. A cell flies like a wasp, has no shield, fires at the player and dies with its
+  nucleus. The Colony is one kill, its cells none.
+
 **Bodies that belong to a ship** (jaws, links) are `limb.gd`: each has its own pixels, holes and tear-offs, takes shots like
 any ship, and is put in its place by its `host` every frame. They share the host's shield and stun, don't push or grind their own ship (`kin`),
 can't be dragged by Gravity (`led`), and fall when it is lost. `limbs()` makes them, `main.spawn_enemy` adds them.
@@ -477,6 +526,7 @@ can't be dragged by Gravity (`led`), and fall when it is lost. `limbs()` makes t
    `godot --headless --editor --quit-after 300 --path .`.
 3. Add the json path to `ENEMY_TYPES` in `main.gd` and the ship to a formation in `WAVES` (section 13). The Hammer and the Strider are not in it: they are kept, but don't
    fit the alien style for now. The tests still check them (`UNUSED` in `tests/test_damage.gd`).
+   Give it a line in `ABOUT` in `cheat.gd` for the cheat-wheel's tooltip.
    A ship that needs a script of its own goes in `MINDS` too (section 14), with tests in `ships_with_ways` (`tests/test_weapons.gd`).
 4. Run the three test suites ([`technical.md`](technical.md) section 2). The damage test checks every enemy type for:
    - loading;
@@ -492,7 +542,7 @@ can't be dragged by Gravity (`led`), and fall when it is lost. `limbs()` makes t
 - [ ] Nose at the bottom, light from the top-left, size fits its role.
 - [ ] Core plus a clear skeleton. Narrow joints where tear-offs should happen.
 - [ ] One readable weak point (critical part or tank) reachable by a skilled player.
-- [ ] Lift spread over 2+ parts; losing half of them makes it fall.
+- [ ] Lift spread over 2+ parts; losing half of them makes it fall (the Colony has none on purpose).
 - [ ] At least 4 guns (fewer only for the ships named in section 8), the first on a non-core part, on parts worth shooting off.
 - [ ] Tanks sized for the blast you want. For big ships, decide whether one tank kills or only
       wounds, and whether tanks chain. Remember: losing the last tank always brings it down.

@@ -1,0 +1,188 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			99,
+			74
+		],
+		[
+			68,
+			102
+		],
+		[
+			27,
+			87
+		],
+		[
+			17,
+			47
+		],
+		[
+			49,
+			19
+		],
+		[
+			91,
+			31
+		],
+		[
+			59,
+			59
+		]
+	],
+	"spin": [
+		0.12,
+		0.35
+	],
+	"parts": [
+		{
+			"name": "middle",
+			"color": "#ffffff"
+		},
+		{
+			"name": "nucleus",
+			"parent": "middle",
+			"critical": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "cell_0",
+			"parent": "middle",
+			"thrust": 0.16666666666666666,
+			"color": "#b44cff"
+		},
+		{
+			"name": "nucleus_0",
+			"parent": "cell_0",
+			"color": "#ffdf00"
+		},
+		{
+			"name": "cell_1",
+			"parent": "middle",
+			"thrust": 0.16666666666666666,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "nucleus_1",
+			"parent": "cell_1",
+			"color": "#ff0089"
+		},
+		{
+			"name": "cell_2",
+			"parent": "middle",
+			"thrust": 0.16666666666666666,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "nucleus_2",
+			"parent": "cell_2",
+			"color": "#0a00ff"
+		},
+		{
+			"name": "cell_3",
+			"parent": "middle",
+			"thrust": 0.16666666666666666,
+			"color": "#ff884c"
+		},
+		{
+			"name": "nucleus_3",
+			"parent": "cell_3",
+			"color": "#00ff9f"
+		},
+		{
+			"name": "cell_4",
+			"parent": "middle",
+			"thrust": 0.16666666666666666,
+			"color": "#f04cff"
+		},
+		{
+			"name": "nucleus_4",
+			"parent": "cell_4",
+			"color": "#c9ff00"
+		},
+		{
+			"name": "cell_5",
+			"parent": "middle",
+			"thrust": 0.16666666666666666,
+			"color": "#4ca5ff"
+		},
+		{
+			"name": "nucleus_5",
+			"parent": "cell_5",
+			"color": "#ff0034"
+		},
+		{
+			"name": "shell_0",
+			"parent": "cell_0",
+			"armor": 5,
+			"color": "#4cff5b"
+		},
+		{
+			"name": "shell_1",
+			"parent": "cell_1",
+			"armor": 5,
+			"color": "#6000ff"
+		},
+		{
+			"name": "shell_2",
+			"parent": "cell_2",
+			"armor": 5,
+			"color": "#ffc34c"
+		},
+		{
+			"name": "shell_3",
+			"parent": "cell_3",
+			"armor": 5,
+			"color": "#00fff4"
+		},
+		{
+			"name": "shell_4",
+			"parent": "cell_4",
+			"armor": 5,
+			"color": "#ff4cd1"
+		},
+		{
+			"name": "shell_5",
+			"parent": "cell_5",
+			"armor": 5,
+			"color": "#74ff00"
+		},
+		{
+			"name": "guard_0",
+			"parent": "middle",
+			"armor": 5,
+			"color": "#4c69ff"
+		},
+		{
+			"name": "guard_1",
+			"parent": "middle",
+			"armor": 5,
+			"color": "#ff2000"
+		},
+		{
+			"name": "guard_2",
+			"parent": "middle",
+			"armor": 5,
+			"color": "#4cff97"
+		},
+		{
+			"name": "guard_3",
+			"parent": "middle",
+			"armor": 5,
+			"color": "#b500ff"
+		},
+		{
+			"name": "guard_4",
+			"parent": "middle",
+			"armor": 5,
+			"color": "#feff4c"
+		},
+		{
+			"name": "guard_5",
+			"parent": "middle",
+			"armor": 5,
+			"color": "#00b3ff"
+		}
+	]
+}

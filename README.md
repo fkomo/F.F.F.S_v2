@@ -43,7 +43,7 @@ Every stage plays by its own rules:
 | E | ram boost: spend your whole shield on a charge straight through whatever is ahead |
 | Esc | pause menu: resume, volume, screen (window or full screen), ship, stage, restart, exit |
 | any key | skips the title and the pause between stages |
-| Q (hold) | cheat-wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off. The button below sends in one of every enemy ship at once |
+| Q (hold) | cheat-wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off. The outer ring sends in the numbered enemy formation you click, in place of the one on screen; point at one to see what is in it |
 
 Your ship is the Classic or the Talon, a violet flying wing: pick it in the pause menu under SHIP. The new one
 flies after a restart. Under STAGE you pick the stage to play; it starts when you leave the menu. SCREEN switches
@@ -92,6 +92,12 @@ fire**: that is your moment to move.
   While they are open, shoot down its glowing throat.
 - The **Serpent** is a chain of links behind a head. Shoot out a link, the glowing one is easiest, and the rear half dives at
   you. Shoot the head and all of it goes down.
+- The **Lancer** marks a lane with dashed lines, then charges down it with its drill. Get out of the lane: once it is below you, its tail is bare.
+- The **Wraith** is almost invisible until it fires. Follow its shadow, and keep hitting it: holes never fade.
+- The **Lodestone** pulls your shots toward itself, and your ship too. Use a laser, or shoot off the two balls on its ring.
+- The **Facet** hides behind two mirrors that throw rounds and lasers back out, maybe at you. Get beside it, or break them with a blast.
+- The **Gemini** are two ships that sweep a burning wire down the screen. Go round an end. Shoot one down and the other comes for you.
+- The **Colony** is seven cells on thin necks. Cut one off and it flies on by itself, unless you hit its glowing nucleus first.
 
 ### Cargo
 

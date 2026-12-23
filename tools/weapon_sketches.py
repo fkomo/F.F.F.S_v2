@@ -2,6 +2,7 @@
 the real ground, with the game's bitmap fonts (parsed from pixui.gd).
 run: python tools/weapon_sketches.py [names] -> docs/weapons/<name>.png (all of them without names)
 Design notes: docs/weapon-design.md. Sketches only: nothing here is used by the game."""
+import json
 import math
 import os
 import random
@@ -95,12 +96,28 @@ def ground(seed):
     return Image.eval(im, lambda v: int(v * 0.62)).convert("RGBA")
 
 
+def steel(spr, prt, folder, body):
+    """Paints the armour plates as the game does (destructible._style_plates): dark outline, bright steel face."""
+    path = os.path.join(folder, (body or os.path.basename(folder)) + ".json")
+    if not os.path.exists(path):
+        return
+    plates = {hexc(p["color"])[:3] for p in json.load(open(path, encoding="utf-8"))["parts"] if p.get("armor")}
+    s, m = spr.load(), prt.convert("RGB").load()
+    at = [(x, y) for y in range(spr.height) for x in range(spr.width) if s[x, y][3] and m[x, y] in plates]
+    old = {q: s[q] for q in at}
+    for x, y in at:
+        rim = any((x + dx, y + dy) not in old or m[x + dx, y + dy] != m[x, y] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        k = min(1.0, 0.35 + sum(old[x, y][:3]) / 765 * 0.9)
+        s[x, y] = (26, 28, 38, 255) if rim else tuple(int(lo + (hi - lo) * k) for lo, hi in ((92, 199), (102, 209), (120, 222))) + (255,)
+
+
 class Ship:
     def __init__(self, name, pos, scale=0.6, rot=0.0, shield=False, player=False):
         name, _, body = name.partition("/")  # "maw/jaw": a second body in a ship's folder
         folder = os.path.join(REPO, "player" if player else os.path.join("enemies", name))
         spr = Image.open(os.path.join(folder, body + ".png" if body else "sprite.png")).convert("RGBA")
         prt = Image.open(os.path.join(folder, body + "_parts.png" if body else "parts.png")).convert("RGBA")
+        steel(spr, prt, folder, body)
         size = (max(1, round(spr.width * scale)), max(1, round(spr.height * scale)))
         self.img, self.parts = spr.resize(size, Image.NEAREST), prt.resize(size, Image.NEAREST)
         if rot:

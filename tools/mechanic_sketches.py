@@ -718,6 +718,135 @@ def warning(sc, t):
             shot(sc, off(q, 0, 45), toward(q, off(q, 0, 50)))
 
 
+def drill(sc, t):
+    if t == 1:
+        me(sc, (90, 200), 0.8)
+        sc.ship("lancer", (180, 62), 0.9)
+        for x in (160, 200):
+            for y in range(116, 226, 12):
+                sc.glow_line((x, y), (x, y + 6), SHOT, 1, 230)
+        for y in (130, 160, 190):
+            sc.fd.line([(172, y), (180, y + 9), (188, y)], fill=a(SHOT, 230), width=2)
+        arrow(sc, (130, 205), (112, 205), CYAN)
+    else:
+        me(sc, (90, 90), 0.8)
+        s = sc.ship("lancer", (190, 165), 0.9)
+        for k in range(5):
+            sc.glow_line((178 + k * 6, 20 + k % 2 * 14), (178 + k * 6, 100 - k % 2 * 10), ORANGE, 1, 90)
+        target(sc, (190, 122), 11)
+
+
+def fading(sc, t):
+    p = me(sc, (150, 205), 0.8)
+    if t == 1:
+        ghost(sc, "wraith", (85, 70), 1.0, 45)
+        s = sc.ship("wraith", (215, 75), 1.0)
+        arrow(sc, (130, 72), (152, 72), MIST)
+        for x in (208, 222):
+            shot(sc, (x - 12, 140), toward((x, 110), p.pos))
+    else:
+        s = sc.ship("wraith", (150, 75), 1.0)
+        was = s.img.copy().load()
+        holes(sc, s, [(-34, -6), (-24, 2), (30, -8), (6, 30)], 5)
+        for y in range(s.img.height):
+            for x in range(s.img.width):
+                if s.px[x, y][3] and s.px[x, y] == was[x, y]:
+                    s.px[x, y] = s.px[x, y][:3] + (45,)
+        tracer(sc, (145, 175), (122, 88), YELLOW)
+
+
+def bending(sc, t):
+    c = (90, 80)
+    for r, k in ((62, 150), (84, 90)):
+        sc.ring(c, r, PURPLE, k)
+    if t == 1:
+        sc.ship("rift", (235, 60), 0.55)
+        me(sc, (225, 205), 0.8)
+        for x0 in (218, 225, 232):
+            pts = [(x0 + (118 - x0) * (k / 14) ** 2.2, 175 - 85 * math.sin(k / 14 * math.pi / 2)) for k in range(15)]
+            for q, r in zip(pts[::2], pts[1::2]):
+                sc.glow_line(q, r, YELLOW, 1, 230)
+        for y in range(96, 172, 12):
+            sc.glow_line((230, y), (231, y + 5), MIST, 1, 90)
+    else:
+        me(sc, (90, 200), 0.8)
+        arrow(sc, (130, 205), (118, 178), PURPLE)
+        for w, col, k in ((7, CYAN, 90), (3, WHITE, 255)):
+            sc.fd.line([(90, 172), (90, 90)], fill=a(col, k), width=w)
+    sc.ship("lodestone", c, 0.9)
+    if t == 2:
+        sc.sparks((90, 88), 14, ORANGE)
+
+
+def mirrors(sc, t):
+    if t == 1:
+        me(sc, (150, 205), 0.8)
+        sc.ship("facet", (150, 72), 1.0)
+        for p, q, r in (((128, 178), (124, 88), (24, 112)), ((172, 178), (176, 88), (276, 112))):
+            tracer(sc, p, q, YELLOW)
+            sc.glow_line(q, r, WHITE, 1, 230)
+            arrow(sc, (q[0] + (r[0] - q[0]) * .8, q[1] + (r[1] - q[1]) * .8), r, WHITE)
+    else:
+        me(sc, (245, 200), 0.8)
+        turned(sc, "facet", (110, 75), 1.0, (0, 1), (60, 230))
+        tracer(sc, (232, 172), (132, 74), YELLOW)
+        target(sc, (118, 58), 12)
+
+
+def wire(sc, t):
+    def spark(p, q, on=True):
+        n = 16
+        pts = [(p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n + (sc.rng.uniform(-3, 3) if 0 < k < n else 0)) for k in range(n + 1)]
+        for w, col, k in ((8, PURPLE, 70), (4, hexc("ff7ae8"), 190), (1, WHITE, 255)):
+            sc.fd.line(pts, fill=a(col, k), width=w)
+
+    def twin(pos, right=False, rot=0):
+        s = sc.ship("gemini", pos, 0.9)
+        if right:
+            s.img = s.img.transpose(Image.FLIP_LEFT_RIGHT)
+        s.img = s.img.rotate(rot, Image.NEAREST)
+        s.px = s.img.load()
+        return s
+    if t == 1:
+        me(sc, (262, 195), 0.7)
+        twin((50, 85))
+        twin((205, 85), True)
+        spark((65, 85), (190, 85))
+        for x in (90, 128, 166):
+            arrow(sc, (x, 102), (x, 128), MIST)
+        arrow(sc, (215, 195), (236, 195), CYAN)
+    else:
+        me(sc, (70, 205), 0.7)
+        q = (60, 70)
+        sc.dot(q, 24, ORANGE, 90)
+        sc.dot(q, 11, WHITE, 230)
+        bits(sc, q, 26, 42)
+        twin((215, 90), True)
+        spark((200, 90), (142, 132))
+        target(sc, (222, 90), 13)
+
+
+def cells_free(sc, t):
+    p = me(sc, (150, 205), 0.8)
+    if t == 1:
+        s = sc.ship("colony", (150, 75), 1.0)
+        for d in (22, 25, 28):
+            ang = math.radians(78)
+            holes(sc, s, [(math.cos(ang) * d + o, math.sin(ang) * d) for o in (-4, 0, 4)], 3)
+        tracer(sc, (152, 176), (155, 104), YELLOW, False)
+        target(sc, (150, 75), 11, RED)
+    else:
+        s = sc.ship("colony", (150, 75), 1.0)
+        for i, move in ((0, (52, 20)), (1, (10, 28)), (2, (-52, 24)), (3, (-62, -8)), (4, (-16, -14)), (5, (50, -12))):
+            tear(sc, s, "colony", ["cell_%d" % i, "nucleus_%d" % i, "shell_%d" % i], move)
+        holes(sc, s, [(0, 0)], 20)
+        sc.dot((150, 75), 18, ORANGE, 90)
+        sc.dot((150, 75), 8, WHITE, 230)
+        bits(sc, (150, 75), 18, 34)
+        for q in ((95, 140), (205, 140)):
+            shot(sc, q, toward(q, p.pos))
+
+
 # file name, colour, drawing, panels: (title, caption of up to 2 lines)
 MECHANICS = [
     ("pixel-damage", YELLOW, pixel_damage, [("SHOOT", "EVERY HIT REMOVES THE PIXELS IT HITS.", ""),
@@ -788,6 +917,18 @@ MECHANICS = [
                             ("BEAM", "THE JAWS OPEN AND IT BURNS. SHOOT", "THE THROAT WHILE IT IS BARE.")]),
     ("chain", RED, chain, [("ONE SHIP", "LINKS FOLLOW THE HEAD.", "SHOOT ONE OUT."),
                            ("CUT IN TWO", "THE FRONT FLIES ON, THE REAR", "DIVES AT YOU.")]),
+    ("drill", RED, drill, [("MARKS ITS LANE", "THE LANCER IS ABOUT TO CHARGE.", "GET OUT OF THE LANE."),
+                           ("OVERSHOOTS", "NOW IT IS BELOW YOU.", "SHOOT ITS BARE TAIL.")]),
+    ("fading", PURPLE, fading, [("FADES", "THE WRAITH SHOWS ONLY TO FIRE.", ""),
+                                ("HOLES STAY", "WHAT YOU DAMAGED NEVER FADES.", "")]),
+    ("bending", PURPLE, bending, [("BENDS SHOTS", "ROUNDS MEANT FOR OTHERS CURVE", "INTO THE LODESTONE."),
+                                  ("BEAMS GO STRAIGHT", "IT DRAGS YOU IN AS WELL. SHOOT OFF", "ITS TWO POLES TO STOP IT.")]),
+    ("mirrors", CYAN, mirrors, [("HEAD-ON", "ROUNDS AND LASERS GLANCE OFF, AND CAN", "HIT ANYONE, YOU TOO."),
+                                ("FROM THE SIDE", "IT TURNS SLOWLY. BLASTS BREAK THE", "MIRRORS AS WELL.")]),
+    ("wire", PURPLE, wire, [("SWEEP", "THE WIRE CUTS WHAT IT TOUCHES.", "GO ROUND AN END."),
+                            ("ONE LEFT", "NO WIRE BETWEEN THEM, BUT THE OTHER", "COMES FOR YOU.")]),
+    ("splitting", GREEN, cells_free, [("CUT A NECK", "OR HIT THE MIDDLE.", ""),
+                                      ("CELLS FLY ON", "EACH WITH A LIVE NUCLEUS IS A SHIP", "OF ITS OWN.")]),
 ]
 
 

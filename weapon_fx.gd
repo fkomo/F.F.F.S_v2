@@ -192,6 +192,50 @@ static func maw_beam(ci, a: Vector2, b: Vector2, on: bool, k: float, col: Color,
 		ci.draw_circle(q[0], q[1] * 0.5, Color.WHITE)
 
 
+## The way a Lancer is about to charge: its edges in dashes, and arrows running down it. half: px to each side. k: 0..1, how soon.
+static func lane(ci, a: Vector2, b: Vector2, half: float, k: float, col: Color, time: float) -> void:
+	var dir := a.direction_to(b)
+	var side := dir.orthogonal() * half
+	var l := a.distance_to(b)
+	var c := Color(col, 0.35 + 0.55 * k)
+	for d in range(0, int(l), 14):
+		for s in [side, -side]:
+			ci.draw_line(a + dir * d + s, a + dir * minf(d + 7.0, l) + s, c, 1.0)
+	var at := fmod(time * 260.0, 60.0)
+	while at < l:
+		var q := a + dir * at
+		for s in [side, -side]:
+			ci.draw_line(q + s * 0.45, q + dir * 8.0, c, 2.0)
+		at += 60.0
+
+
+## Gemini's wire from a to b: only sparks while it is not live, k: 0..1 how soon; then it burns.
+static func wire(ci, a: Vector2, b: Vector2, on: bool, k: float, col: Color, time: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(time * 24.0)
+	if not on and rng.randf() > 0.25 + 0.6 * k:
+		return
+	var pts := PackedVector2Array([a])
+	var n := maxi(2, int(a.distance_to(b) / 16.0))
+	var off := a.direction_to(b).orthogonal()
+	for i in range(1, n):
+		pts.append(a.lerp(b, float(i) / n) + off * rng.randf_range(-3.0, 3.0))
+	pts.append(b)
+	if not on:
+		ci.draw_polyline(pts, Color(col, 0.25 + 0.4 * k), 1.0)
+		return
+	ci.draw_polyline(pts, Color(col, 0.25), 9.0)
+	ci.draw_polyline(pts, Color(col, 0.7), 4.0)
+	ci.draw_polyline(pts, Color.WHITE, 1.5)
+
+
+## A Lodestone's pull, k: 0..1: rings closing in on it from r px out.
+static func lode(ci, p: Vector2, r: float, k: float, col: Color, time: float) -> void:
+	for i in 3:
+		var u := fposmod(i / 3.0 - time * 0.35, 1.0)
+		ci.draw_arc(p, lerpf(45.0, r, u), 0, TAU, 48, Color(col, 0.3 * k * sin(u * PI)), 1.0)
+
+
 ## The light on a flung spine: its tip, and a streak behind it. half: from its middle to the tip.
 static func spine(ci, p: Vector2, dir: Vector2, half: float) -> void:
 	var col := Color("b4ff6a")

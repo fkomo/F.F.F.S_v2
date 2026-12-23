@@ -51,6 +51,12 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Launcher | the Hive sends out its wasps one by one; a cell still full blows up | [picture](mechanics/launcher.png) | `enemy-design.md` section 14 |
 | Jaws | the Maw aims with a thin line, opens its jaws and burns a beam; then its throat is bare | [picture](mechanics/jaws.png) | `enemy-design.md` section 14 |
 | Chain | the Serpent is a chain of ships: cut it, and the rear dives at you | [picture](mechanics/chain.png) | `enemy-design.md` section 14 |
+| Drill | the Lancer marks a lane and charges down it, past you; then its tail is bare | [picture](mechanics/drill.png) | `enemy-design.md` section 14 |
+| Fading | the Wraith shows only to fire, but the holes you make in it never fade | [picture](mechanics/fading.png) | `enemy-design.md` section 14 |
+| Bending | the Lodestone pulls your shots, and you, toward itself; beams go straight | [picture](mechanics/bending.png) | `enemy-design.md` section 14 |
+| Mirrors | rounds and lasers glance off the Facet's front and can hit anyone | [picture](mechanics/mirrors.png) | `enemy-design.md` section 14 |
+| Wire | the Gemini sweep a cutting wire down the screen; alone, one whips the loose end | [picture](mechanics/wire.png) | `enemy-design.md` section 14 |
+| Splitting | cells cut off the Colony fly on as ships of their own | [picture](mechanics/splitting.png) | `enemy-design.md` section 14 |
 | Waves | enemies come in formations, each ship with a job; a wave stays and hunts the player, one at a time | [picture](mechanics/waves.png) | `enemy-design.md` section 13 |
 | Stages | eight levels, each with its own background and rules for shadows, falls, crashes, smoke and fire; 10 waves and a boss each, then the ship flies on, repaired | [picture](mechanics/stages.png) | `enemy-design.md` sections 4, 9, 10, 11; [`technical.md`](technical.md) section 3 |
 | Asteroids | rocks drift through space: cover for both sides, they break up and grind what they touch | [picture](mechanics/asteroids.png) | `enemy-design.md` section 13, `weapon-design.md` section 6 |

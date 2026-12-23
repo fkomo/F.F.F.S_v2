@@ -494,30 +494,38 @@ func _process(_d: float) -> bool:
 		assert(main.powers[pn] == main.POWERS[pn].time, "full time")
 		cheat.pick_power(pn)
 		assert(not main.powers.has(pn), "second click ends it")
-	# its button: one of every ship in one formation, in sight and not pushing each other, that counts for no wave
-	cheat._point(cheat.PARADE.get_center())
-	assert(cheat.on_parade and cheat.sel == -1 and cheat.sel_power == -1, "the button, no weapon")
+	# its outer ring: a click sends in that formation, which counts for no wave
+	cheat._point(cheat.CENTER + Vector2(0, -230))
+	assert(cheat.sel_wave == 0 and cheat.sel == -1 and cheat.sel_power == -1, "a formation, no weapon")
 	cheat._point(cheat.CENTER + Vector2(0, -130))
-	assert(cheat.sel == 0 and not cheat.on_parade, "a weapon, not the button")
+	assert(cheat.sel == 0 and cheat.sel_wave == -1, "a weapon, no formation")
+	var names: Array = main.WAVES.keys()
+	for f in names:  # its tooltip: a line on every ship, on screen wherever the cursor is
+		var sent: Array = main.WAVES[f].map(func(s): return s[0])
+		assert(sent.all(func(s): return cheat.ABOUT.has(s)), "%s described" % f)
+		for p in [Vector2.ZERO, Vector2(960, 0), Vector2(0, 540), Vector2(960, 540)]:
+			var tip: Rect2 = cheat.tip_rect(p, sent)
+			assert(Rect2(-cheat._ui.position, main.VIEW).encloses(tip) and not tip.has_point(p), "tooltip of %s on screen, beside the cursor" % f)
+	for i in names.size():  # every number and name inside its own wedge
+		var mid: Vector2 = cheat.CENTER + Vector2.from_angle(TAU * i / names.size() - PI / 2) * (cheat.R_WAVE + cheat.R_RIM) / 2
+		var half := Vector2(cheat.UI.text_width(names[i]) / 2.0, 9)
+		for corner in [half, -half, half * Vector2(1, -1), half * Vector2(-1, 1)]:
+			assert(cheat.wave_at(mid + corner) == i and (mid + corner).distance_to(cheat.CENTER) < cheat.R_RIM, "%s fits" % names[i])
 	clear_sky()
 	var intro: Array = main.story.steps.duplicate()  # it is still on
 	main.story.steps.clear()
 	main.boss_fight = true
-	assert(not main.can_parade(), "not with the boss there")
+	assert(not main.can_send(), "not with the boss there")
 	main.boss_fight = false
-	assert(main.can_parade())
+	assert(main.can_send())
 	var waves0: int = main.waves_done
-	main.parade()
-	main.parade()  # a second click starts over
-	assert(main.coming.map(func(c): return c[0]) == main.ENEMY_TYPES, "one of each")
-	assert(main.squad.right - main.squad.left <= 960.0 - 140.0, "all of it fits across")
-	for c1 in main.coming:
-		for c2 in main.coming:
-			assert(c1 == c2 or c1[1].distance_to(c2[1]) >= 120.0 * main.ENEMY_GAP, "room between %s and %s" % [c1[0], c2[0]])
-	for k in main.ENEMY_TYPES.size():
-		main._spawning(1.0)
-	assert(wave_ships().size() == main.ENEMY_TYPES.size(), "all there")
-	assert(main.waves_done == waves0 and not main.WAVES.has(main.wave), "none of the stage's waves")
+	main.send("HIVE")
+	main._spawning(1.0)
+	main.send("SIEGE")  # in place of the first
+	assert(main.get_tree().get_nodes_in_group("enemies").all(func(e): return e.is_queued_for_deletion()), "the first is gone")
+	assert(main.wave == main.WAVES["SIEGE"] and main.coming.size() == 4, "all of it and nothing else")
+	assert(main.waves_done == waves0, "none of the stage's waves")
+	main.coming.clear()
 	clear_sky()
 	main.wave = []
 	main.squad = {}
@@ -712,7 +720,7 @@ func _mechanics() -> void:
 
 	# formations: 2 to 5 ships in play that fit the screen and don't overlap; every ship in play is in one
 	var used := {}
-	for w in main.WAVES:
+	for w in main.WAVES.values():
 		assert(w.size() >= 2 and w.size() <= 5, "size")
 		clear_sky()
 		for s in w:
@@ -734,7 +742,7 @@ func _mechanics() -> void:
 	for k in 120:
 		main._spawning(0.05)
 	var n: int = wave_ships().size()
-	assert(n == main.wave.size() and main.coming.is_empty(), "one formation, all of it")
+	assert(n == main.wave.size() + twins(main.wave) and main.coming.is_empty(), "one formation, all of it")
 	main.spawn_t = 0.0
 	main._spawning(0.01)
 	assert(main.coming.is_empty(), "the next waits until this one is gone")
@@ -779,7 +787,7 @@ func _mechanics() -> void:
 	main.spawn_t = 9.0
 	main._spawning(0.5)
 	main._spawning(0.6)
-	assert(main.wave != last and wave_ships().size() == 1, "sky empty: another one soon")
+	assert(main.wave != last and wave_ships().size() == 1 + twins(main.wave.slice(0, 1)), "sky empty: another one soon")
 	main.coming.clear()
 	main.spawn_t = 99
 	clear_sky()
@@ -805,6 +813,12 @@ func _mechanics() -> void:
 	e.free()
 	clear_sky()
 	ships_with_ways()
+	more_ways()
+
+
+## Gemini in a formation: each comes as two ships.
+func twins(ships: Array) -> int:
+	return ships.filter(func(s): return s[0] == "gemini").size()
 
 
 ## Ships of the wave itself: no jaws, links or wasps.
@@ -1008,6 +1022,172 @@ func ships_with_ways() -> void:
 	assert(main.spawn_enemy("res://enemies/prism/prism.json", Vector2(480, 150)).lights != null, "has lamps")
 	clear_sky()
 	ship.mend()
+
+
+## Lancer, Wraith, Lodestone, Facet, Gemini and Colony.
+func more_ways() -> void:
+	var E := load("res://enemy.gd")
+	var ship = main.player
+	clear_sky()
+	ship.mend()
+	E.mark = ship.position
+	var gun: Dictionary = main.WEAPONS.Gun
+
+	# Lancer: shows its lane, charges down it past the player, stops above the bottom edge and climbs back
+	var l = main.spawn_enemy("res://enemies/lancer/lancer.json", Vector2(400, 150))
+	l._phase_t = 0.0
+	tick_all(0.7)
+	assert(l.phase == l.AIM and not l.lane.is_empty(), "marks a lane")
+	assert(l.lane[0].direction_to(l.lane[1]).angle_to(l.position.direction_to(ship.position)) < 0.1, "at the player")
+	var way: float = l.rotation
+	E.mark = Vector2(100, 440)  # the player steps aside
+	tick_all(0.5)
+	assert(l.phase == l.CHARGE and is_equal_approx(l.rotation, way), "it doesn't follow")
+	tick_all(0.9)
+	assert(l.phase == l.CLIMB and l.position.y > 400.0 and l.position.y < 540.0 - 60.0, "overshoots, in sight: %s" % l.position)
+	for k in 60 * 8:
+		if l.phase != l.HOLD:
+			tick_all(1.0 / 60)
+	assert(l.phase == l.HOLD and l.position.y < 200.0 and not l.falling, "back in its place")
+	E.mark = ship.position
+	clear_sky()
+
+	# Wraith: faded while it waits, solid round a burst; what is damaged shows; nothing finds it by itself while it is faded
+	var w = main.spawn_enemy("res://enemies/wraith/wraith.json", Vector2(480, 150))
+	w.speed = 0.0
+	w._fire_t = 5.0
+	tick_all(1.0)
+	assert(w.unseen and w.fade == 0.0 and main._targets(ship.position, Vector2.UP).is_empty(), "faded: no target")
+	assert(w.hit(w.to_local(Vector2(480, 180))), "but it can be hit")
+	w._fire_t = 0.7
+	tick_all(0.6)
+	assert(not w.unseen and main._targets(ship.position, Vector2.UP) == [w] and main.enemy_bullets.is_empty(), "shows before it fires")
+	tick_all(0.6)
+	assert(main.enemy_bullets.size() == 4 * w.VOLLEYS, "a burst: %d" % main.enemy_bullets.size())
+	w._fire_t = 9.0
+	tick_all(2.0)
+	assert(w.unseen, "gone again")
+	clear_sky()
+
+	# Lodestone: a round that would pass it hits; beside one pole less, without poles or for the Railgun straight on. It drags the player
+	var m = main.spawn_enemy("res://enemies/lodestone/lodestone.json", Vector2(480, 200))
+	m.speed = 0.0
+	m.shield = 0.0
+	var turned := []
+	for poles in [2, 1, 0]:
+		m.lode = poles / 2.0
+		main.bullets.append({"pos": Vector2(580, 300), "vel": Vector2(0, -760), "energy": 9, "w": gun, "gone": 0.0})
+		main._move_bullets(0.1)
+		turned.append(580.0 - main.bullets[0].pos.x if not main.bullets.is_empty() else 999.0)
+		main.bullets.clear()
+	assert(turned[0] > turned[1] and turned[1] > 5.0 and is_zero_approx(turned[2]), "bends rounds: %s" % [turned])
+	m.lode = 1.0
+	main.bullets.append({"pos": Vector2(580, 300), "vel": Vector2(0, -760), "energy": 9, "w": main.WEAPONS.Railgun, "gone": 0.0})
+	main._move_bullets(0.1)
+	assert(is_equal_approx(main.bullets[0].pos.x, 580.0), "not the Railgun's")
+	main.bullets.clear()
+	ship.position = Vector2(480, 380)
+	for k in 60:
+		main._lure(1.0 / 60)
+	assert(ship.lure.y < -10.0 and ship.lure.y >= -main.LURE_SPEED, "drags the player in: %s" % ship.lure)
+	wipe(m, m._poles[0])
+	m._tick(1.0 / 60)
+	assert(m.lode == 0.5 and not m.falling, "half with one pole gone")
+	m.free()
+	for k in 180:
+		main._lure(1.0 / 60)
+	assert(ship.lure == Vector2.ZERO, "lets go")
+	clear_sky()
+
+	# Facet: rounds and lasers glance off the mirrors, once; from behind and with blasts it breaks
+	var c = main.spawn_enemy("res://enemies/facet/facet.json", Vector2(480, 150))
+	c.speed = 0.0
+	var px0: int = pixels(c)
+	main.bullets.append({"pos": Vector2(455, 260), "vel": Vector2(0, -760), "energy": 12, "w": gun, "gone": 0.0})
+	main._move_bullets(0.2)
+	assert(main.bullets.size() == 1 and main.bullets[0].vel.x < -300.0 and main.bullets[0].energy == 6, "glances off to the side")
+	assert(is_equal_approx(main.bullets[0].vel.length(), 760.0) and pixels(c) == px0, "the mirror is whole")
+	main.bullets.clear()
+	var r: Dictionary = main._ray(main._shootable(), main.WEAPONS.Laser, Vector2(455, 300), Vector2.UP, INF, 6, 0.016)
+	assert(r.via.is_finite() and r.dir.x < -0.5 and r.end.x < 100.0 and pixels(c) == px0, "so does a laser")
+	main.bullets.append({"pos": Vector2(455, 60), "vel": Vector2(0, 760), "energy": 12, "w": gun, "gone": 0.0})
+	main._move_bullets(0.2)
+	assert(pixels(c) < px0, "not from behind")
+	px0 = pixels(c)
+	main.bullets.clear()
+	main.bullets.append({"pos": Vector2(455, 260), "vel": Vector2(0, -500), "energy": 1, "w": main.WEAPONS.Rocket, "gone": 0.0})
+	main._move_bullets(0.4)
+	assert(pixels(c) < px0 - 60, "a rocket breaks it")
+	clear_sky()
+	ship.shield = 0.0  # a round that glanced off hurts the player too
+	var hull0: int = pixels(ship)
+	main.bullets.append({"pos": ship.position - Vector2(0, 60), "vel": Vector2(0, 760), "energy": 4, "w": gun, "gone": 0.0})
+	main._move_bullets(0.05)
+	assert(pixels(ship) == hull0, "its own shots don't")
+	main.bullets[0].merge({"pos": ship.position - Vector2(0, 60), "bounced": true}, true)
+	main._move_bullets(0.1)
+	assert(pixels(ship) < hull0, "a bounced one does")
+	clear_sky()
+	ship.mend()
+
+	# Gemini: opens out, the wire lights only then, sweeps down and back; it cuts whatever it touches but itself, a shield first
+	var g = main.spawn_enemy("res://enemies/gemini/gemini.json", Vector2(480, 120))
+	var t = g.twin
+	assert(wave_ships().size() == 2 and t.flipped, "two ships")
+	g._phase_t = 0.0
+	tick_all(0.8)
+	assert(g.phase == g.OPEN and not g.wire.is_empty() and not g.live, "sparks first")
+	tick_all(1.0)
+	assert(g.phase == g.SWEEP and g.live and g.position.distance_to(t.position) > 200.0, "the wire is out")
+	assert(g.position.x > 40.0 and t.position.x < 920.0, "a way round it")
+	var prey = main.spawn_enemy("res://enemies/kite/kite.json", (g.position + t.position) / 2.0)
+	prey.shield = 1.0
+	var prey0: int = pixels(prey)
+	var g0: int = pixels(g) + pixels(t)
+	main._move_wires(0.05)
+	assert(pixels(prey) == prey0 and prey.shield == 0.0, "the shield takes it")
+	for k in 20:
+		main._move_wires(1.0 / 60)
+	assert(pixels(prey) < prey0 - 12 and pixels(g) + pixels(t) == g0, "cuts, but not itself")
+	prey.free()
+	var low := 0.0
+	for k in 60 * 12:
+		tick_all(1.0 / 60)
+		low = maxf(low, g.mid.y)
+		if g.phase == g.REST:
+			break
+	assert(low > 440.0 and g.phase == g.REST and g.mid.y < 300.0, "down and back up: %s" % low)
+	tick_all(0.1)
+	assert(g.wire.is_empty(), "and the wire is out")
+	g.free()
+	tick_all(2.0)
+	assert(not t.wire.is_empty() and t.live and t.wire[0].distance_to(t.wire[1]) < 100.0, "the other whips the loose end")
+	wipe(t, t._spark)
+	tick_all(0.1)
+	assert(t.wire.is_empty(), "no emitter, no wire")
+	clear_sky()
+
+	# Colony: a cell cut off with its nucleus flies on, one without falls; the middle one's death sets the rest free, for one kill
+	var kills0: int = main.kills
+	var o = main.spawn_enemy("res://enemies/colony/colony.json", Vector2(480, 150))
+	wipe(o, o._part_at(int(o.guns[1].x), int(o.guns[1].y)))
+	for k in [0, 1]:
+		cut_px(o, o.joints[o._cell(k)])
+	var cells := func() -> Array: return main.get_tree().get_nodes_in_group("enemies").filter(func(x): return x.minor)
+	assert(cells.call().size() == 1 and o.integrity() == 1.0, "only the live one flies: %d" % cells.call().size())
+	var bud = cells.call()[0]
+	assert(bud.gun_positions().size() == 1 and bud.count.size() == 3 and bud.armor[2] > 0, "with its gun and its armour")
+	assert(bud.position.distance_to(o.position) < 60.0, "from where it was")
+	tick_all(1.0)
+	assert(not bud.falling and bud.position.distance_to(o.position) > 40.0, "off on its own")
+	wipe(o, 1)
+	assert(o.is_queued_for_deletion() and main.kills == kills0 + 1, "the middle one is dead")
+	assert(cells.call().size() == 5, "the others are free: %d" % cells.call().size())
+	wipe(bud, 1)
+	assert(bud.is_queued_for_deletion() and main.kills == kills0 + 1, "no kill of its own")
+	clear_sky()
+	main.pickups.clear()
+	main.scrap.clear()
 
 
 func clear_sky() -> void:

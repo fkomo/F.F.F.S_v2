@@ -25,6 +25,7 @@ const AWAY_SPEED := 420.0  # px/s it leaves a won stage at
 
 var target := Vector2.ZERO
 var bounds := Rect2(0, 0, 720, 480)
+var lure := Vector2.ZERO  # px a Lodestone has dragged it off the target (main._lure)
 var invulnerable := false  # the hull loses no pixels (power-up)
 var dashing := false  # it moved on its own last tick: main.gd takes the cursor along
 var dash_vel := Vector2.ZERO
@@ -64,7 +65,7 @@ func _tick(delta: float) -> void:
 	ramming = false
 	var f := flight()
 	var max_spd := MAX_SPEED * (0.25 + 0.75 * f.y) * (0.4 + 0.6 * f.x)
-	velocity = ((target - position) / maxf(delta, 0.001)).limit_length(max_spd)
+	velocity = ((target + lure - position) / maxf(delta, 0.001)).limit_length(max_spd)
 	velocity.x -= f.z * DRIFT  # lost lift on the left (z > 0) pulls left
 	position = _inside(position + velocity * delta)
 	rotation = lerp_angle(rotation, -f.z * 0.6, delta * 3.0)

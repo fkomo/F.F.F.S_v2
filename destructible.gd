@@ -111,6 +111,7 @@ var faces := false  # turns slowly to face the player with its front (enemy.gd)
 var front := Vector2.DOWN  # where its front points in the sprite: the way it faces, dives and fires straight
 var mirrors := false  # comes x-mirrored half the time (main.spawn_enemy)
 var flipped := false  # this one is the x-mirrored copy
+var glass := PackedVector2Array()  # per part: the way a mirror faces ("glass"), zero = it is none
 var side := PackedFloat32Array()  # -1 left of centre, +1 right
 var centroid := PackedVector2Array()
 var joints := []  # per part: Array of pixel indices touching the parent
@@ -142,7 +143,7 @@ static var _fields := {}
 static var shadow_material: Material  # set for every new shadow (main.gd: the clouds stage), else none
 # What _load and _drop_specks fill in, kept per def: reading a ship pixel by pixel takes ~50 ms
 const LOADED := ["W", "H", "img", "part", "skeleton", "count", "total", "lift", "thrust", "explosive", "armor", "hp",
-	"hull", "critical", "_tank0", "cargo", "emitter", "field_r", "spin", "faces", "front", "mirrors", "side", "centroid",
+	"hull", "critical", "_tank0", "cargo", "emitter", "field_r", "spin", "faces", "front", "mirrors", "glass", "side", "centroid",
 	"joints", "guns", "gun_px", "tail", "tail_px", "_lift0", "_thrust0", "_seen", "_holes", "_lamps"]
 static var _loaded := {}
 var _lift0 := 0.0
@@ -592,6 +593,12 @@ func hit(local: Vector2, crater := 1) -> bool:
 ## Part index at a local position, -1 if there is no solid pixel.
 func part_at(local: Vector2) -> int:
 	return _part_at(int(floor(local.x + W / 2.0)), int(floor(local.y + H / 2.0)))
+
+
+## The way the mirror at global point p faces (global), zero if there is none.
+func glass_at(p: Vector2) -> Vector2:
+	var i := part_at(to_local(p))
+	return Vector2.ZERO if intangible or i < 0 or i >= glass.size() else glass[i].rotated(rotation)
 
 
 ## Colour of the solid pixel at a local position (transparent if none), for hit effects.
@@ -1148,6 +1155,8 @@ func _load(def_path: String) -> String:
 		explosive.append(int(d.get("explosive", 0)))
 		_tank0.append(explosive[p] > 0)
 		cargo.append(str(d.get("cargo", "")))
+		var gl: Array = d.get("glass", [0, 0])
+		glass.append(Vector2(-gl[0] if flipped else gl[0], gl[1]).normalized())
 		if d.has("field"):
 			emitter = p
 			field_r = float(d.field)

@@ -24,9 +24,11 @@ extends "res://destructible.gd"
 ## and goes down when it has missed.
 
 ## Hooks for ships with ways of their own: `_course` (where it flies), `_turn`, `_fire`, `limbs` (bodies that move with
-## it) and `charge_points` (what glows before it fires). urchin.gd, hive.gd, wasp.gd, maw.gd, serpent.gd use them.
+## it) and `charge_points` (what glows before it fires). urchin.gd, hive.gd, wasp.gd, maw.gd, serpent.gd,
+## lancer.gd, wraith.gd, gemini.gd and colony.gd use them.
 
 signal flung(img: Image, pos: Vector2, vel: Vector2, rot: float)  # threw a piece of itself (urchin.gd)
+signal budded(cell: Node2D)  # a piece of it flies on as a ship of its own (colony.gd)
 signal launched(pos: Vector2, rot: float)  # sent out a wasp (hive.gd)
 signal shoot(pos: Vector2, dir: Vector2)  # dir zero: aimed at the player (main._on_enemy_shoot)
 signal dived(pos: Vector2)  # it gave up flying and goes for its prey
@@ -60,6 +62,11 @@ var kin := 0  # bodies with the same number belong together and don't touch each
 var charge := 0.0  # 0..1 as it is about to fire, for the glow at charge_points()
 var veiled := false  # its tank doesn't glow: something covers it
 var beam := {}  # a beam it aims or fires: {from, dir, on}; main._move_beams adds `end` and does the damage
+var lane := PackedVector2Array()  # from, to: the way it is about to charge (lancer.gd); main draws it
+var wire := PackedVector2Array()  # from, to: a cutting wire (gemini.gd); main._move_wires does the damage once it is `live`
+var live := false
+var unseen := false  # faded out (wraith.gd): nothing that aims by itself finds it
+var lode := 0.0  # 0..1: how strongly it bends shots and drags the player (lodestone.gd)
 var face_turn := FACE_TURN
 var speed := 40.0
 var hover_y := NAN  # set: stay at this height and sweep side to side (the boss)
@@ -88,8 +95,8 @@ var _fire_t := 1.0
 var _t := 0.0
 
 
-func _init(def_path: String, flip := false) -> void:
-	super(def_path, null, flip)
+func _init(def_path: String, flip := false, image: Image = null) -> void:
+	super(def_path, image, flip)
 	shield_max = SHIELD
 	shield = SHIELD
 	shield_delay = 3.0

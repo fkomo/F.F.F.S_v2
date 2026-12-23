@@ -55,7 +55,7 @@ One dictionary per weapon:
 | `crater` | radius of the ragged hole per pixel hit (0 = just that pixel; each pixel in the radius goes with 60 % chance) |
 | `pellets`, `spread` | optional: projectiles per pull, fanned evenly over `spread` radians (gun and rocket tier 3) |
 | `wings` | optional: fires from every surviving wing gun at once instead of the nose gun |
-| `homing` | optional: turns toward the enemy closest to straight ahead, at most this many rad/s; never toward one behind it |
+| `homing` | optional: turns toward the enemy closest to straight ahead, at most this many rad/s; never toward one behind it or a faded Wraith |
 | `blast` | optional: explodes on first contact, a crater of this radius |
 | `power` | beam only: pixels burned per second |
 | `width` | beam only, optional: how wide it is drawn; the cut's width comes from `crater` |
@@ -245,8 +245,9 @@ Then, when the enemy updates:
   smoke, with a white core, a halo and a short tail as light on top. The rim and the solid ball keep it readable on bright
   ground, where light alone washes out. The look is wider than the hit: a shot still hits with the one pixel in its middle.
 
-Three ships attack in other ways ([`enemy-design.md`](enemy-design.md) section 14): the Urchin flings its spines, the Maw burns a beam
-(`BEAM`), the Hive sends out wasps, which fire like the rest.
+Some ships attack in other ways ([`enemy-design.md`](enemy-design.md) section 14): the Urchin flings its spines, the Maw burns a beam
+(`BEAM`), the Hive sends out wasps, which fire like the rest, the Lancer charges, and the Gemini sweep a wire (`WIRE`) that cuts enemies too.
+Two ships turn the player's own shots: the Lodestone bends them and the Facet's mirrors throw them back.
 
 Against the player:
 - **Shield up**: it absorbs each shot for 12 (out of 100), and recharges after 1 s without

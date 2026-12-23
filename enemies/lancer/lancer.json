@@ -1,0 +1,76 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"parts": [
+		{
+			"name": "hull",
+			"color": "#ffffff"
+		},
+		{
+			"name": "fin_l",
+			"parent": "hull",
+			"lift": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "fin_r",
+			"parent": "hull",
+			"lift": 0.5,
+			"color": "#b44cff"
+		},
+		{
+			"name": "engine_0",
+			"parent": "hull",
+			"thrust": 0.3333333333333333,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "engine_1",
+			"parent": "hull",
+			"thrust": 0.3333333333333333,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "engine_2",
+			"parent": "hull",
+			"thrust": 0.3333333333333333,
+			"color": "#ff0089"
+		},
+		{
+			"name": "fuel",
+			"parent": "hull",
+			"explosive": 13,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "drill",
+			"parent": "hull",
+			"color": "#0a00ff"
+		},
+		{
+			"name": "edge_l",
+			"parent": "drill",
+			"armor": 5,
+			"color": "#ff884c"
+		},
+		{
+			"name": "edge_r",
+			"parent": "drill",
+			"armor": 5,
+			"color": "#00ff9f"
+		},
+		{
+			"name": "shoulder_l",
+			"parent": "fin_l",
+			"armor": 5,
+			"color": "#f04cff"
+		},
+		{
+			"name": "shoulder_r",
+			"parent": "fin_r",
+			"armor": 5,
+			"color": "#c9ff00"
+		}
+	]
+}

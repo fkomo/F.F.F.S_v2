@@ -26,10 +26,14 @@ const ENEMY_TYPES := ["res://enemies/war_halo/war_halo.json", "res://enemies/war
 	"res://enemies/lantern/lantern.json", "res://enemies/liner/liner.json", "res://enemies/triskel/triskel.json",
 	"res://enemies/rift/rift.json", "res://enemies/eclipse/eclipse.json", "res://enemies/skew/skew.json",
 	"res://enemies/prism/prism.json", "res://enemies/urchin/urchin.json", "res://enemies/hive/hive.json",
-	"res://enemies/maw/maw.json", "res://enemies/serpent/serpent.json"]
+	"res://enemies/maw/maw.json", "res://enemies/serpent/serpent.json",
+	"res://enemies/lancer/lancer.json", "res://enemies/wraith/wraith.json", "res://enemies/lodestone/lodestone.json",
+	"res://enemies/facet/facet.json", "res://enemies/gemini/gemini.json", "res://enemies/colony/colony.json"]
 # Ships with ways of their own; every other one is a plain enemy.gd
 const MINDS := {"urchin": preload("res://urchin.gd"), "hive": preload("res://hive.gd"), "wasp": preload("res://wasp.gd"),
-	"maw": preload("res://maw.gd"), "serpent": preload("res://serpent.gd")}
+	"maw": preload("res://maw.gd"), "serpent": preload("res://serpent.gd"),
+	"lancer": preload("res://lancer.gd"), "wraith": preload("res://wraith.gd"), "lodestone": preload("res://lodestone.gd"),
+	"facet": preload("res://facet.gd"), "gemini": preload("res://gemini.gd"), "colony": preload("res://colony.gd")}
 const WASP := "res://enemies/hive/wasp.json"
 const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json"}
 const WAVES_PER_STAGE := 10  # then no more enemies, and the stage's boss comes once the sky is clear
@@ -49,27 +53,35 @@ const ENTRY_SPEED := 300.0  # px/s it comes in from the top at, until all its sh
 const RUN_EVERY := Vector2(2.0, 4.5)  # s between attack runs: one armed ship breaks formation for the player
 const RUN_TIME := 3.5  # s an attack run lasts before the ship goes back to its place
 const RUN_GAP := 150.0  # an attack run aims this far above the player
-# Formations, each ship: [name, x, y] px from the middle of it, y ahead. One is picked at random
-const WAVES := [
-	[["lantern", 0, 0], ["kite", -120, 40], ["kite", 120, 40]],  # escort, shields fed by the lantern
-	[["liner", 0, 60], ["lantern", 0, -50], ["rift", -125, 10], ["rift", 125, 10]],  # convoy, shields fed by the lantern
-	[["liner", 0, 0], ["eclipse", -115, 20], ["eclipse", 115, 20]],  # convoy
-	[["skew", -70, 0], ["skew", 70, 0]],  # patrol
-	[["eclipse", 0, 40], ["kite", -120, -40], ["kite", 120, -40]],  # spearhead
-	[["prism", 0, 60], ["triskel", -110, -20], ["triskel", 110, -20]],
-	[["warden", 0, 0], ["skew", -125, 40], ["skew", 125, 40]],  # heavy with fighters
-	[["war_halo", 0, 0], ["rift", -130, 30], ["rift", 130, 30]],
-	[["lantern", 0, 0], ["war_halo", 0, 110], ["prism", -125, 30], ["prism", 125, 30]],  # siege
-	[["kite", 0, 60], ["kite", -115, 0], ["kite", 115, 0], ["skew", -230, -60], ["skew", 230, -60]],  # wedge
-	[["urchin", 0, 40], ["eclipse", -130, -20], ["eclipse", 130, -20]],
-	[["urchin", -90, 0], ["urchin", 90, 0]],
-	[["hive", 0, 0], ["rift", -130, 40], ["rift", 130, 40]],  # carrier with escort
-	[["maw", 0, 0], ["triskel", -145, 0], ["triskel", 145, 0]],
-	[["maw", -110, 0], ["lantern", 0, 0], ["maw", 110, 0]],  # crossfire, shields fed by the lantern
-	[["serpent", 0, 50], ["kite", -190, 0], ["kite", 190, 0]],
-]
-const PARADE_ROW := 7  # the cheat-wheel's formation of every ship: ships per row ...
-const PARADE_GAP := 115.0  # ... and px between them
+# Formations by the short name the cheat-wheel shows, each ship: [name, x, y] px from the middle of it, y ahead. One is picked at random.
+# Their place here is their number on the wheel, from 1: add new ones at the end, so the others keep theirs
+const WAVES := {
+	"ESCORT": [["lantern", 0, 0], ["kite", -120, 40], ["kite", 120, 40]],  # escort, shields fed by the lantern
+	"CONVOY": [["liner", 0, 60], ["lantern", 0, -50], ["rift", -125, 10], ["rift", 125, 10]],  # convoy, shields fed by the lantern
+	"CARGO": [["liner", 0, 0], ["eclipse", -115, 20], ["eclipse", 115, 20]],  # convoy
+	"PATROL": [["skew", -70, 0], ["skew", 70, 0]],  # patrol
+	"SPEARHEAD": [["eclipse", 0, 40], ["kite", -120, -40], ["kite", 120, -40]],  # spearhead
+	"PRISM": [["prism", 0, 60], ["triskel", -110, -20], ["triskel", 110, -20]],
+	"WARDEN": [["warden", 0, 0], ["skew", -125, 40], ["skew", 125, 40]],  # heavy with fighters
+	"WAR HALO": [["war_halo", 0, 0], ["rift", -130, 30], ["rift", 130, 30]],
+	"SIEGE": [["lantern", 0, 0], ["war_halo", 0, 110], ["prism", -125, 30], ["prism", 125, 30]],  # siege
+	"WEDGE": [["kite", 0, 60], ["kite", -115, 0], ["kite", 115, 0], ["skew", -230, -60], ["skew", 230, -60]],  # wedge
+	"URCHIN": [["urchin", 0, 40], ["eclipse", -130, -20], ["eclipse", 130, -20]],
+	"URCHINS": [["urchin", -90, 0], ["urchin", 90, 0]],
+	"HIVE": [["hive", 0, 0], ["rift", -130, 40], ["rift", 130, 40]],  # carrier with escort
+	"MAW": [["maw", 0, 0], ["triskel", -145, 0], ["triskel", 145, 0]],
+	"CROSSFIRE": [["maw", -110, 0], ["lantern", 0, 0], ["maw", 110, 0]],  # crossfire, shields fed by the lantern
+	"SERPENT": [["serpent", 0, 50], ["kite", -190, 0], ["kite", 190, 0]],
+	"LANCERS": [["lancer", -100, 0], ["lancer", 100, 0]],
+	"LANCER": [["lancer", 0, 50], ["prism", -120, -20], ["prism", 120, -20]],
+	"WRAITHS": [["wraith", -110, 0], ["wraith", 110, 0]],  # ambush
+	"WRAITH": [["wraith", 0, 30], ["eclipse", -130, -20], ["eclipse", 130, -20]],
+	"LODESTONE": [["lodestone", 0, 30], ["rift", -130, 0], ["rift", 130, 0]],  # draws the fire meant for its escorts
+	"FACETS": [["facet", -90, 0], ["facet", 90, 0]],
+	"FACET": [["facet", 0, 50], ["skew", -125, 0], ["skew", 125, 0]],
+	"GEMINI": [["gemini", 0, 60], ["triskel", -90, -60], ["triskel", 90, -60]],
+	"COLONY": [["colony", 0, 0], ["kite", -140, 20], ["kite", 140, 20]],
+}
 const KAMIKAZE := 0.35  # share of the armed ships that dive at the player instead of stalling
 const ENEMY_GAP := 0.9  # enemies keep this * (sum of half-widths) apart
 # What a destroyed enemy drops, one roll per kill (the boss: a choice of three, see _offer). A tier
@@ -172,6 +184,12 @@ const SPAT := {"crater": 2, "shield": 10.0, "color": Color("b55cff")}
 const ENEMY_SHOT := {"speed": 240.0, "energy": 3, "crater": 1, "aim_error": 0.12, "color": Color("ff4d6d")}
 const BEAM := {"shield": 65.0, "power": 45.0, "crater": 1, "color": Color("ff8a3c")}  # the Maw's: shield drained, holes burnt / s
 const BEAM_SIDES := [0.0, -4.0, 4.0]  # its rays, px off the middle
+const WIRE := {"shield": 65.0, "power": 55.0, "crater": 1, "color": Color("ff7ae8")}  # Gemini's, as BEAM
+const BEND_R := 160.0  # px from a Lodestone its pull on shots begins at ...
+const BEND := 1.0 / 90.0  # ... and rad per px flown it turns them at, close to it
+const LURE_R := 280.0  # px from which it drags the player
+const LURE_SPEED := 40.0  # px/s
+const LURE_MAX := 110.0  # px off the cursor at most
 const SPINE_AIR := 3.0  # s a flung spine flies before it drops
 
 static var ship := "CLASSIC"  # key into PLAYER_SHIPS, picked in the pause menu; static: survives the restart
@@ -222,6 +240,7 @@ var blasts := []  # each: [pos: Vector2, radius: float, age: float]
 var laser_from := Vector2.ZERO
 var laser_end := Vector2.ZERO  # where the beam stops this frame
 var laser_on := false
+var laser_via := Vector2.INF  # where it glanced off a mirror on the way
 var laser_hit := false  # beam ends on a hull or shield (not off screen)
 var laser_width := 1.0
 var arcs := []  # this frame's lightning, each: [from, to]
@@ -481,6 +500,8 @@ func _process(delta: float) -> void:
 	_move_shrapnel(delta)
 	_move_flying()
 	_move_beams(delta * Enemy.slow)
+	_move_wires(delta * Enemy.slow)
+	_lure(delta)
 	_rams()
 	_crashes_between(delta)
 	_move_rocks(delta)
@@ -582,25 +603,20 @@ func _leave(delta: float) -> void:
 func _next_wave() -> void:
 	waves_done += 1
 	rock_max = randi_range(0, 4)
-	_line_up(WAVES.filter(func(w): return w != wave).pick_random())
+	_line_up(WAVES.values().filter(func(w): return w != wave).pick_random())
 
 
-## The cheat-wheel's button works only while waves come, not with the boss there, the stage won or a scene playing.
-func can_parade() -> bool:
+## The cheat-wheel sends formations only while waves come, not with the boss there, the stage won or a scene playing.
+func can_send() -> bool:
 	return _fighting() and not boss_fight
 
 
-## One of every ship in ENEMY_TYPES in one formation, in place of the one that is there. Not one of the stage's waves.
-func parade() -> void:
+## The formation of that name in place of the one that is there (cheat-wheel). Doesn't count as one of the stage's waves.
+func send(formation: String) -> void:
 	for e in get_tree().get_nodes_in_group("enemies"):
 		e.queue_free()
 	coming.clear()
-	var ships := []
-	for i in ENEMY_TYPES.size():
-		var row := i / PARADE_ROW
-		var n := mini(PARADE_ROW, ENEMY_TYPES.size() - row * PARADE_ROW)
-		ships.append([ENEMY_TYPES[i].get_file().get_basename(), (i % PARADE_ROW - (n - 1) / 2.0) * PARADE_GAP, -row * PARADE_GAP])
-	_line_up(ships)
+	_line_up(WAVES[formation])
 	spawn_t = 0.0
 
 
@@ -815,7 +831,7 @@ func _fire_sides(w: Dictionary, _delta := 0.0) -> void:
 
 ## Ships within `arc` rad of direction dir and `reach` px (to the hull, roughly) of p, nearest first.
 func _targets(p: Vector2, dir: Vector2, arc := PI, reach := INF) -> Array:
-	var out := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible and _on_screen(e.position) \
+	var out := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible and not e.unseen and _on_screen(e.position) \
 		and p.distance_to(e.position) - e.W * 0.4 < reach and absf(dir.angle_to(e.position - p)) <= arc)
 	out.sort_custom(func(a, b): return p.distance_squared_to(a.position) < p.distance_squared_to(b.position))
 	return out
@@ -1038,7 +1054,7 @@ func _home(b: Dictionary, enemies: Array, delta: float) -> void:
 	var best := PI / 2
 	var turn := 0.0
 	for e in enemies:
-		if e.intangible or not _on_screen(e.position):
+		if e.intangible or e.unseen or not _on_screen(e.position):
 			continue
 		var off: float = b.vel.angle_to(e.position - b.pos)
 		if absf(off) < best:
@@ -1295,13 +1311,19 @@ func _on_screen(p: Vector2) -> bool:
 
 ## Bullets move 1 px per step so they can't tunnel through thin parts.
 func _move_bullets(delta: float) -> void:
-	var enemies := _shootable()
+	var all := _shootable()
+	var ships := get_tree().get_nodes_in_group("enemies")
+	var lodes := ships.filter(func(e): return e.lode > 0.0)
+	var mirrors := _mirrors(ships)
 	for b in bullets.duplicate():  # a cluster shell adds some
+		var enemies := all if not b.has("bounced") else _bystanders(all)
 		if b.w.has("fuse") and _near_enemy(enemies, b.pos, b.w.fuse):
 			_go_off(b)
 			continue
 		if b.w.has("homing"):
-			_home(b, get_tree().get_nodes_in_group("enemies"), delta)
+			_home(b, ships, delta)
+		for e in lodes:
+			_bend(b, e, delta)
 		if b.w.has("accel"):
 			b.vel = b.vel.normalized() * minf(b.vel.length() + b.w.accel * delta, b.w.max_speed)
 			var back: Vector2 = b.pos - b.vel.normalized() * 4.0
@@ -1311,6 +1333,16 @@ func _move_bullets(delta: float) -> void:
 		var step: Vector2 = b.vel * delta / steps
 		for s in steps:
 			b.pos += step
+			var n := _glance(mirrors, b.pos, b.vel) if _bounces(b) else Vector2.ZERO
+			if n != Vector2.ZERO:
+				_glint(b.pos, n)
+				b.vel = b.vel.bounce(n)
+				b.pos += n * 2.0 - step
+				step = step.bounce(n)
+				b.energy = maxi(1, b.energy / 2)
+				b.bounced = true
+				enemies = _bystanders(all)
+				continue
 			var sh := _absorb(enemies, b.pos, b.w.shield)
 			if sh:  # forcefield takes the whole shot
 				b.pos -= step  # what it sets off there happens outside
@@ -1343,6 +1375,59 @@ func _move_bullets(delta: float) -> void:
 			if b.gone >= b.w.range if b.energy > 0 else b.w.has("fuse"):  # a fuse also works on contact
 				_go_off(b)
 	bullets = bullets.filter(func(b): return b.energy > 0 and _on_screen(b.pos))
+
+
+## The ships with mirrors (Facet).
+func _mirrors(ships: Array) -> Array:
+	return ships.filter(func(e): return Array(e.glass).any(func(n): return n != Vector2.ZERO))
+
+
+## What a shot that glanced off a mirror can hit: anyone, the player too.
+func _bystanders(enemies: Array) -> Array:
+	return enemies + [player] if _alive() and not player.away else enemies
+
+
+## Plain rounds glance off a mirror, once. What bursts, burns or punches through doesn't.
+func _bounces(b: Dictionary) -> bool:
+	return not b.has("bounced") and not (b.w.has("blast") or b.w.has("fuse") or b.w.has("flame") or b.w.has("charge"))
+
+
+## The way the mirror at p faces, if there is one and a shot along dir comes at its front; else zero.
+func _glance(mirrors: Array, p: Vector2, dir: Vector2) -> Vector2:
+	for e in mirrors:
+		var n: Vector2 = e.glass_at(p)
+		if n != Vector2.ZERO:
+			return n if dir.dot(n) < 0.0 else Vector2.ZERO
+	return Vector2.ZERO
+
+
+func _glint(p: Vector2, n: Vector2) -> void:
+	_hit_fx(p, -n, Color("7efff5"), Color.TRANSPARENT, 2)
+	Sfx.play("ricochet", p)
+
+
+## Lodestone e turns a shot that passes it, the more the closer. The Railgun's is too fast, and flames just burn out.
+func _bend(b: Dictionary, e: Node2D, delta: float) -> void:
+	var d: float = b.pos.distance_to(e.position)
+	if d >= BEND_R or b.w.has("charge") or b.w.has("flame"):
+		return
+	var most: float = b.vel.length() * delta * BEND * e.lode * minf(1.0, 1.5 * (1.0 - d / BEND_R))
+	b.vel = b.vel.rotated(clampf(b.vel.angle_to(e.position - b.pos), -most, most))
+
+
+## Lodestones drag the player's ship off its cursor; it drifts back once it is out of their reach.
+func _lure(delta: float) -> void:
+	if not _alive():
+		return
+	var to := Vector2.ZERO
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var d: float = e.position.distance_to(player.position)
+		if e.lode > 0.0 and d < LURE_R and not e.is_queued_for_deletion():
+			to += player.position.direction_to(e.position) * LURE_SPEED * e.lode * minf(1.0, 2.0 * (1.0 - d / LURE_R))
+	if to == Vector2.ZERO or player.away:
+		player.lure = player.lure.move_toward(Vector2.ZERO, LURE_SPEED * 3.0 * delta)
+	else:
+		player.lure = (player.lure + to * delta * Enemy.slow).limit_length(LURE_MAX)
 
 
 ## True within d px of an enemy's shield or hull.
@@ -1691,6 +1776,8 @@ func _fire_laser(w: Dictionary, delta: float) -> void:
 	laser_cuts.clear()
 	var r := _ray(enemies, w, laser_from, dir, INF, 1 if w.has("split") else burn, delta)
 	laser_end = r.end
+	laser_via = r.via
+	dir = r.dir
 	laser_hit = r.on != ""
 	if r.on != "hull":
 		return
@@ -1705,21 +1792,33 @@ func _fire_laser(w: Dictionary, delta: float) -> void:
 
 ## Follows a beam from p in 1 px steps, like bullets, for up to reach px, until it has burned `burn`
 ## pixels or meets a shield. Returns where it ends and on what: "hull", "shield" or "" (nothing).
+## A mirror throws it off once, half as strong: `via` is where, `dir` the way it goes on.
 func _ray(enemies: Array, w: Dictionary, p: Vector2, dir: Vector2, reach: float, burn: int, delta: float) -> Dictionary:
 	var gone := 0.0
+	var via := Vector2.INF
+	var mirrors := _mirrors(get_tree().get_nodes_in_group("enemies"))
 	while gone < reach and _on_screen(p):
+		var n := _glance(mirrors, p, dir) if via == Vector2.INF else Vector2.ZERO
+		if n != Vector2.ZERO:
+			via = p
+			_glint(p, n)
+			dir = dir.bounce(n)
+			p += n * 2.0
+			burn = maxi(1, burn / 2)
+			enemies = _bystanders(enemies)
+			continue
 		var sh := _absorb(enemies, p, w.shield * delta)
 		if sh:  # the beam splashes on the forcefield until it gives
 			_hit_fx(p - dir, dir, sh.shield_color, Color.TRANSPARENT, 1)
-			return {"end": p, "on": "shield"}
+			return {"end": p, "on": "shield", "via": via, "dir": dir}
 		if _impact(enemies, p, w):
 			burn -= 1
 			if burn <= 0:
-				return {"end": p, "on": "hull"}
+				return {"end": p, "on": "hull", "via": via, "dir": dir}
 		else:
 			p += dir
 			gone += 1.0
-	return {"end": p, "on": ""}
+	return {"end": p, "on": "", "via": via, "dir": dir}
 
 
 ## Which script flies a ship.
@@ -1751,6 +1850,7 @@ func _add_enemy(e: Node2D, pos: Vector2) -> Node2D:
 	e.unloaded.connect(_on_unloaded)
 	e.flung.connect(_on_flung.bind(e.get_instance_id()))
 	e.launched.connect(_on_launched.bind(e))
+	e.budded.connect(func(c: Node2D): _add_enemy(c, c.position))
 	e.dived.connect(func(p: Vector2): Sfx.play("overheat", p))
 	e.crashed.connect(func(p: Vector2): _on_crash(p, clampf(e.W / 120.0, 0.25, 2.5), e.texture, e.rotation, e.scale.x))
 	e.add_to_group("enemies")
@@ -1830,6 +1930,44 @@ func _move_beams(delta: float) -> void:
 					_hit_fx(at, b.dir, BEAM.color, c, 2)
 					if on[1] == player:
 						Sfx.play("hit_player", at)
+
+
+## Gemini's wires: whatever lies across a live one, enemies too, loses its shield and is then cut. A Reflector takes it at no cost.
+func _move_wires(delta: float) -> void:
+	var ships := get_tree().get_nodes_in_group("enemies")
+	for e in ships:
+		if e.wire.is_empty() or not e.live or e.is_queued_for_deletion():
+			continue
+		var a: Vector2 = e.wire[0]
+		var b: Vector2 = e.wire[1]
+		loops["laser"] = [time + 0.15, (a + b) / 2.0]
+		var burn: float = e.get_meta("burn", 0.0) + WIRE.power * delta
+		e.set_meta("burn", fmod(burn, 1.0))
+		for t in _bystanders(_shootable()):
+			if t.get("kin") == e.kin or t.intangible or t.is_queued_for_deletion() \
+					or Geometry2D.get_closest_point_to_segment(t.position, a, b).distance_to(t.position) > maxf(t.W, t.H) * 0.75 + 10.0:
+				continue
+			var on := []  # where it lies on the hull
+			var held := false
+			for d in range(0, int(a.distance_to(b)), 2):
+				var q := a + a.direction_to(b) * d
+				if t.shield_covers(q):
+					if not (t == player and (_on("REFLECTOR") or player.invulnerable)):
+						t.shield_hit(q, WIRE.shield * delta)
+					_hit_fx(q, Vector2.UP, t.shield_color, Color.TRANSPARENT, 1)
+					held = true
+					break
+				if t.part_at(t.to_local(q)) >= 0:
+					on.append(q)
+			if held or on.is_empty():
+				continue
+			for k in int(burn):
+				var q: Vector2 = on.pick_random()
+				var c: Color = t.color_at(t.to_local(q))
+				if t.hit(t.to_local(q), WIRE.crater):
+					_hit_fx(q, Vector2.UP, WIRE.color, c, 2)
+					if t == player:
+						Sfx.play("hit_player", q)
 
 
 ## Follows a Maw's beam from p. Returns [where it ends, what it meets: the player, an asteroid or null].
@@ -2362,9 +2500,10 @@ func _draw_fx() -> void:
 		var c: Color = WEAPONS.Laser.color
 		var a := laser_from
 		var z := laser_end
-		fx.draw_line(a, z, Color(c, randf_range(0.08, 0.16)), 8.0 + laser_width)
-		fx.draw_line(a, z, Color(c, 0.45), 2.0 + laser_width)
-		fx.draw_line(a, z, Color(1, 1, 1, 0.9), laser_width)
+		var path := PackedVector2Array([a, z] if laser_via == Vector2.INF else [a, laser_via, z])
+		fx.draw_polyline(path, Color(c, randf_range(0.08, 0.16)), 8.0 + laser_width)
+		fx.draw_polyline(path, Color(c, 0.45), 2.0 + laser_width)
+		fx.draw_polyline(path, Color(1, 1, 1, 0.9), laser_width)
 		for q in laser_cuts:
 			fx.draw_line(z, q, Color(c, 0.45), 3.0)
 			fx.draw_line(z, q, Color(1, 1, 1, 0.9), 1.0)
@@ -2405,6 +2544,12 @@ func _draw_fx() -> void:
 		if e.charge > 0.0 and not e.intangible:
 			for q in e.charge_points():
 				Fx.warm_up(fx, q, e.charge, ENEMY_SHOT.color)
+		if not e.lane.is_empty():
+			Fx.lane(fx, e.lane[0], e.lane[1], e.W * 0.3, e.charge, ENEMY_SHOT.color, time)
+		if not e.wire.is_empty():
+			Fx.wire(fx, e.wire[0], e.wire[1], e.live, e.charge, WIRE.color, time)
+		if e.lode > 0.0:
+			Fx.lode(fx, e.position, LURE_R, e.lode, Color("b55cff"), time)
 		if e.beam.has("end"):
 			Fx.maw_beam(fx, e.beam.from, e.beam.end, e.beam.on, e.charge, BEAM.color, time)
 		if not e.intangible and not e.veiled:

@@ -1,0 +1,86 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			18,
+			34
+		],
+		[
+			101,
+			85
+		],
+		[
+			18,
+			40
+		],
+		[
+			101,
+			91
+		]
+	],
+	"spin": [
+		0.2,
+		0.5
+	],
+	"parts": [
+		{
+			"name": "shell",
+			"color": "#ffffff"
+		},
+		{
+			"name": "ring_l",
+			"parent": "shell",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "ring_r",
+			"parent": "shell",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#b44cff"
+		},
+		{
+			"name": "pole_l",
+			"parent": "ring_l",
+			"color": "#ffdf00"
+		},
+		{
+			"name": "pole_r",
+			"parent": "ring_r",
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "core",
+			"parent": "shell",
+			"critical": 0.5,
+			"color": "#ff0089"
+		},
+		{
+			"name": "band",
+			"parent": "ring_l",
+			"armor": 5,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "band_r",
+			"parent": "ring_r",
+			"armor": 5,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "cheek_l",
+			"parent": "shell",
+			"armor": 5,
+			"color": "#ff884c"
+		},
+		{
+			"name": "cheek_r",
+			"parent": "shell",
+			"armor": 5,
+			"color": "#00ff9f"
+		}
+	]
+}

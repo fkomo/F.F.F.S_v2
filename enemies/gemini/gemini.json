@@ -1,0 +1,54 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"parts": [
+		{
+			"name": "hull",
+			"color": "#ffffff"
+		},
+		{
+			"name": "horn_t",
+			"parent": "hull",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "horn_b",
+			"parent": "hull",
+			"lift": 0.5,
+			"thrust": 0.5,
+			"color": "#b44cff"
+		},
+		{
+			"name": "core",
+			"parent": "hull",
+			"critical": 0.5,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "spark",
+			"parent": "hull",
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "edge",
+			"parent": "hull",
+			"armor": 5,
+			"color": "#ff0089"
+		},
+		{
+			"name": "blade_t",
+			"parent": "horn_t",
+			"armor": 5,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "blade_b",
+			"parent": "horn_b",
+			"armor": 5,
+			"color": "#0a00ff"
+		}
+	]
+}

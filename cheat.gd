@@ -2,7 +2,7 @@ extends CanvasLayer
 ## The cheat-wheel: held open with Q, pauses the game. A click on a weapon puts it in its slot at tier 1 with
 ## full ammo; every further click raises its tier, and after tier 3 it starts over at 1.
 ## The inner ring holds the power-ups: a click starts one with its full time, another click ends it.
-## The button under it sends in one of every enemy ship as one formation (main.parade).
+## The outer ring holds the formations (main.WAVES): a click sends one in, in place of the one that is there.
 ## Runs while the tree is paused.
 
 const UI := preload("res://pixui.gd")
@@ -12,12 +12,36 @@ const R_POWER := 88.0
 const R_IN := 92.0  # the weapons' ring
 const R_OUT := 200.0
 const R_ICON := 148.0
-const PARADE := Rect2(400, 486, 160, 24)
+const R_WAVE := 204.0  # the formations' ring, to the edge of the screen
+const R_RIM := 264.0
+# What each ship of a formation does, for the tooltip; every ship in main.WAVES needs one
+const ABOUT := {
+	"war_halo": "SPINS, FOUR GUNS IN A PLATED RING",
+	"warden": "HEAVY, SPINS, EIGHT GUNS, REACTOR BLOWS UP",
+	"kite": "FIGHTER WITH A FUEL TANK",
+	"lantern": "MAKES THE SHIELDS OF THE OTHERS STRONGER",
+	"liner": "NO GUNS, CARRIES CRATES",
+	"triskel": "SPINS, GUNS ON THREE ARMS",
+	"rift": "TURNS TO YOU, FIRES STRAIGHT AHEAD",
+	"eclipse": "TURNS TO YOU, FUEL TANK IN ITS TAIL",
+	"skew": "TURNS ITS ARMOURED BLADE TO YOU",
+	"prism": "TURNS TO YOU, FOUR PLATED SHARDS",
+	"urchin": "FLINGS ITS SPINES",
+	"hive": "NO GUNS, SENDS OUT SIX WASPS",
+	"maw": "AIMS, THEN OPENS ITS JAWS AND BURNS A BEAM",
+	"serpent": "CHAIN OF LINKS, CUT OFF ONES DIVE AT YOU",
+	"lancer": "MARKS A LANE, THEN CHARGES DOWN IT",
+	"wraith": "NEARLY INVISIBLE UNTIL IT FIRES",
+	"lodestone": "BENDS YOUR SHOTS AND PULLS YOU IN",
+	"facet": "ITS MIRRORS THROW ROUNDS AND LASERS BACK",
+	"gemini": "TWO SHIPS SWEEPING A CUTTING WIRE",
+	"colony": "CELLS YOU CUT OFF FLY ON AS SHIPS",
+}
 
 var main: Node  # the game whose slots it changes
 var sel := -1  # weapon under the cursor, index into main.WEAPONS
 var sel_power := -1  # power-up under the cursor, index into main.POWERS
-var on_parade := false  # cursor on the PARADE button
+var sel_wave := -1  # formation under the cursor, index into main.WAVES
 var _ui: Node2D
 
 
@@ -43,8 +67,8 @@ func _input(event: InputEvent) -> void:
 				pick(main.WEAPONS.keys()[sel])
 			elif sel_power >= 0:
 				pick_power(main.POWERS.keys()[sel_power])
-			elif on_parade and main.can_parade():
-				main.parade()
+			elif sel_wave >= 0 and main.can_send():
+				main.send(main.WAVES.keys()[sel_wave])
 				Sfx.play("menu_select")
 	get_viewport().set_input_as_handled()  # Esc too: the pause menu stays shut
 
@@ -76,14 +100,20 @@ func close() -> void:
 
 
 func _point(p: Vector2) -> void:
-	on_parade = PARADE.has_point(p)
-	sel = -1 if on_parade else weapon_at(p)
+	sel = weapon_at(p)
+	sel_wave = wave_at(p)
 	sel_power = power_at(p)
 
 
-## Index of the weapon whose wedge p is in (wedges go on past the rim), -1 further in. The first is at the top.
+## Index of the weapon whose wedge p is in, -1 outside their ring. The first is at the top.
 func weapon_at(p: Vector2) -> int:
-	return -1 if p.distance_to(CENTER) < R_IN else _wedge_at(p, main.WEAPONS.size())
+	var d := p.distance_to(CENTER)
+	return -1 if d < R_IN or d >= R_WAVE else _wedge_at(p, main.WEAPONS.size())
+
+
+## The same for the formations in the outer ring (wedges go on past the rim).
+func wave_at(p: Vector2) -> int:
+	return -1 if p.distance_to(CENTER) < R_WAVE else _wedge_at(p, main.WAVES.size())
 
 
 ## The same for the power-ups in the inner ring.
@@ -146,11 +176,15 @@ func _draw_ui() -> void:
 		UI.text_centered(_ui, at.x, at.y + 8, w.name.to_upper(), UI.WHITE if i == sel else UI.MIST)
 		for t in 3:  # tier pips
 			_ui.draw_rect(Rect2(at.x - 11 + t * 8, at.y + 19, 6, 4), edge if carried and t < slot.tier else UI.SLATE)
-	var can: bool = main.can_parade()
-	UI.shape(_ui, PARADE, UI.YELLOW if on_parade and can else UI.SLATE, [3, 3, 3, 3])
-	UI.shape(_ui, PARADE.grow(-1), UI.NAVY if on_parade and can else UI.INK, [3, 3, 3, 3])
-	UI.text_centered(_ui, CENTER.x, PARADE.position.y + 9, "ONE OF EVERY SHIP" if can else "NOT NOW",
-		(UI.WHITE if on_parade else UI.MIST) if can else UI.STEEL)
+	var can: bool = main.can_send()
+	var waves: Array = main.WAVES.keys()
+	for i in waves.size():
+		var lit: bool = can and i == sel_wave
+		var here: bool = can and main.WAVES[waves[i]] == main.wave
+		var a := _wedge(i, waves.size(), R_WAVE, R_RIM, lit, UI.ORANGE if lit or here else UI.SLATE, 2.0 if here else 1.0)
+		var at := (CENTER + Vector2.from_angle(a) * (R_WAVE + R_RIM) / 2.0).round()
+		UI.text_centered(_ui, at.x, at.y - 9, str(i + 1), UI.ORANGE if can else UI.STEEL)
+		UI.text_centered(_ui, at.x, at.y + 2, waves[i], (UI.WHITE if lit else UI.MIST) if can else UI.STEEL)
 	_ui.draw_circle(CENTER, R_HUB, Color(UI.INK, 0.8))  # keeps the text readable over a ship
 	var powers: Array = main.POWERS.keys()
 	for i in powers.size():
@@ -162,6 +196,8 @@ func _draw_ui() -> void:
 		var p: String = powers[sel_power]
 		UI.text_centered(_ui, CENTER.x, CENTER.y - 4, p, main.POWERS[p].color)
 		UI.text_centered(_ui, CENTER.x, CENTER.y + 10, "CLICK: %s" % ("OFF" if main.powers.has(p) else "ON"), UI.MIST)
+	if sel_wave >= 0:
+		UI.text_centered(_ui, CENTER.x, CENTER.y + 2, "CLICK: SEND" if can else "NOT NOW", UI.MIST if can else UI.STEEL)
 	UI.big_centered(_ui, CENTER.x, CENTER.y - 24, "CHEATS", UI.YELLOW, 1, UI.ORANGE)
 	if sel >= 0:
 		var w: Dictionary = main.WEAPONS[names[sel]]
@@ -169,3 +205,32 @@ func _draw_ui() -> void:
 		UI.text_centered(_ui, CENTER.x, CENTER.y - 4, "PRIMARY" if primary else "SECONDARY", UI.YELLOW if primary else UI.CYAN)
 		var carried: bool = main.slots[w.slot].weapon == names[sel]
 		UI.text_centered(_ui, CENTER.x, CENTER.y + 10, "CLICK: TIER %d" % (main.slots[w.slot].tier % 3 + 1 if carried else 1), UI.MIST)
+	if sel_wave >= 0:
+		_tip(waves[sel_wave])
+
+
+## Tooltip at the cursor: the formation's ships, how many of each and what they do.
+func _tip(formation: String) -> void:
+	var ships: Array = main.WAVES[formation].map(func(s): return s[0])
+	var kinds := []
+	for s in ships:
+		if not kinds.has(s):
+			kinds.append(s)
+	var r := tip_rect(_ui.get_local_mouse_position(), kinds)
+	UI.shape(_ui, r, UI.ORANGE, [3, 3, 3, 3])
+	UI.shape(_ui, r.grow(-1), UI.INK, [3, 3, 3, 3])
+	var at := r.position + Vector2(8, 8)
+	for s in kinds:
+		UI.text(_ui, at, "%d %s" % [ships.count(s), s.replace("_", " ")], UI.ORANGE)
+		UI.text(_ui, at + Vector2(0, 11), ABOUT[s], UI.WHITE)
+		at.y += 28
+
+
+## Where the tooltip for these kinds of ships goes: below the cursor, or above it where there is no room.
+func tip_rect(p: Vector2, kinds: Array) -> Rect2:
+	var w: int = kinds.map(func(s): return UI.text_width(ABOUT[s])).max()
+	var size := Vector2(w + 16, kinds.size() * 28 + 6)
+	var lo := -_ui.position + Vector2(4, 4)
+	var hi: Vector2 = lo + main.VIEW - Vector2(8, 8) - size
+	var y := p.y + 16 if p.y + 16 <= hi.y else p.y - 10 - size.y
+	return Rect2(Vector2(p.x + 16, y).clamp(lo, hi), size)

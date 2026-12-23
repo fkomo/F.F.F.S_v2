@@ -194,9 +194,10 @@ icon, name and three tier pips. Primaries are yellow, secondaries cyan; carried 
 An inner ring holds the power-ups of `POWERS`, icons only: a click starts one with its full time, another ends it, and
 a running one has an outline in its colour. The wedge under the cursor is lit, and the hub says what a click does (and
 names the power-up). Letting go of Q, or the window losing
-focus, resumes. New weapons and power-ups appear on their own. Esc does nothing while it is open.
-The button under the wheel, ONE OF EVERY SHIP, sends in the formation of `main.parade()` (`enemy-design.md` section 13). It lights up under the
-cursor; while the boss is there, the stage is won or a story scene plays it is grey, says NOT NOW and does nothing.
+focus, resumes. New weapons, power-ups and formations appear on their own. Esc does nothing while it is open.
+The outer ring holds the formations of `WAVES` by number (their place in `WAVES`, from 1) and short name (at most 9 letters, or they leave their wedge): a click sends one in
+(`main.send()`, `enemy-design.md` section 13), a tooltip at the cursor lists its ships and what each does (`ABOUT`), and the one on screen has an orange outline. While the boss is there,
+the stage is won or a story scene plays, the ring is grey, the hub says NOT NOW and a click does nothing.
 
 **Story screens** (`story.gd`, a CanvasLayer over the HUD and under the menu): for now placeholders, plain black that
 fades in and out (0.8 s), with centred text: the game's title in the big font in yellow with an orange shadow and a
