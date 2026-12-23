@@ -373,104 +373,93 @@ def splinter():
     return c.done()
 
 
-def dirge():
-    c = Cv(570, 296)
-    C = c.c
-    c.part("console")
-    voice = c.part("voice", parent="console", critical=.45)
-    arm = c.pair("gallery", parent="console", lift=.3, thrust=.3)
-    out = c.pair("gallery_end", parent="gallery_", lift=.2, thrust=.2)
-    lung = c.pair("lung", parent="console", explosive=18)
-    air = c.pair("bellows", parent="gallery_", explosive=15)
-    brow = c.pair("brow", parent="gallery_", armor=5)
-    # a gallery sweeping down and out, organ pipes hung under it, the longest at the ends
-    top, low = [(C, 14), (C - 110, 22), (C - 210, 54), (C - 278, 104)], [(C - 270, 132), (C - 200, 92), (C - 110, 66), (C, 62)]
-    pipes = [c.pair("pipe_%d" % k, parent="gallery_" if k < 3 else "gallery_end_") for k in range(6)]
-    for k in range(6):
-        x = C - 62 - k * 39
-        y0, y1, w = 60 + k * k * 1.9, 148 + k * 25, 13
-        c.add("rect", (x - w, y0, x + w, y1), "violet", 9, w, "dome", True, pipes[k], 1, True)
-        for q in (.32, .62, .88):
-            y = y0 + (y1 - y0) * q
-            c.add("rect", (x - w - 2, y - 3, x + w + 2, y + 3), "gold", 3, 2, "bevel", True, pipes[k], 1, True)
-        c.add("poly", [(x - w, y1 - 8), (x - w - 6, y1 + 15), (x + w + 6, y1 + 15), (x + w, y1 - 8)], "gold", 5, 5, "bevel", True, pipes[k], 1, True)
-        c.add("ellipse", box(x, y1 + 13, 15, 6), "obsidian", 1, 1, "flat", True, pipes[k], 1, True)
-        c.glow("ellipse", box(x, y1 + 13, 11, 3.5), "magenta", True)
-        c.add("poly", [(x - 4, y0 + 34), (x + 4, y0 + 34), (x + 6, y0 + 44), (x - 6, y0 + 44)], "obsidian", -4, 1, "flat", False, None, 1, True)
-        c.guns += [(x, y1 + 17), (c.w - 1 - x, y1 + 17)]
-    c.add("poly", curve(top, 24) + curve(low, 24), "obsidian", 6, 9, "bevel", True, arm, 1, True)
-    c.post += [("poly", [(0, 20), (C - 160, 20), (C - 160, 100), (0, 150)], out[0], 1), ("poly", [(c.w, 20), (C + 160, 20), (C + 160, 100), (c.w, 150)], out[1], 1)]
-    for k in range(6):  # the pipes come after: their own again
-        x, y0, y1 = C - 62 - k * 39, 60 + k * k * 1.9, 148 + k * 25
-        for i, xx in enumerate((x, c.w - 1 - x)):
-            c.post.append(("rect", (xx - 20, max(y0 + 22, 82), xx + 20, y1 + 20), pipes[k][i], 1))
-    c.add("line", curve([(C, 38), (C - 110, 44), (C - 205, 74), (C - 266, 116)], 24), "gold", 3, 2, "bevel", False, None, 6, True)
-    c.add("poly", curve([(C - 60, 16), (C - 120, 24), (C - 210, 54), (C - 262, 88)], 20) + curve([(C - 256, 98), (C - 205, 64), (C - 120, 34), (C - 60, 26)], 20), "steel", 4, 3, "bevel", False, brow, 1, True)
-    c.tank(C - 82, 48, 14, 8, "ember", air, True)
-    # the voice in the middle
-    c.add("poly", [(C, 2), (C - 34, 14), (C - 50, 60), (C - 42, 124), (C - 20, 164), (C + 20, 164), (C + 42, 124), (C + 50, 60), (C + 34, 14)], "obsidian", 9, 10)
-    c.add("poly", [(C, 10), (C - 26, 20), (C - 38, 60), (C, 46), (C + 38, 60), (C + 26, 20)], "gold", 4, 6, "ridge", False)
-    c.tank(C - 31, 92, 7, 18, "ember", lung, True)
-    c.add("poly", [(C, 66), (C - 19, 96), (C, 154), (C + 19, 96)], "violet", 6, 7, "bevel", False, voice)
-    c.add("poly", [(C, 78), (C - 11, 97), (C, 138), (C + 11, 97)], "obsidian", -3, 2, "bevel", False)
-    c.glow("poly", [(C, 84), (C - 7, 98), (C, 130), (C + 7, 98)], "magenta")
-    c.paint("line", [(C - 9, 98), (C + 9, 98)], "obsidian", False, 2)
-    return c.done()
+def emblem(c, k, x, y):
+    """The sign of the boss whose attack this lock brings back, in light on a dark disc."""
+    def ray(mat, pts, w=3):
+        c.glow("line", [(x + px, y + py) for px, py in pts], mat, False, w)
+    if k == 0:  # Orrery: a ring round a heart
+        c.glow("ring", box(x, y, 14), "magenta", False, 3)
+        c.glow("ellipse", box(x, y, 5), "magenta")
+    elif k == 1:  # Splinter: a star of blades
+        for a in range(0, 180, 45):
+            r = 15 if a % 90 == 0 else 10
+            ray("acid", [pol(0, 0, r, a), pol(0, 0, r, a + 180)], 3)
+    elif k == 2:  # Crescent
+        c.glow("poly", [pol(x, y + 5, 16, a) for a in range(180, 361, 15)] + [pol(x, y + 11, 13, a) for a in range(345, 194, -15)], "red")
+    elif k == 3:  # Trident: three hulls on a foil
+        for dx, y1 in ((-10, 8), (0, 14), (10, 8)):
+            ray("plasma", [(dx, -10), (dx, y1)])
+        ray("plasma", [(-10, -3), (10, -3)])
+    elif k == 4:  # Sunder: two rails and the slug
+        ray("red", [(-7, -13), (-7, 13)], 4)
+        ray("red", [(7, -13), (7, 13)], 4)
+        c.glow("ellipse", box(x, y + 2, 2.5), "ember")
+    elif k == 5:  # Thunderhead: a bolt
+        ray("plasma", [(5, -14), (-5, 1), (4, 1), (-5, 14)], 4)
+    elif k == 7:  # Helios: a sun
+        c.glow("ellipse", box(x, y, 6), "ember")
+        for a in range(0, 360, 45):
+            ray("ember", [pol(0, 0, 9, a), pol(0, 0, 15, a)], 2)
 
 
-def architect():
-    c = Cv(600, 312)
-    C = c.c
-    c.part("heart")
-    eye = c.part("eye", parent="heart", critical=.4)
-    shell = c.pair("shell", parent="heart", lift=.1)
-    gal, gal2 = c.pair("gallery", parent="shell_"), c.pair("far_gallery", parent="keep_")
-    keep = c.pair("keep", parent="gallery_", lift=.25, thrust=.3)
-    spire = c.pair("spire", parent="far_gallery_", lift=.15, thrust=.2)
-    seal = c.pair("keep_heart", parent="keep_", explosive=20)
-    vault = [c.part("vault_%d" % k, parent="heart", explosive=13) for k in range(2)]
-    prow, fang = c.pair("prow", parent="shell_", armor=6), c.pair("fang", parent="keep_", armor=6)
+def threshold():
+    c = Cv(640, 318)
+    C, cy, top = c.c, 160, 6
+    c.part("keystone")
+    eye = c.part("eye", parent="keystone", critical=.4)
+    at = [(C + 248 * math.cos(math.radians(k * 45)), cy + 116 * math.sin(math.radians(k * 45))) for k in range(8)]
+    node, seg, order = {}, {}, ((7, top), (0, 7), (1, 0), (2, 1), (5, top), (4, 5), (3, 4))
+    for k, near in order:  # the frame hangs from the keystone, down both sides; the last one closes it
+        up = "keystone" if near == top else "lock_%d" % near
+        seg[k] = near, c.part("beam_%d" % k, parent=up, lift=.06, thrust=.06)
+        node[k] = c.part("lock_%d" % k, parent="beam_%d" % k, lift=.08, thrust=.08)
+    seg[8] = 2, c.part("beam_8", parent="lock_3")
+    plate = {k: c.part("plate_%d" % k, parent="beam_%d" % k, armor=6) for k in (7, 0, 1, 2, 5, 4, 3, 8)}
+    fuel = {k: c.part("cell_%d" % k, parent="beam_%d" % k, explosive=15) for k in (7, 5, 2, 8)}
+    for k, (near, part) in seg.items():
+        a, b = at[near], at[3 if k == 8 else k]
+        n = math.dist(a, b)
+        u = ((b[0] - a[0]) / n, (b[1] - a[1]) / n)
+        v = (-u[1], u[0])
+        if (a[0] + v[0] * 9 - C) ** 2 + (a[1] + v[1] * 9 - cy) ** 2 < (a[0] - C) ** 2 + (a[1] - cy) ** 2:
+            v = (-v[0], -v[1])  # v points out of the gate
 
-    def rhomb(x, y, rx, ry, k=1.0, cut=.2):  # a long octagon: a cathedral seen from above
-        return [(x + px * rx * k, y + py * ry * k) for px, py in ((0, -1), (-cut * 1.6, -.72), (-1, -.16), (-1, .1), (-cut * 1.6, .7), (0, 1), (cut * 1.6, .7), (1, .1), (1, -.16), (cut * 1.6, -.72))]
-
-    def tier(x, y, rx, ry, part, mir):
-        for k, mat, h in ((1, "steel", 6), (.86, "obsidian", -2), (.8, "ivory", 6), (.6, "obsidian", -2), (.54, "violet", 6)):
-            c.add("poly", rhomb(x, y, rx, ry, k), mat, h, 4, "bevel", k == 1, part if k == 1 else None, 1, mir)
-        g = rhomb(x, y, rx, ry, .83)
-        c.glow("line", g + g[:1], "plasma", mir, 2)
-        for a, b in zip(rhomb(x, y, rx, ry, .7), rhomb(x, y, rx, ry, .7)[1:] + rhomb(x, y, rx, ry, .7)[:1]):  # lit windows round the terrace
-            n = int(math.dist(a, b) // 11)
-            for i in range(1, n):
-                q = (a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)
-                c.add("rect", box(*q, 3), "gunmetal", 3, 1, "bevel", False, None, 1, mir)
-                if i % 2:
-                    c.glow("rect", box(*q, 1), "plasma", mir)
-        for a, b in zip(rhomb(x, y, rx, ry, .97), rhomb(x, y, rx, ry, .56)):  # buttresses
-            c.add("line", [a, b], "gold", 4, 1, "flat", False, None, 3, mir)
-    K, S = C - 168, C - 262
-    for y in (112, 152):  # galleries between the keeps: thin, and the way to cut it up
-        c.add("line", [(C - 70, y), (K + 40, y)], "gold", 4, 2, "bevel", True, gal, 8, True)
-        c.add("line", [(K - 40, y - 4), (S, y - 4)], "gold", 4, 2, "bevel", True, gal2, 7, True)
-    tier(S, 126, 35, 82, spire, True)
-    tier(K, 136, 68, 122, keep, True)
-    tier(C, 154, 98, 154, None, False)
-    c.post += [("poly", rhomb(C, 154, 99, 156)[0:6], shell[0], 1), ("poly", rhomb(C, 154, 99, 156)[5:] + rhomb(C, 154, 99, 156)[:1], shell[1], 1), ("poly", rhomb(C, 154, 98, 154, .6), 1, 1)]
-    for x, y, h, p, mir in ((C, 308, 60, prow, False), (K, 258, 46, fang, True)):  # armoured prows
-        c.add("poly", [(x, y), (x - 25, y - h), (x - 14, y - h - 8), (x, y - h + 12), (x + 14, y - h - 8), (x + 25, y - h)], "gold", 5, 6, "ridge", True, p if mir else None, 1, mir)
-    c.post += [("poly", [(C, 312), (C - 27, 248), (C - 14, 238), (C, 258)], prow[0], 1), ("poly", [(C, 312), (C + 27, 248), (C + 14, 238), (C, 258)], prow[1], 1)]
-    c.tank(K, 134, 14, 21, "ember", seal, True)
-    c.glow("poly", rhomb(S, 126, 9, 24), "plasma", True)
-    for k, y in enumerate((94, 214)):
-        c.tank(C, y, 11, 9, "ember", vault[k])
-    c.add("poly", rhomb(C, 154, 42, 50), "gold", 4, 5, "ridge", False)
-    c.add("ellipse", box(C, 154, 31, 25), "obsidian", -2, 2, "bevel", False, eye)
-    c.add("ellipse", box(C, 154, 27, 21), "ivory", 7, 16, "dome", False)
-    c.glow("ellipse", box(C, 154, 13), "plasma")
-    c.paint("ellipse", box(C, 154, 3.5, 10), "obsidian")
-    for x, y, p in ((K, 80, c.pair("keep_gun", parent="keep_")), (K, 188, c.pair("keep_gun2", parent="keep_")), (S, 172, c.pair("spire_gun", parent="spire_"))):
-        c.gun(x, y, 18, p, True, 8, "gold")
-    c.gun(C - 60, 176, 20, c.pair("shell_gun", parent="shell_"), True, 9, "gold")
+        def q(d, e):
+            return a[0] + u[0] * d + v[0] * e, a[1] + u[1] * d + v[1] * e
+        c.add("poly", [q(0, -19), q(n, -19), q(n, 19), q(0, 19)], "gunmetal", 6, 7, "bevel", True, part)
+        c.add("poly", [q(24, 9), q(n - 24, 9), q(n - 34, 27), q(34, 27)], "steel", 5, 5, "bevel", True, plate[k])
+        c.add("poly", [q(22, -8), q(n - 22, -8), q(n - 22, 6), q(22, 6)], "violet", 3, 3, "bevel", False)
+        c.add("line", [q(0, -16), q(n, -16)], "gold", 4, 2, "bevel", False, None, 5)
+        c.glow("line", [q(26, -11), q(n - 26, -11)], "plasma", False, 2)
+        for i in range(int(n // 13)):
+            d = 28 + i * 13
+            if d < n - 28 and not (k in fuel and abs(d - n / 2) < 18):
+                c.add("line", [q(d, -5), q(d + 4, 3)], "gold", 2, 1, "flat", False, None, 2)
+        if k in fuel:
+            c.tank(*q(n / 2, -1), 13, 8, "ember", fuel[k])
+    for k, part in node.items():
+        x, y = at[k]
+        a = math.atan2(y - cy, (x - C) * .5)
+        for d in (-.55, 0, .55):  # horns pointing out of the gate
+            r = 47 if d else 62
+            tip = (x + math.cos(a + d) * r, y + math.sin(a + d) * r * .8)
+            v = (-math.sin(a + d) * 8, math.cos(a + d) * 8)
+            c.add("poly", [(x + v[0], y + v[1]), tip, (x - v[0], y - v[1])], "ivory" if d else "gold", 5, 5, "ridge", True, part)
+        if k in (1, 2, 3):
+            c.guns.append((x, y + 44))
+        c.add("poly", [pol(x, y, 34, 22.5 + i * 45) for i in range(8)], "steel", 8, 7, "bevel", True, part)
+        c.add("poly", [pol(x, y, 27, 22.5 + i * 45) for i in range(8)], "gold", 3, 4, "bevel", False)
+        c.add("ellipse", box(x, y, 21), "obsidian", -5, 3, "bevel", False)
+        emblem(c, k, x, y)
+        for dx in (-26, 26):
+            c.guns.append((x + dx, y + 12))
+    x, y = at[top]
+    c.add("poly", [(x, y - 44), (x - 26, y - 30), (x - 62, y - 40), (x - 56, y - 6), (x - 38, y + 26), (x, y + 52), (x + 38, y + 26), (x + 56, y - 6), (x + 62, y - 40), (x + 26, y - 30)], "gunmetal", 9, 9)
+    c.add("poly", [(x, y - 36), (x - 24, y - 22), (x - 48, y - 28), (x - 44, y - 6), (x - 30, y + 20), (x, y + 41), (x + 30, y + 20), (x + 44, y - 6), (x + 48, y - 28), (x + 24, y - 22)], "gold", 4, 7, "ridge", False)
+    c.add("ellipse", box(x, y, 29, 22), "obsidian", -4, 3, "bevel", False, eye)
+    c.add("ellipse", box(x, y, 25, 18), "ivory", 8, 16, "dome", False)
+    c.glow("ellipse", box(x, y, 12), "magenta")
+    c.paint("ellipse", box(x, y, 3.5, 10), "obsidian")
     return c.done()
 
 
@@ -694,52 +683,38 @@ def s_descent(s, boss, me):
 
 
 def s_wastes(s, boss, me):
-    pink = (255, 122, 232)
-    gone = ("pipe_1_r",)
-    hole = 62 + 39
-    for r in range(4):  # one wave front per beat, a piece from each pipe; under the lost pipe there is none
-        def front(d, w, col):
-            d.arc((480 - 43, 176 + r * 92, 480 + 43, 214 + r * 92), 0, 180, fill=col, width=w)
-            for k in range(6):
-                for x in (-62 - k * 39, 62 + k * 39):
-                    if x != hole:
-                        y = 205 + k * 25 + r * 92
-                        d.arc((480 + x - 20, y - 17, 480 + x + 20, y + 17), 0, 180, fill=col, width=w)
-        s.layer(lambda d: front(d, 11, pink + (150 - r * 14,)), 4)
-        s.layer(lambda d: front(d, 5, pink + (235 - r * 20,)))
-        s.layer(lambda d: front(d, 2, (255, 236, 252, 255 - r * 20)))
-    s.sprite(without(boss.cv, boss, gone), 480, 152)
-    s.layer(lambda d: d.polygon([(562, 130), (600, 130), (600, SH), (562, SH)], fill=(120, 220, 255, 60)), 3)
-    s.sprite(me, 581, 462)
-    for x, y in ((470, 262), (490, 350)):
-        s.shot(x, y)
+    s.sprite(boss, 480, 150)
+    for i, x in enumerate((285, 372, 455, 505, 588, 675)):
+        for k in range(3):
+            s.shot(x + (480 - x) * (.12 + k * .13), 290 + k * 62 + abs(i - 2.5) * 9, (480 - x) / 420, 1)
+    s.sprite(me, 560, 462)
 
 
 def s_city(s, boss, me):
-    cyan, rng = (90, 225, 255), s.rng
-
-    def house(w, h):
-        t = Cv(w * 2 + 6, h * 2 + 6)
-        x, y = w + 2.5, h + 2.5
-        t.add("rect", box(x, y, w, h), rng.choice(["steel", "ivory", "violet"]), 7, 3)
-        t.add("rect", box(x, y, w * .6, h * .6), "obsidian", -2, 1, "flat", False)
-        t.glow("rect", box(x, y, w * .3, h * .3), "plasma")
-        return t.render()
-    for x0, y0, x, y in ((312, 240, 214, 452), (648, 240, 742, 440)):  # it pulls the city up to rebuild itself
-        s.layer(lambda d: d.polygon([(x0 - 14, y0), (x0 + 14, y0), (x + 74, y), (x - 74, y)], fill=cyan + (64,)), 4)
-        s.ring(x, y, 78, 34, cyan, 210, 2)
-        s.disc(x, y, 70, 29, (8, 12, 16), 210, 3)
-        for k in range(9):
-            t = k / 9
-            q = (x + (x0 - x) * t + rng.uniform(-46, 46) * (1 - t), y + (y0 - y) * t)
-            w = int(12 - 6 * t)
-            s.line([(q[0], q[1] + 8), (q[0] + (x - x0) * .07, q[1] + 26)], cyan, 1, 2)
-            s.sprite(house(w, rng.randint(w - 3, w + 2)).rotate(rng.uniform(-40, 40) * (1 - t), Image.NEAREST, expand=True), *q, .5 * (1 - t))
-    s.sprite(boss, 480, 160)
-    for x, x1 in ((420, 385), (540, 575)):
-        s.line([(x, 208), (x1, SH)], SHOT, 4, 8)
-    s.sprite(me, 480, 462)
-    for x, y in ((452, 350), (508, 350), (480, 372), (434, 398), (526, 398)):
+    rng, cx, cy = s.rng, 480, 162
+    violet, pink, cyan = (120, 60, 210), (224, 80, 220), (110, 215, 255)
+    im = s.im.load()
+    for y in range(cy - 118, cy + 119):  # through the gate: another sky, winding into the middle
+        for x in range(cx - 250, cx + 251):
+            u, v = (x - cx) / 248, (y - cy) / 116
+            r = math.hypot(u, v)
+            if r < .98:
+                w = .5 + .5 * math.sin(3 * math.atan2(v, u) + 9 * math.log(r + .08)) + (hs.BAYER[y % 4][x % 4] / 16 - .5) * .5
+                k = 0 if w < .35 else 1 if w < .7 else 2 if w < .98 else 3
+                im[x, y] = ((8, 5, 20), (30, 14, 62), (76, 34, 138), (170, 84, 220))[k] + (255,)
+                if rng.random() < .006:
+                    im[x, y] = (255, 240, 255, 255)
+    s.disc(cx, cy, 54, 26, (246, 214, 255), 210, 12)
+    s.sprite(boss, 480, 160, 1)
+    s.disc(299 + 6, 80, 40, 40, cyan, 70, 12)  # the two locks at work shine
+    s.disc(728, 162, 40, 40, pink, 90, 12)
+    for x, y, x1 in ((392, 178, 318), (420, 190, 402)):  # Thunderhead's lightning
+        s.bolt((x, y), (x1, SH), cyan)
+    for x, y, r, vx, vy in ((560, 360, 17, .22, .97), (668, 420, 24, .5, .86), (628, 300, 13, .5, .86)):  # Orrery's rocks
+        s.line([(x - vx * 120, y - vy * 120), (x, y)], pink, 2, 7)
+        s.sprite(rock(rng, r), x, y, .5)
+    s.sprite(me, 492, 462)
+    for x, y in ((478, 372), (500, 398), (250, 330), (712, 330)):
         s.shot(x, y)
 
 
@@ -762,12 +737,10 @@ BOSSES = {  # stage: name, line, drawing, scene, parts lost at each step (with t
     "alien_descent": ("SPLINTER", "Fourteen blades round an eye. It throws them down marked lines and calls them back; until then its side is open.", splinter, s_descent,
                       ("blade_1", "blade_3", "blade_4", "blade_9", "cell_0"), tuple("blade_%d" % k for k in (0, 1, 2, 3, 4, 6, 8, 9, 10, 12)) + ("cell_0", "cell_2"),
                       "Blades shot on the way never come back", "Few blades: it folds them into a spear and dives"),
-    "alien_wastes": ("DIRGE", "A war organ. Every beat all its pipes sound one wall of noise; shoot a pipe off, and that is your way through.", dirge, s_wastes,
-                     ("pipe_1_r", "pipe_4_l", "pipe_5_l", "bellows_l"), ("gallery_l", "gallery_end_r", "pipe_1_r", "lung_l"),
-                     "Each pipe lost is a gap in every wave to come", "Fewer pipes, faster beat, and the voice sings alone"),
-    "alien_city": ("ARCHITECT", "The mind of the city. It tears up buildings to rebuild its lost parts: flatten them first, and it has nothing left.", architect, s_city,
-                   ("spire_l", "keep_heart_r", "keep_gun_r"), ("shell_l", "shell_r"),
-                   "Five keeps on thin galleries, cut off one by one", "Last phase: the shell is gone, the heart fights on"),
+    "alien_wastes": ("CRESCENT", "", None, s_wastes, (), (), "", ""),  # in the game already: only its scene, no sheet
+    "alien_city": ("THRESHOLD", "The gate they came through. Seven locks, one for each boss you beat: each brings its attack back through the gate.", threshold, s_city,
+                   ("lock_3", "plate_7", "cell_2"), ("beam_4", "beam_0", "plate_7", "cell_5"),
+                   "Break a lock and that attack is gone for good", "Too few to hold it: the gate runs wild and pulls"),
 }
 
 
@@ -857,6 +830,10 @@ def part_map(c):
 
 def build(stage):
     name, line, draw, scene, lost1, lost2, say1, say2 = BOSSES[stage]
+    if not draw:
+        s = Scene(stage, 5)
+        scene(s, picture("enemies/crescent/sprite.png"), picture("player/sprite.png"))
+        return s.im.convert("RGB").tobytes()
     c = draw()
     img = c.render()
     img.cv = c  # the scenes that show a part missing need it
