@@ -21,6 +21,10 @@ yet**, and that rule comes from the damage model: what a hole, a cut joint or a 
 The rules in `bosses.md`, "What every boss keeps", hold here too; where a boss breaks one, it says so. All numbers are
 first guesses to tune in play.
 
+![The eight bosses, each in its stage at game size, with its parts](sketches/boss_concepts_extra.png)
+
+Drawn by `tools/boss_extra_sketches.py`. Each scene shows the boss's rule at work, not a moment of a real fight.
+
 ## 1. Dredger (Ocean)
 
 A long, low salvage ship: 560 px wide, an open well in the middle, four crane arms over its sides.
@@ -73,8 +77,8 @@ its four capacitors (tanks) sit behind that, out of reach of a gun fired from be
 
 ## 4. Ascender (Edge of space)
 
-A launcher on its way to orbit: a slender core with seven boosters in a row, **nose up**. It is the only boss that shows
-you its back, and the only one that can get away.
+A launcher on its way to orbit: a slender core between six boosters, seven engines in a row, **nose up**. It is the only
+boss that shows you its back, and the only one that can get away.
 
 - **Attack**: its exhaust. Each engine burns a plume 150 px long down the screen that drains the shield and then cuts
   the hull. The engines throttle in turn, so the gap in the wall of fire wanders. Burnt-out boosters are dropped on you,
@@ -190,8 +194,8 @@ city's black plates and cyan light. It comes as the Classic or the Talon, whiche
 ## Steps
 
 - [x] Eight ideas written down.
+- [x] Concept sheet of all eight.
 - [ ] Pick the ones to go on with.
-- [ ] Concept sheet of the picked ones, like the two sheets for `bosses.md`.
 - [ ] Bosses with a script and limbs of their own in `main._spawning`; a boss bar that counts all of a boss.
 - [ ] Build them one by one: generator in `tools/`, picture of the rule, time to kill measured, `boss` set in
       `stages/stages.gd`, the documents named in the [index](../index.md) updated.

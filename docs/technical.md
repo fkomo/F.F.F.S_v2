@@ -48,6 +48,7 @@ and the mechanics into `docs/mechanics/`:
 | `tools/weapon_sketches.py` | sheets of the last five weapons, Broadside to Nova (names as arguments draw only those); the sheets of the first eight are kept as pictures only |
 | `tools/mechanic_sketches.py` | one picture per mechanic ([`game-design.md`](game-design.md)); names as arguments draw only those |
 | `tools/boss_sketches.py`, `tools/crescent_sketches.py` | boss concepts |
+| `tools/boss_extra_sketches.py` | the eight bosses of [`todo/bosses-extra.md`](todo/bosses-extra.md), each in a scene of its stage; names and a file (`medusa out.png`) draw only those |
 
 The weapon and mechanic sheets take their ground from `docs/screens/sketch_ground.png`, a piece of an old screenshot without ships.
 
