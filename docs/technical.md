@@ -48,6 +48,7 @@ and the mechanics into `docs/mechanics/`:
 | `tools/weapon_sketches.py` | sheets of the last five weapons, Broadside to Nova (names as arguments draw only those); the sheets of the first eight are kept as pictures only |
 | `tools/mechanic_sketches.py` | one picture per mechanic ([`game-design.md`](game-design.md)); names as arguments draw only those |
 | `tools/boss_sketches.py`, `tools/crescent_sketches.py` | boss concepts |
+| `tools/stage_boss_sketches.py` | a boss idea for each stage, over its background (stage names as arguments draw only those; without, also the overview) |
 
 The weapon and mechanic sheets take their ground from `docs/screens/sketch_ground.png`, a piece of an old screenshot without ships.
 
