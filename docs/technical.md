@@ -40,16 +40,14 @@ python tools/gen_boss.py enemies/crescent   # the Crescent boss (without the fol
 python tools/gen_sfx.py       # sound effects -> sfx/*.wav (no Pillow needed)
 ```
 
-Sketch tools, not used by the game; they draw into `docs/todo/sketches/`, the weapon sheets into `docs/weapons/`
-and the mechanics into `docs/mechanics/`:
+Sketch tools, not used by the game. The weapon sheets go into `docs/weapons/`, the mechanics into `docs/mechanics/`; how
+to run each of the others, and where it draws, is at the top of its script:
 
 | Tool | Draws |
 |---|---|
 | `tools/weapon_sketches.py` | sheets of the last five weapons, Broadside to Nova (names as arguments draw only those); the sheets of the first eight are kept as pictures only |
 | `tools/mechanic_sketches.py` | one picture per mechanic ([`game-design.md`](game-design.md)); names as arguments draw only those |
-| `tools/boss_sketches.py`, `tools/crescent_sketches.py` | boss concepts |
-| `tools/stage_boss_sketches.py` | a boss idea for each stage, over its background, and two to choose from for the last (names as arguments draw only those; without, also the two overviews) |
-| `tools/boss_extra_sketches.py` | the eight bosses of [`todo/bosses-extra.md`](todo/bosses-extra.md), each in a scene of its stage; names and a file (`roc out.png`) draw only those |
+| `tools/boss_sketches.py`, `tools/crescent_sketches.py`, `tools/stage_boss_sketches.py`, `tools/boss_extra_sketches.py` | concept art of bosses |
 
 The weapon and mechanic sheets take their ground from `docs/screens/sketch_ground.png`, a piece of an old screenshot without ships.
 
