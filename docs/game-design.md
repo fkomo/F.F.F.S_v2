@@ -84,8 +84,7 @@ per pixel from noise, lit from the top-left, with ordered dither instead of smoo
 | Alien city | curved blocks of rotated building grids with roofs of different heights, dark streets, teal growth with glowing specks, beacons and wells, one canal of cyan light; towers and domes beside the streets |
 
 Between stages the ship flies off the top of the screen, and a short scene without fighting (`story.gd`, a
-placeholder for now) names the next one; the run opens with an intro and ends with an outro. What these scenes will
-become is planned in [`todo/story.md`](todo/story.md), the bosses in [`todo/bosses.md`](todo/bosses.md).
+placeholder for now) names the next one; the run opens with an intro and ends with an outro.
 
 ## 4. Checklist for a new mechanic
 
