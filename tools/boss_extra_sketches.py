@@ -1,7 +1,7 @@
 """Concept sheet of the eight bosses in docs/todo/bosses-extra.md: each in its stage at the game's true size (960x540), doing
 what makes it special, with its part mask under it. Hard-surface style (tools/hs.py), front = bottom.
 run: python tools/boss_extra_sketches.py -> docs/todo/sketches/boss_concepts_extra.png
-     python tools/boss_extra_sketches.py medusa stilt out.png -> only those, into a file of your own
+     python tools/boss_extra_sketches.py roc helios out.png -> only those, into a file of your own
 Sketches only: nothing here is used by the game."""
 import colorsys
 import math
@@ -23,6 +23,9 @@ SKETCHES = os.path.join(REPO, "docs", "todo", "sketches")
 VW, VH = 960, 540  # the game's screen
 STRIP = 150  # caption under a scene
 SHOT = hexc("ff4d6d")
+hs.RAMPS["wood"] = ["#120a08", "#2a1812", "#46291b", "#663d26", "#885636", "#aa744a", "#ca9a68", "#ecc894"]
+hs.RAMPS["rock"] = ["#0e0b0c", "#1f1a1a", "#352c2a", "#4d423d", "#6a5c53", "#8b7a6d", "#b2a08e", "#dccdb8"]
+hs.RAMPS["petal"] = ["#1a0716", "#3a0f30", "#641c50", "#932f70", "#c04c8c", "#e078a8", "#f4aac6", "#ffe2ec"]
 PLASMA, VIOLET, PINK = hexc("7ae4ff"), hexc("c48aff"), hexc("ff9a8a")
 
 
@@ -39,6 +42,37 @@ class Body(hs.Canvas):
 
     def sym(self, left):
         return left + [(self.mx(x), y) for x, y in reversed(left)]
+
+    def add(self, kind, g, mat=None, h=2.0, bevel=2.0, profile="bevel", solid=True, part=None, width=1, mirror=False):
+        """hs.Canvas.add, working only on the box round the shape: these canvases are big."""
+        for geom in [g] + ([self._mirror(kind, g)] if mirror else []):
+            im = Image.new("L", (self.w, self.h), 0)
+            d = ImageDraw.Draw(im)
+            if kind == "line":
+                d.line(geom, fill=255, width=width)
+            else:
+                {"poly": d.polygon, "ellipse": d.ellipse, "rect": d.rectangle}[kind](geom, fill=255)
+            at = im.getbbox()
+            if not at:
+                continue
+            small = hs.Canvas(at[2] - at[0], at[3] - at[1])
+            px = im.crop(at).load()
+            m = [[px[x, y] > 0 for x in range(small.w)] for y in range(small.h)]
+            dist = small._dist(m) if profile != "flat" else m
+            for y in range(small.h):
+                S, H, M = (row[y + at[1]] for row in (self.S, self.H, self.M))
+                for x in range(small.w):
+                    X = x + at[0]
+                    if not m[y][x] or not solid and not S[X]:
+                        continue
+                    t = dist[y][x] / bevel
+                    k = min(t, 1) if profile == "bevel" else math.sqrt(1 - (1 - min(t, 1)) ** 2) if profile == "dome" else t if profile == "ridge" else 1
+                    H[X] += h * k
+                    S[X] = True
+                    if mat:
+                        M[X] = mat
+                    if part:
+                        self.P[y + at[1]][X] = part
 
     def finish(self):
         for kind, g, p in self.post:
@@ -133,8 +167,8 @@ def backdrop(stage):
     else:
         im = Image.open(os.path.join(SKETCHES, name)).convert("RGB").crop((0, 0, VW * 2, VH * 2)).resize((VW, VH), Image.NEAREST)
         soft = Image.new("L", (165, 185), 0)
-        ImageDraw.Draw(soft).rectangle((14, 14, 150, 170), fill=255)
-        soft = soft.filter(ImageFilter.GaussianBlur(6))
+        ImageDraw.Draw(soft).rounded_rectangle((13, 13, 151, 171), 34, fill=255)
+        soft = soft.filter(ImageFilter.GaussianBlur(8))
         for i, p in enumerate(COVER if "ocean" not in name else ()):
             bit = im.crop((10, 345, 175, 530)) if i % 2 else im.crop((230, 345, 395, 530))
             im.paste(bit.transpose(Image.FLIP_TOP_BOTTOM) if i > 1 else bit, p, soft)
@@ -160,10 +194,6 @@ class Scene(ws.Scene):
         t = Thing(what.img if isinstance(what, Body) else what, pos, rot, scale, shadow)
         self.things.append(t)
         return t
-
-    def wreck(self, name, pos, rot=0.0):
-        s = Ship(name, pos, 1.0, rot)
-        return self.put(s.img, pos)
 
     def me(self, pos, shield=True):
         self.mine = self.put(Ship("player", pos, 1.0, player=True).img, pos)
@@ -257,12 +287,6 @@ class Scene(ws.Scene):
         self.td.rectangle((x - 5, y - 5, x + w + 2, y + 18), fill=(16, 18, 28, 205))
         text(self.td, x, y, t, col, 2)
 
-    def spots(self, pts, r, col=hexc("ff9a3c")):
-        """The breathing glow over tanks that can still blow."""
-        for p in pts:
-            self.dot(p, r * 1.5, col, 38)
-            self.ring(p, r * 1.6, col, 70)
-
     def render(self):
         out, far = self.base, STAGES[self.stage][2]
         out.alpha_composite(self.under)
@@ -293,798 +317,894 @@ class Scene(ws.Scene):
         return out
 
 
-# --- 1 Dredger -----------------------------------------------------------------------------------
-CRANES = (74, 196, 363, 485)  # x of its four crane arms
+# --- 1 Galleon -----------------------------------------------------------------------------------
+MASTS = ((136, 88), (264, 105), (390, 86))  # x and half height of its three sails
+GUNS = tuple(104 + 36 * i for i in range(10))
 
 
-def dredger_hull():
-    c = Body(560, 200)
-    c.part("hull", lift=.2)
-    pod = [c.part("pod_l", parent="hull", lift=.4), c.part("pod_r", parent="hull", lift=.4)]
-    eng = [c.part("engine_%d" % i, parent="hull", thrust=.25) for i in range(4)]
-    arm = [c.part("crane_%d" % i, parent="hull") for i in range(4)]
-    tk = [c.part("tank_%d" % i, parent="hull", explosive=16) for i in range(4)]
-    br = c.part("bridge", parent="hull", critical=.5)
-    tu = [c.part("turret_%d" % i, parent="hull") for i in range(4)]
-    pl = [c.part("bow_l", parent="hull", armor=6), c.part("bow_r", parent="hull", armor=6),
-          c.part("lip_l", parent="hull", armor=6), c.part("lip_r", parent="hull", armor=6)]
-    for i, x in enumerate((130, 172, c.mx(172), c.mx(130))):  # engines at the rear edge
-        c.add("rect", (x - 13, 14, x + 13, 40), "gunmetal", 4, 5)
-        c.add("rect", (x - 9, 12, x + 9, 16), "obsidian", 1, 1)
-        c.glow("rect", (x - 7, 13, x + 7, 15), "ember")
-        c.post.append(("rect", (x - 14, 8, x + 14, 32), eng[i]))
-    c.add("poly", c.sym([(200, 26), (96, 30), (40, 44), (6, 74), (6, 88), (40, 112), (110, 124), (230, 128)]), "crimson", 4, 9)
-    c.add("poly", c.sym([(204, 34), (104, 38), (58, 50), (30, 74), (30, 86), (58, 104), (112, 115), (230, 119)]), "gunmetal", 2.5, 3, solid=False)
-    for x in range(50, 280, 15):
-        c.groove([(x, 36), (x, 122)], .9, mirror=True)
-    c.groove([(40, 80), (232, 80)], 1.1, mirror=True)
-    c.erase("rect", (236, 62, c.mx(236), 108))  # the open well
-    c.add("rect", (231, 57, c.mx(231), 61), "gold", 3, 1.5)
-    c.add("rect", (231, 109, c.mx(231), 113), "gold", 3, 1.5)
-    for x in (231, c.mx(235)):
-        c.add("rect", (x, 57, x + 4, 113), "gold", 3, 1.5)
-    for x in (258, 301):  # gantry over the well
-        c.add("line", [(x, 58), (x, 112)], "steel", 3, 1, "flat", width=4)
-    c.add("line", [(236, 85), (323, 85)], "steel", 3, 1, "flat", width=3)
-    c.add("ellipse", box(279.5, 85, 9), "gold", 5, 4, "dome")
-    for i, s in enumerate((1, -1)):  # lift pods at both ends
-        x = 34 if s > 0 else c.mx(34)
-        c.add("ellipse", box(x, 80, 30, 38), "steel", 4, 7, "dome")
-        c.add("ellipse", box(x, 80, 20, 27), "obsidian", -3, 2, solid=False)
-        for k in range(3):
-            c.add("line", [(x, 80), pol(x, 80, 21, k * 120 + 25)], "gunmetal", 3, 1, "flat", solid=False, width=4)
-        c.add("ellipse", box(x, 80, 6), "gold", 3, 3, "dome", solid=False)
-        c.post.append(("ellipse", box(x, 80, 31, 39), pod[i]))
-    for i, x in enumerate(CRANES):
-        for dx in (-13, 13):  # two girders that meet at the claw
-            c.add("line", [(x + dx, 78), (x + dx * 0.45, 158)], "gold", 4, 1.5, width=5)
-        for k in range(4):
-            y, w0, w1 = 92 + k * 17, 12 - k * 1.8, 12 - (k + 1) * 1.8
-            c.add("line", [(x - w0, y), (x + w1, y + 17)], "gunmetal", 2.5, 1, "flat", width=2)
-        c.add("rect", (x - 17, 52, x + 17, 76), "obsidian", 1, 1, "flat", solid=False)  # winch drum
-        c.add("rect", (x - 14, 55, x + 14, 73), "steel", 3, 7, "dome", solid=False)
-        for k in range(-3, 4):
-            c.groove([(x + k * 4, 56), (x + k * 4, 72)], .7)
-        c.add("ellipse", box(x, 160, 9), "gunmetal", 4, 4, "dome")
-        for dx in (-1, 1):  # claw
-            c.add("line", [(x + dx * 6, 160), (x + dx * 19, 172)], "gold", 4, 1.5, width=6)
-            c.add("line", [(x + dx * 19, 172), (x + dx * 13, 190)], "gold", 4, 1.5, width=5)
-        c.post += [("rect", (x - 24, 124, x + 24, 199), arm[i]), ("rect", (x - 18, 51, x + 18, 77), arm[i])]
-        tank(c, x, 101, 9, 12, "ember", tk[i])
-    for i, g in enumerate(([(66, 48), (100, 38), (100, 45), (72, 54)], [(108, 116), (176, 119), (176, 126), (110, 123)])):
-        slab(c, "poly", g, pl[i * 2])
-        slab(c, "poly", c._mirror("poly", g), pl[i * 2 + 1])
-    for i, x in enumerate((135, 224, c.mx(224), c.mx(135))):
-        turret(c, x, 108 if i in (0, 3) else 120, 8, "steel", tu[i], length=18)
-    c.add("rect", (254, 24, 305, 50), "gunmetal", 4, 4)
-    c.add("rect", (260, 31, 299, 42), "glass", 3, 4, "dome", solid=False)
-    for x in (270, 280, 290):
-        c.paint("line", [(x, 31), (x, 42)], "gunmetal")
-    c.post.append(("rect", (253, 23, 306, 50), br))
+def sail(c, x, half, y=112, puff=64):
+    """A sail seen from above, full of wind blowing to the right."""
+    n = 16
+    curve = [(x + puff * math.sin(math.pi * k / n) ** .8, y - half + 2 * half * k / n) for k in range(n + 1)]
+    c.add("poly", [(x - 3, y - half), (x - 3, y + half)] + curve[::-1], "crimson", 11, 24, "dome")
+    for k in range(3, n - 1, 3):  # seams of the cloth
+        c.groove([(x - 2, curve[k][1]), curve[k]], .9)
+    c.add("line", [(x - 4, y - half - 5), (x - 4, y + half + 5)], "gold", 5, 2, width=7)  # the yard
+    for s in (-1, 1):
+        c.add("ellipse", box(x - 4, y + s * (half + 5), 5), "gold", 3, 2)
+
+
+def galleon_hull(masts=(0, 1, 2)):
+    c = Body(562, 226)
+    y = 112
+    c.part("hull", lift=.4)
+    hold = [c.part("powder_%d" % i, parent="hull", explosive=18) for i in range(3)]
+    cab = c.part("cabin", parent="hull", critical=.5)
+    port = [c.part("battery_%d" % i, parent="hull") for i in range(5)]
+    star = [c.part("battery_far_%d" % i, parent="hull") for i in range(5)]
+    sl = [c.part("sail_%d" % i, parent="hull", lift=.2, thrust=.33) for i in range(3)]
+    bow = [c.part("bow_%d" % i, parent="hull", armor=7) for i in range(2)]
+    side = [c.part("side_%d" % i, parent="hull", armor=6) for i in range(4)]
+    for i, x in enumerate(GUNS):  # the guns of both sides
+        for s, bank in ((1, port), (-1, star)):
+            c.add("line", [(x, y + s * 40), (x, y + s * 62)], "gunmetal", 5, 2, width=9)
+            c.add("rect", (x - 6, y + s * 60 - 2, x + 6, y + s * 60 + 2), "steel", 3, 1)
+            c.post.append(("rect", (x - 7, min(y + s * 49, y + s * 66), x + 7, max(y + s * 49, y + s * 66)), bank[i // 2]))
+        c.guns.append((x, y + 62))
+    c.add("line", [(500, y), (559, y)], "gold", 6, 3, width=8)  # bowsprit
+    top = [(10, 80), (34, 66), (150, 60), (330, 60), (430, 68), (492, 88), (528, y)]
+    low = [(x, 2 * y - q) for x, q in reversed(top[:-1])]
+    c.add("poly", top + low, "obsidian", 8, 7)
+    inner = [(18, 86), (38, 75), (150, 69), (330, 69), (426, 77), (484, 94), (510, y)]
+    c.add("poly", inner + [(x, 2 * y - q) for x, q in reversed(inner[:-1])], "wood", -3, 2, solid=False)
+    for k in range(-4, 5):  # planks
+        c.groove([(20, y + k * 9), (506 - abs(k) * 12, y + k * 9)], .7)
+    for s in (-1, 1):  # gold rail and lit gun ports
+        c.add("line", [(12, y + s * 30), (36, y + s * 44), (150, y + s * 50), (330, y + s * 50), (430, y + s * 42), (492, y + s * 23), (524, y)], "gold", 2, 1, solid=False, width=3)
+    for i, x in enumerate((222, 350, 472)):
+        c.add("rect", (x - 20, y - 21, x + 20, y + 21), "obsidian", 3, 3, solid=False)
+        tank(c, x, y, 15, 15, "ember", hold[i])
+    c.add("rect", (22, 74, 96, 150), "wood", 7, 4)  # sterncastle
+    c.add("rect", (30, 82, 88, 142), "crimson", 3, 4, solid=False)
+    c.add("ellipse", box(60, y, 21, 19), "obsidian", 2, 2, solid=False)
+    c.add("ellipse", box(60, y, 16, 14), "glass", 7, 9, "dome", solid=False)
+    c.post.append(("ellipse", box(60, y, 21, 19), cab))
+    for q in (92, 112, 132):
+        c.glow("rect", (6, q - 5, 14, q + 5), "ember")
+    for s in (-1, 1):
+        c.add("ellipse", box(16, y + s * 40, 7), "gold", 5, 5, "dome")
+        c.glow("ellipse", box(16, y + s * 40, 3), "ember")
+    for i, s in enumerate((-1, 1)):
+        slab(c, "poly", [(440, y + s * 42), (492, y + s * 24), (528, y), (514, y), (484, y + s * 17), (440, y + s * 33)], bow[i])
+    for i, (x0, x1) in enumerate(((100, 176), (184, 266), (274, 356), (364, 428))):
+        slab(c, "rect", (x0, y + 42, x1, y + 51 - (i == 3) * 5), side[i])
+    for i, (x, half) in enumerate(MASTS):
+        if i in masts:
+            sail(c, x, half)
+            c.post += [("poly", [(x - 9, y - half - 11), (x + 66, y - half - 11), (x + 66, y + half + 11), (x - 9, y + half + 11)], sl[i])]
+        c.add("ellipse", box(x - 4, y, 10), "wood", 5, 6, "dome")
+        c.add("ellipse", box(x - 4, y, 5), "gold", 2, 3, solid=False)
     return c.finish()
 
 
-def dredger():
-    sc, c = Scene("ocean"), dredger_hull()
-    X, Y = 480, 122
-    ox, oy = X - 280, Y - 100
-    sc.put(c, (X, Y))
-    claw = [(ox + x, oy + 190) for x in CRANES]
-    # wrecks in front of its tanks
-    w = sc.wreck("warden", off(claw[0], 0, 42), 14)
-    for p, r in (((-38, -20), 13), ((34, 34), 16), ((44, -6), 9), ((-12, 46), 8)):
-        w.hole(off(w.pos, *p), r, sc.rng)
-    k = sc.wreck("kite", off(claw[1], 4, 44), -9)
-    for p, r in (((-46, 8), 19), ((22, -18), 8)):
-        k.hole(off(k.pos, *p), r, sc.rng)
-    t = sc.wreck("hammer", off(claw[3], 2, 46), 8)
-    for p, r in (((44, -14), 17), ((-30, 30), 9), ((4, -40), 8)):
+def loose_sail():
+    c = Body(110, 226)
+    c.part("sail")
+    sail(c, 20, 104)
+    c.add("line", [(16, 112), (104, 112)], "wood", 7, 4, width=9)
+    return c.finish()
+
+
+def galleon():
+    sc, c, down = Scene("ocean"), galleon_hull(), galleon_hull((0, 2))
+    X, Y = 470, 146
+    ox, oy = X - 281, Y - 113
+    sea = (190, 220, 235)
+    for s in (-1, 1):  # bow wave and wake
+        for k in range(120):
+            u = k / 120
+            p = ox + 520 - u * 760, Y + s * (22 + u * 92) + sc.rng.uniform(-7, 7)
+            r = sc.rng.uniform(1.5, 5) * (1 - u * .5)
+            sc.ud.ellipse((p[0] - r * 1.6, p[1] - r * .7, p[0] + r * 1.6, p[1] + r * .7), fill=sea + (int(210 * (1 - u)) + 20,))
+    for k in range(70):
+        p = ox + sc.rng.uniform(-190, 10), Y + sc.rng.gauss(0, 24)
+        r = sc.rng.uniform(2, 6)
+        sc.ud.ellipse((p[0] - r * 1.8, p[1] - r * .6, p[0] + r * 1.8, p[1] + r * .6), fill=sea + (90,))
+    hull = sc.put(down, (X, Y), shadow=.45)
+    # the middle mast fell across the guns
+    base = ox + MASTS[1][0], oy + 112
+    rag = loose_sail()
+    t = sc.put(rag, (base[0] + 26, base[1] + 78), -74, 1.0, .35)
+    for p, r in (((-44, 26), 12), ((36, 14), 15), ((62, 34), 10), ((0, 40), 9)):
         t.hole(off(t.pos, *p), r, sc.rng)
-    for s in (w, k, t):
-        s.tint((40, 92, 84), 0.2)  # it has been down there
-    # the third crane hauls one up out of the sea
-    at = off(claw[2], 0, 96)
-    for r, al in ((74, 60), (62, 110), (50, 90)):
-        sc.ud.ellipse((at[0] - r, at[1] - r * .8, at[0] + r, at[1] + r * .8), outline=(214, 240, 248, al + 60), width=4)
-    for i in range(170):
-        q, r = sc.rng.uniform(0, math.tau), sc.rng.gauss(58, 10)
-        p = off(at, math.cos(q) * r, math.sin(q) * r * .8)
-        sc.dot(p, sc.rng.uniform(1, 4), (226, 244, 250, 255), sc.rng.randint(90, 220), sc.ud)
-    st = Thing(Ship("strider", at, 1.0, 25).img, at, 0, 0.72, 0)
-    st.tint((22, 66, 92), 0.55)
-    st.hole(off(at, 22, -22), 12, sc.rng, False)
-    st.hole(off(at, -30, 18), 9, sc.rng, False)
-    sc.things.append(st)
-    for i in range(26):
-        q, r = sc.rng.uniform(0, math.tau), sc.rng.uniform(26, 48)
-        sc.dot(off(at, math.cos(q) * r, math.sin(q) * r * .8), sc.rng.uniform(1, 3), (226, 244, 250, 255), 200, sc.md)
-    sc.md.line([off(claw[2], 0, -4), off(at, 0, -20)], fill=(20, 22, 30, 255), width=4)
-    sc.md.line([off(claw[2], 0, -4), off(at, 0, -20)], fill=(190, 200, 214, 255), width=2)
-    # wrecks shoot again, and one still has its reactor
-    sc.spots([w.pos], 16)
-    for p, v in ((off(k.pos, 30, 40), (.35, 1)), (off(t.pos, -24, 34), (-.5, 1)), (off(w.pos, 30, 30), (.6, 1))):
-        for i in range(3):
-            sc.ball(off(p, v[0] * i * 44, v[1] * i * 44))
-    sc.me((300, 474))
-    sc.gun((299, 436), -0.02, 4)
-    sc.note(24, 372, "A WRECK YOU SANK:", (w.pos[0] - 34, w.pos[1] + 36), YELLOW)
-    sc.note(24, 394, "ITS GUNS FIRE AGAIN", None, YELLOW)
-    sc.note(462, 446, "THE NEXT ONE COMES UP", (at[0], at[1] + 52), CYAN)
-    sc.note(700, 338, "CUT THE ARM: IT DROPS", (claw[3][0] + 8, claw[3][1] - 24))
-    return sc, [(c, (0, 0), 0)]
-
-
-# --- 2 Bombard -----------------------------------------------------------------------------------
-BARRELS = ((142, 17, 214), (279.5, 23, 246), (417, 17, 214))  # x, half width, muzzle y
-
-
-def bombard_hull():
-    c = Body(560, 250)
-    c.part("carriage", lift=.3)
-    pod = [c.part("pod_l", parent="carriage", lift=.35), c.part("pod_r", parent="carriage", lift=.35)]
-    eng = [c.part("engine_%d" % i, parent="carriage", thrust=.25) for i in range(4)]
-    ba = [c.part("barrel_%d" % i, parent="carriage") for i in range(3)]
-    br = [c.part("breech_%d" % i, parent="barrel_%d" % i, explosive=24) for i in range(3)]
-    mz = [c.part("muzzle_%d" % i, parent="barrel_%d" % i, armor=6) for i in range(3)]
-    cab = c.part("cabin", parent="carriage", critical=.5)
-    tu = [c.part("turret_%d" % i, parent="carriage") for i in range(6)]
-    fr = [c.part("front_%d" % i, parent="carriage", armor=6) for i in range(4)]
-    for i, x in enumerate((92, 196, c.mx(196), c.mx(92))):
-        c.add("rect", (x - 16, 8, x + 16, 40), "gunmetal", 4, 5)
-        for dx in (-8, 0, 8):
-            c.add("rect", (x + dx - 3, 5, x + dx + 3, 12), "obsidian", 1, 1)
-            c.glow("rect", (x + dx - 2, 6, x + dx + 2, 9), "ember")
-        c.post.append(("rect", (x - 17, 0, x + 17, 25), eng[i]))
-    c.add("poly", c.sym([(250, 20), (78, 26), (44, 44), (30, 70), (44, 104), (90, 122), (250, 128)]), "ivory", 5, 8)
-    c.add("poly", c.sym([(250, 34), (88, 38), (66, 52), (66, 92), (96, 108), (250, 114)]), "ivory", 2, 3, solid=False)
-    for x in range(76, 280, 17):
-        c.groove([(x, 30), (x, 122)], .9, mirror=True)
-    c.groove([(60, 72), (500, 72)], 1.1)
-    for x0 in (100, 214):  # hazard stripes on the deck
-        for k in range(4):
-            c.paint("poly", [(x0 + k * 9, 100), (x0 + 5 + k * 9, 100), (x0 - 2 + k * 9, 109), (x0 - 7 + k * 9, 109)], "crimson", mirror=True)
-    for i in (0, 1):  # lift pods
-        x = 40 if i == 0 else c.mx(40)
-        c.add("ellipse", box(x, 74, 37, 46), "gunmetal", 5, 9, "dome")
-        c.add("ellipse", box(x, 74, 25, 33), "obsidian", -3, 2, solid=False)
-        c.add("ellipse", box(x, 74, 18, 25), "steel", 2, 3, "dome", solid=False)
-        for k in range(-2, 3):
-            c.glow("line", [(x - 12, 74 + k * 9), (x + 12, 74 + k * 9)], "plasma", 2)
-        c.post.append(("ellipse", box(x, 74, 38, 47), pod[i]))
-    for i, (x, r, end) in enumerate(BARRELS):
-        for dx in (-r - 7, r + 7):  # recoil cylinders
-            c.add("line", [(x + dx, 92), (x + dx, 150)], "steel", 3.5, 2, "dome", width=7)
-            c.add("line", [(x + dx, 148), (x + dx * .82, 164)], "gunmetal", 3, 1, "flat", width=4)
-        c.add("rect", (x - r, 90, x + r, end - 26), "gunmetal", 9, r, "dome")
-        for y in (122, 146, 170) if i != 1 else (122, 150, 178, 204):  # bands
-            c.add("rect", (x - r - 2, y, x + r + 2, y + 5), "steel", 2.5, 2)
-        c.add("poly", [(x - r - 7, end - 28), (x + r + 7, end - 28), (x + r + 4, end), (x - r - 4, end)], "steel", 9, 8, "dome")
-        c.post += [("rect", (x - r - 11, 122, x + r + 11, end), ba[i]),
-                   ("rect", (x - r - 8, end - 28, x + r + 8, end + 2), mz[i])]
-        c.add("rect", (x - r - 9, 46, x + r + 9, 98), "gunmetal", 5, 5, solid=False)
-        tank(c, x, 72, r - 1, 17, "ember", br[i], "rect")
-        c.guns.append((x, end - 2))
-    for i, g in enumerate(((60, 104, 100, 116), (188, 114, 232, 126))):
-        slab(c, "rect", g, fr[i])
-        slab(c, "rect", c._mirror("rect", g), fr[3 - i])
-    for i, x in enumerate((84, 196, 222)):
-        turret(c, x, 88 if i else 94, 7, "gold", tu[i], length=17)
-        turret(c, c.mx(x), 88 if i else 94, 7, "gold", tu[5 - i], length=17)
-    c.add("poly", c.sym([(254, 10), (246, 20), (246, 42), (260, 46)]), "gunmetal", 5, 4)
-    c.add("rect", (256, 20, 303, 34), "glass", 3, 4, "dome", solid=False)
-    for x in (268, 280, 291):
-        c.paint("line", [(x, 20), (x, 34)], "gunmetal")
-    c.post.append(("poly", c.sym([(254, 9), (245, 20), (245, 43), (260, 45)]), cab))
-    return c.finish()
-
-
-def shell_body():
-    c = Body(30, 44)
-    c.part("shell", explosive=20)
-    c.add("poly", c.sym([(5, 2), (3, 8), (3, 26), (8, 37), (14, 42)]), "steel", 7, 9, "dome")
-    c.paint("rect", (3, 6, 26, 9), "crimson")
-    c.glow("rect", (4, 14, 25, 21), "ember")
-    for x in (9, 14, 20):
-        c.paint("line", [(x, 14), (x, 21)], "obsidian")
-    return c.finish()
-
-
-def bombard():
-    sc, c, sh = Scene("earth"), bombard_hull(), shell_body()
-    X, Y = 480, 146
-    ox, oy = X - 280, Y - 125
-    hull = sc.put(c, (X, Y))
-    # left: the shell burst at the player's hole and takes the barrel apart
-    bx, by = ox + BARRELS[0][0], oy + 150
-    end = sc.put(c.img.crop((108, 160, 176, 220)), (bx - 14, oy + 208), -17)
-    end.hole((bx - 2, oy + 178), 11, sc.rng)
-    hull.cut(lambda x, y: not (y > by + 6 and abs(x - bx) < 40))
-    for dx, dy, r in ((-10, 6, 11), (9, 2, 13), (0, 10, 9)):
-        hull.hole((bx + dx, by + dy), r, sc.rng)
-    sc.boom((bx, by + 8), 22)
-    sc.bits((bx, by + 8), 46, 16)
-    # middle: fired, the shell on its way to the ring
-    mx, my = ox + BARRELS[1][0], oy + BARRELS[1][2]
-    for i in range(14):
-        sc.smoke(off((mx, my + 14), sc.rng.uniform(-36, 36), sc.rng.uniform(-6, 20)), sc.rng.uniform(5, 13), 85)
-    sc.boom((mx, my + 9), 15, False)
-    goal = (596, 474)
-    at = (mx + (goal[0] - mx) * .55, my + (goal[1] - my) * .55)
-    sc.put(sh, at, math.degrees(math.atan2(goal[0] - mx, goal[1] - my)))
-    sc.dash([(mx + (goal[0] - mx) * k / 60, my + (goal[1] - my) * k / 60) for k in range(8, 28)], a(ORANGE, 150))
-    for r in (46, 40, 14):
-        sc.fd.ellipse((goal[0] - r, goal[1] - r, goal[0] + r, goal[1] + r), outline=a(RED if r != 40 else ORANGE, 230), width=3)
-    for q in range(4):
-        p = pol(*goal, 46, q * 90)
-        sc.fd.line([p, pol(*goal, 60, q * 90)], fill=a(ORANGE, 230), width=3)
-    # right: loading, the light runs down the barrel
-    rx = ox + BARRELS[2][0]
-    sc.spots([(rx, oy + 72)], 20)
-    for k in range(5):
-        sc.dot((rx, oy + 104 + k * 13), 12 - k * 1.8, ORANGE, 90 - k * 16)
-    sc.arrow((rx + 44, oy + 100), (rx + 44, oy + 176), YELLOW)
-    sc.me((406, 470))
-    sc.gun((402, 432), -0.24, 6)
-    sc.note(24, 340, "HOLE IN THE BARREL:", (bx - 20, by + 14), YELLOW)
-    sc.note(24, 362, "THE SHELL BURSTS INSIDE", None, YELLOW)
-    sc.note(640, 382, "SHELL: SHOOT IT DOWN", (at[0] + 14, at[1] + 6), ORANGE)
-    sc.note(700, 288, "LOADING THE NEXT", (rx + 20, oy + 190))
-    return sc, [(c, (0, 0), 0)]
-
-
-# --- 3 Thunderhead -------------------------------------------------------------------------------
-MASTS = ((56, 60), (168, 37), (279.5, 29), (391, 37), (503, 60))  # its five coils
-
-
-def storm(x, front):
-    """The outline of its hull at x: rear edge, or front."""
-    k = math.sqrt(max(0.0, 1 - ((x - 279.5) / 282) ** 2))
-    return 150 + 44 * k + 6 * abs(math.sin(math.pi * x / 56)) if front else 122 - 24 * k - 9 * abs(math.sin(math.pi * x / 70))
-
-
-def storm_band(x0, x1, d0, d1):
-    xs = [x0 + (x1 - x0) * k / 16 for k in range(17)]
-    return [(x, storm(x, True) - d0) for x in xs] + [(x, storm(x, True) - d1) for x in reversed(xs)]
-
-
-def thunderhead_hull():
-    c = Body(560, 220)
-    c.part("hull", lift=.3)
-    wg = [c.part("wing_l", parent="hull", lift=.35), c.part("wing_r", parent="hull", lift=.35)]
-    eng = [c.part("engine_%d" % i, parent=("wing_l", "hull", "hull", "wing_r")[i], thrust=.25) for i in range(4)]
-    ma = [c.part("mast_%d" % i, parent=("wing_l", "wing_l", "hull", "wing_r", "wing_r")[i]) for i in range(5)]
-    tk = [c.part("capacitor_%d" % i, parent=("wing_l", "hull", "hull", "wing_r")[i], explosive=18) for i in range(4)]
-    eye = c.part("bridge", parent="hull", critical=.5)
-    tu = [c.part("turret_%d" % i, parent=("wing_l", "hull", "hull", "wing_r")[i]) for i in range(4)]
-    fr = [c.part("front_%d" % i, parent=("wing_l", "wing_l", "hull", "wing_r", "wing_r")[i], armor=7) for i in range(5)]
-    for i, (x, y) in enumerate(MASTS):  # necks first: the hull covers their roots
-        root = x + (279.5 - x) * .06, storm(x, False) + 12
-        c.add("line", [root, (x, y)], "gunmetal", 4, 2, width=10)
-        for k in range(1, 6):
-            u = k / 6
-            px, py = root[0] + (x - root[0]) * u, root[1] + (y - root[1]) * u
-            c.add("line", [(px - 9, py), (px + 9, py)], "steel", 2, 1, "flat", width=3)
-    for i, x in enumerate((112, 224, c.mx(224), c.mx(112))):
-        y = storm(x, False)
-        c.add("rect", (x - 15, y - 10, x + 15, y + 12), "gunmetal", 4, 4)
-        c.glow("rect", (x - 10, y - 9, x + 10, y - 6), "ember")
-        c.post.append(("rect", (x - 16, y - 12, x + 16, y + 6), eng[i]))
-    xs = range(2, 558, 4)
-    c.add("poly", [(x, storm(x, False)) for x in xs] + [(x, storm(x, True)) for x in reversed(xs)], "obsidian", 6, 12, "dome")
-    c.add("poly", [(x, storm(x, False) + 5) for x in range(22, 540, 4)] + [(x, storm(x, False) + 30) for x in range(538, 20, -4)], "violet", 3, 5, solid=False)
-    for x in range(35, 280, 35):  # ribs between the billows
-        c.groove([(x, storm(x, False)), (x, storm(x, True) - 14)], 1.4, 2, mirror=True)
-        c.add("rect", (x + 9, storm(x, False) + 13, x + 26, storm(x, False) + 22), "obsidian", -1.5, 1, "flat", solid=False, mirror=True)
-        c.glow("line", [(x + 12, storm(x, False) + 17), (x + 23, storm(x, False) + 17)], "plasma", 2, True)
-    for (x, y), t in zip(MASTS, (112, 112, 214, c.mx(112), c.mx(112))):  # conduits from the masts to the capacitors
-        x = x + (279.5 - x) * .06
-        c.glow("line", [(x, storm(x, False) + 6), (x, storm(x, False) + 38), (t, storm(t, True) - 42)], "plasma", 2)
-    c.glow("line", [(279.5, storm(279, False) + 38), (c.mx(214), storm(214, True) - 42)], "plasma", 2)
-    c.post += [("poly", [(0, 80), (196, 80), (196, 219), (0, 219)], wg[0]), ("poly", [(364, 80), (559, 80), (559, 219), (364, 219)], wg[1])]
-    for i, (x0, x1) in enumerate(((40, 128), (136, 226), (234, 325), (333, 423), (431, 519))):
-        slab(c, "poly", storm_band(x0, x1, 14, -1), fr[i])
-    for i, x in enumerate((112, 214, c.mx(214), c.mx(112))):
-        tank(c, x, storm(x, True) - 33, 25, 9, "ember", tk[i])
-    for i, x in enumerate((64, 163, c.mx(163), c.mx(64))):
-        turret(c, x, storm(x, True) - 26, 8, "steel", tu[i], length=20)
-    c.add("ellipse", box(279.5, 146, 25, 17), "obsidian", 1, 2, solid=False)
-    c.add("ellipse", box(279.5, 146, 20, 12), "glass", 5, 7, "dome", solid=False)
-    c.post.append(("ellipse", box(279.5, 146, 25, 17), eye))
-    for i, (x, y) in enumerate(MASTS):  # coils
-        for q in range(8):  # horns round a stack of rings
-            c.add("poly", [pol(x, y, 17, q * 45 + 6), pol(x, y, 26, q * 45 + 22.5), pol(x, y, 17, q * 45 + 39)], "gold", 3, 2)
-        c.add("ellipse", box(x, y, 21), "steel", 5, 4, "dome")
-        c.add("ellipse", box(x, y, 16), "obsidian", -3, 2, solid=False)
-        c.add("ellipse", box(x, y, 13), "violet", 4, 3, "dome", solid=False)
-        c.glow("ellipse", box(x, y, 8), "plasma")
-        c.post += [("ellipse", box(x, y, 27), ma[i]), ("rect", (x - 10, y, x + 10, storm(x, False) + 1), ma[i])]
-    return c.finish()
-
-
-def thunderhead():
-    sc, c = Scene("clouds"), thunderhead_hull()
-    X, Y = 480, 146
-    ox, oy = X - 280, Y - 110
-    hull = sc.put(c, (X, Y))
-    # the circle was led to the hull: the bolt goes through the plate into a capacitor
-    mark = (ox + 214, oy + 184)
-    hit = (ox + 210, oy + 172)
-    for p, r in ((hit, 15), (off(hit, 9, 12), 11), (off(hit, -10, 14), 9)):
-        hull.hole(p, r, sc.rng)
-    orb = ox + MASTS[1][0], oy + MASTS[1][1]
-    sc.boom(hit, 19)
-    sc.bits(hit, 32, 10, (120, 130, 150, 255))
-    for i in range(2):
-        sc.bolt(orb, hit, PLASMA, 3, 10)
-    sc.dot(orb, 26, PLASMA, 120)
-    sc.dash([pol(*mark, 60, k * 4) for k in range(91)], a(YELLOW, 255), 12, 7, 3)
-    for q in range(4):
-        p, n = pol(*mark, 60, q * 90 + 45), pol(*mark, 73, q * 90 + 45)
-        sc.fd.line([p, n], fill=a(YELLOW, 255), width=4)
-    # a mast cut off draws the next one while it falls
-    cut = ox + MASTS[4][0], oy + MASTS[4][1]
-    hull.cut(lambda x, y: not (abs(x - cut[0]) < 30 and y < oy + 101))
-    hull.hole((cut[0] - 3, oy + 104), 5, sc.rng)
-    at = (846, 300)
-    rod = sc.put(c.img.crop((474, 32, 532, 112)), at, -52, 0.9, 0.7)
-    rod.tint((150, 170, 200), 0.12)
-    orb2 = ox + MASTS[3][0], oy + MASTS[3][1]
-    sc.bolt(orb2, off(at, 16, -12), PLASMA, 2, 9)
-    sc.dot(orb2, 24, PLASMA, 90)
-    sc.dot(off(at, 16, -12), 22, PLASMA, 100)
-    # the player slips out
-    for i in range(3):
-        g = sc.put(Ship("player", (0, 0), 1.0, player=True).img, (452 + i * 38, 330 + i * 16), 0, 1.0, 0)
-        g.img.putalpha(g.img.getchannel("A").point(lambda v, k=i: v * (70 + 45 * k) // 255))
-        g.px = g.img.load()
-    sc.me((592, 388))
-    for i in range(3):
-        sc.ball((ox + 163 + i * 14, oy + 226 + i * 42))
-        sc.ball((ox + 497 - i * 22, oy + 222 + i * 40))
-    sc.note(24, 368, "LEAD THE CIRCLE TO ITS HULL,", (mark[0] - 46, mark[1] + 40), YELLOW)
-    sc.note(24, 390, "AND SLIP OUT BEFORE IT STRIKES", None, YELLOW)
-    sc.note(676, 410, "A CUT MAST IS A", (at[0] - 8, at[1] + 26), CYAN)
-    sc.note(676, 432, "LIGHTNING ROD", None, CYAN)
-    return sc, [(c, (0, 0), 0)]
-
-
-# --- 4 Ascender ----------------------------------------------------------------------------------
-STACK = tuple((40 + 79.83 * i, (94, 74, 54, 4, 54, 74, 94)[i]) for i in range(7))  # x and nose of its seven boosters
-
-
-def booster(c, x, top, core, parts):
-    """One rocket, nose up: its tank behind a plate, the bare engine under that."""
-    r, end = (25, 236) if core else (20, 226)
-    c.add("poly", [(x - 12, 192), (x + 12, 192), (x + r, end), (x - r, end)], "gunmetal", 5, 6)
-    for y in (204, 212, 220):
-        c.groove([(x - r, y), (x + r, y)], .9)
-    c.add("rect", (x - r + 3, end - 5, x + r - 3, end), "obsidian", -2, 1, "flat", solid=False)
-    c.glow("rect", (x - r + 5, end - 3, x + r - 5, end), "ember")
-    nose = [(x, top), (x - r * .45, top + 9), (x - r * .85, top + 26), (x - r, top + 44)]
-    c.add("poly", nose + [(x - r, 194), (x + r, 194)] + [(2 * x - q, y) for q, y in reversed(nose)], "steel", 8, r, "dome")
-    c.paint("poly", nose[:3] + [(2 * x - q, y) for q, y in reversed(nose[:3])], "crimson")
-    c.paint("rect", (x - r, 108, x + r, 113), "crimson")
-    for y in (top + 44, 104, 118):
-        c.groove([(x - r, y), (x + r, y)], .9)
-    c.assign("rect", (x - r - 1, top - 1, x + r + 1, 194), parts["body"])
-    c.assign("rect", (x - r - 1, 195, x + r + 1, end + 1), parts["engine"])
-    tank(c, x, 150, r - 7, 26, "acid", parts["tank"], "rect")
-    slab(c, "rect", (x - r, 181, x + r, 194), parts["plate"])
-
-
-def ascender_hull():
-    c = Body(560, 240)
-    c.part("core", lift=1 / 7)
-    par = ("booster_1", "booster_2", "core", None, "core", "booster_4", "booster_5")
-    kit = []
-    for i in range(7):
-        me_ = "core" if i == 3 else "booster_%d" % i
-        body = 1 if i == 3 else c.part(me_, parent=par[i])
-        kit.append(dict(body=body, engine=c.part("engine_%d" % i, parent=me_, thrust=1 / 7, lift=1 / 7),
-                        tank=c.part("tank_%d" % i, parent=me_, explosive=18), plate=c.part("skirt_%d" % i, parent=me_, armor=6)))
-    cab = c.part("cabin", parent="core", critical=.5)
-    tu = [c.part("turret_%d" % i, parent="booster_%d" % (i if i < 3 else i + 1)) for i in range(6)]
-    for i in range(6):  # struts
-        x0, x1 = STACK[i][0] + 16, STACK[i + 1][0] - 16
-        for y in (124, 172):
-            c.add("line", [(x0, y), (x1, y)], "gunmetal", 3, 1.5, width=6)
-        c.add("line", [(x0, 124), (x1, 172)], "gunmetal", 2.5, 1, "flat", width=3)
-        c.add("line", [(x1, 124), (x0, 172)], "gunmetal", 2.5, 1, "flat", width=3)
-        c.add("ellipse", box((x0 + x1) / 2, 148, 12), "gunmetal", 3, 3)
-    for i, (x, top) in enumerate(STACK):
-        booster(c, x, top, i == 3, kit[i])
-    for x in (12, c.mx(12)):  # fins
-        s = 1 if x < 280 else -1
-        c.add("poly", [(x + s * 9, 150), (x - s * 8, 192), (x - s * 8, 206), (x + s * 9, 194)], "crimson", 4, 3)
-    for i in range(6):
-        turret(c, (STACK[i][0] + STACK[i + 1][0]) / 2, 148, 8, "gold", tu[i], length=20)
-    c.add("ellipse", box(279.5, 74, 14, 19), "obsidian", 1, 1, "flat", solid=False)
-    c.add("ellipse", box(279.5, 74, 11, 16), "glass", 5, 6, "dome", solid=False)
-    c.post.append(("ellipse", box(279.5, 74, 14, 19), cab))
-    return c.finish()
-
-
-def lone_booster():
-    c = Body(48, 240)
-    booster(c, 23.5, 54, False, dict(body=c.part("booster"), engine=c.part("engine", parent="booster"),
-            tank=c.part("tank", parent="booster", explosive=18), plate=c.part("skirt", parent="booster", armor=6)))
-    return c.finish().img.crop((0, 52, 48, 228))
-
-
-def plume(sc, p, L, ang=0.0, w=17):
-    """Engine fire from p, L px long; ang 0 = down the screen."""
-    ux, uy = math.sin(ang), math.cos(ang)
-    for k, col, al in ((1.0, "b8380c", 150), (.72, "f07a1c", 170), (.45, "ffc860", 210), (.2, "ffffff", 255)):
-        n, side = 12, []
-        for i in range(n + 1):
-            u = i / n
-            r = w * k * (1 - u ** 1.6) * (1.12 if i % 2 else .92) + .5
-            side.append((off(p, ux * L * u * (.55 + .45 * k), uy * L * u * (.55 + .45 * k)), r))
-        sc.fd.polygon([off(q, -uy * r, ux * r) for q, r in side] + [off(q, uy * r, -ux * r) for q, r in reversed(side)], fill=a(hexc(col), al))
-
-
-def ascender():
-    sc, c, one = Scene("edge"), ascender_hull(), lone_booster()
-    X, Y = 470, 172
-    ox, oy = X - 280, Y - 120
-    hull = sc.put(c, (X, Y))
-    hull.cut(lambda x, y: not (x > ox + 493 + 3 * math.sin(y * 1.7)))  # the last booster is cut loose ...
-    gx = ox + STACK[2][0]
-    hull.cut(lambda x, y: not (y > oy + 193 and abs(x - gx) < 32))  # ... and one engine shot out
-    for p, r in (((-9, 0), 9), ((8, 2), 8), ((0, -6), 7)):
-        hull.hole(off((gx, oy + 193), *p), r, sc.rng)
-    for i in range(16):
-        sc.smoke(off((gx, oy + 200), sc.rng.uniform(-10, 10), i * 5), 4 + i * .6, 90 - i * 5)
-    for i, L in ((0, 150), (1, 160), (3, 178), (4, 46), (5, 156)):
-        plume(sc, (ox + STACK[i][0], oy + (235 if i == 3 else 225)), L, 0, 24 if i == 3 else 19)
-    # the loose one flies off on its own thrust
-    ang = math.radians(-38)
-    at = (838, 150)
-    sc.put(one, at, math.degrees(ang))
-    ux, uy = math.sin(ang), math.cos(ang)
-    plume(sc, off(at, ux * 86, uy * 86), 120, ang, 19)
-    trail = [(ox + STACK[6][0] + 2 + math.sin(k / 9) * (6 + k * .22), oy + 172 + k * 1.1) for k in range(86)]
-    sc.dash(trail, a(ORANGE, 190), 8, 7, 3)
-    # a burnt-out stage comes down
-    drop = sc.put(one, (800, 424), 112, 0.92)
-    drop.tint((255, 120, 40), .5)
-    for i in range(22):
-        k = sc.rng.random()
-        p = off((800, 424), sc.rng.uniform(-66, 66), -14 - k * 60)
-        sc.fd.line([p, off(p, sc.rng.uniform(-3, 3), -sc.rng.uniform(10, 26))], fill=a(ORANGE if i % 2 else YELLOW, 220 - k * 130), width=2)
-    sc.me((gx, 398))
-    sc.gun((gx, 356), 0, 3, 32)
-    # how high it is
-    sc.td.rectangle((60, 60, 72, 330), fill=INK, outline=MIST, width=2)
-    sc.td.rectangle((63, 208, 69, 327), fill=ORANGE)
-    for k in range(6):
-        sc.td.line((74, 62 + k * 53, 82, 62 + k * 53), fill=MIST, width=2)
-    sc.arrow((100, 210), (100, 140), ORANGE, 4)
-    for k, t in enumerate(("IT CLIMBS.", "AT THE TOP", "IT IS GONE")):
-        sc.note(24, 350 + k * 22, t, None, ORANGE)
-    sc.note(116, 470, "NO ENGINE, NO FIRE: STAND HERE", (gx - 14, 434), CYAN)
-    sc.note(560, 24, "CUT LOOSE, IT FLIES OFF", (846, 112), YELLOW)
-    sc.note(672, 494, "BURNT-OUT STAGE", (806, 452), ORANGE)
-    return sc, [(c, (0, 0), 0)]
-
-
-# --- 5 Orrery ------------------------------------------------------------------------------------
-SUN = (480, 190)
-ORBITS = ((126, 86), (204, 122), (280, 152))
-
-
-def sun_body():
-    c = Body(156, 156)
-    m = 77.5
-    c.part("sun", critical=.45)
-    gun = [c.part("gun_%d" % i, parent="rim") for i in range(8)]
-    rim = c.part("rim", parent="sun")
-    pl = [c.part("arc_%d" % i, parent="rim", armor=6) for i in range(4)]
-    for k in range(16):
-        c.add("poly", [pol(m, m, 58, k * 22.5 - 7), pol(m, m, 74 if k % 2 else 67, k * 22.5), pol(m, m, 58, k * 22.5 + 7)], "gold", 4, 3)
-    c.add("ellipse", box(m, m, 63), "gold", 6, 8, "dome")
-    c.add("ellipse", box(m, m, 50), "obsidian", -3, 2, solid=False)
-    c.add("ellipse", box(m, m, 45), "crimson", 7, 18, "dome", solid=False)
-    c.glow("ellipse", box(m, m, 36), "ember")
-    for k in range(6):  # storms on it
-        t = k * 60 + 14
-        c.add("poly", arc_poly(20 + k % 2 * 6, 24 + k % 2 * 6, t, t + 38, m, m, 8), "crimson", .5, 2, solid=False)
-    c.add("ellipse", box(m, m, 7), "crimson", .5, 2, solid=False)
-    c.assign("poly", arc_poly(50, 77, 0, 360, m, m, 60), rim)
-    for k in range(4):
-        slab(c, "poly", arc_poly(53, 61, k * 90 + 28, k * 90 + 62, m, m, 10), pl[k])
-    for k in range(8):
-        x, y = pol(m, m, 56, k * 45)
-        c.add("ellipse", box(x, y, 6), "gunmetal", 4, 3, "dome", solid=False)
-        c.add("line", [(x, y), pol(m, m, 71, k * 45)], "gunmetal", 5, 1, "flat", width=3)
-        c.post += [("ellipse", box(x, y, 7), gun[k]), ("line", [(x, y), pol(m, m, 72, k * 45)], gun[k])]
-        c.guns.append(pol(m, m, 70, k * 45))
-    return c.finish()
-
-
-def moon(kind):
-    """A moon, its clasp at the bottom (the side it turns to the sun)."""
-    n, r = {"gun": (44, 15), "plate": (76, 30), "fuel": (62, 23)}[kind]
-    c, m = Body(n, n), (n - 1) / 2
-    c.part("moon")
-    c.add("rect", (m - 6, m + r - 5, m + 6, m + r + 6), "gold", 5, 3)
-    c.add("ellipse", box(m, m, r), {"gun": "steel", "plate": "obsidian", "fuel": "crimson"}[kind], 9, r, "dome")
-    for x, y, q in ((-.4, .3, .22), (.35, -.45, .16), (.45, .35, .12), (-.2, -.6, .1)):
-        c.add("ellipse", box(m + x * r, m + y * r, q * r), None, -1.6, 2, solid=False)
-    cl = c.part("clasp", parent="moon")
-    c.post.append(("rect", (m - 7, m + r - 3, m + 7, m + r + 7), cl))
-    c.glow("rect", (m - 3, m + r + 2, m + 3, m + r + 4), "plasma")
-    if kind == "gun":
-        g = c.part("turret", parent="moon")
-        c.add("ellipse", box(m, m, 8), "gunmetal", 4, 4, "dome", solid=False)
-        c.glow("ellipse", box(m, m, 3), "red")
-        for dx in (-4, 4):
-            c.add("line", [(m + dx, m), (m + dx, m - r - 4)], "gunmetal", 5, 1, "flat", width=3)
-            c.guns.append((m + dx, m - r - 3))
-        c.post += [("ellipse", box(m, m, 9), g), ("rect", (m - 6, 0, m + 6, m), g)]
-    elif kind == "plate":
-        for a0, a1 in ((-168, -118), (-108, -72), (-62, -12), (0, 34), (146, 180)):
-            slab(c, "poly", arc_poly(r * .72, r + 2, a0, a1, m, m, 10), c.part("scale%d" % a0, parent="moon", armor=7))
-    else:
-        tank(c, m, m - 1, 13, 12, "ember", c.part("fuel", parent="moon", explosive=20))
-    return c.finish()
-
-
-def orbit(k, deg):
-    t = math.radians(deg)
-    return SUN[0] + ORBITS[k][0] * math.cos(t), SUN[1] + ORBITS[k][1] * math.sin(t)
-
-
-def to_sun(p):
-    """Turn that points a moon's clasp at the sun."""
-    return math.degrees(math.atan2(SUN[0] - p[0], SUN[1] - p[1]))
-
-
-def orrery():
-    sc, sun = Scene("space"), sun_body()
-    kinds = {k: moon(k) for k in ("gun", "plate", "fuel")}
-    all_ = [("gun", 0, 118), ("gun", 0, 232), ("gun", 0, 352), ("plate", 1, 62), ("plate", 1, 242), ("fuel", 2, 22), ("fuel", 2, 142), ("fuel", 2, 268)]
-    parts = [(sun, SUN, 0)]
-    for kind, k, deg in all_:
-        p = orbit(k, deg)
-        parts.append((kinds[kind], p, to_sun(p)))
-    for k in range(3):
-        sc.dash([orbit(k, q) for q in range(0, 361, 2)], a(PLASMA, 105), 5, 6, 2)
-    loose = 4
-    for i, (kind, k, deg) in enumerate(all_):
-        p = orbit(k, deg)
-        if i == loose:
+    hull.hole((base[0] - 4, base[1] + 2), 9, sc.rng)
+    for dx in (-6, 32):
+        hull.hole((base[0] + dx, oy + 160), 10, sc.rng)
+    sc.boom((base[0] + 14, oy + 166), 15)
+    sc.bits((base[0] + 14, oy + 166), 28, 12, (112, 74, 44, 255))
+    # holes in the first sail
+    for p, r in (((178, 60), 7), ((184, 150), 9), ((168, 172), 6)):
+        hull.hole((ox + p[0], oy + p[1]), r, sc.rng)
+    # the broadside rolls from stern to bow
+    for i, x in enumerate(GUNS):
+        if i in (5, 6):
             continue
-        d = math.dist(p, SUN)
-        q = lambda u, p=p: (SUN[0] + (p[0] - SUN[0]) * u, SUN[1] + (p[1] - SUN[1]) * u)
-        far = 1 - {"gun": 20, "plate": 36, "fuel": 28}[kind] / d
-        sc.fd.line([q(66 / d), q(far)], fill=a(PLASMA, 60), width=7)
-        sc.fd.line([q(66 / d), q(far)], fill=a(PLASMA, 200), width=2)
-    sc.put(sun, SUN)
-    sc.halo(SUN, 118, hexc("d8601c"), 13)
-    for i, (kind, k, deg) in enumerate(all_):
-        if i != loose:
-            p = orbit(k, deg)
-            sc.put(kinds[kind], p, to_sun(p))
-            if kind == "fuel":
-                sc.spots([p], 13)
-    # cut loose at the left end of its orbit, straight on into a fuel moon
-    out = orbit(1, 180)
-    sc.dash([orbit(1, q) for q in range(242, 187, -2)], a(YELLOW, 235), 8, 6, 3)
-    at = (out[0] + 2, out[1] + 46)
-    sc.put(kinds["plate"], at, to_sun(out) - 40)
-    f = orbit(2, 142)
-    sc.boom(((at[0] + f[0]) / 2 - 4, (at[1] + f[1]) / 2 + 10), 17, False)
-    sc.bits(f, 40, 14, (120, 50, 54, 255))
-    for i in range(5):
-        sc.dot(off(orbit(1, 206), sc.rng.uniform(-9, 9), sc.rng.uniform(-9, 9)), 2, PLASMA)
-    # the flare, with a gap behind the plated moon
-    shade = math.degrees(math.atan2(orbit(1, 62)[1] - SUN[1], orbit(1, 62)[0] - SUN[0]))
-    for q in range(0, 360, 9):
-        p = SUN[0] + math.cos(math.radians(q)) * 238, SUN[1] + math.sin(math.radians(q)) * 238
-        if abs(q - shade) > 21 and p[1] > -10 and math.dist(p, f) > 66 and math.dist(p, orbit(2, 22)) > 40:
-            sc.ball(p)
-    for s in (-21, 21):
-        t = math.radians(shade + s)
-        sc.dash([(SUN[0] + math.cos(t) * r, SUN[1] + math.sin(t) * r) for r in range(164, 340, 4)], a(CYAN, 120), 6, 7, 2)
-    t = math.radians(shade)
-    me_ = SUN[0] + math.cos(t) * 276, SUN[1] + math.sin(t) * 276
-    sc.me(me_)
-    sc.note(24, 380, "CUT LOOSE: IT FLIES STRAIGHT ON,", (at[0] - 22, at[1] + 18), YELLOW)
-    sc.note(24, 402, "HERE INTO A FUEL MOON", None, YELLOW)
-    sc.note(668, 446, "THE FLARE CAN'T REACH", (me_[0] + 36, me_[1] + 4), CYAN)
-    sc.note(668, 468, "YOU BEHIND ITS MOON", None, CYAN)
-    return sc, parts
+        far = 8 - i
+        if far >= 0:
+            q = ox + x, oy + 184 + far * 27
+            sc.md.line([off(q, 0, -20), q], fill=(255, 150, 120, 70), width=5)
+            sc.ball(q, 6)
+        if i in (7, 8):
+            for k in range(5):
+                sc.smoke((ox + x + sc.rng.uniform(-8, 8), oy + 180 + k * 5), 5 + k, 80)
+        if i == 8:
+            sc.boom((ox + x, oy + 180), 9, False)
+    sc.me((ox + GUNS[4] + 34, 470))
+    sc.arrow((ox + GUNS[4] + 84, 474), (ox + GUNS[4] + 146, 474), CYAN, 4)
+    sc.gun((ox + GUNS[4] + 34, 430), 0, 2, 32)
+    sc.note(20, 330, "THE BROADSIDE ROLLS", (ox + GUNS[0] - 8, oy + 384), PINK)
+    sc.note(20, 352, "FROM STERN TO BOW", None, PINK)
+    sc.note(640, 330, "CUT A MAST: IT FALLS", (base[0] + 62, base[1] + 74), YELLOW)
+    sc.note(640, 352, "ON ITS OWN GUNS", None, YELLOW)
+    return sc, [(c, (0, 0), 0)]
 
 
-# --- 6 Medusa ------------------------------------------------------------------------------------
-ROOTS = tuple(46 + 71.75 * k for k in range(5))  # x of its five glands
+# --- 2 Express -----------------------------------------------------------------------------------
+def coupler(c, y, *xs):
+    for x in xs:
+        c.add("rect", (x - 6, y - 5, x + 6, y + 5), "gold", 4, 2)
 
 
-def bell_body():
-    c = Body(380, 160)
-    m = 189.5
-    c.part("bell", lift=1, thrust=1)
-    gl = [c.part("gland_%d" % i, parent="bell", explosive=16) for i in range(5)]
-    kn = c.part("nerves", parent="bell", critical=.5)
-    ey = [c.part("eye_%d" % i, parent="bell") for i in range(4)]
-    pl = [c.part("crest_%d" % i, parent="bell", armor=5) for i in range(4)]
-    top = [(m + 180 * math.cos(math.radians(q)), 118 - 108 * math.sin(math.radians(q))) for q in range(0, 181, 4)]
-    low = [(10 + k * 3, 118 + 20 * abs(math.sin(math.pi * (k * 3) / 71.8))) for k in range(120)]
-    c.add("poly", top + low, "teal", 11, 58, "dome")
-    c.add("poly", [(m + 128 * math.cos(math.radians(q)), 104 - 76 * math.sin(math.radians(q))) for q in range(0, 181, 6)], "glass", 2, 10, "dome", solid=False)
-    for k in range(6):  # ribs down to the rim
-        x = 10 + k * 71.8
-        c.groove([(m + (x - m) * u, 14 + 106 * u ** 1.7) for u in (.05, .3, .5, .7, .85, 1)], 1.3, 2)
-    for k in range(5):
-        for u, r in ((.55, 2.2), (.75, 1.8), (.9, 1.4)):
-            c.glow("ellipse", box(m + (ROOTS[k] - m) * u, 20 + 92 * u ** 1.7, r), "plasma")
-    for k in range(5):  # nerves from the knot to every gland
-        c.glow("line", [(m, 72), (m + (ROOTS[k] - m) * .5, 78 + 4 * abs(k - 2)), (ROOTS[k], 112)], "magenta", 2)
-    c.glow("ellipse", box(m, 68, 17, 13), "magenta")
-    for q in range(6):
-        c.add("ellipse", box(*pol(m, 68, 9, q * 60), 3), "violet", 1, 2, "dome", solid=False)
-    c.post.append(("ellipse", box(m, 68, 19, 15), kn))
-    for i, x in enumerate(ROOTS):
-        tank(c, x, 121, 13, 9, "ember", gl[i])
-    for i in range(4):
-        x = ROOTS[i] + 35.9
-        c.add("ellipse", box(x, 113, 7), "obsidian", 2, 3, "dome", solid=False)
-        c.glow("ellipse", box(x, 114, 3.5), "red")
-        c.post.append(("ellipse", box(x, 113, 8), ey[i]))
-        c.guns.append((x, 114))
-    for i, (q0, q1) in enumerate(((112, 134), (140, 162))):
-        g = [(m + 178 * math.cos(math.radians(q)), 118 - 106 * math.sin(math.radians(q))) for q in range(q0, q1 + 1, 2)] + \
-            [(m + 160 * math.cos(math.radians(q)), 116 - 90 * math.sin(math.radians(q))) for q in range(q1, q0 - 1, -2)]
-        slab(c, "poly", g, pl[i])
-        slab(c, "poly", c._mirror("poly", g), pl[3 - i])
+def engine():
+    """Its locomotive, heading left."""
+    c = Body(226, 104)
+    y = 51.5
+    c.part("loco", lift=.3)
+    boil = c.part("boiler", parent="loco", explosive=22)
+    cab = c.part("cab", parent="loco", critical=.5)
+    skirt = [c.part("pads_%d" % i, parent="loco", lift=.35, thrust=.5) for i in range(2)]
+    plow = [c.part("plow_%d" % i, parent="loco", armor=8) for i in range(2)]
+    gun = c.part("turret", parent="loco")
+    coupler(c, y, 218)
+    c.add("poly", [(48, 12), (210, 12), (214, 20), (214, 84), (210, 91), (48, 91)], "gunmetal", 5, 5)
+    for i, s in enumerate((-1, 1)):  # the pads it rides on
+        g = [(54, y + s * 32), (204, y + s * 32), (198, y + s * 50), (62, y + s * 50)]
+        c.add("poly", g, "crimson", 4, 5)
+        c.assign("poly", g, skirt[i])
+        for k in range(5):
+            x = 78 + k * 26
+            c.glow("rect", (x - 7, y + s * 43 - 2, x + 7, y + s * 43 + 2), "plasma")
+    c.add("poly", [(2, y), (40, 4), (54, 4), (54, 99), (40, 99)], "steel", 7, 10)
+    for k in range(1, 5):
+        for s in (-1, 1):
+            c.groove([(8, y + s * 3), (50, y + s * (6 + k * 9))], 1.2)
+    for i, s in enumerate((-1, 1)):
+        slab(c, "poly", [(2, y), (40, y + s * 47), (54, y + s * 47), (54, y + s * 36), (44, y + s * 36), (16, y)], plow[i])
+    c.add("rect", (46, 27, 160, 76), "obsidian", 11, 24, "dome")  # the boiler
+    for x in (60, 88, 116, 144):
+        c.add("rect", (x - 3, 26, x + 3, 77), "gold", 2, 2, solid=False)
+    tank(c, 102, y, 34, 9, "ember", boil)
+    c.add("ellipse", box(62, y, 13), "gunmetal", 7, 4)
+    c.add("ellipse", box(62, y, 8), "obsidian", -5, 2, solid=False)
+    c.glow("ellipse", box(62, y, 4), "ember")
+    c.glow("ellipse", box(42, y, 4), "plasma")
+    c.add("rect", (156, 16, 206, 87), "crimson", 9, 5)
+    c.add("rect", (162, 24, 200, 79), "gold", 2, 2, solid=False)
+    c.add("rect", (166, 28, 196, 75), "obsidian", -1, 2, solid=False)
+    c.add("rect", (169, 31, 193, 72), "glass", 4, 6, "dome", solid=False)
+    c.assign("rect", (164, 26, 198, 77), cab)
     return c.finish()
 
 
-def link_body(tip=False):
-    c = Body(36, 50)
-    m = 17.5
-    c.part("link")
-    if not tip:
-        c.add("poly", c.sym([(12, 2), (8, 14), (9, 32), (13, 47)]), "teal", 7, 8, "ridge")
-        for y in (12, 25):
-            c.add("poly", [(10, y), (1, y + 11), (10, y + 9)], "gold", 4, 2, "ridge", mirror=True)
-        c.glow("line", [(m, 9), (m, 38)], "plasma", 2)
-        return c.finish()
-    c.add("poly", c.sym([(12, 2), (9, 12), (11, 24)]), "teal", 7, 8, "ridge")
-    for x0, x1, x2 in ((11, 2, 9), (24, 33, 26)):
-        c.add("line", [(x0, 20), (x1, 32)], "gold", 5, 2, width=6)
-        c.add("line", [(x1, 32), (x2, 47)], "gold", 5, 2, width=5)
-    c.glow("ellipse", box(m, 21, 4), "red")
-    c.guns.append((m, 21))
+def wagon(kind):
+    c = Body(172, 118)
+    y = 51.5
+    c.part("wagon", lift=.4)
+    coupler(c, y, 7, 165)
+    c.add("rect", (12, 14, 160, 89), "gunmetal", 5, 5)
+    for s in (-1, 1):
+        c.add("rect", (22, min(y + s * 36, y + s * 47), 150, max(y + s * 36, y + s * 47)), "crimson", 3, 4)
+        for k in range(5):
+            x = 34 + k * 26
+            c.glow("rect", (x - 7, y + s * 42 - 1, x + 7, y + s * 42 + 1), "plasma")
+    if kind == "gun":
+        c.add("rect", (22, 24, 150, 79), "steel", 2, 3, solid=False)
+        for x in (54, 118):
+            t = c.part("turret_%d" % x, parent="wagon")
+            for s in (-1, 1):
+                c.add("line", [(x + s * 7, y + 8), (x + s * 7, 113)], "gunmetal", 7, 2, width=7)
+                c.guns.append((x + s * 7, 112))
+            c.add("ellipse", box(x, y, 25), "gold", 7, 9, "dome")
+            c.add("ellipse", box(x, y, 14), "gunmetal", 3, 5, "dome", solid=False)
+            c.glow("ellipse", box(x, y, 4), "red")
+            c.post += [("ellipse", box(x, y, 26), t), ("rect", (x - 12, y, x + 12, 117), t)]
+    elif kind == "tank":
+        for i, q in enumerate((33, 70)):
+            c.add("rect", (18, q - 17, 154, q + 17), "ivory", 9, 17, "dome")
+            for x in (32, 62, 110, 140):
+                c.add("rect", (x - 2, q - 17, x + 2, q + 17), "gunmetal", 1.5, 1, solid=False)
+            tank(c, 86, q, 17, 9, "ember", c.part("fuel_%d" % i, parent="wagon", explosive=24))
+    elif kind == "cargo":
+        for i, x in enumerate((52, 120)):
+            p = c.part("container_%d" % i, parent="wagon", cargo="ammo")
+            g = (x - 30, 20, x + 30, 83)
+            c.add("rect", g, "teal", 7, 4)
+            for k in range(-2, 3):
+                c.groove([(x + k * 11, 24), (x + k * 11, 79)], 1.4, 2)
+            c.add("rect", (x - 12, 42, x + 12, 61), "gold", 2, 2, solid=False)
+            c.post.append(("rect", g, p))
+    else:  # armoured
+        c.add("rect", (18, 18, 154, 85), "gunmetal", 6, 6)
+        for i, x in enumerate((41, 86, 131)):
+            slab(c, "rect", (x - 20, 20, x + 20, 83), c.part("plate_%d" % i, parent="wagon", armor=8))
     return c.finish()
 
 
-def tendril(root, bends):
-    """Centre and turn of every link from the root down; bends: degrees off straight down."""
-    out, p = [], root
-    for b in bends:
-        t = math.radians(b)
-        q = off(p, math.sin(t) * 40, math.cos(t) * 40)
-        out.append((((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), b))
-        p = q
+TRACK_Y, TURN = 104, 142  # height of its first line, radius of its turn
+
+
+def track(s):
+    """Where its track is s px along, and which way it goes (screen degrees)."""
+    x0 = 268
+    if s < 960 - x0:
+        return (960 - s, TRACK_Y), 180
+    s -= 960 - x0
+    if s < math.pi * TURN:
+        t = s / TURN
+        return (x0 - math.sin(t) * TURN, TRACK_Y + TURN - math.cos(t) * TURN), 180 - math.degrees(t)
+    return (x0 + s - math.pi * TURN, TRACK_Y + 2 * TURN), 0
+
+
+def express():
+    sc = Scene("earth")
+    loco, cars = engine(), {k: wagon(k) for k in ("gun", "tank", "cargo", "plate")}
+    head = 858
+    # the track it lays: lit ahead, fading behind
+    for s in range(0, 1960, 14):
+        (x, y), h = track(s)
+        nx, ny = -math.sin(math.radians(h)), math.cos(math.radians(h))
+        lit = s > head
+        k = max(.25, 1 - (s - head) / 1200) if lit else .4
+        sc.ud.line([(x - nx * 30, y - ny * 30), (x + nx * 30, y + ny * 30)], fill=(122, 228, 255, int(150 * k)), width=4)
+    for side in (-22, 22):
+        for on, col, w in ((True, a(PLASMA, 120), 7), (True, a(WHITE, 220), 2), (False, a(PLASMA, 110), 2)):
+            pts = []
+            for s in range(head if on else 0, 1960 if on else head + 6, 6):
+                (x, y), h = track(s)
+                pts.append((x - math.sin(math.radians(h)) * side, y + math.cos(math.radians(h)) * side))
+            sc.fd.line(pts, fill=col, width=w)
+    row = [("gun", 212), ("tank", 386), ("cargo", 560), ("gun", 734)]
+    for kind, back in reversed(row):
+        p, h = track(head - back)
+        sc.put(cars[kind], off(p, 0, 7) if h == 180 else p, 180 - h, 1.0, .5)
+    p, h = track(head)
+    sc.put(loco, p, 180 - h, 1.0, .5)
+    front = off(p, math.cos(math.radians(h)) * 112, math.sin(math.radians(h)) * 112)
+    sc.halo(front, 34, PLASMA, 24)
+    # one car cut loose
+    q = (812, 262)
+    lost = sc.put(cars["tank"], q, -19, .92, .5)
+    lost.hole(off(q, -78, -26), 13, sc.rng)
+    lost.hole(off(q, 34, 14), 12, sc.rng)
+    sc.sparks(off(q, -80, -26), 26, YELLOW)
+    for i in range(26):
+        sc.smoke(off(q, 40 + sc.rng.uniform(-14, 14) + i * 3.4, 6 - i * 3.2), 6 + i * .45, 110 - i * 3)
+    sc.boom(off(q, 38, 14), 15)
+    for (k, back) in row:
+        if k == "gun" and back == 212:
+            at = track(head - back)[0]
+            for i in range(3):
+                for dx in (-39, -25, 25, 39):
+                    if i or abs(dx) > 30:
+                        sc.ball(off(at, dx + i * 3, 74 + i * 38))
+    sc.me((566, 478))
+    sc.gun((566, 440), 0, 4, 40)
+    sc.note(20, 462, "THE TRACK LIGHTS UP", (300, 404), CYAN)
+    sc.note(20, 484, "BEFORE THE TRAIN COMES", None, CYAN)
+    sc.note(652, 336, "CUT A COUPLING: THE REST", (736, 292), YELLOW)
+    sc.note(652, 358, "IS LEFT BEHIND", None, YELLOW)
+    sc.note(652, 20, "LONGER THAN THE SCREEN", None, WHITE)
+    x, model = 0, []
+    for b in (loco, cars["gun"], cars["tank"], cars["cargo"], cars["plate"]):
+        model.append((b, (x + b.w / 2, 60 if b is loco else 67), 0))
+        x += b.w - 8
+    return sc, model
+
+
+# --- 3 Roc ---------------------------------------------------------------------------------------
+def quill(root, ang, L, w):
+    """Outline of a feather: from its root, L px toward ang (screen degrees), round at the tip."""
+    t = math.radians(ang)
+    ux, uy = math.cos(t), math.sin(t)
+    side = [(0, .5), (.35, .9), (.7, 1), (.88, .8), (.97, .4)]
+    return [(root[0] + ux * L * u - uy * w / 2 * k, root[1] + uy * L * u + ux * w / 2 * k) for u, k in side] + [(root[0] + ux * L, root[1] + uy * L)] + \
+           [(root[0] + ux * L * u + uy * w / 2 * k, root[1] + uy * L * u - ux * w / 2 * k) for u, k in reversed(side)]
+
+
+def plumage():
+    """The feathers of its left wing, back to front: (root, angle, length, width, row)."""
+    out = []
+    for i in range(9):  # along the arm
+        u = i / 8
+        out.append(((238 - u * 104, 142 + u * 20), 276 - u * 20, 108 + 16 * math.sin(u * 3), 22, "long"))
+    for i in range(8):  # the hand
+        u = i / 7
+        out.append(((130 - u * 40, 164 + u * 4), 252 - u * 74, 142 - u * 56 + 10 * math.sin(u * 3), 21, "long"))
+    for i in range(11):
+        u = i / 10
+        out.append(((240 - u * 138, 150 + u * 18), 270 - u * 62, 58 - u * 10, 21, "short"))
     return out
 
 
-def medusa():
-    sc, bell, link, tip = Scene("descent"), bell_body(), link_body(), link_body(True)
-    X, Y = 480, 104
-    ox, oy = X - 190, Y - 80
-    roots = [(ox + x, oy + 130) for x in ROOTS]
-    still = [tendril(r, (b, b * .6, 0, -b * .4, -b * .6)) for r, b in zip(roots, (-16, -8, 3, 8, 16))]
-    parts = [(tip if n == 4 else link, p, b) for t in still for n, (p, b) in enumerate(t)] + [(bell, (X, Y), 0)]
-    hang = {0: (-22, -36, -40, -26, -6), 2: (-16, -26, -22, -6, 10), 3: (14, 27, 26, 14, -4), 4: (28, 44, 42, 28, 6)}
-    ends = {}
-    for i, bends in hang.items():
-        t = tendril(roots[i], bends)
-        for n, (p, b) in reversed(list(enumerate(t))):
-            sc.put(tip if n == 4 else link, p, b)
-        ends[i] = off(t[-1][0], math.sin(math.radians(t[-1][1])) * 20, math.cos(math.radians(t[-1][1])) * 20)
-    # the second tendril is cut at its root: it drops, its gland is bare
-    for n, (p, b) in enumerate(tendril((392, 238), (-48, -22, 6, 26))):
-        s = sc.put(tip if n == 3 else link, p, b, 0.92)
-        s.tint((90, 20, 34), .38)
-    sc.put(bell, (X, Y))
-    g = (roots[1][0], oy + 121)
-    sc.spots([g], 15)
-    sc.bits(off(g, 0, 22), 12, 7, (44, 123, 112, 255))
-    for r in (22, 27):
-        sc.ring(g, r, YELLOW, 255, 2)
-    for q in range(4):
-        sc.fd.line([pol(*g, 22, q * 90), pol(*g, 36, q * 90)], fill=a(YELLOW, 255), width=3)
-    # gripped by the wing and pulled up
-    e = ends[3]
-    at = (e[0] + 25, e[1] - 2)
-    me_ = sc.put(Ship("player", at, 1.0, player=True).img, at, -10)
-    sc.things.remove(me_)
-    sc.things.insert(16, me_)
-    sc.sparks(e, 14, YELLOW)
-    sc.halo(e, 24, RED, 22)
-    sc.arrow((at[0] + 48, at[1] + 4), (at[0] + 48, at[1] - 62), PINK, 4)
-    sc.gun((at[0] + 4, at[1] - 40), -.17, 3, 30)
-    for i in range(3):
-        sc.ball((ox + ROOTS[2] + 36 + i * 3, oy + 152 + i * 52))
-    sc.note(20, 400, "CUT AT THE ROOT:", (346, 340), YELLOW)
-    sc.note(20, 422, "ITS GLAND IS BARE", None, YELLOW)
-    sc.note(700, 374, "GRIPPED: PULLED UP.", (at[0] + 34, at[1] + 14), PINK)
-    sc.note(700, 396, "DASH FREE, AND THE", None, PINK)
-    sc.note(700, 418, "WING TIP STAYS", None, PINK)
-    sc.note(704, 44, "NERVES", (X + 16, oy + 66), hexc("ff9af0"))
-    return sc, parts
+def feather(c, g, root, ang, L, long, mirror=False):
+    t = math.radians(ang)
+    tip = root[0] + math.cos(t) * L, root[1] + math.sin(t) * L
+    at = lambda u: (root[0] + (tip[0] - root[0]) * u, root[1] + (tip[1] - root[1]) * u)
+    c.add("poly", g, "ivory" if long else "gold", 2.2, 6, "ridge", mirror=mirror)
+    if long:
+        c.paint("poly", [q for q in g if math.dist(q, root) > L * .66], "crimson", mirror=mirror)
+    c.groove([at(.1), at(.93)], 1.6, mirror=mirror)
 
 
-# --- 7 Stilt -------------------------------------------------------------------------------------
-def stilt_hull():
-    c = Body(300, 170)
-    m = 149.5
-    c.part("body")
-    tk = [c.part("tank_%d" % i, parent="body", explosive=17) for i in range(3)]
-    ck = c.part("cockpit", parent="body", critical=.5)
-    tu = [c.part("turret_%d" % i, parent="body") for i in range(4)]
-    pl = [c.part("prow_%d" % i, parent="body", armor=7) for i in range(3)] + [c.part("back_%d" % i, parent="body", armor=6) for i in range(2)]
-    c.add("poly", c.sym([(112, 6), (62, 14), (24, 44), (10, 84), (28, 122), (82, 148), (128, 166)]), "gunmetal", 6, 12)
-    c.add("poly", c.sym([(118, 20), (72, 28), (42, 54), (32, 84), (46, 112), (90, 132), (130, 146)]), "steel", 3, 5, solid=False)
-    for x in (62, 92, 122):
-        c.groove([(x, 24), (x + 6, 140)], 1.0, mirror=True)
-    for y in (52, 88):
-        c.groove([(36, y), (263, y)], 1.0)
-    for x, y in ((52, 70), (52, 80), (52, 90)):
-        c.add("rect", (x, y, x + 26, y + 4), "obsidian", -1.5, 1, "flat", solid=False, mirror=True)
-    c.paint("poly", [(70, 32), (116, 24), (116, 30), (76, 38)], "gold", mirror=True)
-    for x, y in ((22, 52), (12, 86), (34, 124)):  # hips
-        c.add("ellipse", box(x, y, 13), "gold", 5, 5, "dome", mirror=True)
-        c.add("ellipse", box(x, y, 6), "obsidian", -1, 2, solid=False, mirror=True)
-    slab(c, "poly", c.sym([(104, 143), (112, 157), (128, 166), (138, 168)]), pl[0])
-    g = [(36, 114), (28, 122), (82, 148), (100, 156), (100, 144), (84, 136)]
-    slab(c, "poly", g, pl[1])
-    slab(c, "poly", c._mirror("poly", g), pl[2])
-    g = [(112, 6), (62, 14), (36, 34), (46, 38), (70, 24), (112, 16)]
-    slab(c, "poly", g, pl[3])
-    slab(c, "poly", c._mirror("poly", g), pl[4])
-    for i, x in enumerate((94, m, c.mx(94))):
-        tank(c, x, 114 if i == 1 else 108, 17, 11, "ember", tk[i])
-    c.add("ellipse", box(m, 62, 26, 24), "obsidian", 2, 2, solid=False)
-    c.add("ellipse", box(m, 62, 20, 18), "redglass", 8, 12, "dome", solid=False)
-    c.paint("line", [(m, 44), (m, 80)], "gunmetal", width=2)
-    c.paint("line", [(m - 20, 62), (m + 20, 62)], "gunmetal", width=2)
-    c.post.append(("ellipse", box(m, 62, 26, 24), ck))
-    for i, (x, y) in enumerate(((68, 118), (122, 138), (c.mx(122), 138), (c.mx(68), 118))):
-        turret(c, x, y, 8, "gold", tu[i], length=20)
+def roc_hull(gone=()):
+    c = Body(562, 280)
+    m = 280.5
+    c.part("body", lift=.2)
+    wing = [c.part("wing_l", parent="body"), c.part("wing_r", parent="body")]
+    tl = [c.part("tail_%d" % i, parent="body", thrust=.2) for i in range(5)]
+    tk = [c.part("tank_%d" % i, parent="wing_l" if i < 2 else "wing_r", explosive=18) for i in range(4)]
+    head = c.part("head", parent="body", critical=.5)
+    pl = [c.part("bone_%d" % i, parent="wing_l" if i < 2 else "wing_r", armor=7) for i in range(4)]
+    tu = [c.part("gun_%d" % i, parent="wing_l" if i < 2 else "wing_r") for i in range(4)]
+    for i, q in enumerate((238, 254, 302, 286, 270)):  # tail
+        g = quill((m, 108), q, 104 - abs(q - 270) * .4, 27)
+        c.add("poly", g, "ivory", 3, 7, "ridge")
+        c.paint("poly", [p for p in g if math.dist(p, (m, 108)) > 66], "crimson")
+        t = math.radians(q)
+        c.groove([(m, 108), (m + math.cos(t) * 90, 108 + math.sin(t) * 90)], 1.6)
+        c.assign("poly", g, tl[i])
+    n = 0
+    for root, q, L, w, row in plumage():
+        g = quill(root, q, L, w)
+        for s, name in ((0, "l"), (1, "r")):
+            if (name, n) in gone:
+                continue
+            gg = c._mirror("poly", g) if s else g
+            rr, qq = ((c.mx(root[0]), root[1]), 180 - q) if s else (root, q)
+            feather(c, gg, rr, qq, L, row == "long")
+            c.assign("poly", gg, c.part("feather_%s%d" % (name, n), parent="wing_" + name, lift=.013) if row == "long" else wing[s])
+        n += 1
+    arm = [(250, 118), (196, 140), (128, 156), (84, 160), (80, 176), (122, 182), (190, 172), (250, 176)]
+    c.add("poly", arm, "gunmetal", 8, 11, "dome", mirror=True)
+    c.assign("poly", arm, wing[0])
+    c.assign("poly", c._mirror("poly", arm), wing[1])
+    for i, g in enumerate(([(84, 168), (80, 176), (122, 183), (158, 178), (158, 169), (122, 173)], [(166, 168), (166, 177), (190, 173), (246, 176), (246, 167), (190, 164)])):
+        slab(c, "poly", g, pl[i])
+        slab(c, "poly", c._mirror("poly", g), pl[3 - i])
+    for i, (x, y) in enumerate(((150, 160), (212, 152))):
+        tank(c, x, y, 15, 7, "ember", tk[i])
+        tank(c, c.mx(x), y, 15, 7, "ember", tk[3 - i])
+    for i, (x, y) in enumerate(((108, 170), (184, 164))):
+        turret(c, x, y, 7, "steel", tu[i], length=20)
+        turret(c, c.mx(x), y, 7, "steel", tu[3 - i], length=20)
+    c.add("ellipse", box(m, 146, 40, 64), "gunmetal", 10, 26, "dome")
+    for k in range(7):  # down on its back, laid toward the tail
+        for j in range(4 - k % 2):
+            x, y = m + (j - 1.5 + (k % 2) * .5) * 17, 196 - k * 14
+            if abs(x - m) < 34 - k * 2:
+                g = quill((x, y), 270 + (x - m) * .5, 27, 17)
+                c.add("poly", g, "gold" if k < 1 else "ivory", 1.8, 5, "ridge", solid=False)
+    for k in range(7):  # ruff
+        q = 180 + k * 30
+        c.add("poly", quill((m, 212), q, 34, 17), "gold", 3, 5, "ridge")
+    c.add("ellipse", box(m, 216, 24, 27), "ivory", 9, 17, "dome")
+    c.add("poly", [(m - 13, 232), (m + 13, 232), (m + 8, 254), (m + 1, 276), (m - 1, 276), (m - 8, 254)], "gold", 7, 8, "ridge")
+    c.groove([(m, 236), (m, 270)], 1)
+    c.add("poly", [(m - 24, 206), (m - 7, 219), (m - 8, 223), (m - 24, 213)], "obsidian", 3, 2, mirror=True)
+    c.glow("poly", [(m - 21, 215), (m - 9, 223), (m - 12, 227), (m - 20, 223)], "red", mirror=True)
+    c.assign("poly", [(m - 27, 196), (m + 27, 196), (m + 27, 232), (m, 279), (m - 27, 232)], head)
     return c.finish()
 
 
-def limb(p, q, w0, w1, mat, name, light="plasma"):
-    """A leg segment from p to q, w0 thick at p and w1 at q: (body, centre, turn)."""
-    L = math.dist(p, q)
-    c = Body(int(L) + 8, int(max(w0, w1)) + 8)
-    m, x1 = (c.h - 1) / 2, c.w - 4
-    c.part(name)
-    c.add("poly", [(4, m - w0 / 2), (x1, m - w1 / 2), (x1, m + w1 / 2), (4, m + w0 / 2)], mat, 6, min(w0, w1) / 2, "dome")
-    for k in range(2, int(L / 14)):
-        x = 4 + k * 14
-        c.groove([(x, 0), (x, c.h)], .9)
-    pl = c.part("shin_plate", parent=name, armor=6)
-    slab(c, "poly", [(L * .28, m - w0 * .5), (L * .7, m - w0 * .42), (L * .7, m - 1), (L * .28, m - 1)], pl)
-    c.glow("line", [(L * .3, m + w0 * .22), (L * .68, m + w1 * .22)], light, 2)
-    c.finish()
-    return c, ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), -math.degrees(math.atan2(q[1] - p[1], q[0] - p[0]))
+def one_feather():
+    c = Body(150, 26)
+    c.part("feather")
+    feather(c, quill((4, 12.5), 0, 142, 22), (4, 12.5), 0, 142, True)
+    return c.finish()
 
 
-def round_body(r, mat, core, claws=0):
-    c = Body(int(r * 2) + 14, int(r * 2) + 14)
+def roc():
+    gone = {("l", 3), ("l", 4), ("l", 5), ("l", 11), ("l", 12), ("r", 13)}
+    sc, c, hurt = Scene("clouds"), roc_hull(), roc_hull(gone)
+    X, Y = 480, 152
+    # the gust: air thrown down the screen by both wings
+    for i in range(150):
+        s = sc.rng.choice((-1, 1))
+        x, y = X + s * sc.rng.uniform(30, 270), sc.rng.uniform(262, 500)
+        L, lean = sc.rng.uniform(22, 70), (x - X) / 270 * 16
+        al = int(sc.rng.uniform(70, 190) * (1 - max(0, y - 400) / 160))
+        sc.md.line([(x, y), (x + lean * .3, y + L * .5), (x + lean, y + L)], fill=(222, 236, 246, al), width=2 if i % 3 else 3)
+    for k in range(3):
+        for s in (-1, 1):
+            pts = [(X + s * (36 + u * 246), Y + 118 + k * 62 + 26 * math.sin(u * math.pi) + k * 12 * u) for u in [j / 24 for j in range(25)]]
+            sc.fd.line(pts, fill=a(WHITE, 130 - k * 32), width=5 - k)
+    for i in range(46):  # torn cloud
+        x, y = X + sc.rng.uniform(-300, 300), sc.rng.uniform(300, 520)
+        sc.lump((x, y), sc.rng.uniform(6, 20), (196, 206, 214, 46), sc.ud, .3)
+    bird = sc.put(hurt, (X, Y))
+    for p, r in (((-140, 26), 7), ((-120, 6), 9), ((66, -4), 6)):
+        bird.hole(off((X, Y), *p), r, sc.rng)
+    f = one_feather()
+    for p, q, k in (((250, 372), 62, .9), ((150, 330), 128, .82), ((330, 440), 20, .8), ((760, 400), -58, .85)):
+        sc.put(f, p, q, k, .8)
+    sc.me((566, 452))
+    sc.arrow((624, 446), (624, 504), WHITE, 5)
+    path = [bend([(566, 408), (566, 300), (640, 330), (652, 408)], k / 60)[0] for k in range(61)]  # my rounds, blown back
+    sc.dash(path, a(YELLOW, 245), 12, 11, 3)
+    sc.arrow(path[-6], path[-1], YELLOW, 3)
+    for i in range(3):
+        sc.ball((X - 172 - i * 5, Y + 60 + i * 44))
+        sc.ball((X + 172 + i * 8, Y + 60 + i * 44))
+    sc.note(676, 446, "A WINGBEAT BLOWS YOU", (632, 470), WHITE)
+    sc.note(676, 468, "AND YOUR SHOTS BACK", None, WHITE)
+    sc.note(20, 420, "EVERY FEATHER GONE", (196, 356), YELLOW)
+    sc.note(20, 442, "MAKES IT WEAKER", None, YELLOW)
+    return sc, [(c, (0, 0), 0)]
+
+
+# --- 4 Helios ------------------------------------------------------------------------------------
+CELLS = [(8 + i * 34 + i // 2 * 5, 34 + j * 44) for i in range(6) for j in range(3)]  # left panel, 31 x 41 each
+
+
+def helios_hull():
+    c = Body(562, 214)
+    m = 280.5
+    c.part("bus")
+    seg = [[c.part("panel_%s%d" % (n, i), parent="bus" if i == 2 else "panel_%s%d" % (n, i + 1), lift=.12) for i in range(3)] for n in "lr"]
+    bat = [c.part("battery_%d" % i, parent="bus", explosive=18) for i in range(4)]
+    lens = c.part("lens", parent="bus")
+    brain = c.part("brain", parent="bus", critical=.5)
+    dish = c.part("dish", parent="bus")
+    tu = [c.part("turret_%d" % i, parent="panel_%s%d" % ("lr"[i % 2], i // 2 * 2)) for i in range(4)]
+    pl = [c.part("shroud_%d" % i, parent="bus", armor=7) for i in range(4)]
+    c.add("rect", (10, 94, 270, 104), "gold", 4, 3, mirror=True)
+    for i in range(3):
+        x = 5 + i * 73
+        c.add("rect", (x, 30, x + 69, 168), "gunmetal", 4, 3, mirror=True)
+        for s in (0, 1):
+            g = (x - 2, 28, x + 71, 170)
+            c.assign("rect", c._mirror("rect", g) if s else g, seg[s][i])
+    for x, y in CELLS:
+        c.add("rect", (x, y, x + 31, y + 41), "obsidian", -1, 1, "flat", solid=False, mirror=True)
+        c.add("rect", (x + 1, y + 1, x + 30, y + 40), "glass", 3, 3, solid=False, mirror=True)
+        for k in (10, 20):
+            c.groove([(x + k, y + 1), (x + k, y + 40)], .8, mirror=True)
+        c.groove([(x + 1, y + 20), (x + 30, y + 20)], .8, mirror=True)
+        c.glow("rect", (x + 14, y + 19, x + 16, y + 21), "plasma", mirror=True)
+    c.add("line", [(m, 4), (m, 40)], "gunmetal", 4, 2, width=6)  # antenna
+    c.add("ellipse", box(m, 20, 34, 16), "steel", 4, 4)
+    c.add("ellipse", box(m, 20, 28, 11), "gunmetal", -4, 8, "dome", solid=False)
+    c.add("ellipse", box(m, 18, 4), "gold", 6, 3, "dome", solid=False)
+    c.assign("ellipse", box(m, 20, 35, 17), dish)
+    c.add("poly", c.sym([(248, 38), (230, 56), (230, 142), (248, 160)]), "gold", 8, 8)
+    for y in (66, 82, 116, 132):
+        c.groove([(232, y), (329, y)], 1.1)
+    for x in (246, 262):
+        c.groove([(x, 40), (x, 158)], 1.1, mirror=True)
+    for i, (x, y) in enumerate(((248, 74), (c.mx(248), 74), (248, 124), (c.mx(248), 124))):
+        tank(c, x, y, 9, 16, "ember", bat[i], "rect")
+    c.add("ellipse", box(m, 78, 17), "obsidian", 2, 2, solid=False)
+    c.add("ellipse", box(m, 78, 12), "redglass", 7, 8, "dome", solid=False)
+    c.post.append(("ellipse", box(m, 78, 17), brain))
+    c.add("poly", c.sym([(254, 150), (244, 176), (246, 196), (258, 208)]), "gunmetal", 7, 6)
+    c.add("ellipse", box(m, 178, 27), "steel", 5, 4)
+    c.add("ellipse", box(m, 178, 21), "obsidian", -4, 2, solid=False)
+    c.glow("ellipse", box(m, 178, 16), "ember")
+    c.glow("ellipse", box(m, 178, 8), "plasma")
+    c.assign("poly", c.sym([(254, 151), (243, 176), (245, 196), (257, 209)]), lens)
+    c.guns.append((m, 206))
+    for i, g in enumerate(([(230, 146), (248, 162), (256, 152), (242, 140)], [(243, 176), (245, 197), (257, 209), (262, 203), (253, 193), (251, 176)])):
+        slab(c, "poly", g, pl[i])
+        slab(c, "poly", c._mirror("poly", g), pl[3 - i])
+    for i, x in enumerate((40, c.mx(40), 186, c.mx(186))):
+        c.add("rect", (x - 12, 164, x + 12, 176), "gunmetal", 4, 3)
+        turret(c, x, 172, 8, "gold", tu[i], length=20)
+    return c.finish()
+
+
+def helios():
+    sc, c = Scene("edge"), helios_hull()
+    X, Y = 470, 142
+    ox, oy = X - 281, Y - 107
+    sun = (930, 26)
+    for k in range(14):
+        q = 96 + k * 8.2
+        r = 420 if k % 3 == 0 else 250
+        sc.fd.line([pol(*sun, 46, q), pol(*sun, r, q)], fill=a(hexc("ffe6b0"), 34 if k % 3 else 52), width=3)
+    sc.halo(sun, 200, hexc("ffc878"), 7, 40)
+    sc.dot(sun, 30, WHITE, 255)
+    sat = sc.put(c, (X, Y))
+    dead = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (2, 1), (2, 2), (3, 2), (3, 1)]
+    for i, j in dead:  # cells without power
+        x, y = CELLS[i * 3 + j]
+        for yy in range(y, y + 42):
+            for xx in range(x, x + 32):
+                p = sat.px[xx, yy]
+                if p[3]:
+                    v = sum(p[:3]) // 3
+                    sat.px[xx, yy] = (v // 4 + 8, v // 4 + 8, v // 3 + 12, 255)
+        for _ in range(2 if (i, j) in ((0, 0), (3, 1), (2, 1)) else 4):
+            sat.hole((ox + x + sc.rng.uniform(5, 27), oy + y + sc.rng.uniform(6, 36)), sc.rng.uniform(4, 10), sc.rng)
+    sat.cut(lambda x, y: not (x < ox + 77))
+    # the outer piece of the panel burns up on its way down
+    bit = sc.put(c.img.crop((3, 28, 76, 178)), (122, 396), 34, .86)
+    bit.tint((255, 110, 30), .45)
+    for p, r in (((-20, -30), 13), ((12, 20), 14), ((18, -26), 9)):
+        bit.hole(off((122, 396), *p), r, sc.rng)
+    for i in range(46):
+        p = off((122, 396), sc.rng.uniform(-48, 48), -20 - sc.rng.random() * 96)
+        sc.fd.line([p, off(p, 3, -sc.rng.uniform(14, 34))], fill=a(ORANGE if i % 2 else YELLOW, 200), width=2)
+    # the beam: what is left of its width
+    lx, ly = X, oy + 194
+    for w, col, al in ((34, "f07418", 70), (26, "ffb860", 140), (17, "ffe6a8", 210), (9, "ffffff", 255)):
+        sc.fd.rectangle((lx - w, ly, lx + w, VH), fill=a(hexc(col), al))
+    for i in range(60):
+        x, y = lx + sc.rng.uniform(-40, 40), sc.rng.uniform(ly, VH)
+        sc.fd.line([(x, y), (x, y + 14)], fill=a(YELLOW, 200), width=1)
+    for s in (-1, 1):
+        sc.dash([(lx + s * 66, y) for y in range(int(ly) + 24, VH, 4)], a(ORANGE, 200), 10, 9, 2)
+    for y in (300, 420):
+        for s in (-1, 1):
+            sc.arrow((lx + s * 64, y), (lx + s * 46, y), ORANGE, 3)
+    sc.me((ox + 144, 466))
+    sc.gun((ox + 144, 426), 0, 7, 34)
+    sc.sparks((ox + 144, oy + 172), 14, YELLOW)
+    for i in range(3):
+        sc.ball((ox + 186 - i * 4, oy + 214 + i * 42))
+        sc.ball((ox + 522 - i * 20, oy + 214 + i * 42))
+        sc.ball((ox + 376 + i * 10, oy + 214 + i * 42))
+    sc.note(580, 366, "DASHED: ITS BEAM WITH", (lx + 68, 372), ORANGE)
+    sc.note(580, 388, "EVERY CELL WHOLE", None, ORANGE)
+    sc.note(20, 246, "DARK CELLS:", (ox + 92, oy + 170), CYAN)
+    sc.note(20, 268, "LESS POWER", None, CYAN)
+    return sc, [(c, (0, 0), 0)]
+
+
+# --- 5 Geode -------------------------------------------------------------------------------------
+def crust():
+    """A hollow asteroid: eight pieces of rock."""
+    c = Body(380, 300)
+    m, n = 189.5, 149.5
+    rng = random.Random(12)
+    rim = []
+    for k in range(48):
+        t = k * math.tau / 48
+        r = 1 + .05 * math.sin(3 * t + 1) + .045 * math.sin(5 * t) + rng.uniform(-.025, .025)
+        rim.append((m + math.cos(t) * 180 * r, n + math.sin(t) * 140 * r))
+    pc = [c.part("crust_%d" % i, parent="crust_0" if i else None) for i in range(8)]
+    c.add("poly", rim, "rock", 26, 120, "dome")
+    for _ in range(150):  # lumps
+        t, u = rng.uniform(0, math.tau), math.sqrt(rng.random()) * .96
+        r = rng.uniform(5, 26)
+        g = [(m + math.cos(t) * 176 * u + math.cos(k * .7) * r * rng.uniform(.7, 1.1), n + math.sin(t) * 136 * u + math.sin(k * .7) * r * .85 * rng.uniform(.7, 1.1)) for k in range(9)]
+        c.add("poly", g, None, rng.uniform(-1.6, 2.6), rng.uniform(3, 8), solid=False)
+    for x, y, r in ((96, 92, 24), (250, 62, 18), (300, 190, 26), (140, 214, 20), (206, 128, 14), (60, 170, 12), (330, 118, 11), (222, 236, 13)):
+        c.add("ellipse", box(x, y, r, r * .86), None, 2.4, 3, solid=False)
+        c.add("ellipse", box(x, y, r * .76, r * .64), None, -6, r * .5, "dome", solid=False)
+    for t0 in range(8):  # cracks, lit from inside
+        t = t0 * math.tau / 8 + rng.uniform(-.2, .2)
+        pts, u = [(m + math.cos(t) * 30, n + math.sin(t) * 24)], .16
+        while u < .86:
+            u += .1
+            t += rng.uniform(-.16, .16)
+            pts.append((m + math.cos(t) * 180 * u, n + math.sin(t) * 140 * u))
+        c.groove(pts, 3, 4)
+        c.glow("line", pts[2:-1], "magenta", 2)
+    for i in range(8):
+        c.assign("poly", [(m, n)] + [(m + math.cos(q) * 260, n + math.sin(q) * 260) for q in [(i + k / 4) * math.tau / 8 for k in range(5)]], pc[i])
+    return c.finish()
+
+
+def heart():
+    """What sleeps in it: a ship grown out of crystal."""
+    c = Body(270, 214)
+    m, n = 134.5, 106.5
+    rng = random.Random(4)
+    c.part("ship")
+    tk = [c.part("crystal_%d" % i, parent="ship", explosive=18) for i in range(5)]
+    core = c.part("heart", parent="ship", critical=.5)
+    gun = [c.part("gun_%d" % i, parent="ship") for i in range(10)]
+    pl = [c.part("ring_%d" % i, parent="ship", armor=6) for i in range(5)]
+    for k in range(26):  # spikes
+        q = k * 360 / 26 + rng.uniform(-5, 5)
+        L = rng.uniform(.66, 1)
+        x, y = m + math.cos(math.radians(q)) * 130 * L, n + math.sin(math.radians(q)) * 102 * L
+        ax, ay = -math.sin(math.radians(q)) * 11, math.cos(math.radians(q)) * 11
+        bx, by = m + math.cos(math.radians(q)) * 48, n + math.sin(math.radians(q)) * 40
+        c.add("poly", [(bx + ax, by + ay), (x, y), (bx - ax, by - ay)], "petal" if k % 2 else "violet", 8, 7, "ridge")
+    c.add("ellipse", box(m, n, 78, 64), "obsidian", 8, 14, "dome")
+    for k in range(10):
+        q = k * 36 + 18
+        x, y = m + math.cos(math.radians(q)) * 66, n + math.sin(math.radians(q)) * 53
+        ex, ey = m + math.cos(math.radians(q)) * 88, n + math.sin(math.radians(q)) * 73
+        c.add("line", [(x, y), (ex, ey)], "gunmetal", 6, 2, width=7)
+        c.add("ellipse", box(x, y, 8), "steel", 5, 5, "dome")
+        c.glow("ellipse", box(x, y, 3), "red")
+        c.guns.append((ex, ey))
+        c.post += [("ellipse", box(x, y, 9), gun[k]), ("line", [(x, y), (ex, ey)], gun[k])]
+    for k in range(5):
+        x, y = pol(m, n, 40, k * 72 - 90)
+        tank(c, x, y, 11, 11, "magenta", tk[k])
+        slab(c, "poly", arc_poly(22, 29, k * 72 - 78, k * 72 - 30, m, n, 6), pl[k])
+    c.add("ellipse", box(m, n, 20), "gold", 4, 3, solid=False)
+    c.glow("ellipse", box(m, n, 15), "ember")
+    c.add("ellipse", box(m, n, 5, 13), "obsidian", 1, 2, solid=False)
+    c.post.append(("ellipse", box(m, n, 20), core))
+    return c.finish()
+
+
+def geode():
+    sc, rock, ship = Scene("space"), crust(), heart()
+    X, Y = 450, 186
+    sc.put(ship, (X, Y + 4))
+    sc.halo((X + 34, Y + 34), 70, hexc("e030c8"), 6)
+    shell = sc.put(rock, (X, Y)).tint((34, 26, 44), .2)
+    # one big hole dug, one small
+    big_, small = (X + 40, Y + 42), (X - 104, Y + 62)
+    for p, r in (((0, 0), 56), ((44, -30), 38), ((-44, 12), 36), ((48, 38), 40), ((4, 62), 36), ((82, 14), 34), ((-32, -36), 36), ((8, -44), 34), ((84, 50), 30)):
+        shell.hole(off(big_, *p), r, sc.rng)
+    for p, r in (((0, 0), 17), ((-12, 14), 13), ((-22, 30), 12), ((-30, 44), 12)):
+        shell.hole(off(small, *p), r, sc.rng)
+    for p, r in (((-30, -86), 9), ((-60, -40), 7), ((110, -60), 8)):
+        shell.hole(off((X, Y), *p), r, sc.rng)
+    # pieces of crust drift off as asteroids
+    for (x0, y0, x1, y1), p, q, k in (((250, 160, 336, 250), (742, 322), 40, .8), ((206, 176, 276, 236), (650, 404), 100, .7), ((70, 190, 130, 250), (244, 356), 24, .72)):
+        chip = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
+        shape = Image.new("L", chip.size, 0)
+        w, h = chip.size
+        ImageDraw.Draw(shape).polygon([(w / 2 + math.cos(j * .698) * w * sc.rng.uniform(.32, .5), h / 2 + math.sin(j * .698) * h * sc.rng.uniform(.32, .5)) for j in range(9)], fill=255)
+        chip.paste(rock.img.crop((x0, y0, x1, y1)), (0, 0), shape)
+        sc.put(chip, p, q, k)
+    for i in range(26):
+        q = sc.rng.uniform(-.2, 1.9)
+        r = sc.rng.uniform(120, 220)
+        sc.lump(off(big_, math.cos(q) * r, math.sin(q) * r), sc.rng.uniform(1.5, 5), (104, 91, 82, 255), sc.md)
+    # it can only fire out of the holes
+    for q in (18, 36, 54, 72, 90, 108):
+        t = math.radians(q)
+        for i in range(4):
+            r = 84 + i * 50 + (q // 18 % 2) * 22
+            sc.ball((X + 44 + math.cos(t) * (r + 34), Y + 34 + math.sin(t) * (r + 24)))
+    for i in range(3):
+        sc.ball((small[0] - 32 - i * 22, small[1] + 60 + i * 44))
+    sc.me((376, 474))
+    sc.gun((376, 434), -.12, 6, 38)
+    sc.note(600, 470, "IT CAN ONLY FIRE OUT OF", (576, 420), PINK)
+    sc.note(600, 492, "THE HOLES YOU MAKE", None, PINK)
+    sc.note(20, 420, "A SMALL HOLE:", (small[0] - 26, small[1] + 42), YELLOW)
+    sc.note(20, 442, "LITTLE COMES OUT,", None, YELLOW)
+    sc.note(20, 464, "BUT LITTLE GETS IN", None, YELLOW)
+    return sc, [(rock, (0, 0), 0), (ship, (340, 0), 0)]
+
+
+# --- 6 Bloom -------------------------------------------------------------------------------------
+def petal_at(m, q, r0, r1, w):
+    """A pointed petal from r0 to r1 px off the middle, w wide."""
+    t = math.radians(q)
+    ux, uy = math.cos(t), math.sin(t)
+    pts = []
+    for k in range(13):
+        u = k / 12
+        pts.append((r0 + (r1 - r0) * u, w / 2 * (math.sin(math.pi * u ** .8) * .92 + .3 * (1 - u))))
+    return [(m + ux * r - uy * s, m + uy * r + ux * s) for r, s in pts] + [(m + ux * r + uy * s, m + uy * r - ux * s) for r, s in reversed(pts)]
+
+
+def bloom_open():
+    c = Body(340, 340)
+    m = 169.5
+    c.part("disc")
+    sep = [c.part("sepal_%d" % i, parent="disc", armor=6) for i in range(8)]
+    out = [c.part("petal_%d" % i, parent="disc", lift=.09) for i in range(8)]
+    inn = [c.part("inner_%d" % i, parent="disc", lift=.035) for i in range(8)]
+    tk = [c.part("nectar_%d" % i, parent="disc", explosive=14) for i in range(4)]
+    core = c.part("pistil", parent="disc", critical=.5)
+    st = [c.part("stamen_%d" % i, parent="disc") for i in range(8)]
+    for i in range(8):
+        g = petal_at(m, i * 45 + 22.5, 60, 160, 34)
+        c.add("poly", g, "teal", 4, 8, "ridge")
+        c.assign("poly", g, sep[i])
+    for i in [0, 2, 4, 6, 1, 3, 5, 7]:
+        q = i * 45
+        g = petal_at(m, q, 34, 168, 88)
+        c.add("poly", g, "petal", 7, 26, "dome")
+        for s in (-24, -12, 12, 24):
+            c.groove([pol(m, m, 52, q), pol(m, m, 104, q + s * .62), pol(m, m, 146, q + s * .28)], .9)
+        c.glow("line", [pol(m, m, 60, q), pol(m, m, 138, q)], "magenta", 2)
+        c.assign("poly", g, out[i])
+    for i in [1, 3, 5, 7, 0, 2, 4, 6]:
+        q = i * 45 + 22.5
+        g = petal_at(m, q, 20, 96, 48)
+        c.add("poly", g, "violet", 6, 14, "dome")
+        c.groove([pol(m, m, 34, q), pol(m, m, 84, q)], 1.2)
+        c.assign("poly", g, inn[i])
+    c.add("ellipse", box(m, m, 39), "gold", 7, 12, "dome")
+    for i in range(4):
+        x, y = pol(m, m, 25, i * 90 + 45)
+        tank(c, x, y, 7, 7, "ember", tk[i])
+    for i in range(8):
+        x, y = pol(m, m, 41, i * 45)
+        c.add("line", [pol(m, m, 28, i * 45), pol(m, m, 54, i * 45)], "gold", 5, 2, width=5)
+        c.add("ellipse", box(*pol(m, m, 55, i * 45), 6), "crimson", 6, 5, "dome")
+        c.glow("ellipse", box(*pol(m, m, 55, i * 45), 2.5), "red")
+        c.guns.append(pol(m, m, 58, i * 45))
+        c.assign("line", [pol(m, m, 36, i * 45), pol(m, m, 60, i * 45)], st[i], width=12)
+    c.add("ellipse", box(m, m, 14), "obsidian", 2, 2, solid=False)
+    c.glow("ellipse", box(m, m, 11), "acid")
+    c.post.append(("ellipse", box(m, m, 14), core))
+    return c.finish()
+
+
+def bloom_core():
+    c = Body(120, 150)
+    c.part("disc")
+    c.add("ellipse", box(59.5, 74.5, 46, 60), "obsidian", 6, 20, "dome")
+    c.add("ellipse", box(59.5, 82, 32), "gold", 7, 10, "dome")
+    c.glow("ellipse", box(59.5, 82, 17), "acid")
+    c.add("ellipse", box(59.5, 82, 5, 14), "obsidian", 1, 2, solid=False)
+    return c.finish()
+
+
+def bloom_bud():
+    """Closed: its petals folded over the middle, plated backs outside, point down."""
+    c = Body(190, 270)
+    m = 94.5
+    c.part("disc")
+    pt = [c.part("petal_%d" % i, parent="disc", **({"armor": 6} if i < 2 else {})) for i in range(5)]
+    c.add("line", [(m, 4), (m, 40)], "teal", 6, 4, width=14)
+    for k in range(5):  # sepals round the stem
+        q = 200 + k * 35
+        c.add("poly", petal_at(m, q, 10, 84, 30), "teal", 3, 6, "ridge")
+    # (it is drawn round m, m: the bud hangs lower)
+    fold = lambda x0, x1, w: [(m, 30), (x0, 66), (x0 - w * .1, 128), ((x0 + m) / 2 - w * .1, 200), (m, 266), ((x1 + m) / 2 + w * .1, 200), (x1 + w * .1, 128), (x1, 66)]
+    c.add("poly", fold(16, 173, 0), "petal", 12, 60, "dome")
+    for i, (x0, x1) in enumerate(((14, 66), (123, 175), (36, 96), (93, 153), (62, 127))):
+        c.add("poly", fold(x0, x1, 10), "petal", 5, 16, "dome")
+        c.assign("poly", fold(x0, x1, 10), pt[i])
+    for x0, x1 in ((30, 50), (62, 78)):
+        c.groove([(m - (m - x0) * .5, 52), (x0, 110), (x1, 180), (m - 3, 250)], 1.4, 2, mirror=True)
+    c.glow("line", [(m, 60), (m, 236)], "magenta", 2)
+    return c.finish()
+
+
+def bloom():
+    sc, o, b, k_ = Scene("descent"), bloom_open(), bloom_bud(), bloom_core()
+    X, Y = 270, 178
+    flower = sc.put(o, (X, Y), 11)
+    holes = (((86, 46), 13), ((104, 62), 11), ((70, 66), 9), ((-104, -30), 10), ((-30, 118), 12), ((-44, 106), 9))
+    for p, r in holes:
+        flower.hole(off((X, Y), *p), r, sc.rng)
+    for ring, r in ((0, 196), (1, 244), (2, 292)):
+        for i in range(24):
+            q = i * 15 + ring * 7.5
+            p = pol(X, Y, r, q)
+            if p[0] < 560 and 0 < p[1] < 530 and p[0] > 6:
+                sc.ball(p)
+    for s in (-1, 1):  # the air it catches
+        for k in range(4):
+            x = X + s * (60 + k * 34)
+            sc.fd.line([(x, 420 - k * 16), (x + s * 5, 380 - k * 16), (x + s * 16, 350 - k * 16)], fill=a(WHITE, 90), width=3)
+    p1 = (302, 474)
+    sc.me(p1)
+    sc.gun((302, 434), 0, 3, 36)
+    # closed, diving
+    U, V = 762, 196
+    for i in range(70):
+        x = U + sc.rng.uniform(-88, 88)
+        y = V - 60 - sc.rng.uniform(0, 160) + abs(x - U) * .7
+        sc.fd.line([(x, y), (x, y - sc.rng.uniform(26, 80))], fill=a(PINK if i % 2 else YELLOW, 120), width=2)
+    sc.put(k_, (U, V - 14))
+    bud = sc.put(b, (U, V))
+    for p, r in (((30, 6), 17), ((46, 20), 13), ((20, 24), 14), ((-46, -34), 8), ((-20, 62), 9)):
+        bud.hole(off((U, V), *p), r, sc.rng)
+    sc.halo((U + 30, V + 14), 40, hexc("6cd828"), 24)
+    sc.arrow((U, V + 142), (U, V + 204), WHITE, 6)
+    old = sc.mine
+    p2 = (846, 446)
+    sc.put(Ship("player", p2, 1.0, player=True).img, p2)
+    sc.ring(p2, 41, CYAN, 90)
+    ang = math.atan2(U + 34 - p2[0], p2[1] - V - 14)
+    sc.gun(off(p2, -14, -40), ang, 6, 34)
+    sc.mine = old
+    sc.td.line((556, 0, 556, VH), fill=INK, width=8)
+    sc.td.line((556, 0, 556, VH), fill=YELLOW, width=2)
+    big(sc.td, 14, 12, "1", YELLOW, 3)
+    big(sc.td, 572, 12, "2", YELLOW, 3)
+    sc.note(20, 474, "OPEN: BRAKES", None, WHITE)
+    sc.note(20, 496, "AND FIRES", None, WHITE)
+    sc.note(576, 330, "CLOSED:", None, WHITE)
+    sc.note(576, 352, "IT DIVES", None, WHITE)
+    sc.note(790, 60, "YOUR HOLES", (U + 42, V + 2), YELLOW)
+    sc.note(790, 82, "STAY OPEN", None, YELLOW)
+    return sc, [(o, (0, 0), 0), (b, (290, 0), 0)]
+
+
+# --- 7 Scorpion ----------------------------------------------------------------------------------
+def scorpion_hull():
+    c = Body(420, 262)
+    m = 209.5
+    c.part("body", lift=.3)
+    leg = [[c.part("leg_%s%d" % (n, i), parent="body", lift=.06) for i in range(4)] for n in "lr"]
+    arm = [c.part("claw_l", parent="body"), c.part("claw_r", parent="body")]
+    tk = [c.part("gland_%d" % i, parent="body", explosive=17) for i in range(4)]
+    eye = c.part("eyes", parent="body", critical=.5)
+    back = [c.part("back_%d" % i, parent="body", armor=6) for i in range(3)]
+    pin = [c.part("pincer_%d" % i, parent="claw_l" if i < 2 else "claw_r", armor=7) for i in range(4)]
+    tu = [c.part("turret_%d" % i, parent="body") for i in range(2)]
+    for i, (a0, kx, ky, fx, fy) in enumerate(((128, 82, 66, 34, 28), (142, 66, 100, 12, 82), (156, 70, 138, 22, 146), (168, 92, 164, 60, 196))):
+        for g, w, mat in (([(m - 36, a0 - 8), (kx + 34, ky + 8)], 13, "chitin"), ([(kx + 34, ky + 8), (kx, ky)], 11, "chitin"), ([(kx, ky), (fx, fy)], 7, "gold")):
+            for s in (0, 1):
+                gg = c._mirror("line", g) if s else g
+                c.add("line", gg, mat, 6, 4, "dome", width=w)
+                c.assign("line", gg, leg[s][i], width=w + 1)
+        c.add("ellipse", box(kx, ky, 7), "gold", 4, 4, "dome", mirror=True)
+    # arms and claws, reaching forward
+    for g, w in (([(m - 34, 178), (m - 88, 188)], 20), ([(m - 88, 188), (m - 118, 168)], 18)):
+        c.add("line", g, "chitin", 8, 8, "dome", width=w, mirror=True)
+    c.add("ellipse", box(m - 88, 188, 12), "gold", 4, 6, "dome", mirror=True)
+    palm = [(m - 144, 150), (m - 108, 152), (m - 92, 178), (m - 98, 204), (m - 116, 216), (m - 146, 208), (m - 160, 180)]
+    c.add("poly", palm, "chitin", 11, 18, "dome", mirror=True)
+    outer = [(m - 158, 186), (m - 166, 214), (m - 156, 242), (m - 130, 260), (m - 138, 240), (m - 138, 218), (m - 130, 204)]
+    inner = [(m - 100, 190), (m - 88, 212), (m - 92, 236), (m - 116, 254), (m - 106, 232), (m - 112, 212), (m - 122, 204)]
+    for g in (outer, inner):
+        c.add("poly", g, "gold", 7, 7, "ridge", mirror=True)
+    for s in (0, 1):
+        for g in (palm, outer, inner):
+            c.assign("poly", c._mirror("poly", g) if s else g, arm[s])
+        c.assign("line", c._mirror("line", [(m - 44, 180), (m - 88, 188), (m - 118, 168)]) if s else [(m - 44, 180), (m - 88, 188), (m - 118, 168)], arm[s], width=24)
+    for i, g in enumerate(([(m - 146, 160), (m - 118, 158), (m - 124, 184), (m - 152, 184)], [(m - 114, 158), (m - 106, 162), (m - 97, 180), (m - 120, 184)])):
+        slab(c, "poly", g, pin[i])
+        slab(c, "poly", c._mirror("poly", g), pin[3 - i])
+    # abdomen, back to front
+    for k, (y, r) in enumerate(((22, 24), (42, 33), (64, 41), (88, 47), (112, 50))):
+        c.add("ellipse", box(m, y, r, 17), "chitin", 7, 12, "dome")
+        c.groove([(m - r + 5, y + 10), (m, y + 15), (m + r - 5, y + 10)], 1.6, 2)
+    c.add("poly", c.sym([(m - 42, 112), (m - 60, 140), (m - 56, 176), (m - 32, 202), (m - 12, 208)]), "chitin", 9, 18, "dome")
+    for i, (y, r) in enumerate(((44, 20), (68, 27), (93, 31))):
+        slab(c, "poly", c.sym([(m - r, y - 8), (m - r - 3, y + 5), (m - 8, y + 11)]), back[i])
+    for i, (x, y) in enumerate(((m - 34, 124), (m + 34, 124), (m - 36, 160), (m + 36, 160))):
+        tank(c, x, y, 11, 11, "acid", tk[i])
+    c.groove([(m, 112), (m, 172)], 1.6, 2)
+    c.add("ellipse", box(m, 180, 25, 18), "obsidian", 3, 3, solid=False)
+    for x, y, r in ((m - 9, 184, 5), (m + 9, 184, 5), (m - 18, 176, 3), (m + 18, 176, 3), (m - 5, 172, 2.5), (m + 5, 172, 2.5)):
+        c.glow("ellipse", box(x, y, r), "red")
+    c.post.append(("ellipse", box(m, 180, 25, 18), eye))
+    for s in (-1, 1):  # jaws
+        c.add("poly", [(m + s * 5, 198), (m + s * 15, 200), (m + s * 13, 218), (m + s * 4, 224)], "gold", 5, 4, "ridge")
+    for i, s in enumerate((-1, 1)):
+        turret(c, m + s * 20, 142, 7, "gold", tu[i], length=18)
+    return c.finish()
+
+
+def tail_link(r, name="link"):
+    c = Body(int(r * 2) + 10, 48)
     m = (c.w - 1) / 2
-    c.part("joint")
-    for k in range(claws):
-        t = k * 360 / claws + 30
-        c.add("poly", [pol(m, m, r * .6, t - 26), pol(m, m, r + 6, t), pol(m, m, r * .6, t + 26)], mat, 4, 3)
-    c.add("ellipse", box(m, m, r), mat, 6, r * .7, "dome")
-    c.add("ellipse", box(m, m, r * .5), "obsidian", -2, 2, solid=False)
-    c.glow("ellipse", box(m, m, r * .28), core)
+    c.part(name)
+    c.add("ellipse", box(m, 23.5, r, 22), "chitin", 9, r * .8, "dome")
+    c.add("rect", (m - r * .7, 2, m + r * .7, 8), "gold", 3, 3)
+    c.groove([(m - r + 4, 32), (m, 38), (m + r - 4, 32)], 1.8, 2)
+    slab(c, "poly", [(m - r * .55, 13), (m + r * .55, 13), (m + r * .4, 27), (m - r * .4, 27)], c.part("plate", parent=name, armor=6))
+    return c.finish()
+
+
+def sting():
+    c = Body(58, 108)
+    m = 28.5
+    c.part("bulb")
+    sac = c.part("venom", parent="bulb", explosive=26)
+    c.add("poly", c.sym([(m - 9, 46), (m - 8, 66), (m - 3, 92), (m - 1, 106)]), "gold", 9, 8, "ridge")
+    c.add("ellipse", box(m, 28, 25, 26), "chitin", 10, 18, "dome")
+    c.add("rect", (m - 12, 0, m + 12, 7), "gold", 3, 3)
+    tank(c, m, 29, 15, 16, "acid", sac)
     return c.finish()
 
 
@@ -1097,213 +1217,249 @@ def crack(sc, p, r, lit, n=9):
             q += sc.rng.uniform(-.45, .45)
             c = off(c, math.cos(q) * L / 4, math.sin(q) * L / 4)
             pts.append(c)
-        sc.ud.line(pts, fill=(20, 6, 16, 255), width=5)
+        sc.ud.line(pts, fill=(20, 6, 16, 255), width=6)
         sc.ud.line(pts, fill=(212, 120, 255, 255) if lit else (134, 60, 170, 255), width=2)
         if lit:
             sc.fd.line(pts, fill=a(VIOLET, 150), width=2)
 
 
-def stilt():
-    sc, c = Scene("wastes"), stilt_hull()
-    knee, foot = round_body(13, "gold", "plasma"), round_body(18, "gunmetal", "magenta", 5)
-    X, Y = 480, 158
-    hip = lambda x, y: (X - 150 + x, Y - 85 + y)
-    legs = [(hip(22, 52), (250, 66), (142, 104)), (hip(12, 86), (222, 188), (92, 240)), (hip(34, 124), (272, 292), (206, 408)),
-            (hip(277, 52), (712, 58), (826, 92)), (hip(287, 86), (742, 190), (872, 246)), (hip(265, 124), (690, 296), (744, 412))]
-    model = []
-    for h, k, f in legs:
-        model += [(*limb(k, f, 19, 11, "gunmetal", "shin"),), (*limb(h, k, 20, 17, "steel", "thigh"),), (knee, k, 0), (foot, f, 0)]
-    lost = 4
-    for i, (h, k, f) in enumerate(legs):  # feet and shins first: they are lower down
-        if i == lost:
-            continue
-        crack(sc, f, 46, i in (1, 2))
-        t = sc.put(foot, f, 0, 0.8, 0)
-        t.tint((60, 20, 24), .25)
-    for i, (h, k, f) in enumerate(legs):
-        b, p, r = model[i * 4]
-        if i != lost:
-            sc.put(b, p, r, 1.0, 0.45).tint((60, 20, 24), .12)
-    for i, (h, k, f) in enumerate(legs):
-        b, p, r = model[i * 4 + 1]
-        t = sc.put(b, p, r)
-        if i == lost:
-            t.hole(off(k, -4, 0), 15, sc.rng)
-        else:
-            sc.put(knee, k)
-    # one leg shot off at the knee
-    b, p, r = model[lost * 4]
-    fall = sc.put(b, (846, 264), r - 48, 0.86, 0.5)
-    fall.hole(off((846, 264), -36, -40), 9, sc.rng)
-    sc.boom(legs[lost][1], 15)
-    sc.bits(legs[lost][1], 30, 12, (184, 131, 43, 255))
+def bend(pts, u):
+    """A point on a Bezier curve, and the way it goes (screen degrees)."""
+    q, last = list(pts), None
+    while len(q) > 1:
+        last = q
+        q = [(p[0] + (r[0] - p[0]) * u, p[1] + (r[1] - p[1]) * u) for p, r in zip(q, q[1:])]
+    p, r = last
+    return q[0], math.degrees(math.atan2(r[1] - p[1], r[0] - p[0]))
+
+
+def tail_of(root, to, swing):
+    """The links of its tail from root over its back to the point of the sting at to: (body, centre, turn)."""
+    ctl = [root, off(root, swing * .25, -70), off(root, swing * 1.25, -60), (to[0] + swing * .3, to[1] - 190), off(to, 0, -96)]
+    n, out = 200, []
+    pts = [bend(ctl, k / n) for k in range(n + 1)]
+    run, dist = 0.0, [0.0]
+    for (p, _), (q, _) in zip(pts, pts[1:]):
+        run += math.dist(p, q)
+        dist.append(run)
+    links = round(run / 36)
+    for k in range(links):
+        want = (k + .5) * run / links
+        i = min(range(n + 1), key=lambda j: abs(dist[j] - want))
+        out.append((tail_link(21 - 6 * k / links), pts[i][0], 90 - pts[i][1]))
+    out.append((sting(), off(to, 0, -52), 0))
+    return out
+
+
+def scorpion():
+    sc, c = Scene("wastes"), scorpion_hull()
+    X, Y = 420, 168
+    root = (X, Y - 108)
+    tip = (694, 436)
+    crack(sc, tip, 78, True, 12)
+    for i in range(16):
+        sc.lump(off(tip, sc.rng.gauss(0, 24), sc.rng.gauss(0, 12)), sc.rng.uniform(4, 13), (92, 190, 40, 90), sc.ud, .2)
     sc.put(c, (X, Y))
-    # jets out of the older cracks
-    jet = (606, 446)
-    crack(sc, jet, 54, True, 11)
-    for r, col, al in ((40, VIOLET, 80), (28, VIOLET, 150), (18, hexc("f0c8ff"), 220), (10, WHITE, 255)):
-        sc.lump(jet, r, a(col, al), sc.fd, .16)
-    for i in range(34):
-        q, u = sc.rng.uniform(0, math.tau), sc.rng.uniform(24, 50)
-        sc.fd.line([off(jet, math.cos(q) * u, math.sin(q) * u), off(jet, math.cos(q) * (u + 13), math.sin(q) * (u + 13))], fill=a(VIOLET, 235), width=2)
-    sc.me((430, 462))
-    sc.gun((428, 424), .02, 3, 34)
+    links = tail_of(root, tip, 196)
+    for b, p, q in links:
+        sc.put(b, p, q, 1.0, .8)
+    hurt = sc.things[-3]  # two links from the end
+    for p, r in (((-15, -6), 9), ((-13, 9), 8)):
+        hurt.hole(off(hurt.pos, *p), r, sc.rng)
+    sc.sparks(off(hurt.pos, -12, 0), 14, YELLOW)
+    sc.halo(off(tip, 0, -76), 34, hexc("6cd828"), 22)
+    for i in range(20):  # crust thrown up
+        q, u = sc.rng.uniform(math.pi, math.tau), sc.rng.uniform(16, 62)
+        sc.lump(off(tip, math.cos(q) * u * 1.3, math.sin(q) * u * .55 + 6), sc.rng.uniform(2, 6), (74, 38, 40, 255), sc.md)
+    me_ = (560, 452)
+    sc.me(me_)
+    ang = math.atan2(hurt.pos[0] - me_[0], me_[1] - hurt.pos[1])
+    sc.gun(off(me_, 16, -38), ang, 3, 32)
     for i in range(3):
-        sc.ball((X - 28 - i * 6, Y + 92 + i * 44))
-        sc.ball((X + 82 + i * 26, Y + 66 + i * 42))
-    for k in range(3):  # the ground runs down the screen
-        y = 330 + k * 40
-        sc.td.line([(26, y), (40, y + 13), (54, y)], fill=a(WHITE, 230 - k * 50), width=4)
-    sc.arrow((X, Y + 96), (X, Y + 150), PINK, 5)
-    sc.note(20, 470, "ITS FEET STAND ON THE", (194, 420), WHITE)
-    sc.note(20, 492, "SCROLLING GROUND", None, WHITE)
-    sc.note(498, 276, "TOO SLOW:", None, PINK)
-    sc.note(498, 298, "CARRIED DOWN", None, PINK)
-    sc.note(764, 142, "KNEE SHOT OFF", (754, 180), YELLOW)
-    sc.note(686, 492, "ITS STEPS OPEN JETS", (640, 464), VIOLET)
-    return sc, model + [(c, (X, Y), 0)]
+        sc.ball((X - 20 - i * 5, Y + 58 + i * 46))
+        sc.ball((X + 20 + i * 5, Y + 58 + i * 46))
+    sc.note(702, 474, "STUCK IN THE GROUND:", (tip[0] + 14, tip[1] + 6), YELLOW)
+    sc.note(702, 496, "NOW CUT ITS TAIL", None, YELLOW)
+    sc.note(738, 330, "VENOM SAC", (tip[0] + 14, tip[1] - 80), hexc("b4ff6a"))
+    sc.note(20, 400, "CLAWS GUARD", (X - 134, Y + 112), WHITE)
+    sc.note(20, 422, "ITS EYES", None, WHITE)
+    return sc, [(c, (X, Y), 0)] + links
 
 
-# --- 8 Echo --------------------------------------------------------------------------------------
-def echo_hull():
-    """The Classic (player/), nose down, made of the city's black blocks."""
-    c = Body(480, 250)
-    m = 239.5
-    c.part("hull", lift=.3)
-    wg = [c.part("wing_l", parent="hull", lift=.35), c.part("wing_r", parent="hull", lift=.35)]
-    en = [c.part("engine_l", parent="hull", thrust=.5), c.part("engine_r", parent="hull", thrust=.5)]
-    ck = c.part("cockpit", parent="hull", critical=.5)
-    re = c.part("reactor", parent="hull", explosive=26)
-    tk = [c.part("tank_l", parent="wing_l", explosive=18), c.part("tank_r", parent="wing_r", explosive=18)]
-    ra = [c.part("gun_l", parent="wing_l"), c.part("gun_r", parent="wing_r")]
-    pl = [c.part("edge_%d" % i, parent="wing_l" if i < 2 else "wing_r", armor=6) for i in range(4)]
-    wing = [(214, 40), (110, 34), (40, 42), (12, 58), (10, 78), (24, 90), (116, 124), (214, 164)]
-    c.add("poly", wing, "obsidian", 5, 9, mirror=True)
-    # blocks of the city: rotated grids with roofs of different heights
-    rng = random.Random(8)
-    for i in range(7):
-        for j in range(5):
-            x, y = 34 + i * 25 + j * 7, 48 + j * 21 - i * 1.5
-            c.add("poly", [(x, y), (x + 20, y - 2), (x + 23, y + 15), (x + 3, y + 17)], rng.choice(["obsidian", "gunmetal", "obsidian"]),
-                  rng.uniform(.8, 3.4), 2, solid=False, mirror=True)
-            if rng.random() < .55:
-                c.glow("rect", (x + 8, y + 5, x + 9, y + 6), "plasma", mirror=True)
-    c.glow("line", [(30, 88), (116, 118), (208, 156)], "plasma", 3, True)  # the lit leading edge
-    c.glow("line", [(16, 62), (46, 48), (110, 40)], "plasma", 2, True)
-    for x in (174,):  # engines
-        c.add("poly", [(x - 24, 24), (x + 24, 24), (x + 26, 60), (x + 24, 122), (x - 24, 122), (x - 26, 60)], "gunmetal", 7, 12, "dome", mirror=True)
-        for y in (44, 66, 88):
-            c.groove([(x - 26, y), (x + 26, y)], 1.1, mirror=True)
-        c.add("rect", (x - 18, 104, x + 18, 122), "obsidian", -4, 2, solid=False, mirror=True)
-        c.add("rect", (x - 18, 12, x + 18, 28), "steel", 3, 3, mirror=True)
-        c.glow("rect", (x - 13, 12, x + 13, 20), "plasma", mirror=True)
-    c.add("poly", c.sym([(222, 8), (208, 40), (206, 130), (214, 168), (222, 204), (231, 232), (238, 248)]), "gunmetal", 9, 16, "dome")
-    for y in range(24, 130, 16):
-        c.groove([(208, y), (271, y)], .9)
-    c.glow("line", [(213, 46), (213, 126), (221, 166)], "plasma", 2, True)
-    c.add("line", [(26, 58), (26, 122)], "gunmetal", 5, 2, width=9, mirror=True)  # the rails with the wing guns
-    c.glow("ellipse", box(26, 119, 2.5), "red", mirror=True)
-    c.guns += [(26, 122), (c.mx(26), 122), (m, 246)]
-    c.assign("poly", [(0, 0), (205, 0), (205, 170), (0, 170)], wg[0])
-    c.assign("poly", [(274, 0), (479, 0), (479, 170), (274, 170)], wg[1])
-    c.assign("rect", (147, 0, 201, 123), en[0])
-    c.assign("rect", (c.mx(201), 0, c.mx(147), 123), en[1])
-    tank(c, m, 88, 17, 29, "plasma", re)
-    tank(c, 104, 76, 20, 10, "ember", tk[0])
-    tank(c, c.mx(104), 76, 20, 10, "ember", tk[1])
-    c.add("ellipse", box(m, 178, 15, 36), "obsidian", 1, 1, "flat", solid=False)
-    c.add("ellipse", box(m, 178, 12, 33), "glass", 6, 9, "dome", solid=False)
-    for y in (164, 184):
-        c.paint("line", [(m - 12, y), (m + 12, y)], "obsidian", width=2)
-    c.post.append(("ellipse", box(m, 178, 15, 36), ck))
-    for i, g in enumerate(([(44, 90), (52, 101), (116, 126), (116, 113)], [(122, 116), (122, 130), (200, 161), (200, 148)])):
-        slab(c, "poly", g, pl[i])
-        slab(c, "poly", c._mirror("poly", g), pl[3 - i])
-    for i, x in enumerate((26, c.mx(26))):
-        c.post.append(("rect", (x - 6, 92, x + 6, 124), ra[i]))
+# --- 8 Colossus ----------------------------------------------------------------------------------
+FACE = [(66, 26), (32, 48), (16, 98), (20, 150), (42, 196), (78, 232), (112, 250)]
+
+
+def skull():
+    c = Body(264, 262)
+    m = 131.5
+    c.part("skull")
+    brain = c.part("mind", parent="skull", critical=.5)
+    c.add("poly", c.sym([(x + (m - x) * .07, y + 3) for x, y in FACE]), "obsidian", 14, 50, "dome")
+    for k in range(5):
+        c.groove([(40 + k * 18, 40), (34 + k * 20, 100)], 1.2, mirror=True)
+    for g in ([(30, 70), (70, 60), (112, 74)], [(26, 160), (62, 176), (96, 170), (118, 188)], [(58, 214), (100, 224)], [(m - 8, 40), (m - 8, 100)]):
+        c.glow("line", g, "plasma", 2, True)
+    c.add("ellipse", box(80, 124, 31, 25), "obsidian", -9, 8, solid=False, mirror=True)
+    c.glow("ellipse", box(80, 126, 10), "red", mirror=True)
+    c.add("poly", c.sym([(m - 9, 150), (m - 14, 172)]), "gunmetal", -6, 4, solid=False)
+    c.add("rect", (70, 192, 193, 226), "gunmetal", -4, 2, solid=False)
+    for k in range(9):  # teeth
+        x = 78 + k * 13.4
+        c.add("rect", (x - 5, 194, x + 5, 208), "steel", 5, 3, solid=False)
+        c.add("rect", (x - 5, 211, x + 5, 224), "steel", 5, 3, solid=False)
+    c.add("ellipse", box(m, 66, 18, 15), "obsidian", 1, 2, solid=False)
+    c.glow("ellipse", box(m, 66, 13, 10), "magenta")
+    c.post.append(("ellipse", box(m, 66, 18, 15), brain))
     return c.finish()
 
 
-def twin(img):
-    """The player's ship as the city would build it: black, its lights cyan."""
-    out = img.copy()
-    px = out.load()
-    for y in range(out.height):
-        for x in range(out.width):
-            r, g, b, al = px[x, y]
-            if al:
-                v = (r * 3 + g * 6 + b) / 2550
-                hot = b > 200 and r < 130
-                px[x, y] = (int(60 + 90 * v), int(170 + 85 * v), int(200 + 55 * v), al) if hot else (int(30 + 140 * v), int(26 + 128 * v), int(48 + 170 * v), al)
-    return out.rotate(180)
+def face():
+    c = Body(264, 262)
+    m = 131.5
+    c.part("mask")
+    half = [c.part("cheek_l", parent="mask"), c.part("cheek_r", parent="mask")]
+    chin, brow = c.part("chin", parent="mask"), [c.part("brow_%d" % i, parent="mask", armor=8) for i in range(2)]
+    ey = [c.part("eye_%d" % i, parent="mask", explosive=16) for i in range(2)]
+    gem = c.part("seal", parent="mask", armor=9)
+    crown = [c.part("tower_%d" % i, parent="mask") for i in range(7)]
+    for i, (x, top, w) in enumerate(((52, 30, 11), (78, 14, 12), (105, 20, 11), (m, 2, 13), (c.mx(105), 20, 11), (c.mx(78), 14, 12), (c.mx(52), 30, 11))):
+        c.add("rect", (x - w, top, x + w, 70), "obsidian", 8, 3)  # a crown of towers
+        c.add("rect", (x - w + 4, top + 4, x + w - 4, 60), "gunmetal", 3, 2, solid=False)
+        for y in range(int(top) + 9, 44, 7):
+            c.glow("rect", (x - 3, y, x - 2, y + 1), "plasma")
+            c.glow("rect", (x + 2, y, x + 3, y + 1), "plasma")
+        c.assign("rect", (x - w - 1, top, x + w + 1, 48), crown[i])
+    c.add("poly", c.sym(FACE), "gold", 15, 46, "dome")
+    for g in ([(20, 146), (52, 160), (84, 196), (92, 236)], [(30, 176), (62, 186), (76, 226)], [(44, 60), (70, 84), (m - 16, 92)]):
+        c.groove(g, 2, 2, mirror=True)
+    c.assign("rect", (0, 134, 100, 230), half[0])
+    c.assign("rect", (163, 134, 263, 230), half[1])
+    c.assign("poly", c.sym([(92, 190), (74, 200), (78, 236), (112, 252)]), chin)
+    c.add("poly", c.sym([(m - 9, 104), (m - 13, 140), (m - 23, 172), (m - 11, 182)]), "gold", 9, 11, "ridge")  # nose
+    c.add("poly", [(38, 116), (76, 112), (114, 134), (106, 148), (72, 150), (46, 138)], "obsidian", -8, 5, solid=False, mirror=True)
+    for i in range(2):
+        g = [(52, 126), (78, 122), (104, 135), (98, 143), (74, 144), (58, 137)]
+        gg = c._mirror("poly", g) if i else g
+        c.glow("poly", gg, "plasma")
+        c.add("ellipse", box(c.mx(80) if i else 80, 133, 5, 9), "obsidian", 1, 2, solid=False)
+        c.assign("poly", c._mirror("poly", [(38, 116), (76, 112), (114, 134), (106, 148), (72, 150), (46, 138)]) if i else [(38, 116), (76, 112), (114, 134), (106, 148), (72, 150), (46, 138)], ey[i])
+        c.guns.append((c.mx(80) if i else 80, 142))
+    for i in range(2):
+        g = [(24, 98), (66, 94), (120, 118), (120, 132), (76, 112), (30, 116)]
+        gg = c._mirror("poly", g) if i else g
+        c.add("poly", gg, "steel", 9, 6, "ridge", solid=False)
+        slab(c, "poly", gg, brow[i])
+    c.add("poly", c.sym([(82, 200), (70, 206), (84, 222), (112, 226)]), "obsidian", -6, 3, solid=False)
+    for x in range(88, 132, 11):
+        c.glow("rect", (x, 206, x + 5, 218), "plasma", mirror=True)
+    c.guns.append((m, 222))
+    slab(c, "poly", c.sym([(m - 5, 58), (m - 22, 76), (m - 5, 98)]), gem)
+    c.add("ellipse", box(m, 78, 9), "redglass", 4, 5, "dome", solid=False)
+    return c.finish()
 
 
-def echo():
-    sc, c = Scene("city"), echo_hull()
-    X, Y = 296, 146
-    sc.put(c, (X, Y))
-    me1 = (296, 462)
-    # both fire the same gun, a fan of five
-    for k in range(-2, 3):
-        ang = k * .14
-        sc.gun(off(me1, ang * 60, -40), ang, 2, 30)
-        for i in range(4 if k else 3):
-            dx, dy = ws.heading(math.pi - k * .27)
-            sc.ball(off((X, Y + 118), dx * (30 + i * 52), dy * (30 + i * 52)), 5)
-    sc.me(me1)
-    # the duel: out of the wreck, at the player's size
-    W0 = 778
-    wreck = sc.put(c, (W0, 104), 9, 0.7, 0.6)
-    wreck.tint((14, 12, 18), .55)
-    for i in range(16):
-        wreck.hole((W0 + sc.rng.uniform(-150, 150), 104 + sc.rng.uniform(-60, 60)), sc.rng.uniform(6, 19), sc.rng)
-    for p, r in (((-92, -8), 17), ((70, 14), 20), ((8, -26), 13)):
-        sc.boom(off((W0, 104), *p), r)
-    for i in range(24):
-        sc.smoke((W0 + sc.rng.uniform(-150, 150), 104 + sc.rng.uniform(-50, 70)), sc.rng.uniform(6, 16), 60)
-    mine = Thing(Ship("player", (100, 100), 1.0, player=True).img, (100, 100))
-    for p, r in (((-25, 18), 11), ((-14, 6), 5), ((18, 14), 5), ((4, 24), 4)):
-        mine.hole(off((100, 100), *p), r, random.Random(3))
-    other = twin(mine.img)
-    you, it = (742, 456), (802, 262)
-    sc.put(other, it)
-    old = sc.mine
-    sc.put(mine.img, you)
-    sc.ring(you, 41, CYAN, 110)
-    sc.ring(it, 41, hexc("ff7391"), 150)
-    sc.gun(off(you, 6, -40), .2, 3, 34)
+def hand(pose):
+    """Its right hand seen from the back, fingers down. pose: length of each finger."""
+    c = Body(204, 270)
+    c.part("palm", lift=.5)
+    c.add("rect", (62, 2, 142, 26), "obsidian", 5, 4)
+    for k in range(4):
+        c.glow("rect", (70 + k * 18, 2, 80 + k * 18, 7), "plasma")
+    names, x0 = ("little", "ring", "middle", "index"), (54, 87, 120, 153)
+    spread = {"open": (13, 5, -3, -11), "point": (3, 1, 0, -1), "fist": (2, 1, 0, -1)}[pose]
+    length = {"open": (84, 104, 110, 96), "point": (38, 42, 42, 116), "fist": (40, 44, 44, 40)}[pose]
     for i in range(4):
-        sc.ball(off(it, -4 - i * 9, 44 + i * 32))
-    sc.mine = old
-    sc.td.line((586, 0, 586, VH), fill=INK, width=8)
-    sc.td.line((586, 0, 586, VH), fill=YELLOW, width=2)
-    big(sc.td, 14, 12, "1", YELLOW, 3)
-    big(sc.td, 602, 12, "2", YELLOW, 3)
-    sc.note(20, 338, "YOUR SHIP, YOUR", None, CYAN)
-    sc.note(20, 360, "GUN, YOUR TIER", None, CYAN)
-    sc.note(606, 356, "SAME HOLES", (it[0] + 14, it[1] + 10), CYAN)
-    sc.note(812, 446, "AS YOURS", (you[0] - 22, you[1] + 14), CYAN)
-    return sc, [(c, (0, 0), 0)]
+        p = c.part(names[i], parent="palm")
+        t = math.radians(90 + spread[i])
+        ux, uy = math.cos(t), math.sin(t)
+        at = lambda d, i=i: (x0[i] + ux * d, 118 + uy * d)
+        L = length[i]
+        cuts = (0, .42, .74, 1) if L > 60 else (0, .55, 1)
+        for u, v in zip(cuts, cuts[1:]):
+            w = 27 - 4 * u
+            g = [off(at(L * u + 5), -uy * w / 2, ux * w / 2), off(at(L * v - 2), -uy * (w - 3) / 2, ux * (w - 3) / 2),
+                 off(at(L * v + 3), 0, 0), off(at(L * v - 2), uy * (w - 3) / 2, -ux * (w - 3) / 2), off(at(L * u + 5), uy * w / 2, -ux * w / 2)]
+            c.add("ellipse", box(*at(L * u + 2), 11), "obsidian", 4, 6, "dome")
+            c.add("poly", g, "gold", 9, 11, "dome")
+            c.assign("poly", g, p)
+            c.assign("ellipse", box(*at(L * u + 2), 11), p)
+        c.add("ellipse", box(*at(L - 4), 7), "obsidian", 2, 3, "dome", solid=False)
+        c.glow("ellipse", box(*at(L - 4), 4), "plasma")
+        c.guns.append(at(L - 1))
+    th = c.part("thumb", parent="palm")
+    path = [(168, 66), (190, 100), (188, 136)] if pose == "open" else [(164, 70), (178, 104), (156, 134)]
+    for p, q in zip(path, path[1:]):
+        c.add("line", [p, q], "gold", 9, 11, "dome", width=24)
+        c.assign("line", [p, q], th, width=26)
+    for q in path[:2]:
+        c.add("ellipse", box(*q, 12), "obsidian", 3, 6, "dome")
+        c.assign("ellipse", box(*q, 12), th)
+    palm = [(50, 28), (154, 28), (172, 62), (170, 124), (40, 124), (38, 62)]
+    c.add("poly", palm, "gold", 11, 18, "dome")
+    c.add("poly", [(66, 42), (138, 42), (150, 70), (146, 96), (60, 96), (56, 70)], "gunmetal", 3, 4, solid=False)
+    tank(c, 103, 68, 19, 15, "ember", c.part("tendon", parent="palm", explosive=20))
+    for i in range(4):  # plated knuckles
+        slab(c, "rect", (x0[i] - 13, 102, x0[i] + 13, 121), c.part("knuckle_%d" % i, parent="palm", armor=7))
+    return c.finish()
+
+
+def colossus():
+    sc, f, s = Scene("city"), face(), skull()
+    point, flat = hand("point"), hand("open")
+    X, Y = 480, 142
+    # the eye that is left looks down its side; the other side is blind
+    sc.fd.polygon([(X - 52, Y + 4), (4, 520), (300, 540)], fill=a(PLASMA, 26))
+    sc.ud.polygon([(X + 52, Y + 4), (650, 540), (956, 540), (956, 330)], fill=(0, 0, 0, 90))
+    sc.put(s, (X, Y))
+    mask = sc.put(f, (X, Y))
+    for p, r in (((54, 4), 20), ((74, 24), 22), ((92, 2), 16), ((62, 52), 24), ((44, 76), 17), ((92, 40), 14), ((30, 58), 9)):
+        mask.hole(off((X, Y), *p), r, sc.rng)
+    for p, r in (((-88, 44), 6), ((-14, -44), 5), ((-60, 66), 7)):
+        mask.hole(off((X, Y), *p), r, sc.rng)
+    for i in range(20):
+        sc.smoke((X + 60 + sc.rng.uniform(-10, 10) + i * 1.6, Y + 4 - i * 5), 5 + i * .7, 80 - i * 3)
+    sc.bits((X + 78, Y + 70), 60, 12, (184, 131, 43, 255))
+    # one hand points where the eye looks, and fires
+    L = (212, 176)
+    sc.put(point.img.transpose(Image.FLIP_LEFT_RIGHT), L, 0)
+    tip = L[0] - (153 - 102), L[1] - 135 + 236
+    for w, col, al in ((13, "1278b0", 90), (9, "2ab8f0", 160), (5, "e8fcff", 255)):
+        sc.fd.rectangle((tip[0] - w, tip[1], tip[0] + w, VH), fill=a(hexc(col), al))
+    sc.halo(tip, 26, PLASMA, 28)
+    # the other gropes for the player with a finger gone
+    R = (752, 178)
+    rh = sc.put(flat, R, 0)
+    ix = R[0] - 102 + 153
+    rh.cut(lambda x, y: not (y > R[1] - 135 + 126 and x > ix - 16 and x < ix + 44 and y < R[1] + 110) or x > ix + 27 and y < R[1] + 10)
+    rh.hole((ix, R[1] - 6), 8, sc.rng)
+    sc.sparks((ix, R[1] + 2), 16, YELLOW)
+    bit = flat.img.crop((136, 138, 192, 226))
+    ImageDraw.Draw(bit).rectangle((38, 0, 56, 13), fill=(0, 0, 0, 0))  # a corner of the thumb
+    sc.put(bit, (878, 392), 38, .95)
+    sc.me((660, 462))
+    sc.gun((652, 422), -.36, 6, 38)
+    for i in range(4):
+        sc.ball((X - 20 - i * 22, Y + 128 + i * 50))
+        sc.ball((X + 4 - i * 4, Y + 128 + i * 50))
+    sc.note(216, 474, "IT FIRES WHERE IT", (tip[0] + 12, 480), CYAN)
+    sc.note(216, 496, "LAST SAW YOU", None, CYAN)
+    sc.note(720, 474, "EYE SHOT OUT:", (694, 460), YELLOW)
+    sc.note(720, 496, "BLIND ON THIS SIDE", None, YELLOW)
+    sc.note(704, 300, "NO FINGER, NO BEAM", (ix, R[1] + 10), WHITE)
+    return sc, [(f, (0, 0), 0), (point, (-250, 10), 0), (flat, (250, 10), 0)]
 
 
 # --- the sheet -----------------------------------------------------------------------------------
 DESIGNS = [
-    ("dredger", dredger, "OCEAN", ("WEARS THE WRECKS OF SHIPS YOU SHOT DOWN,", "ONE IN FRONT OF EACH TANK. SET OFF A TANK",
-                                   "THAT A WRECK STILL HAS, OR CUT ITS CRANE.")),
-    ("bombard", bombard, "EARTH", ("THREE SIEGE GUNS. HOLE A BARREL AND THE", "NEXT SHELL BURSTS INSIDE IT, WITH THE",
-                                   "BREECH AND ALL THAT STANDS BESIDE IT.")),
-    ("thunderhead", thunderhead, "CLOUDS", ("ITS LIGHTNING STRIKES WHAT IS NEAREST TO", "THE CIRCLE. PLATES SHIELD ITS CAPACITORS",
-                                            "FROM YOUR GUN, BUT NOT FROM ITS OWN BOLT.")),
-    ("ascender", ascender, "EDGE OF SPACE", ("FLIES AWAY FROM YOU BEHIND A WALL OF FIRE.", "THREE OF SEVEN ENGINES GONE AND IT FALLS.",
-                                             "TOO SLOW, AND YOUR CRATES ARE GONE.")),
-    ("orrery", orrery, "SPACE", ("A SUN WITH EIGHT MOONS ON BEAMS. SHOOT A", "MOON'S CLASP AND IT FLIES OFF THE WAY IT",
-                                 "WAS GOING. THE SUN IS THE WEAK POINT.")),
-    ("medusa", medusa, "ALIEN DESCENT", ("FIVE TENDRILS HANG BETWEEN YOU AND IT.", "CUT ONE AT THE ROOT TO BARE ITS GLAND.",
-                                         "WITH ALL FIVE GLANDS GONE IT FALLS.")),
-    ("stilt", stilt, "ALIEN WASTES", ("THE ONLY ENEMY THAT WALKS. SHOOT ITS KNEES:", "WITH EACH LEG LOST IT IS SLOWER, AND THE",
-                                      "GROUND CARRIES IT DOWN TOWARD YOU.")),
-    ("echo", echo, "ALIEN CITY - FINAL", ("A GIANT OF YOUR OWN SHIP WITH YOUR WEAPONS.", "OUT OF ITS WRECK COMES A TWIN AT YOUR SIZE,",
-                                          "WITH EVERY HOLE YOU HAVE.")),
+    ("galleon", galleon, "OCEAN", ("FIRES ITS TEN GUNS ONE AFTER THE OTHER,", "THEN COMES ABOUT TO SHOW ITS OTHER SIDE,", "AND ITS CABIN SWINGS PAST YOU.")),
+    ("express", express, "EARTH", ("AN ARMOURED TRAIN THAT LAYS ITS OWN TRACK.", "GUNS, FUEL, CARGO: EACH CAR DOES ONE THING.", "WHAT YOU SHOOT OFF IS GONE NEXT TIME ROUND.")),
+    ("roc", roc, "CLOUDS", ("A GREAT BIRD WITH 34 FEATHERS IN ITS WINGS.", "THEY CARRY IT, AND THEY MAKE THE WIND.", "PLUCK ONE SIDE AND IT VEERS.")),
+    ("helios", helios, "EDGE OF SPACE", ("A SATELLITE THAT BURNS YOU WITH SUNLIGHT.", "36 CELLS FEED ITS BEAM: EVERY ONE YOU", "BREAK MAKES IT THINNER.")),
+    ("geode", geode, "SPACE", ("AN ASTEROID WITH A SHIP INSIDE. DIG IT", "OUT, BUT CHOOSE WHERE: EVERY HOLE LETS", "YOUR SHOTS IN AND ITS SHOTS OUT.")),
+    ("bloom", bloom, "ALIEN DESCENT", ("ITS PETALS ARE ITS PARACHUTE. FULL OF", "HOLES THEY BRAKE LESS AND SHIELD LESS,", "UNTIL IT DROPS OUT OF THE SKY.")),
+    ("scorpion", scorpion, "ALIEN WASTES", ("STABS AT YOU WITH A TAIL AS LONG AS THE", "SCREEN IS HIGH. IF IT MISSES, IT IS STUCK,", "AND THE VENOM SAC IS A BOMB.")),
+    ("colossus", colossus, "ALIEN CITY - FINAL", ("A GOLDEN FACE AND TWO HANDS THAT POINT,", "PUNCH AND GUARD. SHOOT OUT AN EYE TO BLIND", "THAT SIDE. BEHIND THE MASK IS ANOTHER FACE.")),
 ]
 
 

@@ -1,195 +1,175 @@
 # Eight more bosses
 
 A second set of boss ideas, one per stage, to pick from beside the ones in [`bosses.md`](bosses.md). **Nothing here is
-built or decided.** None of them repeats a concept from there, or a trick an enemy already has
-([`enemy-design.md`](../enemy-design.md) section 14).
+built or decided.** None of them repeats a concept from there.
 
-The concepts in `bosses.md` differ mostly in shape. Each boss here is built around **one rule the game doesn't have
-yet**, and that rule comes from the damage model: what a hole, a cut joint or a falling piece does.
+Each one starts from its shape: you should know **what it is at the first glance**, and from that guess how it fights
+and where it breaks. A ship has masts, a bird has feathers, a scorpion stings.
 
-| Stage | Boss | What is new | Work |
+| Stage | Boss | In one line | Work |
 |---|---|---|---|
-| Ocean | [Dredger](#1-dredger-ocean) | wears the wrecks of the ships you shot down | medium |
-| Earth | [Bombard](#2-bombard-earth) | a hole in a gun barrel makes the next shell burst inside it | small to medium |
-| Clouds | [Thunderhead](#3-thunderhead-clouds) | lightning strikes whatever is nearest to its mark, the boss included | medium |
-| Edge of space | [Ascender](#4-ascender-edge-of-space) | flies away from you: a wall of exhaust, and a race against its climb | medium to large |
-| Space | [Orrery](#5-orrery-space) | moons on orbits; cut one loose and it flies off the way it was going | medium |
-| Alien descent | [Medusa](#6-medusa-alien-descent) | a curtain of tendrils to fly through; they can grab you | large |
-| Alien wastes | [Stilt](#7-stilt-alien-wastes) | walks: its feet stand on the scrolling ground | large |
-| Alien city (final) | [Echo](#8-echo-alien-city-the-final-boss) | your own ship and weapons, then a duel at your size | large, its second half small |
+| Ocean | [Galleon](#1-galleon-ocean) | broadsides that roll from stern to bow; its masts fall on its own guns | medium |
+| Earth | [Express](#2-express-earth) | an armoured train, longer than the screen, on a track of light | medium |
+| Clouds | [Roc](#3-roc-clouds) | a great bird; its wingbeats blow you and your shots back | medium |
+| Edge of space | [Helios](#4-helios-edge-of-space) | a satellite; every solar cell you break makes its beam thinner | small |
+| Space | [Geode](#5-geode-space) | a ship inside an asteroid; it fires only out of the holes you dig | medium |
+| Alien descent | [Bloom](#6-bloom-alien-descent) | a flower that opens to brake and closes to dive | medium to large |
+| Alien wastes | [Scorpion](#7-scorpion-alien-wastes) | stabs with its tail, and gets stuck when it misses | medium |
+| Alien city (final) | [Colossus](#8-colossus-alien-city-the-final-boss) | a golden face and two hands; shoot out an eye and it is blind there | large |
 
 The rules in `bosses.md`, "What every boss keeps", hold here too; where a boss breaks one, it says so. All numbers are
 first guesses to tune in play.
 
 ![The eight bosses, each in its stage at game size, with its parts](sketches/boss_concepts_extra.png)
 
-Drawn by `tools/boss_extra_sketches.py`. Each scene shows the boss's rule at work, not a moment of a real fight.
+Drawn by `tools/boss_extra_sketches.py`. Each scene shows how the boss works, not a moment of a real fight.
 
-## 1. Dredger (Ocean)
+## 1. Galleon (Ocean)
 
-A long, low salvage ship: 560 px wide, an open well in the middle, four crane arms over its sides.
+An old sailing ship, 560 px long, skimming the waves side-on: wooden deck, three red sails, ten guns on each side, a
+glass cabin at the stern (critical), three powder stores between the masts (tanks).
 
-- **Attack**: every 6 s a crane drops a line into the sea. Foam boils there for 2 s, then a wreck comes up and is
-  clamped to the hull: **a ship you sank in this stage**, holes and all, and its guns that still work fire again. It
-  carries up to four at once and hauls up eight in all.
-- **Take it apart**: each wreck hangs in front of one of the Dredger's own tanks. Shoot the wreck to pieces, cut the
-  crane arm that holds it, or hit a tank the wreck still has: it goes off against the Dredger's hull. While a line is
-  out, the winch behind it is bare.
-- **What you did before counts**: only ships that stalled and crashed leave a wreck. One that blew apart leaves nothing
-  to haul up. The sea always holds three old wrecks, so the fight works either way.
-- **Uses**: `limb.gd` for the wrecks, each made from its enemy's own json; the `crashed` signal to remember what sank.
-- **Watch out**: a wreck must not bring its ship's special attack along (section 14 ships come up as plain hulls). Four
-  more 120 px bodies next to a boss: measure the frame time.
+- **Attack**: a rolling broadside. Its ten guns fire one after the other from stern to bow, 0.15 s apart, so the shots
+  come down as a slanted line: run ahead of it, or slip through where a gun is gone.
+- **Coming about**: after two broadsides that side is empty. It turns round in 3 s to show the loaded one, and its cabin
+  swings past you while it does.
+- **Take it apart**: **a mast you cut falls across its own deck**, on your side, and smashes the guns under it. Every
+  sail lost makes the turn slower and leaves the cabin open for longer. The powder lies bare on the deck between the
+  masts, behind a plated side with gaps at the gun ports.
+- **Uses**: turning as in `lancer.gd`, warning lights on the guns, foam and splashes of the stage.
+- **Watch out**: a piece that comes off never hurts its own ship today; the falling mast needs that. The turn sweeps a
+  560 px hull across the screen, so it has to back off to the top first.
 
-## 2. Bombard (Earth)
+## 2. Express (Earth)
 
-Three siege guns side by side on one broad carriage, barrels pointing down the screen, the middle one the biggest. Lift
-pods at both ends, the control cabin (critical) behind the middle breech, six small turrets.
+An armoured train on a track of light: a locomotive with a steel plough and five cars, about 1100 px in all, so you never
+see the whole of it. It breaks the 560 px rule, but no single piece is longer than 230 px.
 
-- **Attack**: one gun after the other. The breech glows for 1.2 s, a light runs down the barrel, and a shell 28 px
-  across flies out at 160 px/s toward a ring that marks where it will burst. The shell has pixels of its own: shoot it
-  down and it bursts there, near the Bombard if you are quick.
-- **Take it apart**: **a barrel with a hole in it is a bomb.** Where less than 60 % of its width is left, the next shell
-  bursts inside, and the barrel, the breech and what stands beside them go with it. The barrels are plated in front and
-  bare on their sides, so shoot at them from an angle. A loaded breech is a tank, and with all three gone it goes down.
-- **Recoil**: each shot kicks that side of the ship back. With only a side gun left, every shot swings it round and the
-  next one goes wide.
-- **Uses**: tanks and `_shockwave` for the shell, `knock` for the recoil. The only new rule is the check of the barrel's
-  width.
-- **Watch out**: the player has to see that the burst came from their hole: show the light stopping at the hole, then a
-  short beat before the bang.
+- **Attack**: the track lights up 1.5 s before the train comes: straight across, in a loop round you, down one side of
+  the screen. The train then runs along it at 260 px/s, rams what is in the way, and its cars fire as they pass.
+- **The cars**: guns (two big turrets), fuel (two tanks that take the neighbours along), cargo (two containers that
+  leave ammo if they come off whole), and an armoured one in front of the last guns.
+- **Take it apart**: shoot a coupling and everything behind it is left behind and falls. What you shoot off is gone the
+  next time round, so each pass is shorter, and faster. At the end the locomotive comes alone, with its boiler (tank)
+  and its cab (critical) behind the plough.
+- **Uses**: the chain of `serpent_link.gd` for the cars, on a given path instead of behind a head; `cargo` parts.
+- **Watch out**: the Serpent is a chain too. What makes this one different is the track: you see where it will be, and
+  the fight comes in passes with a pause between them. Cutting it right behind the locomotive must not end the fight:
+  plate that coupling.
 
-## 3. Thunderhead (Clouds)
+## 3. Roc (Clouds)
 
-A broad, flat storm-maker: five tall coil masts on thin necks along a 560 px hull. Its whole front edge is plated, and
-its four capacitors (tanks) sit behind that, out of reach of a gun fired from below.
+A bird of metal, 560 px from wing tip to wing tip, head toward you: 34 long feathers in the wings, a tail of five, plated
+wing bones, red eyes. The head is critical and holds the beak in front of it.
 
-- **Attack**: a mast charges and a circle 60 px in radius follows you for 1.5 s. It stops for 0.4 s, then lightning
-  strikes **whatever lies nearest to its middle**: you, a piece still falling, or the Thunderhead itself. With nothing
-  in the circle it goes into the clouds.
-- **Take it apart**: lead the circle to its hull and slip out before the strike. The bolt goes through its own shield
-  and plates and blows a crater of 16 px: the way to the capacitors. Masts are easy to cut, and each one lost makes the
-  strikes rarer, but also takes away a bolt you could have used.
-- **Lightning rods**: a mast you cut off draws the bolts while it falls. Falls take 2.2 times as long in this stage.
-- **Uses**: the Arc's bolts in `weapon_fx.gd`, `blast()`, the list of debris still in the air.
-- **Watch out**: it has to be beatable without the trick: a rocket's blast wears the plates down, and with enough lift
-  gone it falls anyway. The first strike should come while you are far away, to show the circle harmlessly.
+- **Attack**: every 5 s it lifts its wings for 0.8 s and beats them down. The **gust** pushes you 80 px down the screen
+  and turns your slow shots round. In between, four guns on the wing bones fire.
+- **The stoop**: with its wings half gone it folds them and dives past you once, claws open, then climbs back.
+- **Take it apart**: every long feather is a part that carries lift and makes wind. Pluck enough and the gust is a
+  breeze; pluck one side more and it veers that way in the beat. Four tanks sit in the wings, above the bones.
+- **Uses**: `player.lure` for the push, the bending of shots (`main._bend`) for the wind, `lancer.gd` for the stoop.
+- **Watch out**: 39 feathers are 39 joints, and each one cut through costs a structure check (~20 ms on a hull this
+  big). Make three or four feathers one part if that stutters. Beams, flames and the Railgun ignore wind.
 
-## 4. Ascender (Edge of space)
+## 4. Helios (Edge of space)
 
-A launcher on its way to orbit: a slender core between six boosters, seven engines in a row, **nose up**. It is the only
-boss that shows you its back, and the only one that can get away.
+A satellite with two wings of solar cells, 36 in all, a golden body, and a lens underneath that focuses sunlight.
 
-- **Attack**: its exhaust. Each engine burns a plume 150 px long down the screen that drains the shield and then cuts
-  the hull. The engines throttle in turn, so the gap in the wall of fire wanders. Burnt-out boosters are dropped on you,
-  tumbling and glowing.
-- **The race**: it starts low, with little room under the plumes, and climbs at about 4 px/s. After some 80 s it is out
-  of the top of the screen: the stage is over, without the three crates. Each engine you shoot out drops it 30 px back
-  toward you and leaves a lasting gap to stand in.
-- **Take it apart**: the engines are bare, the tank above each is not until its engine is gone. With three of seven
-  engines lost it no longer holds and falls, burning up. Cut the strut of a booster that is still running and it breaks
-  away on its own thrust, corkscrewing, and may hit the core.
-- **Uses**: the Maw's beam (`_move_beams`) for the plumes, which must take more than one beam per ship; the stage's
-  `burn`.
-- **Watch out**: every other boss stays until it falls. `main._spawning` already ends the stage once the boss is gone,
-  and the crates come only with a kill, but the player has to understand that it got away, and the HUD has to show how
-  high it is.
+- **Attack**: the **beam**. The lens glows for 1.2 s, then burns a beam straight down the screen for 3 s that follows you
+  at 60 px/s. With every cell whole it is 130 px wide. Four small turrets keep you busy at its sides.
+- **Take it apart**: the width of the beam is the number of cells that still work, so **you see at once what a hit was
+  worth**. A cell dies with half its pixels. Each wing also tears off in three pieces, which burn up on their way down.
+- **The last third**: with 12 cells left it goes over to its four batteries. Until then they are empty and do nothing when
+  hit; charged, they are tanks. Its red eye (critical) sits between them.
+- **Uses**: the Maw's beam (`main._move_beams`), wider and with more rays; `burn` of the stage for the falling pieces.
+- **Watch out**: cells are glass and bare, so it must not melt at once: count on the shield and two hits per pixel. It is
+  the simplest of the eight, and the Maw has a beam as well: the width has to be what you notice.
 
-## 5. Orrery (Space)
+## 5. Geode (Space)
 
-A small sun (critical, guns round its rim) with eight moons on three oval orbits, the widest 560 px across. The inner
-ones go round in 4 s, the outer ones in 12 s. No hull ties them together: each moon hangs on a beam that holds it by a
-clasp.
+An asteroid 360 px across with light in its cracks. Something is inside.
 
-- **The moons**: three small ones with guns inside, two big plated ones in the middle, three full of fuel outside. They
-  keep passing in front of the sun, so a line to it opens and closes.
-- **Attack**: the gun moons fire in turn as they come round to the front. Every 5 s the sun flares: a glow for 0.8 s,
-  then a ring of shots with a gap wherever a moon stands in the way. Hide behind its own moons.
-- **Take it apart**: shoot the clasp and the moon is **free: it flies off straight ahead, at the speed it had**, and
-  grinds what it meets. When you cut decides where it goes: into another moon, out into space, or at you. A fuel moon
-  blows up at the first thing it hits.
-- **Uses**: `limb.gd` for moons on their orbit; `add_rock`, which already turns an image into a drifting asteroid, for a
-  loose one. A fuel moon needs to keep its tank on top of that.
-- **Watch out**: no lift and no joints, so its health is the sun's alone, and the boss bar should count moons too.
-  Asteroids of the stage must not strip it before the player does.
+- **The crust** is thick rock in eight pieces. It does nothing by itself, but asteroids drift in as usual, and big
+  pieces you break off drift away as asteroids of their own.
+- **The ship** in it has ten guns all round, five crystals (tanks) and an eye in the middle (critical). It turns inside
+  the rock and **can only fire out of the holes you make**.
+- **Your choice**: a small hole lets little out, but you have to hit it. A big one opens the eye to all your guns, and
+  you to all of its.
+- **Second half**: with half of the crust gone it bursts out, throwing the rest of the rock in all directions, and fights
+  on as a small, fast ship.
+- **Uses**: `limb.gd` for the crust over the ship, `Rock.image` and `add_rock` for the pieces, `rock.gd`'s two hits per
+  pixel.
+- **Watch out**: shooting at rock gets dull. The cracks should break off in big pieces, and the first shot out of a hole
+  should come soon. Its shots have to stop at its own crust, which no enemy's do today.
 
-## 6. Medusa (Alien descent)
+## 6. Bloom (Alien descent)
 
-A glassy bell 360 px wide, sinking through the haze with you. Five tendrils of five links each hang from its rim, down
-to about two thirds of the screen: a curtain between you and it.
+A flower 340 px across, sinking through the haze with you: eight pink petals, eight violet ones inside, eight stamens
+with a gun each round a glowing pistil (critical), and four small tanks between them.
 
-- **Attack**: the tendrils sway, and their barbs drain what touches them. Every 3 s the bell contracts, jumps up 40 px
-  and whips the tendrils apart: the moment to fly in between. The tips are the danger: one glows for 0.6 s, then closes
-  on your ship if you are within reach and **pulls you up** toward the bell's mouth.
-- **Getting free**: shoot any link above the grip, or dash. The dash always works, but the pixels in the grip stay
-  behind.
-- **Take it apart**: at the root of each tendril sits a gland (a tank), covered while the tendril hangs there. Cut the
-  tendril at its top link, hit the gland, and with all five gone it falls. Cut further down, it grows back a link every
-  4 s. The knot of nerves in the bell is critical, but there is a lot of bell in front of it.
-- **Uses**: `serpent_link.gd` for the tendrils, `player.lure` for the pull. A link that grows back is a new body.
-- **Watch out**: 25 links are 25 bodies with a shield outline each; try four links per tendril if that is slow. Being
-  pulled must stay fair: one grip at a time, and none for 3 s after you got free. Smaller than 560 x 250 as a hull, but
-  it fills more of the screen than any other.
+- **Open**: the petals catch the air. It floats up to the top of the screen and fires rings of shots from its stamens.
+  The middle is bare.
+- **Closed**: after 6 s the petals fold over the middle into a bud with plated edges, and it **drops at you** point first
+  down to three quarters of the screen, too heavy to ram. Then it opens and floats up again.
+- **Take it apart**: the petals are parachute and shield in one. **Holes you make in an open petal are still there when
+  it closes**: a way through to the pistil. And with less petal to brake with, it floats up less each time. When it can
+  no longer hold itself, it falls out of the bottom of the screen.
+- **Uses**: `limb.gd` for the petals, `fall` and `sink` of the stage.
+- **Watch out**: the drawing shows two sprites. In the game it has to be the same petals folding in, or the holes won't
+  match. Round and 340 px, not 560 x 250. It needs somewhere to drop to: never the lowest quarter.
 
-## 7. Stilt (Alien wastes)
+## 7. Scorpion (Alien wastes)
 
-The only enemy that doesn't fly. A plated body 300 px wide stands on six long legs that reach out to both sides. The
-body and the knees are as high as you and can be shot; the shins go down to feet that **stand on the ground and scroll
-with it**.
+Green shell, golden claws, eight legs, and a tail of fourteen links that arches over its back. 420 px wide, the tail
+longer than the screen is high.
 
-- **Attack**: it has to keep walking to stay on the screen. Each foot that comes down cracks the crust in a star of
-  violet light, and 1.2 s later a jet shoots up out of it, 40 px wide, that burns whatever flies over it. Its turrets
-  keep you moving meanwhile.
-- **Take it apart**: the knees are the weak joints. Every leg lost makes it slower, and once it is slower than the
-  ground (22 px/s) it is **carried down toward you**: you win, but your room shrinks. With two neighbouring legs gone,
-  or any three, it tips over that way and crashes. The cockpit on top is critical, its tanks hang under the body behind
-  the prow.
-- **Uses**: `limb.gd` for thighs and shins, `lift_to` for how high each one is, the stage's `scroll`, the crash site it
-  leaves.
-- **Watch out**: legs instead of lift means its own check for when it falls, as `flight()` only sees the body. A shin
-  gets smaller toward the foot, which one flat sprite can't do: draw it that way, or split it in two. It must stop above
-  the lowest third of the screen, or it walks over the player with no way out.
+- **Attack**: a shadow marks where you are for 0.8 s, then the **tail stabs** down there. Two turrets fire while it
+  aims. The claws snap shut when you come close, and otherwise hold still in front of its eyes (critical).
+- **Stuck**: a stab that misses sticks in the crust for 2.5 s and cracks it. The scorpion is held in place and its tail
+  is stretched out: the time to shoot. It pulls free with a piece of the ground.
+- **Take it apart**: cut the tail and it is shorter by what you cut off. The sac behind the sting is a tank full of
+  venom: hit it while it is stuck and the blast runs up the tail. Then the claws: without one its eyes are bare from that
+  side. Four more glands (tanks) sit on its back.
+- **Uses**: `serpent_link.gd` for the tail, the marked lane of `lancer.gd` for the shadow, the wastes' cracks.
+- **Watch out**: the tail has to bend from the root to the target without looking like a rope: work out the curve first.
+  Sixteen bodies with a shield outline each: measure the frame time.
 
-## 8. Echo (Alien city, the final boss)
+## 8. Colossus (Alien city, the final boss)
 
-The city has watched you since the ocean, and this is what it made of it: **your own ship**, 480 px wide, built from the
-city's black plates and cyan light. It comes as the Classic or the Talon, whichever you fly.
+A golden face, 260 px wide, with a crown of towers, and two hands that move on their own. Together they fill the 560 px
+and more.
 
-**First half, the giant**
-- **Attack**: it fires **what you carry**, at your tier: big, slow, well announced versions. It side-dashes when you
-  line up under its cockpit, and spends its whole shield on a ram boost, as you can. What you took from the seventh
-  boss's three crates is what you meet here.
-- **Take it apart**: you know where it breaks, because yours breaks there: wings, engines, the cockpit, the reactor. The
-  hull carries some of the lift, so one wing cripples it without bringing it down. After its boost the shield is at 0:
-  hit it then.
-
-**Second half, the duel**
-- Out of the wreck comes a copy **at your size, with your holes**: the same pixels missing, the same guns lost, the same
-  shield, dash and ram boost. A battered ship meets a battered twin, so the end is a fair fight however the run went.
-- **Uses**: for the duel, `player/player.json` flown by an `enemy.gd` with `face` and its front up: the file format is
-  the same.
-- **Watch out**: thirteen weapons in enemy hands are too many. Build three kinds (a beam, a shell that bursts, a spread)
-  and give each weapon one of them. Good weapons must not feel like a punishment: the giant fires them slower than you
-  do. The giant has to be redrawn, once per ship; scaling the sprite up would show huge pixels.
+- **The eyes** follow you, and the hands strike **where the eyes see you**. Each eye watches its half of the screen and
+  is a tank behind a plated brow. Shoot one out and it is **blind on that side**: there the hands strike only where it
+  last saw you.
+- **The hands** tell you what comes: a pointing finger burns a beam, a fist punches down the screen, an open hand holds
+  itself in front of the face. Each finger is a part: no pointing finger, no beam; no fingers, no guard. A hand falls
+  when its middle (tank) goes.
+- **Behind the mask**: the mask is a body of its own, and it breaks like any hull. Under it is a black skull with the
+  city's cyan light in it and its mind in the forehead (critical). With the mask gone it opens its mouth and fires from
+  there: the last part of the fight.
+- **Uses**: `limb.gd` for the hands and the mask, the Maw's beam for the finger, the Lancer's charge for the fist.
+- **Watch out**: three fights in one, so the largest of the eight. Start with one hand and the face. Both eyes gone must
+  not make it harmless: then the hands strike at random and faster.
 
 ## What they need first
 
 - `main._spawning` builds every boss as a plain `enemy.gd`. It has to use `_mind()` and add the boss's `limbs()`, as
-  `spawn_enemy` does. All eight need this.
-- `health()` (the boss bar) sees only the boss's own body. Dredger, Orrery, Medusa and Stilt are made of several.
+  `spawn_enemy` does. All eight need the first, and Express, Geode, Bloom, Scorpion and Colossus also the second.
+- `health()` (the boss bar) sees only the boss's own body. It has to count the limbs of those five.
 - A picture of each new rule in `docs/mechanics/` before it is built ([`game-design.md`](../game-design.md) section 1).
 
 ## Where to start
 
-- **Bombard**: the least work, and its rule explains itself the first time a barrel bursts.
-- **Dredger**: the best first boss of a run. It makes the ten waves before it matter.
-- **Echo's duel**: small on its own, and could follow any final boss, also the Monolith or Ziggurat from `bosses.md`.
+- **Helios**: the least work, one body, and its rule shows in the beam itself.
+- **Scorpion**: the best attack for its trouble, and most of its tail exists in the Serpent.
+- **Colossus** for the end of the run, built last: it uses what the others need.
 
 ## Open questions
 
 - Which of these replace a proposal in `bosses.md`, and which stage keeps the Crescent?
-- If the Ascender escapes, is it gone, or does it come back in space with the damage it had?
-- Does the Dredger remember only this stage's wrecks, or those of a whole run (if it came later than the first stage)?
+- A galleon, a train and a bird are things from Earth. Fine for the first three stages, or should the aliens show in them
+  more?
 
 ## Steps
 
