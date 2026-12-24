@@ -8,7 +8,7 @@ plays: [`README.md`](../README.md). All other documentation: [`index.md`](index.
 ## 1. What you need
 
 - **Godot 4.8** (GDScript, no plugins). `godot` below stands for your Godot binary.
-- **Python 3 with Pillow**, only for regenerating art and sound. `tools/boss_max_sketches.py` also needs NumPy.
+- **Python 3 with Pillow**, only for regenerating art and sound.
 
 ## 2. Commands
 
@@ -47,7 +47,7 @@ to run each of the others, and where it draws, is at the top of its script:
 |---|---|
 | `tools/weapon_sketches.py` | sheets of the last five weapons, Broadside to Nova (names as arguments draw only those); the sheets of the first eight are kept as pictures only |
 | `tools/mechanic_sketches.py` | one picture per mechanic ([`game-design.md`](game-design.md)); names as arguments draw only those |
-| `tools/boss_sketches.py`, `tools/crescent_sketches.py`, `tools/stage_boss_sketches.py`, `tools/boss_extra_sketches.py`, `tools/boss_max_sketches.py` | concept art of bosses |
+| `tools/boss_sketches.py`, `tools/crescent_sketches.py`, `tools/stage_boss_sketches.py`, `tools/boss_extra_sketches.py` | concept art of bosses |
 
 The weapon and mechanic sheets take their ground from `docs/screens/sketch_ground.png`, a piece of an old screenshot without ships.
 
