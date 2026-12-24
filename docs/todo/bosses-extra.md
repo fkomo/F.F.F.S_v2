@@ -1,7 +1,8 @@
 # Eight more bosses
 
-A second set of boss ideas, one per stage, to pick from beside the ones in [`bosses.md`](bosses.md). **Nothing here is
-built or decided.** None of them repeats a concept from there.
+A second set of boss ideas, one per stage, beside the ones chosen in [`bosses.md`](bosses.md). **Nothing here is built or
+decided.** Only [Helios](#4-helios-edge-of-space) overlaps with one from there: the Helios chosen in `bosses.md` is a sun
+mirror whose beam depends on its sails. Same name, nearly the same idea.
 
 Each one starts from its shape: you should know **what it is at the first glance**, and from that guess how it fights
 and where it breaks. A ship has masts, a bird has feathers, a scorpion stings.
@@ -167,7 +168,8 @@ and more.
 
 ## Open questions
 
-- Which of these replace a proposal in `bosses.md`, and which stage keeps the Crescent?
+- Does any of these replace one chosen in `bosses.md`, or serve as a second boss for its stage?
+- Helios is in both files: drop this one, or take its cells and its narrowing beam over into the chosen one?
 - A galleon, a train and a bird are things from Earth. Fine for the first three stages, or should the aliens show in them
   more?
 
