@@ -1,8 +1,6 @@
 # Eight more bosses
 
-A second set of boss ideas, one per stage, beside the ones chosen in [`bosses.md`](bosses.md). **Nothing here is built or
-decided.** Only [Icarus](#4-icarus-edge-of-space) is close to one from there: Helios, a sun mirror whose beam depends on
-its sails.
+Eight boss ideas, one per stage. **Nothing here is built or decided.**
 
 Each one starts from its shape: you should know **what it is at the first glance**, and from that guess how it fights
 and where it breaks. A ship has masts, a bird has feathers, a scorpion stings.
@@ -18,7 +16,9 @@ and where it breaks. A ship has masts, a bird has feathers, a scorpion stings.
 | Alien wastes | [Scorpion](#7-scorpion-alien-wastes) | stabs with its tail, and gets stuck when it misses | medium |
 | Alien city (final) | [Colossus](#8-colossus-alien-city-the-final-boss) | a golden face and two hands; shoot out an eye and it is blind there | large |
 
-The rules in `bosses.md`, "What every boss keeps", hold here too; where a boss breaks one, it says so. All numbers are
+What holds for the Crescent ([`enemy-design.md`](../enemy-design.md) section 11) holds here too: about 560 x 250 px, front
+at the bottom, fuel tanks too far apart for one blast, plates with gaps between them, a critical part that is hard to
+reach, and 40 to 60 s to bring it down with the gun alone. Where a boss breaks one of these, it says so. All numbers are
 first guesses to tune in play.
 
 ![The eight bosses, each in its stage at game size, with its parts](sketches/boss_concepts_extra.png)
@@ -168,7 +168,6 @@ and more.
 
 ## Open questions
 
-- Does any of these replace one chosen in `bosses.md`, or serve as a second boss for its stage?
 - A galleon, a train and a bird are things from Earth. Fine for the first three stages, or should the aliens show in them
   more?
 
