@@ -1,8 +1,8 @@
 # Eight more bosses
 
 A second set of boss ideas, one per stage, beside the ones chosen in [`bosses.md`](bosses.md). **Nothing here is built or
-decided.** Only [Helios](#4-helios-edge-of-space) overlaps with one from there: the Helios chosen in `bosses.md` is a sun
-mirror whose beam depends on its sails. Same name, nearly the same idea.
+decided.** Only [Icarus](#4-icarus-edge-of-space) is close to one from there: Helios, a sun mirror whose beam depends on
+its sails.
 
 Each one starts from its shape: you should know **what it is at the first glance**, and from that guess how it fights
 and where it breaks. A ship has masts, a bird has feathers, a scorpion stings.
@@ -12,7 +12,7 @@ and where it breaks. A ship has masts, a bird has feathers, a scorpion stings.
 | Ocean | [Galleon](#1-galleon-ocean) | broadsides that roll from stern to bow; its masts fall on its own guns | medium |
 | Earth | [Express](#2-express-earth) | an armoured train, longer than the screen, on a track of light | medium |
 | Clouds | [Roc](#3-roc-clouds) | a great bird; its wingbeats blow you and your shots back | medium |
-| Edge of space | [Helios](#4-helios-edge-of-space) | a satellite; every solar cell you break makes its beam thinner | small |
+| Edge of space | [Icarus](#4-icarus-edge-of-space) | a satellite; every solar cell you break makes its beam thinner | small |
 | Space | [Geode](#5-geode-space) | a ship inside an asteroid; it fires only out of the holes you dig | medium |
 | Alien descent | [Bloom](#6-bloom-alien-descent) | a flower that opens to brake and closes to dive | medium to large |
 | Alien wastes | [Scorpion](#7-scorpion-alien-wastes) | stabs with its tail, and gets stuck when it misses | medium |
@@ -72,7 +72,7 @@ wing bones, red eyes. The head is critical and holds the beak in front of it.
 - **Watch out**: 39 feathers are 39 joints, and each one cut through costs a structure check (~20 ms on a hull this
   big). Make three or four feathers one part if that stutters. Beams, flames and the Railgun ignore wind.
 
-## 4. Helios (Edge of space)
+## 4. Icarus (Edge of space)
 
 A satellite with two wings of solar cells, 36 in all, a golden body, and a lens underneath that focuses sunlight.
 
@@ -162,14 +162,13 @@ and more.
 
 ## Where to start
 
-- **Helios**: the least work, one body, and its rule shows in the beam itself.
+- **Icarus**: the least work, one body, and its rule shows in the beam itself.
 - **Scorpion**: the best attack for its trouble, and most of its tail exists in the Serpent.
 - **Colossus** for the end of the run, built last: it uses what the others need.
 
 ## Open questions
 
 - Does any of these replace one chosen in `bosses.md`, or serve as a second boss for its stage?
-- Helios is in both files: drop this one, or take its cells and its narrowing beam over into the chosen one?
 - A galleon, a train and a bird are things from Earth. Fine for the first three stages, or should the aliens show in them
   more?
 

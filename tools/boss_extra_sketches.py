@@ -1,7 +1,7 @@
 """Concept sheet of the eight bosses in docs/todo/bosses-extra.md: each in its stage at the game's true size (960x540), doing
 what makes it special, with its part mask under it. Hard-surface style (tools/hs.py), front = bottom.
 run: python tools/boss_extra_sketches.py -> docs/todo/sketches/boss_concepts_extra.png
-     python tools/boss_extra_sketches.py roc helios out.png -> only those, into a file of your own
+     python tools/boss_extra_sketches.py roc icarus out.png -> only those, into a file of your own
 Sketches only: nothing here is used by the game."""
 import colorsys
 import math
@@ -752,11 +752,11 @@ def roc():
     return sc, [(c, (0, 0), 0)]
 
 
-# --- 4 Helios ------------------------------------------------------------------------------------
+# --- 4 Icarus ------------------------------------------------------------------------------------
 CELLS = [(8 + i * 34 + i // 2 * 5, 34 + j * 44) for i in range(6) for j in range(3)]  # left panel, 31 x 41 each
 
 
-def helios_hull():
+def icarus_hull():
     c = Body(562, 214)
     m = 280.5
     c.part("bus")
@@ -812,8 +812,8 @@ def helios_hull():
     return c.finish()
 
 
-def helios():
-    sc, c = Scene("edge"), helios_hull()
+def icarus():
+    sc, c = Scene("edge"), icarus_hull()
     X, Y = 470, 142
     ox, oy = X - 281, Y - 107
     sun = (930, 26)
@@ -1455,7 +1455,7 @@ DESIGNS = [
     ("galleon", galleon, "OCEAN", ("FIRES ITS TEN GUNS ONE AFTER THE OTHER,", "THEN COMES ABOUT TO SHOW ITS OTHER SIDE,", "AND ITS CABIN SWINGS PAST YOU.")),
     ("express", express, "EARTH", ("AN ARMOURED TRAIN THAT LAYS ITS OWN TRACK.", "GUNS, FUEL, CARGO: EACH CAR DOES ONE THING.", "WHAT YOU SHOOT OFF IS GONE NEXT TIME ROUND.")),
     ("roc", roc, "CLOUDS", ("A GREAT BIRD WITH 34 FEATHERS IN ITS WINGS.", "THEY CARRY IT, AND THEY MAKE THE WIND.", "PLUCK ONE SIDE AND IT VEERS.")),
-    ("helios", helios, "EDGE OF SPACE", ("A SATELLITE THAT BURNS YOU WITH SUNLIGHT.", "36 CELLS FEED ITS BEAM: EVERY ONE YOU", "BREAK MAKES IT THINNER.")),
+    ("icarus", icarus, "EDGE OF SPACE", ("A SATELLITE THAT BURNS YOU WITH SUNLIGHT.", "36 CELLS FEED ITS BEAM: EVERY ONE YOU", "BREAK MAKES IT THINNER.")),
     ("geode", geode, "SPACE", ("AN ASTEROID WITH A SHIP INSIDE. DIG IT", "OUT, BUT CHOOSE WHERE: EVERY HOLE LETS", "YOUR SHOTS IN AND ITS SHOTS OUT.")),
     ("bloom", bloom, "ALIEN DESCENT", ("ITS PETALS ARE ITS PARACHUTE. FULL OF", "HOLES THEY BRAKE LESS AND SHIELD LESS,", "UNTIL IT DROPS OUT OF THE SKY.")),
     ("scorpion", scorpion, "ALIEN WASTES", ("STABS AT YOU WITH A TAIL AS LONG AS THE", "SCREEN IS HIGH. IF IT MISSES, IT IS STUCK,", "AND THE VENOM SAC IS A BOMB.")),
