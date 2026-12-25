@@ -42,6 +42,18 @@ func fury() -> float:
 	return 1.0
 
 
+## Its beams this frame, each with a `key` of its own: one that was there a frame ago goes on (main keeps its end and its burn in it).
+func shine(now: Array) -> void:
+	var old := {}
+	for b in beams:
+		old[b.key] = b
+	beams = []
+	for b in now:
+		var was: Dictionary = old.get(b.key, {})
+		was.merge(b, true)
+		beams.append(was)
+
+
 func view() -> Vector2:
 	return get_viewport_rect().size if is_inside_tree() else Vector2(960, 540)
 
@@ -99,5 +111,9 @@ func _course(_delta: float, _f: Vector3) -> Vector2:
 	return (goal - mid()).limit_length(speed)
 
 
-func _fire(_delta: float) -> void:
-	pass  # its bodies do
+## All of its own guns at the player at once; most have none, their bodies fire.
+func _fire(delta: float) -> void:
+	if not guns.is_empty() and _reload(delta * fury(), CHARGE_TIME):
+		_fire_t = randf_range(fire_interval.x, fire_interval.y)
+		for g in gun_positions():
+			shoot.emit(g, Vector2.ZERO)

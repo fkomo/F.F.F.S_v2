@@ -1,0 +1,39 @@
+{
+	"sprite": "stone_3.png",
+	"mask": "stone_3_parts.png",
+	"guns": [
+		[
+			3,
+			27
+		]
+	],
+	"pivot": [
+		17,
+		45
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "root",
+			"critical": 0.2,
+			"color": "#ffffff"
+		},
+		{
+			"name": "tip",
+			"parent": "root",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "slit",
+			"parent": "root",
+			"explosive": 10,
+			"color": "#b44cff"
+		},
+		{
+			"name": "face",
+			"parent": "root",
+			"armor": 4,
+			"color": "#ffdf00"
+		}
+	]
+}

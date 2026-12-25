@@ -12,7 +12,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-from boss_max_sketches import Hull, bar, bearing, disc, mix, ngon, pol, rect, shrink, tower, wedge
+from boss_max_sketches import SPINE, STONES, Hull, along, bar, bearing, disc, mix, ngon, pol, rect, shrink, stone, tower, wedge
 from weapon_sketches import REPO
 
 MID = 480, 270  # where (0, 0) lies on the canvas
@@ -446,6 +446,80 @@ def solstice():
     return kit, [built(20, range(8)), built(0, (1, 3, 4, 5, 6))]
 
 
+# --- Amethyst: a spine with eight turrets, eight cut stones and the great one ----------------------------------------
+def spine():
+    b = Body("hull", critical=.3)
+    for s in b.both():
+        for x, y, w in ((-122, -60, 26), (-198, -72, 22)):
+            b.add([(x - w * .7, y + 24), (x - w * .6, y - 2), (x + w * .6, y - 2), (x + w * .7, y + 24)], "gunmetal", 6, 4, z=1)
+            b.nozzle(x, y, w, 18, 7, "magenta")
+        for p, q in zip(SPINE, SPINE[1:]):
+            b.add(bar(p, q, 60, 60), "obsidian", 8, 6, z=0)
+        for p, q in zip(SPINE, SPINE[1:]):
+            a0, a1, m0, m1, b0, b1 = ((x, y + d) for d in (-24, -6, 21) for x, y in (p, q))
+            b.face([(*m0, 17), (*a0, 9), (*a1, 9), (*m1, 17)], "gunmetal", .2)
+            b.face([(*m0, 17), (*b0, 9), (*b1, 9), (*m1, 17)], "gunmetal", .2)
+            for k in (.33, .66):
+                b.groove([mix(a0, a1, k), mix(b0, b1, k)], 1.3)
+            for x, y in along(mix(a0, b0, .2), mix(a1, b1, .2), 7):
+                b.add(rect(x - 1.5, y - 2.5, x + 1.5, y + 2.5), "gunmetal", 1.6, 1, solid=False)
+            b.strip([mix(b0, b1, .08), mix(b0, b1, .92)], "magenta", 1.4)
+        for x, y in ((-46, -18), (-122, -22), (-199, -36), (-269, -54)):
+            b.add(ngon(x, y, 16, 8, 22), "obsidian", 3, 2, z=15)
+            b.turret(x, y, 0, r=9, metal="violet", length=22)
+        for x, y, w, *_ in STONES:  # their mounts
+            b.add(ngon(x, y - 6, w * .95, 8, 22), "gunmetal", 4, 3, z=15)
+            b.add(ngon(x, y - 6, w * .6, 8, 22), "obsidian", -3, 1, "flat", solid=False, tone=-1)
+    for x in (-54, -19, 19, 54):
+        b.nozzle(x, -96 + abs(x) * .16, 30, 20, 0, "magenta")
+    o = [(-68, -96), (68, -96), (90, -66), (74, 34), (44, 70), (-44, 70), (-74, 34), (-90, -66)]
+    b.add(o, "obsidian", 8, 6, z=8)
+    t = shrink(o, 7)
+    b.block(t, shrink(t, 14), 14, 24, "gunmetal", tone=.1, up=-.4)
+    for s in b.both():
+        b.panels((-60, -84), (-24, -84), (-24, 50), (-60, 26), 2, 6, 4, busy=.3)
+        for y in (-52, -30, -8):
+            b.lamp(-75 + (y + 52) * .1, y, "magenta", 1.4)
+    b.guns = [(q[0], q[1] - 5) for q in b.muzzles]
+    for i, s in enumerate((-1, 1)):
+        side = "lr"[i]
+        box = lambda p, q: rect(min(s * p, s * q), -140, max(s * p, s * q), 40)
+        b.part("sleeve_" + side, box(91, 110), "hull", armor=5)
+        b.part("arm_" + side, box(110, 330), "sleeve_" + side)
+        for k, (x, y) in enumerate(((-46, -18), (-122, -22), (-199, -36), (-269, -54))):
+            b.part("turret_%s%d" % (side, k), rect(-s * x - 11, y - 12, -s * x + 11, y + 23), "arm_" + side if k else "hull")
+        b.part("plate_" + side, [(s * 74, 34), (s * 44, 70), (s * 30, 58), (s * 58, 24)], "hull", armor=5)
+    return b
+
+
+def cut_stone(w, up, down, great=False):
+    b = Body("root", critical=.2)
+    stone(b, 0, 0, w, up, down, 0, 28 if great else 19, 26 if great else None)
+    b.guns = [(0, down - 3)]
+    b.part("tip", rect(-w, down * .62, w, down + 5), "root")
+    if not great:  # its light: shot through to that, it shatters
+        q = .28
+        b.part("slit", [(0, -up * q), (-w * q * .72, -up * q * .3), (-w * q * .76, w * .12), (0, down * q), (w * q * .76, w * .12), (w * q * .72, -up * q * .3)], "root", explosive=int(w * .62))
+    sh = w * .12
+    b.part("face", [(w * 1.05, sh), (w * .62, down * .3), (w * .5, down * .22), (w * .76, sh - 6)], "root", only="root", armor=4)
+    return b
+
+
+def amethyst():
+    out = os.path.join(REPO, "enemies", "amethyst")
+    kit = {"spine": spine().save(out, "amethyst", hull=3), "great": cut_stone(54, 130, 182, True).save(out, "great", True, hull=3)}
+    for k, (x, y, w, up, down, turn) in enumerate(STONES):
+        kit["stone_%d" % k] = cut_stone(w, up, down).save(out, "stone_%d" % k, True, hull=2)
+
+    def built(there):
+        them = [(kit["spine"], 0, 0)]
+        for k, (x, y, w, up, down, turn) in enumerate(STONES):
+            if k in there:
+                them += [(kit["stone_%d" % k], x, y, turn), (kit["stone_%d" % k], -x, y, -turn, True)]
+        return assembled(680, 440, them + [(kit["great"], 0, 22)])
+    return kit, [built(range(4)), built((0,))]
+
+
 def assembled(w, h, bodies):
     """The bodies put together, each (body, dx, dy, turned by so many degrees, mirrored)."""
     im = Image.new("RGBA", (w, h))
@@ -461,7 +535,7 @@ def assembled(w, h, bodies):
     return im
 
 
-SHIPS = {"cyclone": cyclone, "vertigo": vertigo, "solstice": solstice}
+SHIPS = {"cyclone": cyclone, "vertigo": vertigo, "solstice": solstice, "amethyst": amethyst}
 
 if __name__ == "__main__":
     args = sys.argv[1:]

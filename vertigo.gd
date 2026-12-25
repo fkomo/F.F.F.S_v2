@@ -169,18 +169,12 @@ func _beams(on: bool, k: float) -> void:
 		beams = []
 		return
 	var low := ground_floor()
-	var old := beams
-	beams = []
-	charge = k
+	var now := []
 	for c in corners:
 		if up(c) and c.get_meta("level") == low and not c.gun_positions().is_empty():
 			var dir := Vector2.DOWN.rotated(c.rotation)
-			var b := {"key": c}
-			for o in old:
-				if is_same(o.key, c):
-					b = o
-			b.merge({"from": c.gun_positions()[0] + dir * 4.0, "dir": dir, "on": on, "charge": k, "color": Color(0.48, 0.89, 1.0)}, true)
-			beams.append(b)
+			now.append({"key": c, "from": c.gun_positions()[0] + dir * 4.0, "dir": dir, "on": on, "charge": k, "color": Color(0.48, 0.89, 1.0)})
+	shine(now)
 
 
 func _fire(_delta: float) -> void:

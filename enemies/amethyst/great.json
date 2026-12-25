@@ -1,0 +1,33 @@
+{
+	"sprite": "great.png",
+	"mask": "great_parts.png",
+	"guns": [
+		[
+			2,
+			122
+		]
+	],
+	"pivot": [
+		54,
+		129
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "root",
+			"critical": 0.2,
+			"color": "#ffffff"
+		},
+		{
+			"name": "tip",
+			"parent": "root",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "face",
+			"parent": "root",
+			"armor": 4,
+			"color": "#b44cff"
+		}
+	]
+}

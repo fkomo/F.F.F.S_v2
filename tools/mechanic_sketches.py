@@ -13,6 +13,7 @@ from weapon_sketches import (BACK, BLUE, CYAN, GREEN, INK, MIST, ORANGE, PH, PUR
                              WHITE, YELLOW, Scene, Ship, a, big, caption, heading, hexc, off, toward)
 
 OUT = os.path.join(REPO, "docs", "mechanics")
+VIOLET = hexc("ff7ae8")  # the Amethyst's light
 SHOT = hexc("ff4d6d")  # enemy fire
 
 
@@ -797,7 +798,7 @@ def wire(sc, t):
     def spark(p, q, on=True):
         n = 16
         pts = [(p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n + (sc.rng.uniform(-3, 3) if 0 < k < n else 0)) for k in range(n + 1)]
-        for w, col, k in ((8, PURPLE, 70), (4, hexc("ff7ae8"), 190), (1, WHITE, 255)):
+        for w, col, k in ((8, PURPLE, 70), (4, hexc(VIOLET), 190), (1, WHITE, 255)):
             sc.fd.line(pts, fill=a(col, k), width=w)
 
     def twin(pos, right=False, rot=0):
@@ -993,6 +994,54 @@ def break_out(sc, t):
         me(sc, (225, 205), 0.7)
 
 
+STONES_AT = ((-84, 4, 6), (-162, -10, 12), (-236, -30, 18), (-302, -56, 25))  # as in amethyst.gd
+
+
+def amethyst_ship(sc, c, k, left=range(4), right=range(4)):
+    pinned(sc, "amethyst", c, k)
+    for i, (x, y, turn) in enumerate(STONES_AT):
+        for s, there in ((1, left), (-1, right)):
+            if i in there:
+                pinned(sc, "amethyst/stone_%d" % i, (c[0] + s * x * k, c[1] + y * k), k, s * turn, s < 0)
+    pinned(sc, "amethyst/great", (c[0], c[1] + 22 * k), k)
+
+
+def feeding(sc, t):
+    c, k = (150, 66), 0.4
+    if t == 1:
+        amethyst_ship(sc, c, k)
+        for s in (-1, 1):
+            for i, (x, y, turn) in enumerate(STONES_AT[:3]):
+                sc.ring((c[0] + s * x * k, c[1] + (y + 20) * k), 24 - i * 4, VIOLET, 200, 1)
+        sc.ring((c[0], c[1] + 44 * k), 42, VIOLET, 200, 1)
+        me(sc, (28, 205), 0.7)
+        tracer(sc, (28, 180), (28, 90), YELLOW)
+    else:
+        amethyst_ship(sc, c, k, range(3))
+        x, y, turn = STONES_AT[3]
+        bits(sc, (c[0] + x * k, c[1] + 50), 18, 26, VIOLET)
+        me(sc, (55, 205), 0.7)
+        tracer(sc, (55, 180), (55, 100), YELLOW)
+        for i, (x, y, turn) in enumerate(STONES_AT[:2]):
+            sc.ring((c[0] + x * k, c[1] + (y + 20) * k), 24 - i * 4, VIOLET, 200, 1)
+
+
+def light_star(sc, t):
+    mid, r = (150, 120), 88
+    p = [(mid[0] + math.cos(math.radians(100 + 60 * i)) * r, mid[1] + math.sin(math.radians(100 + 60 * i)) * r) for i in range(6)]
+    for i in range(6 if t == 1 else 2):
+        u, v = p[i], p[(i + 2) % 6]
+        beam_line(sc, u, math.degrees(math.atan2(v[1] - u[1], v[0] - u[0])), math.dist(u, v), VIOLET)
+    for i in range(6):
+        pinned(sc, "amethyst/stone_%d" % (i % 3), p[i], 0.36, 100 + 60 * i + 90)
+    if t == 1:
+        me(sc, mid, 0.6)
+        spin_arrow(sc, mid, 104, True, YELLOW)
+    else:
+        me(sc, (150, 128), 0.6)
+        tracer(sc, (170, 140), (222, 168), YELLOW)
+
+
 def cells_free(sc, t):
     p = me(sc, (150, 205), 0.8)
     if t == 1:
@@ -1104,6 +1153,10 @@ MECHANICS = [
                                         ("MORE LIGHT", "EVERY BLOCK YOU BREAK LETS MORE OUT.", "THE FRONT SPEAR'S SHADE STAYS PUT.")]),
     ("star-breaks-out", ORANGE, break_out, [("SHOOT THE MAGNETS", "ENOUGH OF THEM", "NEXT TO EACH OTHER."),
                                             ("THE STAR BREAKS OUT", "WITHOUT IT THE SOLSTICE GOES DOWN.", "KEEP CLEAR OF IT.")]),
+    ("feeding", VIOLET, feeding, [("FROM THE OUTSIDE IN", "EACH STONE FEEDS THE SHIELD OF THE", "NEXT ONE. ONLY THE LAST IS BARE."),
+                                     ("THE NEXT LIES BARE", "WITH THE STONE ITS SHIELD IS GONE.", "SHOOT ITS LIGHT, OR ITS MOUNT.")]),
+    ("light-star", VIOLET, light_star, [("THE STAR CLOSES", "STONES FLY OUT AROUND YOU.", "STAY OFF THE LINES AS THEY TURN."),
+                                           ("THE WAY OUT", "THE LINES GO OUT ONE BY ONE.", "THEN THE STONES FLY BACK.")]),
     ("line-up", CYAN, line_up, [("TWISTED", "THE VERTIGO'S CORNERS THROW", "SPIRALS. ITS CORE IS COVERED."),
                                 ("IN LINE", "BEAMS BURN, AND A LANE LEADS TO THE", "CORE. MOVE ALONG WITH IT.")]),
     ("coming-loose", ORANGE, loose, [("SHOOT ONE CORNER", "FROM THE LOWEST FLOOR UP.", ""),

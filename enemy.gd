@@ -61,6 +61,7 @@ static var mark := Vector2.INF  # where the player is, for the ships that face i
 static var quarry: Node2D  # the player's ship, for what dives at it without having been given a prey
 var minor := false  # part of another enemy, or launched by one: no kill, no crate, no scrap
 var led := false  # moved by another body (limb.gd): nothing pushes, drags or links to it
+var aloft := false  # flies over the player: shots reach it, but the two don't touch (main._rams)
 var above := false  # a limb drawn over its ship, not under it
 var stacked := false  # lies over or under others of its kin: a blast beside them reaches only the nearest one
 var kin := 0  # bodies with the same number belong together and don't touch each other; 0 = on its own

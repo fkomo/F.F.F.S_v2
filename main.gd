@@ -35,7 +35,8 @@ const MINDS := {"urchin": preload("res://urchin.gd"), "hive": preload("res://hiv
 	"lancer": preload("res://lancer.gd"), "wraith": preload("res://wraith.gd"), "lodestone": preload("res://lodestone.gd"),
 	"facet": preload("res://facet.gd"), "gemini": preload("res://gemini.gd"), "colony": preload("res://colony.gd"),
 	"cyclone": preload("res://cyclone.gd"),
-	"vertigo": preload("res://vertigo.gd"), "solstice": preload("res://solstice.gd")}
+	"vertigo": preload("res://vertigo.gd"), "solstice": preload("res://solstice.gd"),
+	"amethyst": preload("res://amethyst.gd")}
 const WASP := "res://enemies/hive/wasp.json"
 const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json"}
 const WAVES_PER_STAGE := 10  # then no more enemies, and the stage's boss comes once the sky is clear
@@ -1776,7 +1777,7 @@ func _rams() -> void:
 	if not _alive():
 		return
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if not e.intangible and not e.is_queued_for_deletion() \
+		if not e.intangible and not e.aloft and not e.is_queued_for_deletion() \
 				and e.position.distance_to(player.position) < (e.W + player.W) * 0.71:
 			player.ram(e)
 

@@ -1870,7 +1870,7 @@ func _boss_check() -> bool:
 	assert(not main.boss_fight and main.cleared, "boss gone: the stage is won")
 
 	_bombs_and_beams()
-	for boss in ["vertigo", "solstice"]:
+	for boss in ["vertigo", "solstice", "amethyst"]:
 		var b := _bring(boss)
 		call("_" + boss, b)
 		for l in main.get_tree().get_nodes_in_group("enemies"):
@@ -2033,6 +2033,49 @@ func _solstice(b: Node2D) -> void:
 	assert(b.phase == b.LOOSE and b.health() == 0.0, "the star breaks out")
 	_steps(b, b.ROLL_TIME + 0.1)
 	assert(b.falling, "without it the ship goes down")
+
+
+## Nine stones: a few beams at a time, each feeds the next one's shield, the star of light, the great one alone.
+func _amethyst(b: Node2D) -> void:
+	assert(b.stones.size() == 8 and b.up(b.great))
+	_steps(b, 0.1)
+	assert(b.great.shield > 0.0 and b.stones[0].shield > 0.0 and b.stones[2].shield > 0.0 and b.stones[3].shield == 0.0, "only the outermost are bare")
+	assert(b.beams.size() in [4, 5] and not b.beams[0].on, "every other one aims")
+	var burn: Dictionary = b.beams[0]
+	_steps(b, b.AIM_TIME)
+	assert(b.beams[0].on and is_same(b.beams[0], burn), "then it burns, one beam all along")
+	b.stones[3]._go_down()
+	_steps(b, b.BURN_TIME + 2.0)
+	assert(b.lost == 1 and b.stones[2].fed_now() == false, "the next one lies bare")
+	assert(b.stones[2].shield_regen == 0.0, "its shield doesn't come back")
+	b._star_t = 0.0
+	for k in 400:
+		if b.phase == b.STAR:
+			break
+		_boss_step(b)
+	assert(b.phase == b.STAR and b.stones[0].aloft, "the star closes, over the player's head")
+	_boss_step(b)
+	assert(b.beams.size() == 7 and b.beams.all(func(l): return l.on and l.has("len")))
+	_steps(b, b.STAR_TIME * 0.8)
+	assert(b.beams.size() < 5, "its lines go out one after another")
+	_steps(b, b.STAR_TIME * 0.2 + b.FLY_TIME + 0.2)
+	assert(b.phase == b.SALVO and not b.stones[0].aloft and b.stones[0].rotation > 0.0, "back in their places")
+	var at: Vector2 = b.PLACES[2]
+	for x in range(-24, 25):
+		for y in range(-30, 19):
+			if b._part_at(int(b.pivot.x + at.x) + x, int(b.pivot.y + at.y) + y) >= 0:
+				b._clear(int(b.pivot.x + at.x) + x, int(b.pivot.y + at.y) + y)
+	_steps(b, 0.1)
+	assert(not is_instance_valid(b.stones[2]) or b.stones[2].falling, "without its mount a stone falls")
+	for s in b.stones:
+		if b.up(s):
+			s._go_down()
+	_steps(b, b.AIM_TIME + 0.2)
+	assert(b.phase == b.ALONE and b.beams.size() == 1 and b.beams[0].on and not b.great.fed_now(), "the great one alone")
+	b.great._go_down()
+	for k in 3:
+		_boss_step(b)
+	assert(b.is_queued_for_deletion(), "it goes down with that")
 
 
 func _boss_step(bs: Node2D) -> void:

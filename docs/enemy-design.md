@@ -223,6 +223,7 @@ Design rules:
     | Gemini | the whole outer edge of both |
     | Colony | a shell round every cell, the middle one between the necks; the necks are bare |
     | Cyclone | outer edges and tips of all six blades, blocks round the hub, a strip on each shutter; the eye has none |
+    | Amethyst | the inner end of each arm, the front corners of the hub, a facet of each stone |
     | Solstice | both front corners of each block, the cheeks of each spear; collar and magnets have none |
     | Vertigo | beside one slot of each corner, a strip on each side tower; the core has none |
 
@@ -333,6 +334,7 @@ built yet uses the **Cyclone**.
 |---|---|
 | Ocean | Solstice |
 | Alien descent | Cyclone |
+| Earth | Amethyst |
 | Alien wastes | Vertigo |
 
 All but the Cyclone are a **`boss.gd`** with **`battery.gd`** limbs:
@@ -341,6 +343,8 @@ All but the Cyclone are a **`boss.gd`** with **`battery.gd`** limbs:
 - A battery fires all its guns at the player every few seconds (`every`), faster with the boss's `fury()`. Its first guns (`tips`) are for
   patterns: `spit()` fires them straight away from a point.
 - A battery **comes loose** and drops whole once less than `holds` of its pixels are left: a big body can't be shot away pixel by pixel in the time a fight has.
+- A battery with a `feeder` has a shield of its own as long as that body is up: 110 strong, back after 1.2 s without a hit (`GUARD`).
+- Bodies that are `aloft` fly over the player: shots hit them, but the two don't touch.
 - Every second battery lost leaves an **ammo crate**. No tank of theirs brings them down (`out_of_fuel`).
 - A heart (`boss.Core`) shot in two stays where it is until too little of it is left.
 - Bodies that lie on top of each other are `stacked`: a blast beside the pile hits only the nearest (`main._blast_near`).
@@ -394,6 +398,20 @@ take 3 hits per pixel, floors and side towers 2.
 - It goes down with its core, or with the middle of its arms.
 - **Measured** (scripted players, as for the Cyclone): about 120 s with the gun, invulnerable and aiming almost perfectly; a simple dodging one survived the
   80 s it was given.
+
+### Amethyst
+
+`amethyst.gd`, `enemies/amethyst/`. A spine of 634 px with eight twin turrets, eight cut stones on mounts, and a great one in the middle (critical).
+10 bodies: the spine and the great stone take 3 hits per pixel, the others 2.
+
+- **Beams**: every other stone shows a thin line for 1.1 s, then burns a beam along it for 1.7 s; then the others. There is always room between two.
+- **Feeding**: each stone feeds the shield of the next one in, the two inner ones that of the great one. So you work from the outside in, on one side or on both.
+- **Three ways to lose a stone**: it comes loose at 84 %; shot through to its light (a tank) it shatters, and the blast cuts the others; or its mount is
+  shot away and it falls whole. An arm of the spine falls once its armoured inner end is cut. Each loss makes the rest 10 % faster.
+- **The star** (every 21 s, with at least four stones left): the stones fly over your head and close a star of light round where you were. It
+  turns and shrinks from 215 to 165 px. Its lines show for 2 s before they burn, the turrets wait, and after 1.6 s the lines go out one after another.
+- **The great one alone** burns for 5 s at a time and swings after you at 0.33 rad/s, at most 0.6 rad. The ship goes down with it, or with its hub.
+- **Measured** (scripted): about 65 s with the gun, invulnerable and aiming almost perfectly; a simple dodging one survived the 60 to 80 s it was given.
 
 ### Solstice
 

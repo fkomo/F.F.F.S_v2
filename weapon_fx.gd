@@ -181,7 +181,7 @@ static func warm_up(ci, p: Vector2, k: float, col: Color) -> void:
 ## The Maw's beam: while it aims (on = false) a thin blinking line, brighter as k nears 1; then the burning thing.
 static func maw_beam(ci, a: Vector2, b: Vector2, on: bool, k: float, col: Color, time: float) -> void:
 	if not on:
-		ci.draw_line(a, b, Color(col, (0.25 + 0.6 * k) * (1.0 if fmod(time, 0.12) < 0.08 else 0.4)), 1.0)
+		ci.draw_line(a, b, Color(col, (0.25 + 0.6 * k) * (1.0 if fmod(time, 0.12) < 0.08 else 0.4)), 2.0)
 		return
 	var w := 1.0 + 0.15 * sin(time * 50.0)
 	ci.draw_line(a, b, Color(col.darkened(0.3), 0.25), 22.0 * w)

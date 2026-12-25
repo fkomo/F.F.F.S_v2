@@ -6,6 +6,11 @@ var every := Vector2(1.6, 2.8)
 var silent := false
 var holds := 0.0  # with a smaller share of its pixels left it comes loose and falls
 var tips := 0
+var feeder: Node2D  # as long as this body is up, this one has a shield of its own, GUARD strong and fast to come back
+
+const GUARD := 110.0
+const GUARD_REGEN := 40.0  # per s
+const GUARD_DELAY := 1.2  # s
 
 
 func _init(def_path: String, owner_ship: Node2D, flip := false) -> void:
@@ -19,6 +24,34 @@ func _fly(delta: float) -> void:
 	if falling or not hosted() or host.falling or intangible or silent:
 		return
 	_fire(delta * host.fury())
+
+
+func fed_now() -> bool:
+	return feeder != null and is_instance_valid(feeder) and not feeder.falling and not feeder.is_queued_for_deletion()
+
+
+func _share() -> void:
+	if not fed_now():
+		shield_regen = 0.0
+		super()
+	elif shield_regen == 0.0:  # it starts full
+		shield_max = GUARD
+		shield = GUARD
+		shield_regen = GUARD_REGEN
+		shield_delay = GUARD_DELAY
+		shield_color = Color(1.0, 0.45, 0.95)
+
+
+func shield_hit(p: Vector2, cost := -1.0) -> bool:
+	if not fed_now():
+		return super(p, cost)
+	if shield <= 0.0:
+		return false
+	shield = maxf(0.0, shield - (shield_cost if cost < 0.0 else cost))
+	_since_hit = 0.0
+	if flashes.is_empty() or flashes[-1][1] > 0.08:
+		flashes.append([to_local(p), 0.0])
+	return true
 
 
 ## Too little of it left: the whole thing drops.
