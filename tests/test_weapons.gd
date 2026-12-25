@@ -1841,6 +1841,7 @@ func _stages() -> void:
 ## The boss is built on a worker thread that needs the main loop running, so this part polls.
 func _boss_check() -> bool:
 	main.set_process(false)
+	main.rules.boss = load("res://stages/stages.gd").CYCLONE
 	main._spawning(1.0 / 60)
 	boss_frames += 1
 	if not main.boss_fight:
@@ -1868,13 +1869,135 @@ func _boss_check() -> bool:
 	main._spawning(1.0)
 	assert(not main.boss_fight and main.cleared, "boss gone: the stage is won")
 
+	_bombs_and_beams()
+	for boss in ["vertigo"]:
+		var b := _bring(boss)
+		call("_" + boss, b)
+		for l in main.get_tree().get_nodes_in_group("enemies"):
+			l.free()
+
 	print("weapon tests OK")
 	quit()
 	return false
 
 
+## A boss in its place with all of its bodies, unshielded, main not running.
+func _bring(boss: String) -> Node2D:
+	var path := "res://enemies/%s/%s.json" % [boss, boss]
+	var b: Node2D = main._mind(path).new(path)
+	assert(b.load_error == "", b.load_error)
+	var limbs: Array = b.limbs()
+	main._add_enemy(b, Vector2(main.VIEW.x / 2.0, b.hover_y))
+	main._add_limbs(b, limbs)
+	for l in limbs:
+		assert(l.load_error == "" and l.minor and l.kin == b.kin, "a body of it: " + l.load_error)
+	b.mark = Vector2(main.VIEW.x / 2.0, main.VIEW.y - 60.0)
+	b.shield = 0.0
+	b.shield_regen = 0.0
+	b.speed = 70.0
+	b._place(0.0)
+	_boss_step(b)
+	assert(is_equal_approx(b.health(), 1.0) and b.position.y > 0.0, boss + ": whole, on the screen")
+	return b
+
+
+func _steps(b: Node2D, s: float) -> void:
+	for k in int(s * 60):
+		_boss_step(b)
+
+
+## The first body a shot from p straight up meets.
+func _above(b: Node2D, p: Vector2) -> Node2D:
+	while p.y > 0.0:
+		p.y -= 1.0
+		for l in [b] + b.bodies:
+			if b.up(l) and not l.intangible and l.part_at(l.to_local(p)) >= 0:
+				return l
+	return null
+
+
+## Several beams of one ship, and the marked circles of bombs and shells (main._move_beams, _move_bombs).
+func _bombs_and_beams() -> void:
+	var p: Node2D = main.player
+	p.position = Vector2(480, 400)
+	p.invulnerable = false
+	p.ramming = false
+	p.shield = p.shield_max
+	main.powers.clear()
+	var e: Node2D = main.spawn_enemy("res://enemies/kite/kite.json", Vector2(480, 60))
+	e.beams = [{"from": Vector2(480, 100), "dir": Vector2.DOWN, "on": true}, {"from": Vector2(100, 100), "dir": Vector2.DOWN, "on": true, "len": 90.0}]
+	main._move_beams(0.1)
+	assert(p.shield < p.shield_max and e.beams[0].end.y < 400.0, "the first burns the player's shield")
+	assert(is_equal_approx(e.beams[1].end.y, 190.0), "the second only reaches as far as it is long")
+	e.free()
+	p.shield = p.shield_max
+	main.bombs = [{"pos": Vector2(480, 400), "r": 30.0, "t": 0.0, "life": 0.5}, {"pos": Vector2(100, 400), "r": 30.0, "t": 0.0, "life": 0.5}]
+	main._move_bombs(0.3)
+	assert(p.shield == p.shield_max and main.bombs.size() == 2, "only marked so far")
+	main._move_bombs(0.3)
+	assert(is_equal_approx(p.shield, p.shield_max - main.BOMB.shield) and main.bombs.is_empty(), "they burst: one of them on the player")
+	p.shield = 0.0
+	var px: int = Array(p.count).reduce(func(a, b): return a + b)
+	main.bombs = [{"pos": Vector2(480, 400), "r": 30.0, "t": 0.0, "life": 0.0}]
+	main._move_bombs(0.1)
+	assert(Array(p.count).reduce(func(a, b): return a + b) < px, "without a shield it tears a hole")
+	p.shield = p.shield_max
+
+
+## The boss of the alien wastes (vertigo.gd): floors that line up, corners that come loose, a core.
+func _vertigo(b: Node2D) -> void:
+	assert(b.corners.size() == 15 and b.sides.size() == 2, "five floors of three corners")
+	var low: Array = b.corners.filter(func(c): return c.get_meta("level") == 0)
+	# a blast hits the lowest thing only: the rest of the pile is out of its reach
+	var at: Vector2 = low[0].to_global(Vector2(0, low[0].H / 2.0 - 12.0))
+	var before: Array = b.corners.map(func(c): return c.left())
+	main._blast_near(at + Vector2(0, 14).rotated(low[0].rotation), {"shield": 1.0, "end_blast": 9})
+	var hurt := 0
+	for i in 15:
+		hurt += int(b.corners[i].left() < before[i])
+	assert(hurt == 1, "one body of the pile, not %d" % hurt)
+	var spat := []
+	b.sides[0].spat.connect(func(q: Vector2, dir: Vector2): spat.append([q, dir]))
+	b.sides[0].spit(b.sides[0].position)
+	assert(spat.size() == 3 and spat.all(func(s): return (s[0] - b.sides[0].position).normalized().dot(s[1]) > 0.99), "a shot off every tip")
+
+	b._phase_t = 99.0
+	_boss_step(b)
+	assert(b.phase == b.SETTLING, "the floors line up")
+	_steps(b, 0.5)
+	assert(b.beams.size() == 3 and b.beams.all(func(q): return not q.on), "three beams aim")
+	_steps(b, 1.2)
+	assert(b.phase == b.SWINGING and b.beams.all(func(q): return q.on), "and burn")
+	assert(_above(b, Vector2(b.mid().x, 500)) == b.core, "a lane to the core")
+	for k in 60:
+		if not b._flinched:
+			b.core.blast(Vector2(randf_range(-12, 12), randf_range(-14, 5)), 6)
+			_boss_step(b)
+	assert(b._flinched and b.health() > 0.1, "it can only lose so much at a time")
+	_boss_step(b)
+	assert(b.phase == b.TWISTED and b.beams.is_empty() and b.core.intangible, "twisted shut")
+
+	var rate: float = b.fury()
+	while b.up(low[1]):
+		low[1].blast(Vector2(randf_range(-40, 40), randf_range(-50, 50)), 14)
+		_boss_step(b)
+	_boss_step(b)
+	assert(low[1].falling and b.fury() > rate and b.lost == 1, "a corner comes loose, the rest goes faster")
+	b.count[1] = 0  # the left arm
+	_boss_step(b)
+	assert(b.sides[0].falling and not b.sides[1].falling, "a side tower falls with its arm")
+	b.count[1] = b.total[1]
+	b._flinched = false
+	b.core.intangible = false
+	while b.up(b.core):
+		b.core.blast(Vector2(randf_range(-20, 20), randf_range(-20, 20)), 12)
+		b.core.resolve()
+	_steps(b, 0.1)
+	assert(b.is_queued_for_deletion() or b.falling, "without its core it is down")
+
+
 func _boss_step(bs: Node2D) -> void:
-	for l in [bs] + bs.front_blades + bs.rear_blades + [bs.eye] + bs.shutters:
+	for l in [bs] + (bs.bodies.duplicate() if "bodies" in bs else bs.front_blades + bs.rear_blades + [bs.eye] + bs.shutters):
 		if is_instance_valid(l) and not l.is_queued_for_deletion():
 			if l.dirty:
 				l.dirty = false

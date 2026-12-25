@@ -184,9 +184,9 @@ static func maw_beam(ci, a: Vector2, b: Vector2, on: bool, k: float, col: Color,
 		ci.draw_line(a, b, Color(col, (0.25 + 0.6 * k) * (1.0 if fmod(time, 0.12) < 0.08 else 0.4)), 1.0)
 		return
 	var w := 1.0 + 0.15 * sin(time * 50.0)
-	ci.draw_line(a, b, Color(1.0, 0.25, 0.15, 0.25), 22.0 * w)
+	ci.draw_line(a, b, Color(col.darkened(0.3), 0.25), 22.0 * w)
 	ci.draw_line(a, b, Color(col, 0.55), 13.0 * w)
-	ci.draw_line(a, b, Color(1.0, 0.95, 0.8), 6.0 * w)
+	ci.draw_line(a, b, Color(col.lightened(0.85), 1.0), 6.0 * w)
 	for q in [[a, 11.0], [b, 9.0]]:
 		ci.draw_circle(q[0], q[1] * w, Color(col, 0.5))
 		ci.draw_circle(q[0], q[1] * 0.5, Color.WHITE)
@@ -216,6 +216,15 @@ static func path(ci, pts: PackedVector2Array, k: float, col: Color, time: float)
 	for i in pts.size() - 1:
 		if posmod(i - run, 4) < 2:
 			ci.draw_line(pts[i], pts[i + 1], c, 2.0)
+
+
+## Where a bomb or a shell is about to burst, k: 0..1 how soon: its circle, and a ring closing in on the middle.
+static func bomb_mark(ci, p: Vector2, r: float, k: float, col: Color) -> void:
+	ci.draw_circle(p, r, Color(col, 0.08 + 0.12 * k))
+	ci.draw_arc(p, r, 0, TAU, 32, Color(col, 0.5 + 0.5 * k), 1.5)
+	ci.draw_arc(p, maxf(1.0, r * (1.0 - k)), 0, TAU, 24, Color(col, 0.8), 1.0)
+	for d in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+		ci.draw_line(p + d * (r - 4.0), p + d * (r + 5.0), col, 1.5)
 
 
 ## Gemini's wire from a to b: only sparks while it is not live, k: 0..1 how soon; then it burns.

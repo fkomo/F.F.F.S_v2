@@ -7,9 +7,19 @@ const PLANE := "res://enemies/plane/plane.json"
 const UNUSED := ["res://enemies/hammer/hammer.json", "res://enemies/strider/strider.json"]  # kept, not spawned
 const CYCLONE := ["res://enemies/cyclone/cyclone.json", "res://enemies/cyclone/blade.json", "res://enemies/cyclone/rear.json",
 	"res://enemies/cyclone/shutter.json"]  # the bodies of the boss that have plates
+const BOSSES := ["vertigo"]  # whose every body is checked, all the json files in their folders
 const FEW_GUNS := {"lantern.json": 2, "liner.json": 0, "hive.json": 0, "maw.json": 1, "serpent.json": 2,
 	"lancer.json": 0, "gemini.json": 0}  # all others have 4
 enum { CORE, WING_L, WING_R, TAIL_L, TAIL_R, ENGINE_L, ENGINE_R, TANK }
+
+
+func boss_bodies() -> Array:
+	var all := []
+	for b in BOSSES:
+		for f in DirAccess.get_files_at("res://enemies/" + b):
+			if f.ends_with(".json"):
+				all.append("res://enemies/%s/%s" % [b, f])
+	return all
 
 
 func make(path := PLANE) -> Node:
@@ -113,7 +123,7 @@ func _initialize() -> void:
 
 	# every enemy type: plates stay under the cap, and an undamaged resolve drops nothing (a plate
 	# must never cut a joint between other parts)
-	for path in load("res://main.gd").ENEMY_TYPES + [load("res://stages/stages.gd").CRESCENT] + UNUSED + CYCLONE:
+	for path in load("res://main.gd").ENEMY_TYPES + [load("res://stages/stages.gd").CRESCENT] + UNUSED + CYCLONE + boss_bodies():
 		var u := make(path)
 		var plated := 0
 		var solid := 0
@@ -122,12 +132,15 @@ func _initialize() -> void:
 			if u.armor[p] > 0:
 				plated += u.total[p]
 				assert(p != 0 and u.critical[p] == 0.0, path + ": core / critical part armored")
-		assert(plated > 0 and plated <= u.MAX_ARMOR * solid, path + ": has plates, within the cap")
+		assert((plated > 0 or path in boss_bodies()) and plated <= u.MAX_ARMOR * solid, path + ": has plates, within the cap")
 		var drops2 := []
 		u.debris.connect(func(_i, _p, _v, _r): drops2.append(1))
 		u.dirty = true
 		u.resolve()
 		assert(drops2.is_empty(), path + ": nothing falls off an intact ship")
+		if plated == 0:  # a body of a boss may have none
+			u.free()
+			continue
 		# a plate pixel shrugs off one hit, goes after `armor` hits
 		var pi := -1
 		for i in u.W * u.H:

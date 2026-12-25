@@ -12,7 +12,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-from boss_max_sketches import Hull, bar, bearing, disc, mix, ngon, pol, rect, shrink, wedge
+from boss_max_sketches import Hull, bar, bearing, disc, mix, ngon, pol, rect, shrink, tower, wedge
 from weapon_sketches import REPO
 
 MID = 480, 270  # where (0, 0) lies on the canvas
@@ -262,27 +262,126 @@ def cyclone():
                 break
 
     def built(shut, front, rear):
-        im = Image.new("RGBA", (440, 440))
-        def put(body, turn=0, dx=0, flip=False):
-            full = Image.new("RGBA", (440, 440))
-            full.paste(body.shot, (220 - body.pivot[0], 220 - body.pivot[1]))
-            if flip:
-                full = full.transpose(Image.FLIP_LEFT_RIGHT)
-            full = full.rotate(-turn, Image.NEAREST)
-            im.alpha_composite(full.transform(full.size, Image.AFFINE, (1, 0, -dx, 0, 1, 0)))
-        for k in range(3):
-            put(kit["rear"], rear + k * 120, 0, True)
-        for k in range(3):
-            put(kit["blade"], front + k * 120)
-        put(kit["eye"])
-        put(kit["shutter"], 0, 0 if shut else -28)
-        put(kit["shutter"], 0, 0 if shut else 28, True)
-        put(kit["hub"])
-        return im
-    return kit, built
+        blades = [(kit["rear"], 0, 0, rear + k * 120, True) for k in range(3)] + [(kit["blade"], 0, 0, front + k * 120) for k in range(3)]
+        gap = 0 if shut else 28
+        return assembled(440, 440, blades + [(kit["eye"], 0, 0), (kit["shutter"], -gap, 0), (kit["shutter"], gap, 0, 0, True), (kit["hub"], 0, 0)])
+    return kit, [built(True, -8, 70), built(False, 20, 100)]
 
 
-SHIPS = {"cyclone": cyclone}
+# --- Vertigo: arms, five floors of three corners each, a core on top, and two side towers ----------------------------
+FLOORS = [186 * .747 ** k for k in range(6)]  # px from the middle to the tips of each floor
+SLOT = 11  # half as wide as the gap between two corners of a floor
+
+
+def corner(k):
+    """A third of a floor, the one with its tip at the bottom. The next floor covers its inner end."""
+    r, big_one = FLOORS[k], FLOORS[k] > 90
+    metal = ("glass", "gunmetal")[k % 2]
+    b = Body("root", critical=.35)
+    o, up = ngon(0, 0, r, 3, 90), ngon(0, 0, FLOORS[k + 1], 3, 102)
+    roof = shrink(o, max(2.2, r * .03))
+    b.block(o, roof, 14, 27, metal, tone=.5, lo=1.6, hi=6.6)
+    for i, v in enumerate(roof):
+        c, d = sorted(up, key=lambda p: (p[0] - v[0]) ** 2 + (p[1] - v[1]) ** 2)[:2]
+        b.face([(*v, 22), (*c, 28), (*d, 28)], metal, .2, 1.7, 5.6)
+        inner = shrink([v, c, d], 5 if big_one else 3.5)
+        b.add(inner, None, 1.8, 1.6, solid=False)
+        n = max(2, round(r / 46))
+        for t in (q / n for q in range(1, n)):
+            b.groove([mix(inner[0], inner[2], t), mix(inner[0], inner[1], t) if t < .5 else mix(inner[1], inner[2], t * .9)], 1)
+        b.strip([mix(v, d, .1), mix(v, d, .95)], "plasma", 1.7 if big_one else 1)
+    for a in (30, 150):  # the slot's walls, lit
+        with b.at(0, 0, a - 90):
+            for s in (-1, 1):
+                b.add(rect(s * SLOT, 0, s * (SLOT + 5), r), "gunmetal", 3, 2, z=27, solid=False)
+                b.add([(s * (SLOT + 1.5), 0), (s * (SLOT + 1.5), r)], "plasma", 0, 1, "flat", solid=False, width=1.4)
+            b.cut(rect(-SLOT, -5, SLOT, r))
+    b.cut(wedge(0, 0, 0, 300, 150, 390))
+    b.cut(disc(0, 0, FLOORS[k + 1] / 2 - 3))
+    tip = r - 9 - r * .1
+    b.part("tip", [(-r, tip - r * .16), (r, tip - r * .16), (r, r + 9), (-r, r + 9)], "root")
+    with b.at(0, 0, 60):  # plates on one of its edges, beside the slot
+        b.part("edge", rect(SLOT + 5, r / 2 - max(5, r * .07), r * .42, r / 2 + 2), "root", only="root", armor=4)
+    b.guns.append((0, r - 7))
+    if k < 3:
+        n = max(5.5, r * .058)
+        y = r * .72 if k else r * .7
+        b.add(ngon(0, y, n + 4, 8, 22), "obsidian", 2, 2, z="top", solid=False)
+        b.turret(0, y, 0, r=n, metal="steel", length=n * 2)
+        b.guns += [(q[0], q[1] - 5) for q in b.muzzles[-2:]]
+        b.part("turret", disc(0, y, n + 3), "root")
+        b.part("turret", rect(-n * .7, y, n * .7, y + n * 2 + 1), "root")
+    return b
+
+
+def side_tower():
+    b = Body("heart", critical=.35)
+    tower(b, 84, 4, 90, 12, (480, 700), 10, 10, 0, 1)
+    b.guns = [pol(0, 0, 77, a) for a in (90, 210, 330)]
+    b.guns += [(q[0], q[1]) for q in b.muzzles[1::2]]
+    for k, a in enumerate((90, 210, 330)):
+        b.part("arm_%d" % k, wedge(0, 0, 42, 90, a - 40, a + 40), "heart")
+        with b.at(0, 0, a - 30):
+            b.part("edge_%d" % k, rect(-24, 33, 0, 46), "heart", only="heart", armor=4)
+    return b
+
+
+def arms():
+    """What the towers stand on; its middle lies behind the core, so that the lane from below ends at that."""
+    b = Body("spine", critical=.25)
+    for s in b.both():
+        for x, w in ((-52, 34), (-96, 28), (-138, 24)):
+            b.nozzle(x, -84 + (abs(x) - 52) * .06, w, 20, 0, "plasma")
+        b.add([(0, -92), (-250, -78), (-268, -52), (-250, -28), (-70, -26), (0, -26)], "obsidian", 8, 6, z=0)
+        b.panels((-20, -84), (-236, -72), (-236, -37), (-20, -32), 9, 3, 5, busy=.25)
+        for y in (-66, -40):
+            b.tube([(-150, y), (-246, y + 2)], 6, "gunmetal", z=8, clamps=16)
+    b.part("arm_l", rect(-290, -130, -120, 30), "spine")
+    b.part("arm_r", rect(120, -130, 290, 30), "spine")
+    return b
+
+
+def core():
+    b = Body("core", critical=.5)
+    o = ngon(0, 0, FLOORS[5], 3, 90)
+    b.block(o, shrink(o, 3), 20, 33, "gunmetal", tone=.5, lo=1.6, hi=6.6)
+    b.add(shrink(o, 5), "obsidian", 1, 2, z=33)
+    b.add(shrink(o, 6.5), "plasma", 0, 1, "flat", solid=False, tone=-1.6)
+    b.add(shrink(o, 10), "plasma", 0, 1, "flat", solid=False, tone=.4)
+    return b
+
+
+def vertigo():
+    out = os.path.join(REPO, "enemies", "vertigo")
+    turning = dict(hull=3, spin=[.5, .5])
+    kit = {"arms": arms().save(out, "vertigo", hull=3), "side": side_tower().save(out, "side", True, hull=2, spin=[.5, .5]),
+           "core": core().save(out, "core", True, **turning)}
+    for k in range(5):
+        kit["floor_%d" % k] = corner(k).save(out, "floor_%d" % k, True, hull=2, spin=[.5, .5])
+
+    def built(turn, step):
+        them = [(kit["arms"], 0, 0), (kit["side"], -246, -50, 40), (kit["side"], 246, -50, -40, True)]
+        them += [(kit["floor_%d" % k], 0, 0, turn + step * k + 120 * i) for k in range(5) for i in range(3)]
+        return assembled(680, 440, them + [(kit["core"], 0, 0, turn + step * 5)])
+    return kit, [built(0, 12), built(60, 0)]
+
+
+def assembled(w, h, bodies):
+    """The bodies put together, each (body, dx, dy, turned by so many degrees, mirrored)."""
+    im = Image.new("RGBA", (w, h))
+    for b, dx, dy, *more in bodies:
+        turn, flip = (more + [0, False])[:2] if len(more) < 2 else more
+        d = 2 * max(b.shot.size)
+        full = Image.new("RGBA", (2 * d, 2 * d))
+        full.paste(b.shot, (d - b.pivot[0], d - b.pivot[1]))
+        if flip:
+            full = full.transpose(Image.FLIP_LEFT_RIGHT)
+        full = full.rotate(-turn, Image.NEAREST)
+        im.alpha_composite(full.crop((d - w // 2 - int(dx), d - h // 2 - int(dy), d + w // 2 - int(dx), d + h // 2 - int(dy))))
+    return im
+
+
+SHIPS = {"cyclone": cyclone, "vertigo": vertigo}
 
 if __name__ == "__main__":
     args = sys.argv[1:]
@@ -294,12 +393,17 @@ if __name__ == "__main__":
     for name in args or SHIPS:
         kit, built = SHIPS[name]()
         if preview:
-            sheet = Image.new("RGBA", (440 * 4, 440 * 2 + 420), (40, 24, 34, 255))
-            for i, im in enumerate((built(True, -8, 70), built(False, 20, 100))):
-                sheet.alpha_composite(im.resize((880, 880), Image.NEAREST), (i * 880, 0))
+            wide = max(2 * sum(im.width for im in built), 1600)
+            tall = 2 * max(im.height for im in built)
+            sheet = Image.new("RGBA", (wide, tall + 1000), (40, 24, 34, 255))
             x = 0
-            for b in kit.values():
-                for im in (b.shot, b.tints):
-                    sheet.alpha_composite(im, (x, 890))
-                    x += im.width + 6
-            sheet.convert("RGB").save(preview)
+            for im in built:
+                sheet.alpha_composite(im.resize((im.width * 2, im.height * 2), Image.NEAREST), (x, 0))
+                x += im.width * 2
+            x, y, row = 0, tall + 6, 0
+            for im in (q for b in kit.values() for q in (b.shot, b.tints)):
+                if x + im.width > wide:
+                    x, y, row = 0, y + row + 6, 0
+                sheet.alpha_composite(im, (x, y))
+                x, row = x + im.width + 6, max(row, im.height)
+            sheet.crop((0, 0, wide, y + row)).convert("RGB").save(preview)

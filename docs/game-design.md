@@ -59,6 +59,8 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Splitting | cells cut off the Colony fly on as ships of their own | [picture](mechanics/splitting.png) | `enemy-design.md` section 14 |
 | Rotor | shoot the Cyclone's blades where they come down toward you to brake it; stopped, its eye opens | [picture](mechanics/rotor.png) | `enemy-design.md` section 11 |
 | Thrown blade | the Cyclone marks a loop round the screen and throws a blade along it | [picture](mechanics/thrown-blade.png) | `enemy-design.md` section 11 |
+| Line-up | the Vertigo's floors twist and throw spirals; when they line up, beams burn and a lane leads to its core | [picture](mechanics/line-up.png) | `enemy-design.md` section 11 |
+| Coming loose | the corners of the Vertigo's floors drop off one by one; the rest turns and fires faster | [picture](mechanics/coming-loose.png) | `enemy-design.md` section 11 |
 | Waves | enemies come in formations, each ship with a job; a wave stays and hunts the player, one at a time | [picture](mechanics/waves.png) | `enemy-design.md` section 13 |
 | Stages | eight levels, each with its own background and rules for shadows, falls, crashes, smoke and fire; 10 waves and a boss each, then the ship flies on, repaired | [picture](mechanics/stages.png) | `enemy-design.md` sections 4, 9, 10, 11; [`technical.md`](technical.md) section 3 |
 | Asteroids | rocks drift through space: cover for both sides, they break up and grind what they touch | [picture](mechanics/asteroids.png) | `enemy-design.md` section 13, `weapon-design.md` section 6 |

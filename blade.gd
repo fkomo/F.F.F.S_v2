@@ -44,16 +44,6 @@ func blast(local: Vector2, radius: int) -> void:
 		host.pushed(to_global(local), BLAST_PUSH)
 
 
-## The share of its pixels that is left.
-func left() -> float:
-	var n := 0.0
-	var all := 0.0
-	for p in count.size():
-		n += count[p]
-		all += total[p]
-	return n / all
-
-
 func throw_out(way: float) -> void:
 	state = WARNING
 	_state_t = 0.0

@@ -13,9 +13,9 @@ It is a proof of concept, made in Godot 4.8.
 A run is eight stages, each a level of its own: **ocean, Earth, clouds, edge of space, space, alien descent, alien
 wastes, alien city**. In each one enemy ships come in formations, shooting at you; there are fourteen enemy
 types. A formation doesn't fly past: it stays, follows you around the top of the screen and sends ships out to attack you, and the
-next one comes only when all of it is shot down. After 10 waves the sky clears and the stage's boss arrives: for now always the **Cyclone**, two
+next one comes only when all of it is shot down. After 10 waves the sky clears and the stage's boss arrives. In most stages that is still the **Cyclone**, two
 rotors of blades on one hub. Shoot the side where its blades come down toward you to brake it; once it stands still, its eye opens for a
-few seconds, and that is the way in. When a dashed line shows, it is about to throw a blade: stay inside the loop. Bring it down and pick your reward; then your ship flies off the top of the screen, and after a short
+few seconds, and that is the way in. When a dashed line shows, it is about to throw a blade: stay inside the loop. Over the alien wastes waits the **Vertigo**, a twisting tower: when its floors line up, beams burn, and a lane leads to its core. Bring the boss down and pick your reward; then your ship flies off the top of the screen, and after a short
 pause the next stage begins with your ship repaired and your weapons and ammo kept. The game ends when your ship is
 destroyed (a restart begins at the stage you reached) or after the last boss.
 

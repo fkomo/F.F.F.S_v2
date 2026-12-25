@@ -1,0 +1,27 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"pivot": [
+		268,
+		107
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "spine",
+			"critical": 0.25,
+			"color": "#ffffff"
+		},
+		{
+			"name": "arm_l",
+			"parent": "spine",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "arm_r",
+			"parent": "spine",
+			"color": "#b44cff"
+		}
+	]
+}

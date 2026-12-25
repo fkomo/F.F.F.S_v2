@@ -20,6 +20,16 @@ func hosted() -> bool:
 	return is_instance_valid(host) and not host.is_queued_for_deletion()
 
 
+## The share of its pixels that is left.
+func left() -> float:
+	var n := 0.0
+	var all := 0.0
+	for p in count.size():
+		n += count[p]
+		all += total[p]
+	return n / all
+
+
 func _share() -> void:
 	shield = host.shield if hosted() and not falling else 0.0
 	shield_max = host.shield_max if hosted() else 0.0

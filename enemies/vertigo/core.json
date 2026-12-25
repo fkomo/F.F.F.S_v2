@@ -1,0 +1,21 @@
+{
+	"sprite": "core.png",
+	"mask": "core_parts.png",
+	"guns": [],
+	"pivot": [
+		37,
+		22
+	],
+	"hull": 3,
+	"spin": [
+		0.5,
+		0.5
+	],
+	"parts": [
+		{
+			"name": "core",
+			"critical": 0.5,
+			"color": "#ffffff"
+		}
+	]
+}

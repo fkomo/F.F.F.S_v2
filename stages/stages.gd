@@ -25,6 +25,7 @@ extends RefCounted
 
 const ORDER := ["OCEAN", "EARTH", "CLOUDS", "EDGE OF SPACE", "SPACE", "ALIEN DESCENT", "ALIEN WASTES", "ALIEN CITY"]
 const CYCLONE := "res://enemies/cyclone/cyclone.json"  # of the alien descent; every stage's until it has its own
+const VERTIGO := "res://enemies/vertigo/vertigo.json"
 const CRESCENT := "res://enemies/crescent/crescent.json"  # the first boss: kept, but no stage uses it
 const BASE := {"ground": "", "scroll": 22.0, "shadow": 1.0, "dark": 1.0, "tint": Color.BLACK, "on_clouds": false,
 	"falls": "ground", "fall": 1.0, "sink": 0.6, "drag": 1.0, "smoke": 1.0, "fire": true, "air": 1.0, "splash_all": false,
@@ -41,7 +42,7 @@ const STAGES := {
 		"smoke": 0.0, "fire": false, "air": 0.0, "rocks": true},
 	"ALIEN DESCENT": {"shader": "res://stages/descent.gdshader", "shadow": 0.0, "falls": "burn", "fall": 1.6, "sink": 0.3},
 	"ALIEN WASTES": {"shader": "res://stages/wastes.gdshader", "ground": "res://stages/wastes.gd",
-		"tint": Color(0.16, 0.0, 0.02)},
+		"tint": Color(0.16, 0.0, 0.02), "boss": VERTIGO},
 	"ALIEN CITY": {"shader": "res://stages/city.gdshader", "ground": "res://stages/city.gd", "buildings": true},
 }
 

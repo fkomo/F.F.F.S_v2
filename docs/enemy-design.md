@@ -223,6 +223,7 @@ Design rules:
     | Gemini | the whole outer edge of both |
     | Colony | a shell round every cell, the middle one between the necks; the necks are bare |
     | Cyclone | outer edges and tips of all six blades, blocks round the hub, a strip on each shutter; the eye has none |
+    | Vertigo | beside one slot of each corner, a strip on each side tower; the core has none |
 
     Most ships are 15 to 35 % plated (the Serpent's tank link 10 %, the Wraith 11 %, Maw's skull under 10 %); each keeps its weak point (core, eye, dome or tank) and some hull bare.
 
@@ -324,8 +325,25 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
 
 A boss is an ordinary enemy body with `hover_y` set (`enemy.gd`), so every mechanic above applies to it unchanged. It can
 have a script of its own (`MINDS`) and limbs, like the ships of section 14. Each stage names its boss (`boss` in
-`stages/stages.gd`). Eight are planned, one per stage ([`todo/bosses-max.md`](todo/bosses-max.md)); until the others are
-built, every stage uses the **Cyclone**.
+`stages/stages.gd`). Eight are planned, one per stage ([`todo/bosses-max.md`](todo/bosses-max.md)); a stage whose own isn't
+built yet uses the **Cyclone**.
+
+| Stage | Boss |
+|---|---|
+| Alien descent | Cyclone |
+| Alien wastes | Vertigo |
+
+All but the Cyclone are a **`boss.gd`** with **`battery.gd`** limbs:
+
+- `_act` runs the fight, `_place` puts every body in its place, `mid()` is the point they are placed from (the pivot of its own sprite).
+- A battery fires all its guns at the player every few seconds (`every`), faster with the boss's `fury()`. Its first guns (`tips`) are for
+  patterns: `spit()` fires them straight away from a point.
+- A battery **comes loose** and drops whole once less than `holds` of its pixels are left: a big body can't be shot away pixel by pixel in the time a fight has.
+- Every second battery lost leaves an **ammo crate**. No tank of theirs brings them down (`out_of_fuel`).
+- A heart (`boss.Core`) shot in two stays where it is until too little of it is left.
+- Bodies that lie on top of each other are `stacked`: a blast beside the pile hits only the nearest (`main._blast_near`).
+- Heavy weapons: any number of `beams` at once, each like the Maw's (section 14), and `marked` circles where a bomb or shell bursts after a moment:
+  whoever is still inside loses 35 shield, or gets a crater of 7 px (`BOMB` in `main.gd`).
 
 ### Cyclone
 
@@ -357,6 +375,23 @@ three blades each that turn against each other. About 420 px across.
   | gun only, braking | ~95 to 140 s |
   | gun, and rockets into the open eye | ~90 to 130 s |
   | gun only, sweeping or staying in the middle | not down after 120 s, eye hardly touched |
+
+### Vertigo
+
+`vertigo.gd`, `enemies/vertigo/`. A tower seen from above, about 640 px across: five floors of three corners each, every floor smaller and turned 12°
+further than the one below, round a glowing core (critical). Two side towers on its arms turn the other way. 19 bodies; the arms and the core
+take 3 hits per pixel, floors and side towers 2.
+
+- **Twisted** (12 s): the corners of the lowest floor throw spirals while the tower turns, and the side towers' spirals run against them, for 4 of every
+  6.4 s. The turrets on the three lowest floors and the side towers aim.
+- **In line** (9 s): the floors turn on until the slots between their corners make one lane, straight down; lines show where the beams will go for 1.6 s. Then
+  a beam burns out of each corner of the lowest floor, and the whole tower swings 0.5 rad to one side, to the other and back. The lane ends at the core. Once the core
+  has lost 24 % (`FLINCH`) in one line-up, the floors twist shut again.
+- **From the outside in**: each corner comes loose at 80 % and makes the rest turn and fire 5 % faster (`FASTER`). A beam or a spiral goes with its
+  corner. With 5 corners left the core throws spirals of its own. A side tower comes loose at 75 %, or falls with its arm.
+- It goes down with its core, or with the middle of its arms.
+- **Measured** (scripted players, as for the Cyclone): about 120 s with the gun, invulnerable and aiming almost perfectly; a simple dodging one survived the
+  80 s it was given.
 
 ### Crescent
 
@@ -392,8 +427,8 @@ now:
 `main._spawning`:
 
 - After `WAVES_PER_STAGE` (10) waves, no new enemies spawn.
-- Once the sky is clear, the boss comes down to its `hover_y` (`BOSS_Y`, unless it has its own: the Cyclone's is 190) and sweeps side to
-  side, moving up and down a little as it goes (`BOSS_BOB`, 40 px, in `enemy.gd`; the Cyclone 15). It never flies
+- Once the sky is clear, the boss comes down to its `hover_y` (`BOSS_Y`, unless it has its own, like the Cyclone's 190) and sweeps side to
+  side, moving up and down a little as it goes (`BOSS_BOB`, 40 px, in `enemy.gd`; the newer ones 15). It never flies
   past; it stays until it is brought down (or the player dies).
 - When it is gone, it leaves a choice of three crates ([`weapon-design.md`](weapon-design.md) section 15). Once one is
   taken (or after `LEAVE_WAIT`, 25 s) the player's ship flies off the top of the screen, and an intermezzo leads to the
@@ -550,7 +585,7 @@ dies with the nucleus in the middle (critical).
 - When the middle dies, all the other live cells go free at once. A cell flies like a wasp, has no shield, fires at the player and dies with its
   nucleus. The Colony is one kill, its cells none.
 
-**Bodies that belong to a ship** (jaws, links, the Cyclone's blades) are `limb.gd`: each has its own pixels, holes and tear-offs, takes shots like
+**Bodies that belong to a ship** (jaws, links, the parts of a boss) are `limb.gd`: each has its own pixels, holes and tear-offs, takes shots like
 any ship, and is put in its place by its `host` every frame. They share the host's shield and stun, don't push or grind their own ship (`kin`),
 can't be dragged by Gravity (`led`), and fall when it is lost. `limbs()` makes them, `main._add_limbs` adds them, for a boss too. `hold()` pins one by its
 `pivot`.

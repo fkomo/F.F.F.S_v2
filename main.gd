@@ -34,7 +34,8 @@ const MINDS := {"urchin": preload("res://urchin.gd"), "hive": preload("res://hiv
 	"maw": preload("res://maw.gd"), "serpent": preload("res://serpent.gd"),
 	"lancer": preload("res://lancer.gd"), "wraith": preload("res://wraith.gd"), "lodestone": preload("res://lodestone.gd"),
 	"facet": preload("res://facet.gd"), "gemini": preload("res://gemini.gd"), "colony": preload("res://colony.gd"),
-	"cyclone": preload("res://cyclone.gd")}
+	"cyclone": preload("res://cyclone.gd"),
+	"vertigo": preload("res://vertigo.gd")}
 const WASP := "res://enemies/hive/wasp.json"
 const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json"}
 const WAVES_PER_STAGE := 10  # then no more enemies, and the stage's boss comes once the sky is clear
@@ -184,6 +185,7 @@ const WEAPONS := {
 const SPAT := {"crater": 2, "shield": 10.0, "color": Color("b55cff")}
 const ENEMY_SHOT := {"speed": 240.0, "energy": 3, "crater": 1, "aim_error": 0.12, "color": Color("ff4d6d")}
 const BEAM := {"shield": 65.0, "power": 45.0, "crater": 1, "color": Color("ff8a3c")}  # the Maw's: shield drained, holes burnt / s
+const BOMB := {"shield": 35.0, "crater": 7}  # what a bomb or a shell does to the ship in its circle
 const BEAM_SIDES := [0.0, -4.0, 4.0]  # its rays, px off the middle
 const WIRE := {"shield": 65.0, "power": 55.0, "crater": 1, "color": Color("ff7ae8")}  # Gemini's, as BEAM
 const BEND_R := 160.0  # px from a Lodestone its pull on shots begins at ...
@@ -261,6 +263,7 @@ var loops := {}  # looping weapon sounds: name -> [time it stops, position]
 var laser_cuts := []  # ends of the cutters a split beam throws from laser_end
 var _laser_acc := 0.0
 var particles := []  # each: {pos, vel, life, t, color, size, drag, grow, glow}
+var bombs := []  # places about to be hit by a bomb or a shell, each: {pos, r, t, life: s until it bursts}
 var muzzles := []  # muzzle / impact flashes, each: [pos, dir, age, color, size]
 var shake := 0.0
 var fx: Node2D  # additive-blended layer on top of everything
@@ -408,7 +411,7 @@ func _enter(name: String) -> void:
 		for n in get_tree().get_nodes_in_group(g):
 			n.queue_free()
 	for a in [scars, buildings, bullets, enemy_bullets, pickups, scrap, particles, flames, shrapnel, flying, rings,
-			wells, mines, strings, novas, coming, blasts, muzzles, rails]:
+			wells, mines, strings, novas, coming, blasts, bombs, muzzles, rails]:
 		a.clear()
 	_gen_row = 0
 	wave = []
@@ -503,6 +506,7 @@ func _process(delta: float) -> void:
 	_move_flying()
 	_move_beams(delta * Enemy.slow)
 	_move_wires(delta * Enemy.slow)
+	_move_bombs(delta * Enemy.slow)
 	_lure(delta)
 	_rams()
 	_crashes_between(delta)
@@ -555,6 +559,8 @@ func _spawning(delta: float) -> void:
 			_boss_task = -1
 			boss = _add_enemy(_boss_next, Vector2(VIEW.x / 2.0, -_boss_next.reach()))
 			_add_limbs(boss, _boss_limbs)
+			if boss.has_method("_place"):  # not one frame where they were built
+				boss._place(0.0)
 			for l in _boss_limbs:  # what comes off them leaves scrap too
 				l.debris.connect(_drop_scrap.bind(l))
 			_boss_limbs = []
@@ -1480,12 +1486,21 @@ func _go_off(b: Dictionary) -> void:
 
 ## Blows an `end_blast` crater into the near side of every ship within BLAST_REACH, or drains its shield.
 func _blast_near(p: Vector2, w: Dictionary) -> void:
+	var piles := {}  # kin -> the nearest of the bodies that lie on top of each other
+	var struck := []  # [ship, where]
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e.intangible:
 			continue
 		var q := _edge(e, p)
 		if q.distance_to(p) > BLAST_REACH:
 			continue
+		if not e.stacked:
+			struck.append([e, q])
+		elif not piles.has(e.kin) or q.distance_to(p) < piles[e.kin][1].distance_to(p):
+			piles[e.kin] = [e, q]
+	for hit in struck + piles.values():
+		var e: Node2D = hit[0]
+		var q: Vector2 = hit[1]
 		if not _soak(e, q, w.shield):
 			e.blast(e.to_local(q), w.end_blast)
 
@@ -1865,7 +1880,8 @@ func spawn_enemy(def_path: String, pos: Vector2) -> Node2D:
 func _add_limbs(e: Node2D, limbs: Array) -> void:
 	for l in limbs:
 		_add_enemy(l, l.position)
-		move_child(l, e.get_index())  # drawn under it, the later ones over the earlier
+		if not l.above:
+			move_child(l, e.get_index())  # drawn under it, the later ones over the earlier
 
 
 func _add_enemy(e: Node2D, pos: Vector2) -> Node2D:
@@ -1873,6 +1889,7 @@ func _add_enemy(e: Node2D, pos: Vector2) -> Node2D:
 	e.shoot.connect(_on_enemy_shoot)
 	e.spat.connect(_on_enemy_shoot.bind(0.0))
 	e.strained.connect(_on_strained)
+	e.marked.connect(func(p: Vector2, r: float, wait: float): bombs.append({"pos": p, "r": r, "t": 0.0, "life": wait}))
 	if not e.minor:
 		e.destroyed.connect(_on_enemy_destroyed)
 		e.debris.connect(_drop_scrap.bind(e))
@@ -1924,41 +1941,64 @@ func _on_launched(pos: Vector2, rot: float, hive: Node2D) -> void:
 	Sfx.play("drones", pos, 6.0)
 
 
-## What the Maws aim and burn: each beam runs from the throat to the first asteroid, shield or hull of the player's in
-## its way (`end`). It drains the shield, then burns holes; a Reflector just stops it.
+## What the Maws and the bosses aim and burn: each beam runs from its muzzle to the first asteroid, shield or hull of the player's in
+## its way (`end`), or as far as it reaches (`len`). It drains the shield, then burns holes; a Reflector just stops it.
 func _move_beams(delta: float) -> void:
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if e.beam.is_empty() or e.is_queued_for_deletion():
+		if not e.is_queued_for_deletion():
+			if not e.beam.is_empty():
+				_move_beam(e.beam, delta)
+			for b in e.beams:
+				_move_beam(b, delta)
+
+
+func _move_beam(b: Dictionary, delta: float) -> void:
+	var hits := 0
+	if b.on:
+		loops["laser"] = [time + 0.15, b.from]
+		b.burn = b.get("burn", 0.0) + BEAM.power * delta
+		hits = int(b.burn)
+		b.burn -= hits
+	var drained := false
+	for i in BEAM_SIDES.size() if b.on else 1:
+		var p: Vector2 = b.from + b.dir.orthogonal() * BEAM_SIDES[i]
+		var on := _beam_end(p, b.dir, b.get("len", VIEW.length()))
+		if i == 0:
+			b.end = on[0]
+		if not b.on or on[1] == null:
 			continue
-		var b: Dictionary = e.beam
-		if b.on:
-			loops["laser"] = [time + 0.15, b.from]
-			e.set_meta("burn", e.get_meta("burn", 0.0) + BEAM.power * delta)
-		var hits := int(e.get_meta("burn", 0.0)) if b.on else 0
-		if hits > 0:
-			e.set_meta("burn", e.get_meta("burn") - hits)
-		var drained := false
-		for i in BEAM_SIDES.size() if b.on else 1:
-			var p: Vector2 = b.from + b.dir.orthogonal() * BEAM_SIDES[i]
-			var on := _beam_end(p, b.dir)
-			if i == 0:
-				b.end = on[0]
-			if not b.on or on[1] == null:
-				continue
-			var at: Vector2 = on[0]
-			if on[1] == player and player.shield_covers(at):
-				if not drained and not _on("REFLECTOR") and not player.invulnerable:
-					player.shield_hit(at, BEAM.shield * delta)
-				drained = true
-				if randf() < 0.4:
-					_hit_fx(at, b.dir, player.shield_color, Color.TRANSPARENT, 1)
-				continue
-			if (hits + i) % BEAM_SIDES.size() == 0 and hits > 0 or hits >= BEAM_SIDES.size():  # the rays take turns
-				var c: Color = on[1].color_at(on[1].to_local(at))
-				if on[1].hit(on[1].to_local(at), BEAM.crater):
-					_hit_fx(at, b.dir, BEAM.color, c, 2)
-					if on[1] == player:
-						Sfx.play("hit_player", at)
+		var at: Vector2 = on[0]
+		if on[1] == player and player.shield_covers(at):
+			if not drained and not _on("REFLECTOR") and not player.invulnerable:
+				player.shield_hit(at, BEAM.shield * delta)
+			drained = true
+			if randf() < 0.4:
+				_hit_fx(at, b.dir, player.shield_color, Color.TRANSPARENT, 1)
+			continue
+		if (hits + i) % BEAM_SIDES.size() == 0 and hits > 0 or hits >= BEAM_SIDES.size():  # the rays take turns
+			var c: Color = on[1].color_at(on[1].to_local(at))
+			if on[1].hit(on[1].to_local(at), BEAM.crater):
+				_hit_fx(at, b.dir, b.get("color", BEAM.color), c, 2)
+				if on[1] == player:
+					Sfx.play("hit_player", at)
+
+
+## The circles bombs and shells are about to burst in: whoever is still inside then loses shield, or a piece of hull.
+func _move_bombs(delta: float) -> void:
+	for b in bombs:
+		b.t += delta
+		if b.t < b.life:
+			continue
+		_explosion(b.pos, b.r * 0.6)
+		if not _alive() or player.away:
+			continue
+		var q := _edge(player, b.pos)
+		if q.distance_to(b.pos) > b.r or player.invulnerable or _on("REFLECTOR") and player.shield > 0.0:
+			continue
+		if not _soak(player, q, BOMB.shield):
+			player.blast(player.to_local(q), BOMB.crater)
+			Sfx.play("hit_player", q)
+	bombs = bombs.filter(func(b): return b.t < b.life)
 
 
 ## Gemini's wires: whatever lies across a live one, enemies too, loses its shield and is then cut. A Reflector takes it at no cost.
@@ -1999,12 +2039,11 @@ func _move_wires(delta: float) -> void:
 						Sfx.play("hit_player", q)
 
 
-## Follows a Maw's beam from p. Returns [where it ends, what it meets: the player, an asteroid or null].
-func _beam_end(p: Vector2, dir: Vector2) -> Array:
+## Follows a beam from p for up to `far` px. Returns [where it ends, what it meets: the player, an asteroid or null].
+func _beam_end(p: Vector2, dir: Vector2, far: float) -> Array:
 	var things := get_tree().get_nodes_in_group("rocks")
 	if _alive() and not player.away:
 		things.append(player)
-	var far := VIEW.length()
 	var met: Node2D = null
 	for t in things:  # only the stretch of the beam that passes a thing is followed px by px
 		var to: Vector2 = t.position - p
@@ -2581,8 +2620,9 @@ func _draw_fx() -> void:
 			Fx.wire(fx, e.wire[0], e.wire[1], e.live, e.charge, WIRE.color, time)
 		if e.lode > 0.0:
 			Fx.lode(fx, e.position, LURE_R, e.lode, Color("b55cff"), time)
-		if e.beam.has("end"):
-			Fx.maw_beam(fx, e.beam.from, e.beam.end, e.beam.on, e.charge, BEAM.color, time)
+		for b in [e.beam] + e.beams:
+			if b.has("end"):
+				Fx.maw_beam(fx, b.from, b.end, b.on, b.get("charge", e.charge), b.get("color", BEAM.color), time)
 		if not e.intangible and not e.veiled:
 			for p in e.skeleton.size():
 				if e.explosive[p] > 0:  # a tank that hasn't blown yet
@@ -2590,6 +2630,8 @@ func _draw_fx() -> void:
 		if e.diving:  # closing brackets: this one is coming for you
 			for i in 4:
 				fx.draw_arc(e.position, 62.0, time * 4.0 + i * PI / 2, time * 4.0 + i * PI / 2 + 0.8, 10, Color(1.0, 0.3, 0.35, 0.9), 2.0)
+	for b in bombs:
+		Fx.bomb_mark(fx, b.pos, b.r, b.t / b.life, ENEMY_SHOT.color)
 	for f in flying:
 		if f.has("spine") and is_instance_valid(f.d):
 			Fx.spine(fx, f.d.position, f.d.vel.normalized(), f.d.size * 0.5)

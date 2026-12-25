@@ -25,13 +25,14 @@ extends "res://destructible.gd"
 
 ## Hooks for ships with ways of their own: `_course` (where it flies), `_turn`, `_fire`, `limbs` (bodies that move with
 ## it) and `charge_points` (what glows before it fires). urchin.gd, hive.gd, wasp.gd, maw.gd, serpent.gd,
-## lancer.gd, wraith.gd, gemini.gd, colony.gd and the boss cyclone.gd use them.
+## lancer.gd, wraith.gd, gemini.gd, colony.gd and the bosses (cyclone.gd, boss.gd) use them.
 
 signal flung(img: Image, pos: Vector2, vel: Vector2, rot: float)  # threw a piece of itself (urchin.gd)
 signal budded(cell: Node2D)  # a piece of it flies on as a ship of its own (colony.gd)
 signal launched(pos: Vector2, rot: float)  # sent out a wasp (hive.gd)
 signal shoot(pos: Vector2, dir: Vector2)  # dir zero: aimed at the player (main._on_enemy_shoot)
 signal spat(pos: Vector2, dir: Vector2)  # a shot of a pattern: exactly along dir (blade.gd)
+signal marked(pos: Vector2, radius: float, delay: float)  # a bomb or shell will burst there (main.bombs)
 signal strained(pos: Vector2)  # shots are braking its spin, here (cyclone.gd)
 signal dived(pos: Vector2)  # it gave up flying and goes for its prey
 signal crashed(pos: Vector2)  # hit the ground after a stall; main picks the effect by terrain
@@ -60,10 +61,13 @@ static var mark := Vector2.INF  # where the player is, for the ships that face i
 static var quarry: Node2D  # the player's ship, for what dives at it without having been given a prey
 var minor := false  # part of another enemy, or launched by one: no kill, no crate, no scrap
 var led := false  # moved by another body (limb.gd): nothing pushes, drags or links to it
+var above := false  # a limb drawn over its ship, not under it
+var stacked := false  # lies over or under others of its kin: a blast beside them reaches only the nearest one
 var kin := 0  # bodies with the same number belong together and don't touch each other; 0 = on its own
 var charge := 0.0  # 0..1 as it is about to fire, for the glow at charge_points()
 var veiled := false  # its tank doesn't glow: something covers it
 var beam := {}  # a beam it aims or fires: {from, dir, on}; main._move_beams adds `end` and does the damage
+var beams := []  # more of them at once, each as `beam`, and if it likes: len (px it reaches), color, charge
 var lane := PackedVector2Array()  # from, to: the way it is about to charge (lancer.gd); main draws it
 var path := PackedVector2Array()  # the way it is about to fly (blade.gd); main draws it
 var wire := PackedVector2Array()  # from, to: a cutting wire (gemini.gd); main._move_wires does the damage once it is `live`
@@ -238,6 +242,7 @@ func _go_down(z := 0.0) -> void:
 	shield = 0.0
 	charge = 0.0
 	beam = {}
+	beams = []
 	z_index = -2  # sinks below the planes still flying
 	_spin = 3.0 * (signf(z) if z != 0.0 else 1.0)
 

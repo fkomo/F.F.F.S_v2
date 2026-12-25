@@ -1,0 +1,37 @@
+{
+	"sprite": "floor_4.png",
+	"mask": "floor_4_parts.png",
+	"guns": [
+		[
+			0,
+			6
+		]
+	],
+	"pivot": [
+		19,
+		-17
+	],
+	"hull": 2,
+	"spin": [
+		0.5,
+		0.5
+	],
+	"parts": [
+		{
+			"name": "root",
+			"critical": 0.35,
+			"color": "#ffffff"
+		},
+		{
+			"name": "tip",
+			"parent": "root",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "edge",
+			"parent": "root",
+			"armor": 4,
+			"color": "#b44cff"
+		}
+	]
+}

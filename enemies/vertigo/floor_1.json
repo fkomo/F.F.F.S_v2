@@ -1,0 +1,50 @@
+{
+	"sprite": "floor_1.png",
+	"mask": "floor_1_parts.png",
+	"guns": [
+		[
+			0,
+			10
+		],
+		[
+			53,
+			80
+		],
+		[
+			57,
+			80
+		]
+	],
+	"pivot": [
+		55,
+		-34
+	],
+	"hull": 2,
+	"spin": [
+		0.5,
+		0.5
+	],
+	"parts": [
+		{
+			"name": "root",
+			"critical": 0.35,
+			"color": "#ffffff"
+		},
+		{
+			"name": "tip",
+			"parent": "root",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "edge",
+			"parent": "root",
+			"armor": 4,
+			"color": "#b44cff"
+		},
+		{
+			"name": "turret",
+			"parent": "root",
+			"color": "#ffdf00"
+		}
+	]
+}

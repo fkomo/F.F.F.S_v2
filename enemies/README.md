@@ -21,7 +21,7 @@ Each enemy is a folder with three files:
   `front: [x, y]`: which way its front points in the sprite (default `[0, 1]`, the nose at the bottom); it faces, dives
   and fires that way. The Skew's is `[-1, 0]`, its armoured blade on the left.
   `pivot: [x, y]`: the point of the sprite a body that belongs to a ship is pinned by and turns about (default: the middle; it may lie
-  outside the sprite). The Cyclone's blades have the middle of the hub.
+  outside the sprite). The bodies of a boss have the middle of the boss, or the point they turn round.
   `mirror: true`: half of these ships come x-mirrored (sprite, mask, guns and front flipped left for right).
 
 Design rules for every mechanic (tanks, plates, shields, joints, flight, guns): `docs/enemy-design.md`.
@@ -35,6 +35,6 @@ first is the nose gun the laser fires from) and `"tail": [x, y]`, the muzzle its
 `tools/gen_ships.py` generates the enemies (War Halo, Warden, Kite, Lantern, Liner, Triskel, Rift, Eclipse, Skew, Prism, Urchin, Hive, Maw, Serpent, Lancer, Wraith, Lodestone, Facet, Gemini, Colony, and the unused Hammer and Strider) with the hard-surface renderer in `tools/hs.py`; `tools/gen_sprites.py` the Classic player ship and the old test plane, `tools/talon.py` the Talon, `tools/gen_boss.py` the Crescent boss (unused now), `tools/gen_warships.py` the bosses since, for now the Cyclone. Edit the
 script and run it again (it overwrites the folder), or paint the PNGs by hand and stop using the generator.
 A folder can hold more bodies that go with its ship: `<body>.json`, `<body>.png` and `<body>_parts.png` in the same format
-(the Hive's `wasp`, the Maw's `jaw`, the Serpent's `gun`, `plate`, `tank` and `tail` links, the Cyclone's `blade`, `rear`, `eye` and `shutter`). Pixels in a glow colour of
+(the Hive's `wasp`, the Maw's `jaw`, the Serpent's `gun`, `plate`, `tank` and `tail` links, the Cyclone's `blade`, `rear`, `eye` and `shutter`, and the bodies of the bosses after it). Pixels in a glow colour of
 `tools/hs.py` pulse with light in the game.
 After changing PNGs, reimport: `docs/technical.md` section 2.

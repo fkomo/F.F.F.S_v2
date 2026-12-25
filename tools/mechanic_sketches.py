@@ -826,23 +826,29 @@ def wire(sc, t):
         target(sc, (222, 90), 13)
 
 
+def pinned(sc, name, at, k, rot=0, mirror=False):
+    """A body of a boss at scale k, its pivot at `at`, turned rot degrees round it."""
+    s = Ship(name, (0, 0), k)
+    folder, _, own = name.partition("/")
+    d = json.load(open(os.path.join(REPO, "enemies", folder, (own or folder) + ".json"), encoding="utf-8"))
+    w, h = (v / k for v in s.img.size)
+    px, py = d.get("pivot", [w / 2, h / 2])
+    im = s.img.transpose(Image.FLIP_LEFT_RIGHT) if mirror else s.img
+    px = w - px if mirror else px
+    r = int(max(s.img.size)) + 4
+    big_ = Image.new("RGBA", (2 * r, 2 * r), (0, 0, 0, 0))
+    big_.paste(im, (round(r - px * k), round(r - py * k)))
+    s.img = big_.rotate(-rot, Image.NEAREST)
+    s.px = s.img.load()
+    s.ox, s.oy = round(at[0] - r), round(at[1] - r)
+    s.pos = at
+    sc.ships.append(s)
+    return s
+
+
 def cyclone_ship(sc, c, k, front, rear, open_, without=None):
     """The Cyclone at c, its rotors turned to front and rear (degrees); open_: its shutters aside; without: a blade that is away."""
-    def limb(name, at, rot, mirror=False):
-        s = Ship("cyclone/" + name, (0, 0), k)
-        d = json.load(open(os.path.join(REPO, "enemies", "cyclone", name + ".json"), encoding="utf-8"))
-        w, h = (v / k for v in s.img.size)
-        px, py = d.get("pivot", [w / 2, h / 2])
-        im = s.img.transpose(Image.FLIP_LEFT_RIGHT) if mirror else s.img
-        px = w - px if mirror else px
-        r = 200
-        big_ = Image.new("RGBA", (2 * r, 2 * r), (0, 0, 0, 0))
-        big_.paste(im, (round(r - px * k), round(r - py * k)))
-        s.img = big_.rotate(-rot, Image.NEAREST)
-        s.px = s.img.load()
-        s.ox, s.oy = round(at[0] - r), round(at[1] - r)
-        s.pos = at
-        sc.ships.append(s)
+    limb = lambda name, at, rot, mirror=False: pinned(sc, "cyclone/" + name, at, k, rot, mirror)
     for i in range(3):
         limb("rear", c, rear + 120 * i, True)
     for i in range(3):
@@ -879,6 +885,61 @@ def thrown_blade(sc, t):
     if t == 2:
         s = sc.ship("cyclone/blade", (264, 112), 0.3)
         arrow(sc, (284, 95), (282, 135), SHOT)
+
+
+def vertigo_ship(sc, c, k, turn, step, without=()):
+    """The Vertigo at c: its lowest floor turned to turn (degrees), each next one step further. without: corners (floor, third) that are gone."""
+    pinned(sc, "vertigo", c, k)
+    for side in (-1, 1):
+        pinned(sc, "vertigo/side", off(c, side * 246 * k, -50 * k), k, side * -25, side > 0)
+    for f in range(5):
+        for i in range(3):
+            if (f, i) not in without:
+                pinned(sc, "vertigo/floor_%d" % f, c, k, turn + step * f + 120 * i)
+    pinned(sc, "vertigo/core", c, k, turn + step * 5)
+
+
+def beam_line(sc, p, ang, length=400, col=CYAN):
+    q = off(p, math.cos(math.radians(ang)) * length, math.sin(math.radians(ang)) * length)
+    for w, a_ in ((9, 60), (5, 130)):
+        sc.glow_line(p, q, col, w, a_)
+    sc.glow_line(p, q, WHITE, 2, 255)
+
+
+def line_up(sc, t):
+    c, k = (150, 78), 0.45
+    if t == 1:
+        vertigo_ship(sc, c, k, 20, 12)
+        for i in range(3):
+            for n in range(1, 5):
+                ang = math.radians(110 + 120 * i - n * 11)
+                q = off(c, math.cos(ang) * (84 + n * 17), math.sin(ang) * (84 + n * 17))
+                if q[1] > 10:
+                    sc.dot(q, 2.5, SHOT)
+        me(sc, (215, 205), 0.7)
+        spin_arrow(sc, c, 92, True, CYAN)
+    else:
+        vertigo_ship(sc, c, k, 60, 0)
+        for a_ in (30, 150):
+            beam_line(sc, off(c, math.cos(math.radians(a_)) * 80, math.sin(math.radians(a_)) * 80), a_)
+        me(sc, (150, 205), 0.7)
+        tracer(sc, (150, 180), (150, 96), YELLOW)
+        target(sc, (150, 84), 13)
+
+
+def loose(sc, t):
+    c, k = (150, 70), 0.45
+    vertigo_ship(sc, c, k, 0, 12, () if t == 1 else ((0, 0), (1, 0)))
+    me(sc, (150, 210), 0.7)
+    if t == 1:
+        tracer(sc, (150, 184), (150, 148), YELLOW)
+        target(sc, (150, 132), 14)
+    else:
+        for f, at, rot in ((0, (60, 150), 50), (1, (232, 140), -60)):
+            pinned(sc, "vertigo/floor_%d" % f, at, k, rot)
+        bits(sc, (150, 125), 20, 34)
+        spin_arrow(sc, c, 88, True, SHOT)
+        big(sc.md, 116, 160, "FASTER", SHOT)
 
 
 def cells_free(sc, t):
@@ -988,6 +1049,10 @@ MECHANICS = [
                             ("STOPPED", "ITS EYE OPENS FOR A MOMENT.", "SHOOT IT THROUGH THE GAP.")]),
     ("thrown-blade", SHOT, thrown_blade, [("MARKS ITS PATH", "THE CYCLONE IS ABOUT TO THROW", "A BLADE ALONG THE LINE."),
                                           ("ONCE ROUND", "STAY INSIDE THE LOOP. IT RETURNS", "TO ITS PLACE.")]),
+    ("line-up", CYAN, line_up, [("TWISTED", "THE VERTIGO'S CORNERS THROW", "SPIRALS. ITS CORE IS COVERED."),
+                                ("IN LINE", "BEAMS BURN, AND A LANE LEADS TO THE", "CORE. MOVE ALONG WITH IT.")]),
+    ("coming-loose", ORANGE, loose, [("SHOOT ONE CORNER", "FROM THE LOWEST FLOOR UP.", ""),
+                                     ("IT COMES LOOSE", "WHAT IS LEFT IS SMALLER,", "AND FASTER.")]),
 ]
 
 
