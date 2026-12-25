@@ -29,6 +29,7 @@ const SOLSTICE := "res://enemies/solstice/solstice.json"
 const AMETHYST := "res://enemies/amethyst/amethyst.json"
 const GORDIAN := "res://enemies/gordian/gordian.json"
 const NIGHTFALL := "res://enemies/nightfall/nightfall.json"
+const PHALANX := "res://enemies/phalanx/phalanx.json"
 const VERTIGO := "res://enemies/vertigo/vertigo.json"
 const CRESCENT := "res://enemies/crescent/crescent.json"  # the first boss: kept, but no stage uses it
 const BASE := {"ground": "", "scroll": 22.0, "shadow": 1.0, "dark": 1.0, "tint": Color.BLACK, "on_clouds": false,
@@ -43,7 +44,7 @@ const STAGES := {
 	"EDGE OF SPACE": {"shader": "res://stages/edge.gdshader", "shadow": 0.0, "falls": "burn", "fall": 1.6, "sink": 0.3, "drag": 0.4,
 		"smoke": 0.12, "air": 0.5, "boss": GORDIAN},
 	"SPACE": {"shader": "res://stages/space.gdshader", "scroll": 30.0, "shadow": 0.0, "falls": "drift", "drag": 0.0,
-		"smoke": 0.0, "fire": false, "air": 0.0, "rocks": true},
+		"smoke": 0.0, "fire": false, "air": 0.0, "rocks": true, "boss": PHALANX},
 	"ALIEN DESCENT": {"shader": "res://stages/descent.gdshader", "shadow": 0.0, "falls": "burn", "fall": 1.6, "sink": 0.3},
 	"ALIEN WASTES": {"shader": "res://stages/wastes.gdshader", "ground": "res://stages/wastes.gd",
 		"tint": Color(0.16, 0.0, 0.02), "boss": VERTIGO},

@@ -224,6 +224,7 @@ Design rules:
     | Colony | a shell round every cell, the middle one between the necks; the necks are bare |
     | Cyclone | outer edges and tips of all six blades, blocks round the hub, a strip on each shutter; the eye has none |
     | Amethyst | the inner end of each arm, the front corners of the hub, a facet of each stone |
+    | Phalanx | the ship's six corners, the front corners of each shield |
     | Gordian | the band where it crosses itself, the four claws of the core |
     | Nightfall | wing tips, front edge beside the nose, the doors of each silo; all its closed faces mirror |
     | Solstice | both front corners of each block, the cheeks of each spear; collar and magnets have none |
@@ -339,6 +340,7 @@ built yet uses the **Cyclone**.
 | Earth | Amethyst |
 | Clouds | Nightfall |
 | Edge of space | Gordian |
+| Space | Phalanx |
 | Alien wastes | Vertigo |
 
 All but the Cyclone are a **`boss.gd`** with **`battery.gd`** limbs:
@@ -452,6 +454,24 @@ pieces of the band, one round each place where it crosses itself (even ones brid
 - It goes down with 70 % of its core gone. The boss bar falls with each cut, and with the core.
 - **Structure checks** (`resolve`) run per piece, so none costs more than for a common ship; one body for the whole knot would have been 240 000 px to search.
 - **Measured** (scripted): about 80 to 100 s, for the gun and for gun and rockets; a simple dodging player stayed alive in all runs.
+
+### Phalanx
+
+`phalanx.gd`, `enemies/phalanx/`. A six-sided command ship (critical) and 31 shields of 59 x 68 px, each a body of its own: 17 plain, six turrets, four coils,
+four bombs. Every shield has its place in each formation, so one that is lost leaves a gap for good.
+
+- **The wall**: a honeycomb in front of the ship, 590 px wide. It slides up to 80 px to where the player is, and its turrets fire.
+- **The spear**, after 8 s of wall (`WALL_TIME`): ten shields lock into a wedge above the player. Its lane shows, follows for 0.8 s, then stands still for 1.1 s
+  (`AIM`), and the wedge charges down it at 440 px/s. It stays 225 px from the edge of the screen, so there is a way past on both sides.
+- **The ring**, next: eleven shields take their places round the player, one of twelve empty, close from 240 to 172 px in 6 s and fire inwards.
+- On their way to a place shields fly over the player (`aloft`); in it they can be rammed.
+- **Coils**: each feeds the forcefield of two shields next to it, and 25 per s of the ship's own (200). With all four gone the ship has none.
+- **Bombs** wreck the shields within 84 px, so they are worth most in the wall.
+- **Masts**: one with less than half left lets its sixth of the shields fall.
+- **The shell**: with ten or fewer left they close round the ship, turning, and fire outwards.
+- It goes down with 18 % of its core gone. Half of the boss bar are the shields.
+- **Measured** (scripted, invulnerable): about 100 s, for the gun and for gun and rockets. A simple dodging player lived through
+  the 50 s of both runs; with less room beside the spear it had died to it often. 32 bodies cost no frame rate: few frames over 25 ms without a screen, most of them explosions.
 
 ### Solstice
 

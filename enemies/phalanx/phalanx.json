@@ -1,0 +1,83 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"pivot": [
+		89,
+		101
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "core",
+			"critical": 0.82,
+			"color": "#ffffff"
+		},
+		{
+			"name": "mast_0",
+			"parent": "core",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "mast_1",
+			"parent": "core",
+			"color": "#b44cff"
+		},
+		{
+			"name": "mast_2",
+			"parent": "core",
+			"color": "#ffdf00"
+		},
+		{
+			"name": "mast_3",
+			"parent": "core",
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "mast_4",
+			"parent": "core",
+			"color": "#ff0089"
+		},
+		{
+			"name": "mast_5",
+			"parent": "core",
+			"color": "#78ff4c"
+		},
+		{
+			"name": "side_0",
+			"parent": "core",
+			"armor": 4,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "side_1",
+			"parent": "core",
+			"armor": 4,
+			"color": "#ff884c"
+		},
+		{
+			"name": "side_2",
+			"parent": "core",
+			"armor": 4,
+			"color": "#00ff9f"
+		},
+		{
+			"name": "side_3",
+			"parent": "core",
+			"armor": 4,
+			"color": "#f04cff"
+		},
+		{
+			"name": "side_4",
+			"parent": "core",
+			"armor": 4,
+			"color": "#c9ff00"
+		},
+		{
+			"name": "side_5",
+			"parent": "core",
+			"armor": 4,
+			"color": "#4ca5ff"
+		}
+	]
+}

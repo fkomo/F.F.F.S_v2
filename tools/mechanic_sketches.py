@@ -1127,6 +1127,79 @@ def net_of_light(sc, t):
     me(sc, (150, 190) if t == 1 else (46, 140), 0.6)
 
 
+def shield(sc, kind, at, k, rot=0.0):
+    pinned(sc, "phalanx/" + kind, at, k, rot)
+
+
+def shield_ring(sc, c, k, r, lost=()):
+    for n in range(1, 12):
+        if n not in lost:
+            a = n * 30 + 100
+            q = math.radians(a)
+            shield(sc, "gun" if n % 3 == 0 else "wall", (c[0] + math.cos(q) * r, c[1] + math.sin(q) * r), k, a + 90)
+
+
+def closing_ring(sc, t):
+    c = (150, 126)
+    if t == 1:
+        shield_ring(sc, c, 0.62, 88)
+        me(sc, c, 0.6)
+        arrow(sc, (c[0] + math.cos(math.radians(100)) * 45, c[1] + 45), (c[0] + math.cos(math.radians(100)) * 100, c[1] + 100), CYAN)
+    else:
+        shield_ring(sc, c, 0.62, 76, (4, 5, 8))
+        me(sc, c, 0.6)
+        bits(sc, (c[0] - 66, c[1] - 38), 14, 22, ORANGE)
+        for a in (235, 340):
+            q = math.radians(a)
+            arrow(sc, (c[0] + math.cos(q) * 40, c[1] + math.sin(q) * 40), (c[0] + math.cos(q) * 98, c[1] + math.sin(q) * 98), CYAN)
+
+
+def locked_bomb(sc, t):
+    k = 0.85
+    for row, n in ((0, 5), (1, 4)):
+        for i in range(n):
+            at = (150 + (i - (n - 1) / 2) * 59 * k, 64 + row * 51 * k)
+            mid = row == 0 and i == 2
+            if t == 1 or row == 0 and i in (0, 4) or row == 1 and i in (0, 3):
+                shield(sc, "bomb" if mid else "wall", at, k)
+    if t == 1:
+        sc.ring((150, 64), 26, SHOT, 220, 1)
+        me(sc, (150, 208), 0.8)
+        tracer(sc, (150, 182), (150, 134), YELLOW)
+    else:
+        for r, a in ((56, 60), (38, 110), (20, 220)):
+            sc.dot((150, 70), r, ORANGE if r > 20 else WHITE, a)
+        bits(sc, (150, 76), 40, 60, ORANGE)
+        me(sc, (150, 208), 0.8)
+
+
+def link(sc, p, q):
+    sc.fd.line([p, q], fill=a(GREEN, 120), width=5)
+    sc.fd.line([p, q], fill=a(GREEN, 230), width=1)
+
+
+def steering_masts(sc, t):
+    c = (150, 66)
+    pinned(sc, "phalanx", c, 0.72)
+    m = (c[0] - 57, c[1] + 33)
+    away = ((64, 160, 40), (104, 178, -30)) if t == 2 else ((64, 146, 0), (107, 146, 0))
+    if t == 1:
+        for x, y, _ in away:
+            link(sc, m, (x, y - 14))
+    for x, y, q in away:
+        shield(sc, "wall", (x, y), 0.72, q)
+    for x in (193, 236):
+        link(sc, (c[0] + 57, c[1] + 33), (x, 132))
+        shield(sc, "wall", (x, 146), 0.72)
+    if t == 1:
+        sc.ring(m, 13, SHOT, 220, 1)
+    else:
+        sc.dot(m, 13, ORANGE, 150)
+        bits(sc, m, 10, 20, ORANGE)
+        for x, y, _ in away:
+            arrow(sc, (x, y + 24), (x - 6, y + 48), ORANGE)
+
+
 def cells_free(sc, t):
     p = me(sc, (150, 205), 0.8)
     if t == 1:
@@ -1250,6 +1323,12 @@ MECHANICS = [
                                       ("SHOOT A GAP", "THE SHIELD FAILS FOR A MOMENT, AND", "GUN CARS RUN OFF THE END.")]),
     ("net-of-light", SHOT, net_of_light, [("THE CORNERS OPEN", "BEAMS CROSS THE WHOLE SCREEN.", "STAY IN ONE OF THE CELLS."),
                                           ("FEWER BEAMS", "A PIECE THAT FALLS OFF TAKES", "ITS BEAM ALONG.")]),
+    ("closing-ring", CYAN, closing_ring, [("ONE PLACE IS EMPTY", "SHIELDS FLY ROUND YOU AND CLOSE IN.", "THE GAP IS THE WAY OUT."),
+                                          ("GAPS FOR GOOD", "A SHIELD YOU DESTROYED IS MISSING", "FROM EVERY LATER RING.")]),
+    ("locked-bomb", SHOT, locked_bomb, [("A BOMB IN THE WALL", "SOME SHIELDS CARRY A BOMB, AND", "THE OTHERS ARE LOCKED TO THEM."),
+                                        ("SET IT OFF", "IT WRECKS ALL THAT IS LOCKED TO IT.", "")]),
+    ("steering-masts", SHOT, steering_masts, [("A MAST STEERS THEM", "EACH MAST OF THE SHIP HOLDS", "SOME OF ITS SHIELDS."),
+                                              ("SHOOT THE MAST", "WHAT IT STEERED DRIFTS AWAY.", "")]),
     ("line-up", CYAN, line_up, [("TWISTED", "THE VERTIGO'S CORNERS THROW", "SPIRALS. ITS CORE IS COVERED."),
                                 ("IN LINE", "BEAMS BURN, AND A LANE LEADS TO THE", "CORE. MOVE ALONG WITH IT.")]),
     ("coming-loose", ORANGE, loose, [("SHOOT ONE CORNER", "FROM THE LOWEST FLOOR UP.", ""),

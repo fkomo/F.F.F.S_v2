@@ -71,6 +71,7 @@ var beam := {}  # a beam it aims or fires: {from, dir, on}; main._move_beams add
 var beams := []  # more of them at once, each as `beam`, and if it likes: len (px it reaches), color, charge
 var glare := {}  # a star and its light (solstice.gd): {from, r, shafts: [Vector2(from, to angle)], k: 0..1, on, reach, held: [angles]}; main._move_glare
 var lane := PackedVector2Array()  # from, to: the way it is about to charge (lancer.gd); main draws it
+var lane_w := 0.0  # px it is wide to either side, 0 = as its ship
 var path := PackedVector2Array()  # the way it is about to fly (blade.gd); main draws it
 var wire := PackedVector2Array()  # from, to: a cutting wire (gemini.gd); main._move_wires does the damage once it is `live`
 var live := false

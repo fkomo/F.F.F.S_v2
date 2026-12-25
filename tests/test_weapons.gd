@@ -1870,7 +1870,7 @@ func _boss_check() -> bool:
 	assert(not main.boss_fight and main.cleared, "boss gone: the stage is won")
 
 	_bombs_and_beams()
-	for boss in ["vertigo", "solstice", "amethyst", "nightfall", "gordian"]:
+	for boss in ["vertigo", "solstice", "amethyst", "nightfall", "gordian", "phalanx"]:
 		var b := _bring(boss)
 		call("_" + boss, b)
 		for l in main.get_tree().get_nodes_in_group("enemies"):
@@ -2204,6 +2204,81 @@ func _gordian(b: Node2D) -> void:
 	b.band[13]._go_down()
 	_steps(b, 0.1)
 	assert(b.falling, "nothing holds the core")
+
+
+## Shields in formations: wall, spear, ring and shell; coils, bombs and masts.
+func _phalanx(b: Node2D) -> void:
+	assert(b.tiles.size() == 31 and b._kind.count("coil") == 4 and b._kind.count("bomb") == 4 and b._kind.count("gun") == 6)
+	b.mark = Vector2(480, 470)
+	b._phase_t = -99.0
+	_steps(b, 1.0)
+	assert(b.shield > 0.0, "the coils feed the ship")
+	assert(b.lane.is_empty())
+	b._next = 0
+	b._send()
+	assert(b.phase == b.SPEAR_UP and b._role.filter(func(r): return r >= 0).size() == b.SPEAR)
+	_steps(b, b.GATHER + 0.2)
+	assert(b.lane.size() == 2, "its lane is marked")
+	assert(b._mid.x >= b.SPEAR_ROOM and b._mid.x <= b.view().x - b.SPEAR_ROOM, "there is a way past")
+	var x: float = b._mid.x
+	b.mark = Vector2(100, 470)
+	_steps(b, b.AIM)
+	assert(b.phase == b.SPEAR_GO and b._mid.x == x, "the lane stays where it was")
+	_steps(b, 2.0)
+	assert(b.phase == b.WALL and b.lane.is_empty(), "they come back")
+	b._phase_t = -99.0
+	_steps(b, 6.0)
+	b.mark = Vector2(480, 400)
+	b._next = 1
+	b._send()
+	_steps(b, b.GATHER + 1.0)
+	assert(b.phase == b.RING_ON)
+	var places := {}
+	for i in 31:
+		if b._role[i] >= 0:
+			places[b._role[i]] = i
+			assert(not b.tiles[i].aloft, "in its place it can be rammed")
+	assert(places.size() == b.RING - 1, "one place is empty")
+	b.tiles[places[4]]._go_down()
+	b._all_back()
+	b._phase_t = -99.0
+	_steps(b, 4.0)
+	b._next = 1
+	b._send()
+	assert(b._role.filter(func(r): return r == 4).size() == 1 and not b.up(b.tiles[b._role.find(4)]), "a lost shield leaves its place empty")
+	b._all_back()
+	b._phase_t = -99.0
+	_steps(b, 4.0)
+	var bomb: int = b._kind.find("bomb")
+	var near := []
+	for i in 31:
+		if i != bomb and b.up(b.tiles[i]) and b._at[i].distance_to(b._at[bomb]) < b.BOMB_R:
+			near.append([i, b.tiles[i].integrity()])
+	assert(near.size() >= 3)
+	b._burst(bomb)
+	for n in near:
+		var t = b.tiles[n[0]]
+		assert(not b.up(t) or t.integrity() < n[1], "it wrecks what is locked to it")
+	b.count[1] = 0
+	_steps(b, 0.1)
+	for i in range(0, 31, 6):
+		assert(not b.up(b.tiles[i]), "without its mast a sixth falls")
+	assert(b.tiles.filter(b.up).size() > b.LAST)
+	for i in 31:
+		if b._kind[i] == "coil" and b.up(b.tiles[i]):
+			b.tiles[i]._go_down()
+	_steps(b, 0.1)
+	assert(b.shield == 0.0, "no coils, no shield")
+	for i in 31:
+		if b.up(b.tiles[i]) and b.tiles.filter(b.up).size() > b.LAST:
+			b.tiles[i]._go_down()
+	_steps(b, 3.0)
+	assert(b.phase == b.SHELL)
+	for i in 31:
+		if b.up(b.tiles[i]):
+			assert(absf(b._at[i].distance_to(b.mid()) - b.SHELL_R) < 12.0, "they close round the ship")
+	b._go_down()
+	assert(b.tiles.filter(b.up).is_empty() and b.health() == 0.0)
 
 
 func _boss_step(bs: Node2D) -> void:

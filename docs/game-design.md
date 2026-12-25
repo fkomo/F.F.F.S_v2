@@ -67,6 +67,9 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Drops its wings | with enough silos gone the Nightfall sheds its wings, and the middle dives at you | [picture](mechanics/drops-its-wings.png) | `enemy-design.md` section 11 |
 | Cutting the band | light running round in the Gordian's band feeds its core's shield: shoot a gap, and the core is bare for a moment | [picture](mechanics/cut-the-band.png) | `enemy-design.md` section 11 |
 | Net of light | the Gordian's corners open and beams cross the whole screen; stay in a cell | [picture](mechanics/net-of-light.png) | `enemy-design.md` section 11 |
+| Closing ring | shields of the Phalanx fly round you and close in; one place is always empty, and each shield lost leaves another gap for good | [picture](mechanics/closing-ring.png) | `enemy-design.md` section 11 |
+| Locked bomb | four shields of the Phalanx carry a bomb: set off in the wall, it wrecks what is locked to it | [picture](mechanics/locked-bomb.png) | `enemy-design.md` section 11 |
+| Steering masts | each mast of the Phalanx's ship steers a sixth of the shields: without it they fall | [picture](mechanics/steering-masts.png) | `enemy-design.md` section 11 |
 | Line-up | the Vertigo's floors twist and throw spirals; when they line up, beams burn and a lane leads to its core | [picture](mechanics/line-up.png) | `enemy-design.md` section 11 |
 | Coming loose | the corners of the Vertigo's floors drop off one by one; the rest turns and fires faster | [picture](mechanics/coming-loose.png) | `enemy-design.md` section 11 |
 | Waves | enemies come in formations, each ship with a job; a wave stays and hunts the player, one at a time | [picture](mechanics/waves.png) | `enemy-design.md` section 13 |

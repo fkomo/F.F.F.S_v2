@@ -1,0 +1,37 @@
+{
+	"sprite": "gun.png",
+	"mask": "gun_parts.png",
+	"guns": [
+		[
+			27,
+			71
+		],
+		[
+			33,
+			71
+		]
+	],
+	"pivot": [
+		30,
+		34
+	],
+	"parts": [
+		{
+			"name": "plate",
+			"critical": 0.3,
+			"color": "#ffffff"
+		},
+		{
+			"name": "edge_l",
+			"parent": "plate",
+			"armor": 4,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "edge_r",
+			"parent": "plate",
+			"armor": 4,
+			"color": "#b44cff"
+		}
+	]
+}

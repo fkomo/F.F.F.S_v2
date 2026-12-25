@@ -38,7 +38,8 @@ const MINDS := {"urchin": preload("res://urchin.gd"), "hive": preload("res://hiv
 	"vertigo": preload("res://vertigo.gd"), "solstice": preload("res://solstice.gd"),
 	"amethyst": preload("res://amethyst.gd"),
 	"nightfall": preload("res://nightfall.gd"),
-	"gordian": preload("res://gordian.gd")}
+	"gordian": preload("res://gordian.gd"),
+	"phalanx": preload("res://phalanx.gd")}
 const WASP := "res://enemies/hive/wasp.json"
 const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json"}
 const WAVES_PER_STAGE := 10  # then no more enemies, and the stage's boss comes once the sky is clear
@@ -2655,7 +2656,7 @@ func _draw_fx() -> void:
 			for q in e.charge_points():
 				Fx.warm_up(fx, q, e.charge, ENEMY_SHOT.color)
 		if not e.lane.is_empty():
-			Fx.lane(fx, e.lane[0], e.lane[1], e.W * 0.3, e.charge, ENEMY_SHOT.color, time)
+			Fx.lane(fx, e.lane[0], e.lane[1], e.lane_w if e.lane_w > 0.0 else e.W * 0.3, e.charge, ENEMY_SHOT.color, time)
 		if not e.path.is_empty():
 			Fx.path(fx, e.path, e.charge, ENEMY_SHOT.color, time)
 		if not e.wire.is_empty():

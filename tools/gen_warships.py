@@ -12,7 +12,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-from boss_max_sketches import BAND, KNOT, SILOS, SPINE, STONES, SWEEP, Hull, along, bar, bearing, cap, car, disc, gem, lay, missile, mix, ngon, nightfall as flying_wing, pol, rect, shrink, stone, tower, wedge
+from boss_max_sketches import BAND, KNOT, SILOS, SPINE, STONES, SWEEP, Hull, along, bar, bearing, cap, car, command_ship, disc, gem, lay, missile, mix, ngon, nightfall as flying_wing, pol, rect, shrink, stone, tile, tower, wall, wedge
 from weapon_sketches import REPO
 
 MID = 480, 270  # where (0, 0) lies on the canvas
@@ -615,6 +615,29 @@ def gordian():
     return kit, [built(range(14)), built([0, 1, 2, 5, 6, 7, 8, 13])]
 
 
+# --- Phalanx: a command ship with six masts, and four kinds of shields ------------------------------------------------
+def phalanx():
+    out = os.path.join(REPO, "enemies", "phalanx")
+    s = Body("core", critical=.82)
+    command_ship(s, 0, 0)
+    for k in range(6):
+        a = k * 60 + 30
+        s.part("mast_%d" % k, bar(pol(0, 0, 76, a), pol(0, 0, 104, a), 26, 26), "core")
+    for k in (0, 60, 120, 180, 240, 300):
+        s.part("side_%d" % (k // 60), [pol(0, 0, 76, k - 15), pol(0, 0, 76, k + 15), pol(0, 0, 60, k + 15), pol(0, 0, 60, k - 15)], "core", armor=4)
+    kit = {"ship": s.save(out, "phalanx", hull=3)}
+    for kind in ("wall", "gun", "coil", "bomb"):
+        t = Body("plate", critical=.3)
+        tile(t, 0, 0, 0, kind)
+        t.guns = [(q[0], q[1] - 5) for q in t.muzzles]
+        for q in (-1, 1):  # its front corners
+            t.part("edge_" + "lr"[q > 0], [(q * 36, 4), (q * 36, 24), (q * 22, 32), (q * 20, 18)], "plate", armor=4)
+        if kind == "bomb":
+            t.part("bomb", disc(0, 0, 12), "plate", explosive=34)
+        kit[kind] = t.save(out, kind, True)
+    return kit, [assembled(680, 440, [(kit["ship"], 0, -51)] + [(kit[kind], x, y, turn) for x, y, turn, kind in wall()])]
+
+
 def assembled(w, h, bodies):
     """The bodies put together, each (body, dx, dy, turned by so many degrees, mirrored)."""
     im = Image.new("RGBA", (w, h))
@@ -630,7 +653,7 @@ def assembled(w, h, bodies):
     return im
 
 
-SHIPS = {"cyclone": cyclone, "vertigo": vertigo, "solstice": solstice, "amethyst": amethyst, "nightfall": nightfall, "gordian": gordian}
+SHIPS = {"cyclone": cyclone, "vertigo": vertigo, "solstice": solstice, "amethyst": amethyst, "nightfall": nightfall, "gordian": gordian, "phalanx": phalanx}
 
 if __name__ == "__main__":
     args = sys.argv[1:]
