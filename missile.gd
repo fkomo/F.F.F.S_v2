@@ -1,5 +1,5 @@
 extends "res://enemy.gd"
-## A missile of the Nightfall (nightfall.gd): it curves toward the player, bursts on what it hits, and burns out after a while. Its
+## A missile of the Nightfall (nightfall.gd) and the Zenith (zenith.gd): it curves toward the player, bursts on what it hits, and burns out after a while. Its
 ## warhead is a tank, so a shot into its nose blows it up too, and it can take another one with it.
 
 const SPEED := 165.0

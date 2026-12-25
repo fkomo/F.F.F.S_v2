@@ -81,7 +81,7 @@ func fury() -> float:
 
 
 func integrity() -> float:
-	if great == null:
+	if bodies.is_empty():  # not built yet; not `great == null`, which is true for a freed one too
 		return super()
 	return minf(super(), clampf((great.left() - great.holds) / (1.0 - great.holds), 0.0, 1.0) if up(great) else 0.0)
 

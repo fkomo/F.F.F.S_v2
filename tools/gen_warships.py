@@ -1,4 +1,4 @@
-"""Generates the bosses of docs/todo/bosses-max.md that are built: enemies/<name>/, one set of files per body.
+"""Generates the eight bosses of the stages (docs/enemy-design.md section 11): enemies/<name>/, one set of files per body.
 run: python tools/gen_warships.py [name ...] [--preview out.png] -> all of them, or only those; then reimport in Godot.
 --preview draws the assembled ships enlarged, as they stand shut and open, and beside each its parts.
 
@@ -6,13 +6,15 @@ They are drawn with Hull and the metals of tools/boss_max_sketches.py (needs Num
 (0, 0) in the middle of the ship and the front at the bottom. A Body adds the part mask and the json (enemies/README.md)."""
 import colorsys
 import json
+import math
 import os
+import random
 import sys
 
 import numpy as np
 from PIL import Image
 
-from boss_max_sketches import BAND, KNOT, SILOS, SPINE, STONES, SWEEP, Hull, along, bar, bearing, cap, car, command_ship, disc, gem, lay, missile, mix, ngon, nightfall as flying_wing, pol, rect, shrink, stone, tile, tower, wall, wedge
+from boss_max_sketches import BAND, KNOT, SILOS, SPINE, STONES, SWEEP, Hull, along, bar, bearing, cap, car, command_ship, disc, fighter, gem, heart, lay, missile, mix, ngon, nightfall as flying_wing, pol, rect, seg, shrink, stone, tile, tower, triple, wall, wedge
 from weapon_sketches import REPO
 
 MID = 480, 270  # where (0, 0) lies on the canvas
@@ -638,6 +640,166 @@ def phalanx():
     return kit, [assembled(680, 440, [(kit["ship"], 0, -51)] + [(kit[kind], x, y, turn) for x, y, turn, kind in wall()])]
 
 
+# --- Zenith: a disc in eight sides of three decks each, what stands on them, and its heart -----------------------------
+DECK_R, CITY_R, RADIUS = 545, 412, 640  # px from the middle of the disc: where the middle of a deck and of a piece of the city is; its edge
+
+
+def deck(outer):
+    """A sixth of the way round the part you see: rim, gallery with two guns, and the floor its weapons stand on. outer: at the left of a side."""
+    b = Body("floor")
+    with b.at(0, -DECK_R):
+        P = lambda r, d: pol(0, 0, r, 90 + d)
+        b.add(wedge(0, 0, 470, RADIUS - 2, 82.5, 97.5), "obsidian", 6, 5, z=0)
+        for k in range(4):
+            a = 82.5 + k * 3.75
+            seg(b, 616, 26, RADIUS, 8, a, a + 3.75, "crimson" if k in (1, 2) and not outer else "gunmetal", (-.2, .1, .4, .1)[k], .14, lo=2.0, hi=5.6)
+            seg(b, 606, 26, 616, 26, a, a + 3.75, "steel", 0, .14)
+        b.add(wedge(0, 0, 574, 606, 82.5, 97.5), "obsidian", 0, 1, "flat", z=12, tone=-.6)
+        for k in range(4):
+            a = 84.4 + k * 3.75
+            if k % 2:
+                x, y = pol(0, 0, 590, a)
+                b.add(disc(x, y, 14), "gunmetal", 2, 2, z=12)
+                b.turret(x, y, a - 90, r=10, metal="crimson")
+                b.part("gun_%d" % k, disc(x, y, 14), "floor")
+            else:
+                b.add(bar(pol(0, 0, 575, a), pol(0, 0, 606, a), 7), "gunmetal", 9, 3, z=12)
+                b.lamp(*pol(0, 0, 590, a), "ember", 1.6)
+        b.guns = [(q[0], q[1] - 5) for q in b.muzzles[::2]]
+        for k in range(2):
+            a = 82.5 + k * 7.5
+            seg(b, 472, 26, 574, 26, a, a + 7.5, "gunmetal", (-.1, .1)[k], .06)
+            b.panels(pol(0, 0, 474, a), pol(0, 0, 474, a + 7.5), pol(0, 0, 572, a + 7.5), pol(0, 0, 572, a), 3, 5, seed=k + 60 + 9 * outer)
+        for r in (SILO_R):  # the lids of its silos
+            with b.at(*P(r, 0), 0):
+                b.add(rect(-21, -12, 21, 12, 3), "gunmetal", 3, 3, solid=False, tone=.3)
+                b.groove([(0, -11), (0, 11)], 1.4)
+                b.paint(rect(-4, -10, 4, -7), "crimson")
+        if outer:  # where one side ends and the next begins
+            b.add(bar(P(472, 7), P(606, 7), 9), "obsidian", 0, 1, "flat", z=14, tone=-1)
+            b.add(bar(P(474, 7.1), P(604, 7.1), 4), "ember", 0, 1, "flat", z=14)
+        for k, (d0, d1) in enumerate(((-6.4, -4.4), (-1, 1), (4.4, 6.4))):
+            b.part("rim_%d" % k, [P(622, d0), P(622, d1), P(645, d1), P(645, d0)], "floor", armor=5)
+    return b
+
+
+SILO_R = 500, 546
+
+
+def city():
+    """An eighth of the inner ring: towers, and the trench with the power."""
+    b = Body("ring")
+    with b.at(0, -CITY_R):
+        b.add(wedge(0, 0, 352, 472, 67.5, 112.5), "obsidian", 6, 5, z=0)
+        b.add(wedge(0, 0, 452, 472, 67.5, 112.5), "obsidian", 0, 1, "flat", z=4, tone=-1)
+        b.add(wedge(0, 0, 457, 467, 67.5, 112.5), "ember", 0, 1, "flat", z=5)
+        for k in range(36):
+            a = 67.5 + k * 1.25
+            b.add(bar(pol(0, 0, 452, a), pol(0, 0, 472, a), 8 if k % 6 == 0 else 3), "gunmetal", 0, 1, "flat", z=22 if k % 6 == 0 else 10)
+        for k in range(12):
+            a = 67.5 + k * 3.75
+            seg(b, 440, 40, 452, 22, a, a + 3.75, "steel", 0, .1)
+            seg(b, 370, 40, 440, 40, a, a + 3.75, "gunmetal", -.8, .05)
+        for k in range(26):
+            rng, r, a = random.Random(k), 376, 68.4 + k * 1.72
+            while r < 434:
+                deep, w = rng.uniform(9, 20), rng.uniform(4, 6)
+                if rng.random() < .82:
+                    with b.at(*pol(0, 0, r + deep / 2, a), a - 90):
+                        b.add(rect(-w, -deep / 2, w, deep / 2), rng.choice(("gunmetal", "gunmetal", "steel", "obsidian")), rng.uniform(3, 14), 2, z=40, tone=rng.uniform(-.6, .8))
+                        for _ in range(rng.randrange(4)):
+                            x, y = rng.uniform(2 - w, w - 2), rng.uniform(2 - deep / 2, deep / 2 - 2)
+                            b.add(rect(x - .6, y - .6, x + .6, y + .6), "ember", 0, 1, "flat", solid=False)
+                r += deep + 2
+    return b
+
+
+def zenith():
+    out = os.path.join(REPO, "enemies", "zenith")
+    h = Body("ring", critical=.88)
+    heart((480, 9999), MID, h=h)
+    h.guns = [(q[0], q[1]) for q in (h.pt(*pol(0, 0, 126, 22.5 + k * 45)) for k in range(8))]
+    h.part("eye", disc(0, 0, 36), "ring", critical=.8)
+    for k, (x, y) in enumerate(ngon(0, 0, 97, 8, 22.5)):
+        a = math.degrees(math.atan2(y, x))
+        h.part("turret_%d" % k, bar(pol(0, 0, 82, a), pol(0, 0, 130, a), 32), "ring")
+        h.part("plate_%d" % k, bar(pol(0, 0, 80, k * 45 - 4), pol(0, 0, 88, k * 45 - 4), 34), "ring", armor=5)
+    kit = {"heart": h.save(out, "zenith", hull=3)}
+    kit["deck_0"], kit["deck_1"] = (deck(q).save(out, "deck_%d" % i, True, hull=3) for i, q in enumerate((True, False)))
+    kit["city"] = city().save(out, "city", True, hull=3)
+
+    c = Body("cell")  # what lies open once a side has nothing left to fire with
+    with c.at(0, -462):
+        c.add(wedge(0, 0, 449, 477, 80, 100), "steel", 5, 4, z=10)
+        c.add(wedge(0, 0, 455, 471, 80.6, 99.4), "ember", 0, 1, "flat", z=16, tone=.5)
+        for k in range(9):
+            c.add(bar(pol(0, 0, 454, 82 + 2 * k), pol(0, 0, 472, 82 + 2 * k), 3), "gunmetal", 3, 1.5, z=18)
+    kit["cell"] = c.save(out, "cell", True, hull=2)
+
+    t = Body("house")
+    triple(t, 0, 0, 0, .9, 26)
+    t.guns = [(q[0], q[1] - 6) for q in t.muzzles]
+    for k, x in enumerate((-22, 0, 22)):
+        t.part("barrel_%d" % k, rect(x * .9 - 9, 40, x * .9 + 9, 132), "house")
+    for s in (-1, 1):
+        t.part("cheek_" + "lr"[s > 0], [(s * 26, 34), (s * 48, 16), (s * 58, 24), (s * 34, 52)], "house", armor=4)
+    kit["triple"] = t.save(out, "triple", True, hull=3)
+
+    r = Body("strip")
+    with r.at(0, -524):
+        r.add([pol(0, 0, 480, 84.4), pol(0, 0, 480, 95.6), pol(0, 0, 570, 95.4), pol(0, 0, 570, 84.6)], "obsidian", 3, 2, z=20, tone=-.3)
+        with r.at(0, 524):
+            for y in range(-38, 40, 14):
+                r.add([(0, y + 7), (-8, y), (-3, y), (0, y + 3), (3, y), (8, y)], "ember", 0, 1, "flat", solid=False)
+            for s in (-1, 1):
+                r.windows((s * 17, -38), (s * 17, 40), 9, "ember", .7)
+                for y in (-24, 14):
+                    fighter(r, s * 33, y, s * 28, .9)
+    r.part("lip", rect(-14, 37, 14, 47), "strip", armor=4)
+    kit["runway"] = r.save(out, "runway", True, hull=2)
+
+    f = Body("fighter", critical=.45)
+    fighter(f, 0, 0, 0, 1.1)
+    f.guns = [f.pt(0, 16)]
+    kit["fighter"] = f.save(out, "fighter", True)
+
+    o = Body("frame", critical=.3)
+    o.add(rect(-21, -12, 21, 12, 3), "gunmetal", 3, 3)
+    o.add(rect(-17, -9, 17, 9), "obsidian", 0, 1, "flat", tone=-2)
+    for x in (-8, 8):
+        o.add(disc(x, 0, 6), "ember", 0, 1, "flat", z=5)
+        o.add(disc(x, 0, 4), "crimson", 4, 3, "dome", z=6, tone=0)
+        o.part("missile_" + "lr"[x > 0], disc(x, 0, 6), "frame", explosive=24)
+    for s in (-1, 1):
+        o.add(rect(s * 23 - 3, -12, s * 23 + 3, 12, 1), "steel", 8, 2.5, z=14)
+        o.part("door_" + "lr"[s > 0], rect(s * 23 - 4, -13, s * 23 + 4, 13), "frame", armor=3)
+    kit["silo"] = o.save(out, "silo", True, hull=4)
+    kit["stone"] = cut_stone(34, 50, 78).save(out, "stone", True, hull=2)
+
+    def built(n):
+        them = []
+        for k in (-1, 0, 1):
+            a = k * 45
+            them.append((kit["city"], *pol(0, -420, CITY_R, 90 + a), a))
+        for k in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                a = k * 45 + j * 15
+                them.append((kit["deck_1" if j == 0 else "deck_0"], *pol(0, -420, DECK_R, 90 + a), a, j > 0))
+        put = lambda name, r, a: them.append((kit[name], *pol(0, -420, r, 90 + a), a))
+        if n == 0:
+            [put("triple", 516, a) for a in (-10.5, 10.5)]
+        elif n == 1:
+            [put("runway", 524, a) for a in (-14, 0, 14)]
+        elif n == 2:
+            [put("silo", r, a) for a in (-15, 0, 15) for r in SILO_R]
+        else:
+            [put("stone", 516, a) for a in (-16, -5.5, 5.5, 16)]
+        if n == 2:
+            put("cell", 462, 0)
+        return assembled(900, 460, them)
+    return kit, [built(n) for n in range(4)] + [assembled(300, 300, [(kit["heart"], 0, 0)])]
+
+
 def assembled(w, h, bodies):
     """The bodies put together, each (body, dx, dy, turned by so many degrees, mirrored)."""
     im = Image.new("RGBA", (w, h))
@@ -653,7 +815,7 @@ def assembled(w, h, bodies):
     return im
 
 
-SHIPS = {"cyclone": cyclone, "vertigo": vertigo, "solstice": solstice, "amethyst": amethyst, "nightfall": nightfall, "gordian": gordian, "phalanx": phalanx}
+SHIPS = {"cyclone": cyclone, "vertigo": vertigo, "solstice": solstice, "amethyst": amethyst, "nightfall": nightfall, "gordian": gordian, "phalanx": phalanx, "zenith": zenith}
 
 if __name__ == "__main__":
     args = sys.argv[1:]

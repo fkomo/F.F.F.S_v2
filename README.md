@@ -13,9 +13,24 @@ It is a proof of concept, made in Godot 4.8.
 A run is eight stages, each a level of its own: **ocean, Earth, clouds, edge of space, space, alien descent, alien
 wastes, alien city**. In each one enemy ships come in formations, shooting at you; there are fourteen enemy
 types. A formation doesn't fly past: it stays, follows you around the top of the screen and sends ships out to attack you, and the
-next one comes only when all of it is shot down. After 10 waves the sky clears and the stage's boss arrives. In most stages that is still the **Cyclone**, two
-rotors of blades on one hub. Shoot the side where its blades come down toward you to brake it; once it stands still, its eye opens for a
-few seconds, and that is the way in. When a dashed line shows, it is about to throw a blade: stay inside the loop. Over the ocean it is the **Solstice**, a captured star: its light burns, so stay in the shade while you shoot the magnets that hold it. Over the Earth it is the **Amethyst**, nine cut stones that burn beams: each shields the next one in, so shoot them from the outside, and stay off the lines when they close a star round you. In the clouds it is the **Nightfall**, a black wing that mirrors your shots while it is shut: hit its silos in the moment they open, and get out of its lane once it has dropped its wings. At the edge of space it is the **Gordian**, a band of armour tied in a knot: light in the band feeds the shield of its core, so shoot gaps into the band, and find a cell to hide in when its corners open. In space it is the **Phalanx**, 31 shields that fly as a wall, as a spear down a marked lane, or as a ring round you: every one you destroy is a gap for good. Over the alien wastes waits the **Vertigo**, a twisting tower: when its floors line up, beams burn, and a lane leads to its core. Bring the boss down and pick your reward; then your ship flies off the top of the screen, and after a short
+next one comes only when all of it is shot down. After 10 waves the sky clears and the stage's boss arrives.
+
+  - **Ocean: the Solstice**, a captured star. Its light burns, so stay in the shade while you shoot the magnets that hold it.
+  - **Earth: the Amethyst**, nine cut stones that burn beams. Each shields the next one in, so shoot them from the outside, and stay off
+    the lines when they close a star round you.
+  - **Clouds: the Nightfall**, a black wing that mirrors your shots while it is shut. Hit its silos in the moment they open, and get out of
+    its lane once it has dropped its wings.
+  - **Edge of space: the Gordian**, a band of armour tied in a knot. Light in the band feeds the shield of its core, so shoot gaps into the
+    band, and find a cell to hide in when its corners open.
+  - **Space: the Phalanx**, 31 shields that fly as a wall, as a spear down a marked lane, or as a ring round you. Every one you destroy is a
+    gap for good; the golden coils feed the ship's shield.
+  - **Alien descent: the Cyclone**, two rotors of blades on one hub. Shoot the side where its blades come down toward you to brake it; once it
+    stands still, its eye opens for a few seconds. When a dashed line shows, it is about to throw a blade: stay inside the loop.
+  - **Alien wastes: the Vertigo**, a twisting tower. When its floors line up, beams burn, and a lane leads to its core.
+  - **Alien city: the Zenith**, the mothership. It turns side after side to you, each with other weapons, and what you break stays broken. Hit
+    the big turrets while they glow. Wreck a side down to its power; after four of them it breaks up, and its heart drops out.
+
+Bring the boss down and pick your reward; then your ship flies off the top of the screen, and after a short
 pause the next stage begins with your ship repaired and your weapons and ammo kept. The game ends when your ship is
 destroyed (a restart begins at the stage you reached) or after the last boss.
 

@@ -1,0 +1,16 @@
+{
+	"sprite": "cell.png",
+	"mask": "cell_parts.png",
+	"guns": [],
+	"pivot": [
+		83,
+		20
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "cell",
+			"color": "#ffffff"
+		}
+	]
+}

@@ -86,7 +86,9 @@ func fury() -> float:
 
 
 func integrity() -> float:
-	return minf(super(), core.integrity() if up(core) else 0.0) if core != null else super()
+	if bodies.is_empty():  # not built yet; not `core == null`, which is true for a freed one too
+		return super()
+	return minf(super(), core.integrity() if up(core) else 0.0)
 
 
 ## The lowest floor that has a corner left, 5 if none.

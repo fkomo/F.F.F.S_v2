@@ -7,7 +7,7 @@ const PLANE := "res://enemies/plane/plane.json"
 const UNUSED := ["res://enemies/hammer/hammer.json", "res://enemies/strider/strider.json"]  # kept, not spawned
 const CYCLONE := ["res://enemies/cyclone/cyclone.json", "res://enemies/cyclone/blade.json", "res://enemies/cyclone/rear.json",
 	"res://enemies/cyclone/shutter.json"]  # the bodies of the boss that have plates
-const BOSSES := ["vertigo", "solstice", "amethyst", "nightfall", "gordian", "phalanx"]  # whose every body is checked, all the json files in their folders
+const BOSSES := ["vertigo", "solstice", "amethyst", "nightfall", "gordian", "phalanx", "zenith"]  # whose every body is checked, all the json files in their folders
 const FEW_GUNS := {"lantern.json": 2, "liner.json": 0, "hive.json": 0, "maw.json": 1, "serpent.json": 2,
 	"lancer.json": 0, "gemini.json": 0}  # all others have 4
 enum { CORE, WING_L, WING_R, TAIL_L, TAIL_R, ENGINE_L, ENGINE_R, TANK }

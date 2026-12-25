@@ -37,7 +37,7 @@ python tools/gen_ships.py     # all enemies but the bosses (names as arguments: 
 python tools/gen_sprites.py   # Classic player ship + old test plane
 python tools/talon.py         # the Talon, the second player ship
 python tools/gen_boss.py enemies/crescent   # the Crescent boss (without the folder: preview only)
-python tools/gen_warships.py  # the bosses since: Cyclone, Vertigo, Solstice, Amethyst, Nightfall, Gordian, Phalanx (needs NumPy)
+python tools/gen_warships.py  # the bosses since: Cyclone, Vertigo, Solstice, Amethyst, Nightfall, Gordian, Phalanx, Zenith (needs NumPy)
 python tools/gen_sfx.py       # sound effects -> sfx/*.wav (no Pillow needed)
 ```
 
@@ -105,7 +105,7 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   hits and goes through its phases (`TURNING`, `OPEN`, `BARE`). Its blades are **`blade.gd`** (extends `limb.gd`), pinned by their `pivot`
   (`hold()`), or on their way round the screen (`state`, `path`). `spat` is a shot with an exact direction, `strained` the grinding.
 - **`boss.gd`** (extends `enemy.gd`): what the later bosses share (`_act`, `_place`, `bodies`, `prizes`, `mid()`), and **`battery.gd`** (extends
-  `limb.gd`): a limb with guns of its own that comes loose. On them: `vertigo.gd`, `solstice.gd` (`glare`), `amethyst.gd`, `nightfall.gd` (with `missile.gd`), `gordian.gd`, `phalanx.gd`. [`enemy-design.md`](enemy-design.md) section 11.
+  `limb.gd`): a limb with guns of its own that comes loose. On them: `vertigo.gd`, `solstice.gd` (`glare`), `amethyst.gd`, `nightfall.gd` (with `missile.gd`), `gordian.gd`, `phalanx.gd`, `zenith.gd`. [`enemy-design.md`](enemy-design.md) section 11.
 - **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
   shield; with the shield up, shots and rams drain it instead of hull pixels. It also has the moves (`dash`, `charge`) and
   regrows what `repair()` was given. `mend()` makes it whole at once (a new stage); with `away` set it flies off the
@@ -190,8 +190,8 @@ The full format is in [`enemies/README.md`](../enemies/README.md), the design ru
 | Folder | What |
 |---|---|
 | `enemies/<name>/` | enemies; the ones in play are listed in `ENEMY_TYPES` in `main.gd` |
-| `enemies/cyclone/` | the boss of the alien descent, and of every stage without one of its own (`CYCLONE` in `stages/stages.gd`) |
-| `enemies/solstice/`, `enemies/amethyst/`, `enemies/nightfall/`, `enemies/gordian/`, `enemies/phalanx/`, `enemies/vertigo/` | the bosses of the ocean, the Earth, the clouds, the edge of space, space and the alien wastes |
+| `enemies/cyclone/` | the boss of the alien descent |
+| `enemies/solstice/`, `enemies/amethyst/`, `enemies/nightfall/`, `enemies/gordian/`, `enemies/phalanx/`, `enemies/vertigo/`, `enemies/zenith/` | the bosses of the ocean, the Earth, the clouds, the edge of space, space, the alien wastes and the alien city |
 | `enemies/crescent/` | the first boss, kept but not used (`CRESCENT`) |
 | `enemies/plane/` | an old plane, kept only because the tests use it |
 | `enemies/hammer/`, `enemies/strider/` | kept but not spawned |

@@ -39,7 +39,7 @@ const MINDS := {"urchin": preload("res://urchin.gd"), "hive": preload("res://hiv
 	"amethyst": preload("res://amethyst.gd"),
 	"nightfall": preload("res://nightfall.gd"),
 	"gordian": preload("res://gordian.gd"),
-	"phalanx": preload("res://phalanx.gd")}
+	"phalanx": preload("res://phalanx.gd"), "zenith": preload("res://zenith.gd")}
 const WASP := "res://enemies/hive/wasp.json"
 const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json"}
 const WAVES_PER_STAGE := 10  # then no more enemies, and the stage's boss comes once the sky is clear

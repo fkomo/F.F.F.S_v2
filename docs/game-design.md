@@ -70,6 +70,9 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Closing ring | shields of the Phalanx fly round you and close in; one place is always empty, and each shield lost leaves another gap for good | [picture](mechanics/closing-ring.png) | `enemy-design.md` section 11 |
 | Locked bomb | four shields of the Phalanx carry a bomb: set off in the wall, it wrecks what is locked to it | [picture](mechanics/locked-bomb.png) | `enemy-design.md` section 11 |
 | Steering masts | each mast of the Phalanx's ship steers a sixth of the shields: without it they fall | [picture](mechanics/steering-masts.png) | `enemy-design.md` section 11 |
+| Turning sides | the Zenith turns side after side to you, each with other weapons; what you broke stays broken | [picture](mechanics/turning-sides.png) | `enemy-design.md` section 11 |
+| Loading turret | a triple turret of the Zenith glows while it loads: hit hard enough then, its own shells tear it apart | [picture](mechanics/loading-turret.png) | `enemy-design.md` section 11 |
+| Spirals | the Zenith's heart turns and spins its fire into spirals; every turret shot away leaves a wider lane | [picture](mechanics/spirals.png) | `enemy-design.md` section 11 |
 | Line-up | the Vertigo's floors twist and throw spirals; when they line up, beams burn and a lane leads to its core | [picture](mechanics/line-up.png) | `enemy-design.md` section 11 |
 | Coming loose | the corners of the Vertigo's floors drop off one by one; the rest turns and fires faster | [picture](mechanics/coming-loose.png) | `enemy-design.md` section 11 |
 | Waves | enemies come in formations, each ship with a job; a wave stays and hunts the player, one at a time | [picture](mechanics/waves.png) | `enemy-design.md` section 13 |

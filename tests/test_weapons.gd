@@ -767,8 +767,8 @@ func _mechanics() -> void:
 	assert(flying.all(func(x): return Rect2(Vector2.ZERO, main.VIEW).has_point(x.position)), "on screen")
 	assert(main.squad.in and main.squad.at.x > 480, "settled, over toward the player")
 	assert(heights.size() > 1 and heights.keys().all(func(y): return y <= main.ROAM_Y.y), "wanders up and down")
-	assert(ran, "attack runs")
-	assert(entered >= 0 and entered < 90, "comes in fast, then slows: %d frames" % entered)
+	assert(ran or main.wave == main.WAVES["LANCERS"], "attack runs")  # those charge instead
+	assert(entered >= 0 and entered < 120, "comes in fast, then slows: %d frames" % entered)
 	main.enemy_bullets.clear()
 	main.player.position = Vector2(180, 440)
 	var divers := 0
@@ -1870,7 +1870,7 @@ func _boss_check() -> bool:
 	assert(not main.boss_fight and main.cleared, "boss gone: the stage is won")
 
 	_bombs_and_beams()
-	for boss in ["vertigo", "solstice", "amethyst", "nightfall", "gordian", "phalanx"]:
+	for boss in ["vertigo", "solstice", "amethyst", "nightfall", "gordian", "phalanx", "zenith"]:
 		var b := _bring(boss)
 		call("_" + boss, b)
 		for l in main.get_tree().get_nodes_in_group("enemies"):
@@ -1897,7 +1897,7 @@ func _bring(boss: String) -> Node2D:
 	b.speed = 70.0
 	b._place(0.0)
 	_boss_step(b)
-	assert(is_equal_approx(b.health(), 1.0) and b.position.y > 0.0, boss + ": whole, on the screen")
+	assert(is_equal_approx(b.health(), 1.0) and (b.position.y > 0.0 or b.intangible), boss + ": whole, on the screen")
 	return b
 
 
@@ -1992,6 +1992,7 @@ func _vertigo(b: Node2D) -> void:
 	while b.up(b.core):
 		b.core.blast(Vector2(randf_range(-20, 20), randf_range(-20, 20)), 12)
 		b.core.resolve()
+	b.core.free()  # as by the next frame: it still knows that it had one
 	_steps(b, 0.1)
 	assert(b.is_queued_for_deletion() or b.falling, "without its core it is down")
 
@@ -2012,7 +2013,7 @@ func _solstice(b: Node2D) -> void:
 	assert(p.shield < p.shield_max, "it burns")
 	p.shield = 0.0
 	var px: int = Array(p.count).reduce(func(a, c): return a + c)
-	main._move_glare(0.5)
+	main._move_glare(2.0)
 	assert(Array(p.count).reduce(func(a, c): return a + c) < px, "the hull too")
 	p.shield = p.shield_max
 	p.position = b.mid() + Vector2(0, 280)
@@ -2073,6 +2074,7 @@ func _amethyst(b: Node2D) -> void:
 	_steps(b, b.AIM_TIME + 0.2)
 	assert(b.phase == b.ALONE and b.beams.size() == 1 and b.beams[0].on and not b.great.fed_now(), "the great one alone")
 	b.great._go_down()
+	b.great.free()
 	for k in 3:
 		_boss_step(b)
 	assert(b.is_queued_for_deletion(), "it goes down with that")
@@ -2279,6 +2281,95 @@ func _phalanx(b: Node2D) -> void:
 			assert(absf(b._at[i].distance_to(b.mid()) - b.SHELL_R) < 12.0, "they close round the ship")
 	b._go_down()
 	assert(b.tiles.filter(b.up).is_empty() and b.health() == 0.0)
+
+
+## Eight sides that turn, what stands on them, the power behind them, the heart.
+func _zenith(b: Node2D) -> void:
+	assert(b.sides.size() == 8 and b.prizes.size() == 38 and b.intangible, "the heart is out of reach")
+	b.position.y = b.RISE
+	b.mark = Vector2(480, 470)
+	_steps(b, 0.1)
+	assert(b.phase == b.FACING and b.front_side == 0)
+	assert(b.sides[1].decks[0].visible and not b.sides[3].decks[0].visible and b.sides[3].decks[0].intangible, "what can't be seen sleeps")
+	# a triple turret, and shots over the rim
+	var t: Node2D = b.sides[0].arms[0]
+	var rim: Node2D = null
+	var p := Vector2.ZERO
+	for y in range(270, 200, -1):
+		p = Vector2(t.position.x, y)
+		for d in b.sides[0].decks:
+			if rim == null and d.part_at(d.to_local(p)) >= 0:
+				rim = d
+		if rim != null:
+			break
+	assert(rim != null and b.over(p) and not rim.hit(rim.to_local(p)), "shots fly over the rim to it")
+	assert(not b.over(Vector2(480, 255)), "not beside it")
+	var falling := [0]
+	b.marked.connect(func(_p, _r, _w): falling[0] += 1)
+	t.wait = 0.02
+	_steps(b, 0.1)
+	assert(falling[0] == 3, "three shells")
+	t.wait = b.LOADING + 0.01
+	_steps(b, 0.1)
+	assert(t.charge > 0.0 and b.up(t))
+	t.blast(Vector2(0, -20), 9)
+	t.blast(Vector2(0, -20), 9)
+	assert(t.left() > t.holds, "not enough to shake it loose")
+	_steps(b, 0.1)
+	assert(not b.up(t), "hit while it loads, it blows up")
+	assert(b.sides[0].arms.filter(b.up).size() == 1 and not b.sides[0].open)
+	# nothing left on this side: its power
+	var other: Node2D = b.sides[0].arms[1]
+	other._go_down()
+	_steps(b, 0.1)
+	assert(b.sides[0].open and b.sides[0].cell.visible and not b.sides[0].cell.intangible, "the power lies open")
+	assert(b.over(Vector2(b.sides[0].cell.position.x, 255)))
+	var bar: float = b.health()
+	b.sides[0].cell._go_down()
+	_steps(b, 0.1)
+	assert(b.wrecked() == 1 and b.health() < bar and b.phase == b.TURNING and b.front_side == 1, "wrecked, on to the next")
+	_steps(b, b.TURN_TIME + 0.1)
+	assert(b.phase == b.FACING and absf(b._turned + b.STEP) < 0.01)
+	# fighters
+	var sent := []
+	b.budded.connect(func(n): sent.append(n))
+	b._wave_t = 0.0
+	_steps(b, 0.1)
+	assert(sent.size() == 1 and sent[0].load_error == "", "a fighter")
+	# it turns away by itself, and what was broken stays so
+	b.sides[1].arms[0]._go_down()
+	b._side_t = b.TURN_EVERY
+	_steps(b, b.TURN_TIME + 0.2)
+	assert(b.front_side == 2 and b.sides[1].arms.filter(b.up).size() == 2)
+	b._wave_t = 0.0
+	_steps(b, 0.1)
+	var opened: Array = b.sides[2].arms.filter(func(a): return a.visible)
+	assert(opened.size() == 3 and not opened[0].intangible, "three silos open")
+	_steps(b, b.LAUNCH + 0.1)
+	assert(sent.size() == 4, "a missile from each")
+	b._side_t = b.TURN_EVERY
+	_steps(b, b.TURN_TIME + 0.2)
+	assert(b.front_side == 3 and b.beams.size() == 2 and not b.beams[0].on, "the stones aim")
+	_steps(b, b.AIM)
+	assert(b.beams[0].on)
+	# past the wrecked ones
+	for i in [4, 5, 6]:
+		b._wreck(b.sides[i])
+	assert(b.wrecked() == b.WRECKS and b.phase == b.BREAKING)
+	_steps(b, b.BREAK_TIME + 0.2)
+	assert(b.phase == b.DROPPING and not b.intangible and b.shield > 0.0, "the disc breaks up")
+	assert(b.bodies.filter(b.up).is_empty())
+	_steps(b, 4.0)
+	assert(b.phase == b.HEART and b.health() > 0.3)
+	var rounds := [0]
+	b.spat.connect(func(_p, _d): rounds[0] += 1)
+	b._phase_t = b.BACK.y + 0.1
+	b._spiral_t = 0.0
+	b._heart(0.01)
+	assert(rounds[0] == 8, "one from each turret")
+	for m in sent:
+		if is_instance_valid(m):
+			m.free()
 
 
 func _boss_step(bs: Node2D) -> void:

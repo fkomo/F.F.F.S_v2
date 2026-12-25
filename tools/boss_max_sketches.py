@@ -1,4 +1,4 @@
-"""Concept art of the eight bosses in docs/todo/bosses-max.md: warships in the hard-surface style of the fleet.
+"""Concept art of the eight bosses of the stages, drawn before they were built (docs/enemy-design.md section 11): warships in the hard-surface style of the fleet.
 run: python tools/boss_max_sketches.py -> docs/todo/sketches/boss_concepts_max.png and boss_max_<name>.png
      python tools/boss_max_sketches.py zenith phalanx out/ -> only those, into a folder of your own
 Needs NumPy as well as Pillow. Hull lights a height map the way tools/hs.py does, with the same metals, but fast enough
@@ -1974,9 +1974,9 @@ def zenith(turn=0, aim=(480, 470), holes=(), guns=True, parked=True):
     return h
 
 
-def heart(aim=(480, 470), at=(480, 150), holes=(), turn=0):
+def heart(aim=(480, 470), at=(480, 150), holes=(), turn=0, h=None):
     """What drops out of the middle when the disc breaks up: the last ship."""
-    h = Hull(*at)
+    h = h or Hull(*at)
     with h.at(0, 0, turn):
         for k in range(8):
             a = 22.5 + k * 45

@@ -1,0 +1,21 @@
+{
+	"sprite": "fighter.png",
+	"mask": "fighter_parts.png",
+	"guns": [
+		[
+			17,
+			31
+		]
+	],
+	"pivot": [
+		17,
+		16
+	],
+	"parts": [
+		{
+			"name": "fighter",
+			"critical": 0.45,
+			"color": "#ffffff"
+		}
+	]
+}

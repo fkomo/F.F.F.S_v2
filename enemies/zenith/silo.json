@@ -1,0 +1,41 @@
+{
+	"sprite": "silo.png",
+	"mask": "silo_parts.png",
+	"guns": [],
+	"pivot": [
+		26,
+		12
+	],
+	"hull": 4,
+	"parts": [
+		{
+			"name": "frame",
+			"critical": 0.3,
+			"color": "#ffffff"
+		},
+		{
+			"name": "missile_l",
+			"parent": "frame",
+			"explosive": 24,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "missile_r",
+			"parent": "frame",
+			"explosive": 24,
+			"color": "#b44cff"
+		},
+		{
+			"name": "door_l",
+			"parent": "frame",
+			"armor": 3,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "door_r",
+			"parent": "frame",
+			"armor": 3,
+			"color": "#4ce1ff"
+		}
+	]
+}

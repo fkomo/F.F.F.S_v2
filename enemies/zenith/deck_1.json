@@ -1,0 +1,53 @@
+{
+	"sprite": "deck_1.png",
+	"mask": "deck_1_parts.png",
+	"guns": [
+		[
+			101,
+			151
+		],
+		[
+			20,
+			148
+		]
+	],
+	"pivot": [
+		84,
+		79
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "floor",
+			"color": "#ffffff"
+		},
+		{
+			"name": "gun_1",
+			"parent": "floor",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "gun_3",
+			"parent": "floor",
+			"color": "#b44cff"
+		},
+		{
+			"name": "rim_0",
+			"parent": "floor",
+			"armor": 5,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "rim_1",
+			"parent": "floor",
+			"armor": 5,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "rim_2",
+			"parent": "floor",
+			"armor": 5,
+			"color": "#ff0089"
+		}
+	]
+}

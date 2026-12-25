@@ -1,0 +1,144 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			239,
+			178
+		],
+		[
+			177,
+			252
+		],
+		[
+			94,
+			252
+		],
+		[
+			32,
+			178
+		],
+		[
+			32,
+			93
+		],
+		[
+			93,
+			32
+		],
+		[
+			178,
+			32
+		],
+		[
+			238,
+			92
+		]
+	],
+	"pivot": [
+		136,
+		136
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "ring",
+			"critical": 0.88,
+			"color": "#ffffff"
+		},
+		{
+			"name": "eye",
+			"parent": "ring",
+			"critical": 0.8,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "turret_0",
+			"parent": "ring",
+			"color": "#b44cff"
+		},
+		{
+			"name": "plate_0",
+			"parent": "ring",
+			"armor": 5,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "turret_1",
+			"parent": "ring",
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "plate_1",
+			"parent": "ring",
+			"armor": 5,
+			"color": "#ff0089"
+		},
+		{
+			"name": "turret_2",
+			"parent": "ring",
+			"color": "#78ff4c"
+		},
+		{
+			"name": "plate_2",
+			"parent": "ring",
+			"armor": 5,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "turret_3",
+			"parent": "ring",
+			"color": "#ff884c"
+		},
+		{
+			"name": "plate_3",
+			"parent": "ring",
+			"armor": 5,
+			"color": "#00ff9f"
+		},
+		{
+			"name": "turret_4",
+			"parent": "ring",
+			"color": "#f04cff"
+		},
+		{
+			"name": "plate_4",
+			"parent": "ring",
+			"armor": 5,
+			"color": "#c9ff00"
+		},
+		{
+			"name": "turret_5",
+			"parent": "ring",
+			"color": "#4ca5ff"
+		},
+		{
+			"name": "plate_5",
+			"parent": "ring",
+			"armor": 5,
+			"color": "#ff0034"
+		},
+		{
+			"name": "turret_6",
+			"parent": "ring",
+			"color": "#4cff5b"
+		},
+		{
+			"name": "plate_6",
+			"parent": "ring",
+			"armor": 5,
+			"color": "#6000ff"
+		},
+		{
+			"name": "turret_7",
+			"parent": "ring",
+			"color": "#ffc34c"
+		},
+		{
+			"name": "plate_7",
+			"parent": "ring",
+			"armor": 5,
+			"color": "#00fff4"
+		}
+	]
+}

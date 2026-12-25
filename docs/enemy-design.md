@@ -224,6 +224,7 @@ Design rules:
     | Colony | a shell round every cell, the middle one between the necks; the necks are bare |
     | Cyclone | outer edges and tips of all six blades, blocks round the hub, a strip on each shutter; the eye has none |
     | Amethyst | the inner end of each arm, the front corners of the hub, a facet of each stone |
+    | Zenith | short stretches of the rim, the cheeks of the triple turrets, the lips of the runways, the doors of the silos, the inner edge of the heart |
     | Phalanx | the ship's six corners, the front corners of each shield |
     | Gordian | the band where it crosses itself, the four claws of the core |
     | Nightfall | wing tips, front edge beside the nose, the doors of each silo; all its closed faces mirror |
@@ -330,18 +331,21 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
 
 A boss is an ordinary enemy body with `hover_y` set (`enemy.gd`), so every mechanic above applies to it unchanged. It can
 have a script of its own (`MINDS`) and limbs, like the ships of section 14. Each stage names its boss (`boss` in
-`stages/stages.gd`). Eight are planned, one per stage ([`todo/bosses-max.md`](todo/bosses-max.md)); a stage whose own isn't
-built yet uses the **Cyclone**.
+`stages/stages.gd`). Every stage has its own. They are warships of the fleet grown to boss size: one simple, hard shape
+each, one main metal and one glow, and mostly **one thing repeated many times** that is the weapon or the armour, so you see at once what
+the ship does and where to shoot. Every heavy attack warns, leaves a way out and opens the ship. Aim: 1.5 to 3 minutes with the gun, the
+last one 4 to 5.
 
-| Stage | Boss |
-|---|---|
-| Ocean | Solstice |
-| Alien descent | Cyclone |
-| Earth | Amethyst |
-| Clouds | Nightfall |
-| Edge of space | Gordian |
-| Space | Phalanx |
-| Alien wastes | Vertigo |
+| Stage | Boss | In short |
+|---|---|---|
+| Ocean | Solstice | a captive star in a ring of armour; stay out of its light and shoot its magnets |
+| Earth | Amethyst | nine cut stones that burn beams; break them from the outside in |
+| Clouds | Nightfall | a black wing full of silos; hit what it opens |
+| Edge of space | Gordian | a band tied in a knot; cut it to bare its core |
+| Space | Phalanx | 31 shields that fly as a wall, a spear or a ring; each one lost is a gap |
+| Alien descent | Cyclone | two rotors on one hub; shoot it to a standstill and its eye opens |
+| Alien wastes | Vertigo | a twisting tower; when its floors line up, a lane leads to its core |
+| Alien city | Zenith | the mothership; it turns side after side to you, then its heart drops out |
 
 All but the Cyclone are a **`boss.gd`** with **`battery.gd`** limbs:
 
@@ -403,7 +407,7 @@ take 3 hits per pixel, floors and side towers 2.
 - **From the outside in**: each corner comes loose at 80 % and makes the rest turn and fire 5 % faster (`FASTER`). A beam or a spiral goes with its
   corner. With 5 corners left the core throws spirals of its own. A side tower comes loose at 75 %, or falls with its arm.
 - It goes down with its core, or with the middle of its arms.
-- **Measured** (scripted players, as for the Cyclone): about 120 s with the gun, invulnerable and aiming almost perfectly; a simple dodging one survived the
+- **Measured** (scripted players, as for the Cyclone): about 100 to 110 s with the gun, invulnerable and aiming almost perfectly; a simple dodging one survived the
   80 s it was given.
 
 ### Amethyst
@@ -487,6 +491,29 @@ it; about 640 px. 13 bodies: the collar with the magnets as its parts (3 hits pe
 - **The end**: with five magnets next to each other gone (less than 30 % of each left), the star breaks out on that side, melts what it touches and rolls off. Keep 105 px
   away from it. Without it the ship goes down. The boss bar shows how close the weakest five are.
 - **Measured** (scripted): about 60 to 100 s with a simple dodging player, who stayed alive.
+
+### Zenith
+
+`zenith.gd`, `enemies/zenith/`. The last boss: a disc 1280 px across whose middle lies 378 px above the screen, so only its front fits. 71 bodies: eight sides
+of three decks and a piece of the city each, 30 weapons, eight power cells, and in the middle, out of reach, this body: the heart (critical).
+
+- **Eight sides, four kinds of weapons**, each kind twice. Only the side in front uses its weapons; the guns in the rim fire on every side in sight.
+  - *Triple turrets* (two) shell three circles side by side where the player is, every 5.2 s. They glow for 1.8 s first (`LOADING`): 80 px shot off one
+    in that time (`TOUCHY`) set off its shells.
+  - *Runways* (three) send fighters (`wasp.gd` with their own sprite), at most four in the air. One with a hole of 9 % sends none.
+  - *Silos* (six) open three at a time and send the Nightfall's missiles; those still inside are tanks.
+  - *Stones* (four) burn beams two at a time that swing with the disc; the lines show for 1.2 s.
+- **Shots fly over the rim** to a weapon of the front side that is open (`over()`), and hit the rim everywhere else.
+- **It turns** a new side to the player every 20 s (`TURN_EVERY`), 14 s later when no more than half of its weapons are left (`LINGER`), and skips wrecked ones.
+  What is broken stays broken and comes round again.
+- **The power**: with all weapons of a side gone its cell in the lit trench lies open. Destroy it and the side is wrecked: dark and silent.
+- **Four wrecked sides** (`WRECKS`) and the disc breaks up; all of it falls, two ammo crates drop, and the **heart** comes down with a shield of 200.
+- **The heart** flies from side to side and turns, the other way round every 8 s. Its eight turrets fire outwards every 0.4 s, which makes spirals, and shells fall
+  where the player is. A turret shot away leaves a gap in them. It goes down with 12 % of its ring or 20 % of its eye gone.
+- The boss bar is 60 % disc (the four sides furthest gone) and 40 % heart.
+- **Sides out of sight sleep**: hidden, `intangible`, no `_process`. Without a screen, a frame costs about 4 to 12 ms.
+- **Measured** (scripted): 316 s with the gun and 328 s with gun and rockets, invulnerable; a simple dodging player with both won in 251 s, one with only the
+  gun was still alive at the heart after 200 s.
 
 ### Crescent
 

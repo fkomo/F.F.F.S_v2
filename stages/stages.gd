@@ -21,20 +21,21 @@ extends RefCounted
 ## - splash_all: every falling bit splashes, down to specks (the ocean)
 ## - buildings: destructible buildings beside the roads or streets (main._grow_buildings)
 ## - rocks: asteroids drift through the action (main._spawn_rocks)
-## - boss: the boss at its end
+## - boss: the boss at its end; every stage has its own
 
 const ORDER := ["OCEAN", "EARTH", "CLOUDS", "EDGE OF SPACE", "SPACE", "ALIEN DESCENT", "ALIEN WASTES", "ALIEN CITY"]
-const CYCLONE := "res://enemies/cyclone/cyclone.json"  # of the alien descent; every stage's until it has its own
+const CYCLONE := "res://enemies/cyclone/cyclone.json"
 const SOLSTICE := "res://enemies/solstice/solstice.json"
 const AMETHYST := "res://enemies/amethyst/amethyst.json"
 const GORDIAN := "res://enemies/gordian/gordian.json"
 const NIGHTFALL := "res://enemies/nightfall/nightfall.json"
 const PHALANX := "res://enemies/phalanx/phalanx.json"
+const ZENITH := "res://enemies/zenith/zenith.json"
 const VERTIGO := "res://enemies/vertigo/vertigo.json"
 const CRESCENT := "res://enemies/crescent/crescent.json"  # the first boss: kept, but no stage uses it
 const BASE := {"ground": "", "scroll": 22.0, "shadow": 1.0, "dark": 1.0, "tint": Color.BLACK, "on_clouds": false,
 	"falls": "ground", "fall": 1.0, "sink": 0.6, "drag": 1.0, "smoke": 1.0, "fire": true, "air": 1.0, "splash_all": false,
-	"buildings": false, "rocks": false, "boss": CYCLONE}
+	"buildings": false, "rocks": false, "boss": ""}
 const STAGES := {
 	"OCEAN": {"shader": "res://stages/ocean.gdshader", "ground": "res://stages/ocean.gd", "scroll": 34.0,
 		"shadow": 0.6, "dark": 1.3, "splash_all": true, "boss": SOLSTICE},
@@ -45,10 +46,11 @@ const STAGES := {
 		"smoke": 0.12, "air": 0.5, "boss": GORDIAN},
 	"SPACE": {"shader": "res://stages/space.gdshader", "scroll": 30.0, "shadow": 0.0, "falls": "drift", "drag": 0.0,
 		"smoke": 0.0, "fire": false, "air": 0.0, "rocks": true, "boss": PHALANX},
-	"ALIEN DESCENT": {"shader": "res://stages/descent.gdshader", "shadow": 0.0, "falls": "burn", "fall": 1.6, "sink": 0.3},
+	"ALIEN DESCENT": {"shader": "res://stages/descent.gdshader", "shadow": 0.0, "falls": "burn", "fall": 1.6, "sink": 0.3, "boss": CYCLONE},
 	"ALIEN WASTES": {"shader": "res://stages/wastes.gdshader", "ground": "res://stages/wastes.gd",
 		"tint": Color(0.16, 0.0, 0.02), "boss": VERTIGO},
-	"ALIEN CITY": {"shader": "res://stages/city.gdshader", "ground": "res://stages/city.gd", "buildings": true},
+	"ALIEN CITY": {"shader": "res://stages/city.gdshader", "ground": "res://stages/city.gd", "buildings": true,
+		"boss": ZENITH},
 }
 
 static var now: Dictionary = rules("EARTH")

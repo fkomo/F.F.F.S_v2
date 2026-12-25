@@ -1,5 +1,5 @@
 extends "res://enemy.gd"
-## What the Hive launches: small, quick, no shield, one gun. It darts to and fro above the player, faces it and
+## What the Hive launches, and the Zenith's runways send: small, quick, no shield, one gun. It darts to and fro above the player, faces it and
 ## fires straight ahead. No kill and no crate, but the wave isn't over while one flies.
 
 const FAST := 150.0  # px/s

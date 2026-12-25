@@ -1200,6 +1200,82 @@ def steering_masts(sc, t):
             arrow(sc, (x, y + 24), (x - 6, y + 48), ORANGE)
 
 
+ZENITH_ARMS = {"triple": [(516, -10.5), (516, 10.5)], "runway": [(524, -14), (524, 0), (524, 14)], "stone": [(516, -16), (516, -5.5), (516, 5.5), (516, 16)]}
+
+
+def zenith_disc(sc, k, turn, kinds, lost=()):
+    """The front of the disc; kinds: what stands on its sides, the one at `turn` degrees first. lost: (side, weapon)."""
+    c = (150, 100 - 640 * k)
+    at = lambda r, q: (c[0] - math.sin(math.radians(q)) * r * k, c[1] + math.cos(math.radians(q)) * r * k)
+    for n in range(len(kinds)):
+        pinned(sc, "zenith/city", at(412, turn + 45 * n), k, turn + 45 * n)
+    for n in range(len(kinds)):
+        for j in (-1, 0, 1):
+            q = turn + 45 * n + 15 * j
+            pinned(sc, "zenith/deck_1" if j == 0 else "zenith/deck_0", at(545, q), k, q, j < 0)
+    for n, kind in enumerate(kinds):
+        for i, (r, d) in enumerate(ZENITH_ARMS[kind]):
+            q = turn + 45 * n + d
+            if (n, i) in lost:
+                for x, y, w in ((0, 0, 40), (9, 7, 26), (-10, 4, 24), (2, -10, 24)):
+                    x, y = off(at(r, q), x * k * 2, y * k * 2)
+                    sc.md.ellipse((x - w * k, y - w * k * .8, x + w * k, y + w * k * .8), fill=INK)
+                bits(sc, at(r, q), 6, 14, ORANGE)
+            else:
+                pinned(sc, "zenith/" + kind, at(r, q), k, q)
+    return at
+
+
+def turning_sides(sc, t):
+    k = 0.5
+    at = zenith_disc(sc, k, -28 if t == 1 else -45, ("stone", "triple", "runway"), ((1, 0),))
+    if t == 1:
+        me(sc, (150, 205), 0.7)
+        for q in (16, -4):
+            arrow(sc, at(690, q), at(690, q - 12), CYAN)
+    else:
+        x = at(516, 10.5)[0]
+        me(sc, (x, 205), 0.7)
+        tracer(sc, (x, 182), (x, 104), YELLOW)
+
+
+def loading(sc, t):
+    k = 0.8
+    at = zenith_disc(sc, k, 0, ("triple",), ((0, 0),) if t == 2 else ())
+    tips = [at(516 + 134, 10.5 * s) for s in ((-1,) if t == 1 else ())]
+    for x, y in tips:
+        for d in (-18, 0, 18):
+            sc.dot((x + d, y - 2), 6, ORANGE, 150)
+            sc.dot((x + d, y - 2), 3, WHITE, 230)
+    if t == 1:
+        me(sc, (at(516, -10.5)[0], 208), 0.7)
+        tracer(sc, (at(516, -10.5)[0], 184), (at(516, -10.5)[0], 122), YELLOW)
+    else:
+        x, y = at(516, -10.5)
+        for r, a_ in ((40, 70), (26, 120), (13, 230)):
+            sc.dot((x, max(y, 14)), r, ORANGE if r > 13 else WHITE, a_)
+        me(sc, (at(516, -10.5)[0], 208), 0.7)
+
+
+def spirals(sc, t):
+    c, k = (150, 96), 0.5
+    pinned(sc, "zenith", c, k, 12)
+    gone = () if t == 1 else (1, 2)
+    for i in range(8):
+        for n in range(5):
+            q = math.radians(12 + 22.5 + 45 * i - 11 * n)
+            r = 126 * k + 6 + n * 26
+            p = (c[0] + math.cos(q) * r, c[1] + math.sin(q) * r)
+            if i not in gone and 4 < p[0] < 296 and 4 < p[1] < 226:
+                shot(sc, p, math.degrees(q), SHOT, 6)
+    for i in gone:
+        q = math.radians(12 + 22.5 + 45 * i)
+        p = (c[0] + math.cos(q) * 52, c[1] + math.sin(q) * 52)
+        sc.dot(p, 9, ORANGE, 150)
+        bits(sc, p, 8, 14, ORANGE)
+    me(sc, (150, 208) if t == 1 else (176, 200), 0.6)
+
+
 def cells_free(sc, t):
     p = me(sc, (150, 205), 0.8)
     if t == 1:
@@ -1329,6 +1405,12 @@ MECHANICS = [
                                         ("SET IT OFF", "IT WRECKS ALL THAT IS LOCKED TO IT.", "")]),
     ("steering-masts", SHOT, steering_masts, [("A MAST STEERS THEM", "EACH MAST OF THE SHIP HOLDS", "SOME OF ITS SHIELDS."),
                                               ("SHOOT THE MAST", "WHAT IT STEERED DRIFTS AWAY.", "")]),
+    ("turning-sides", CYAN, turning_sides, [("IT TURNS", "THE MOTHERSHIP BRINGS SIDE AFTER", "SIDE TO THE FRONT."),
+                                            ("BROKEN STAYS BROKEN", "A SIDE YOU HIT COMES ROUND AGAIN", "JUST AS YOU LEFT IT.")]),
+    ("loading-turret", SHOT, loading, [("IT LOADS", "A TRIPLE TURRET GLOWS BEFORE", "ITS SALVO."),
+                                       ("HIT IT THEN", "ITS OWN SHELLS TEAR IT APART.", "")]),
+    ("spirals", SHOT, spirals, [("IT TURNS AND FIRES", "ITS TURRETS SPIN THEIR FIRE", "INTO SPIRALS."),
+                                ("MAKE A GAP", "EVERY TURRET SHOT AWAY OPENS", "A WIDER LANE.")]),
     ("line-up", CYAN, line_up, [("TWISTED", "THE VERTIGO'S CORNERS THROW", "SPIRALS. ITS CORE IS COVERED."),
                                 ("IN LINE", "BEAMS BURN, AND A LANE LEADS TO THE", "CORE. MOVE ALONG WITH IT.")]),
     ("coming-loose", ORANGE, loose, [("SHOOT ONE CORNER", "FROM THE LOWEST FLOOR UP.", ""),

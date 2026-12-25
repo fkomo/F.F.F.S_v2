@@ -1,0 +1,56 @@
+{
+	"sprite": "triple.png",
+	"mask": "triple_parts.png",
+	"guns": [
+		[
+			43,
+			178
+		],
+		[
+			63,
+			178
+		],
+		[
+			83,
+			178
+		]
+	],
+	"pivot": [
+		63,
+		53
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "house",
+			"color": "#ffffff"
+		},
+		{
+			"name": "barrel_0",
+			"parent": "house",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "barrel_1",
+			"parent": "house",
+			"color": "#b44cff"
+		},
+		{
+			"name": "barrel_2",
+			"parent": "house",
+			"color": "#ffdf00"
+		},
+		{
+			"name": "cheek_l",
+			"parent": "house",
+			"armor": 4,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "cheek_r",
+			"parent": "house",
+			"armor": 4,
+			"color": "#ff0089"
+		}
+	]
+}

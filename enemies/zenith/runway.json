@@ -1,0 +1,22 @@
+{
+	"sprite": "runway.png",
+	"mask": "runway_parts.png",
+	"guns": [],
+	"pivot": [
+		54,
+		47
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "strip",
+			"color": "#ffffff"
+		},
+		{
+			"name": "lip",
+			"parent": "strip",
+			"armor": 4,
+			"color": "#00ff4a"
+		}
+	]
+}

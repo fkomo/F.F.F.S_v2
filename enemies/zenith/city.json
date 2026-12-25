@@ -1,0 +1,16 @@
+{
+	"sprite": "city.png",
+	"mask": "city_parts.png",
+	"guns": [],
+	"pivot": [
+		181,
+		87
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "ring",
+			"color": "#ffffff"
+		}
+	]
+}
