@@ -1,7 +1,6 @@
 # Bosses: eight warships
 
-Eight boss ideas, one per stage. **Nothing here is built.** Seven are chosen; the Gordian is a proposal in the same
-spirit.
+Eight bosses, one per stage. All eight are chosen, but **nothing here is built yet.**
 
 All eight are warships of the fleet you already fight, grown to boss size: flat armour faces with fine seams, in the
 metals and the light of `tools/hs.py`. Each is one simple, hard shape: a ring, cut stones, a wing, a knot, tiles,
@@ -232,15 +231,15 @@ The **Zenith** comes last. Its silos and stones come from Nightfall and the Amet
 
 ## Open questions
 
-- Does the Gordian stay, and does every boss keep its stage?
+- Does every boss keep its stage?
 - Is 2 to 3 minutes the right length for a boss fight?
 - Should the first bosses be easier than the last ones? As written, all but the Zenith are about equally hard.
 
 ## Steps
 
 - [x] Ideas and a sheet for each
-- [x] Seven chosen: all but the Gordian
-- [ ] Decide on the Gordian, and on the first one to build
+- [x] All eight chosen
+- [ ] Decide on the first one to build
 - [ ] Points 1 to 4 of "What they need first"
 - [ ] Build them one by one: generator in `tools/`, picture of the rule, time to kill measured, `boss` set in
   `stages/stages.gd`, the documents named in the [index](../index.md) updated
