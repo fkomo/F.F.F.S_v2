@@ -168,7 +168,7 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
   a secondary tier case that dropped before the secondary reached tier 3.
 - **Swapping**: the old weapon drops 48 px beside the ship in a case that keeps its tier and rounds. It
   can't be picked up for the first 0.5 s and lasts 4 s (`SWAP_WAIT`, `SWAP_TIME`), shown by the ring
-  around it. Fly over it to undo the swap.
+  around it. Fly over it to undo the swap. The boss's random weapon asks first instead (section 15).
 
 ## 5. Where shots come from
 
@@ -248,6 +248,9 @@ Then, when the enemy updates:
 Some ships attack in other ways ([`enemy-design.md`](enemy-design.md) section 14): the Urchin flings its spines, the Maw burns a beam
 (`BEAM`), the Hive sends out wasps, which fire like the rest, the Lancer charges, and the Gemini sweep a wire (`WIRE`) that cuts enemies too.
 Two ships turn the player's own shots: the Lodestone bends them and the Facet's mirrors throw them back.
+
+In later loops of a run ([`game-design.md`](game-design.md) section 4) shots fly faster, guns reload faster, and some guns are swapped for a fan, a repeater, a
+mortar or a missile launcher, which glow in their own colour ([`enemy-design.md`](enemy-design.md) section 8).
 
 Against the player:
 - **Shield up**: it absorbs each shot for 12 (out of 100), and recharges after 1 s without
@@ -382,7 +385,7 @@ ones run side by side. They come from crates, or from the inner ring of the chea
 | POINTER | 15 s | a line from the nose gun to the first shield or hull (`_aim_end`) |
 | INVULNERABLE | 5 s | the hull loses no pixels; rams take 3 hits per pixel and cost no shield. Shots still drain the shield |
 | SLOW TIME | 8 s | enemies and their shots run at 35 % (`SLOW`, `Enemy.slow`) |
-| MAGNET | 15 s | crates and scrap fly to the ship from anywhere, except a weapon just swapped out and the boss's three crates |
+| MAGNET | 15 s | crates and scrap fly to the ship from anywhere, except a weapon just swapped out and the crates of a choice (section 15) |
 | REFLECTOR | 12 s | the shield throws shots back without draining. With the shield down it does nothing |
 
 A new one needs an entry in `POWERS`, an icon under the same name in `ICONS13`, a check of `_on(name)` where it acts,
@@ -397,8 +400,11 @@ and a test.
 - **Scrap**: a part torn off an enemy that is still in one piece otherwise leaves up to 6 pieces, by its size. Each
   regrows 3 px, lasts 9 s and flies to you from 70 px. A ship that blows up leaves none: tearing apart pays, quick
   kills don't.
-- **After the boss** three crates wait in the middle until one is taken; the others then go (`_offer`): FULL REPAIR,
-  TIER UP for the weapon whose tier is lower, or RANDOM WEAPON, one you don't carry, at tier 1. The old one drops beside
-  you as with any swap.
-- **Between stages** the ship comes back whole (`player.mend`: every pixel, full shield, no fire); its weapons, tiers
-  and ammo stay as they were.
+- **After the boss** three crates wait in the middle until one is taken; the others then go (`_offer`, `_lay_out`): FULL REPAIR,
+  TIER UP for the weapon whose tier is lower, or RANDOM WEAPON, one you don't carry, at tier 1.
+- **Take or keep**: the random weapon shows what it is before you decide. Two crates take its place (`_offer_swap`), TAKE with the new
+  weapon and KEEP with the one it would replace, each with its tier. KEEP changes nothing. TAKE is final: the old weapon doesn't drop
+  beside you as it does with a weapon case. The ship waits another `LEAVE_WAIT` for it.
+- **Between stages nothing is repaired**, nor between loops: the ship arrives with the pixels, parts, weapons, tiers and ammo it left with. Only what a crate was
+  still growing back is finished, fire goes out and the shield is full (`player.settle`). So after a boss a repair
+  competes with a better weapon.

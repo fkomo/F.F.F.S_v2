@@ -59,7 +59,7 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_Q \
-				and not get_tree().paused and main._alive():
+				and not get_tree().paused and main._alive() and not main.story.busy():
 			open()
 		return
 	if event is InputEventMouse:

@@ -11,7 +11,7 @@ It is a proof of concept, made in Godot 4.8.
 ## How it is played
 
 A run is eight stages, each a level of its own: **ocean, Earth, clouds, edge of space, space, alien descent, alien
-wastes, alien city**. In each one enemy ships come in formations, shooting at you; there are fourteen enemy
+wastes, alien city**. In each one enemy ships come in formations, shooting at you; there are twenty enemy
 types. A formation doesn't fly past: it stays, follows you around the top of the screen and sends ships out to attack you, and the
 next one comes only when all of it is shot down. After 10 waves the sky clears and the stage's boss arrives.
 
@@ -30,9 +30,9 @@ next one comes only when all of it is shot down. After 10 waves the sky clears a
   - **Alien city: the Zenith**, the mothership. It turns side after side to you, each with other weapons, and what you break stays broken. Hit
     the big turrets while they glow. Wreck a side down to its power; after four of them it breaks up, and its heart drops out.
 
-Bring the boss down and pick your reward; then your ship flies off the top of the screen, and after a short
-pause the next stage begins with your ship repaired and your weapons and ammo kept. The game ends when your ship is
-destroyed (a restart begins at the stage you reached) or after the last boss.
+Bring the boss down and pick your reward; then your ship flies off the top of the screen, a short scene tells how the
+story goes on, and the next stage begins. **Nothing is repaired on the way**: your ship arrives with the damage it has, and with its
+weapons and ammo. The game ends when your ship is destroyed; a restart begins at the stage you reached, with a new ship.
 
 ![The eight stages](docs/screens/stages.png)
 
@@ -50,6 +50,22 @@ Every stage plays by its own rules:
   away, break into smaller rocks, and grind any ship they touch, yours too. Enemies don't steer around them.
 - **Alien wastes** and **alien city**: the Earth's rules on an alien ground; the city has buildings too.
 
+### The story
+
+One night hundreds of lights fall into the sea. You are **Wren**, the only pilot who got off the ground, and **Lighthouse** is the voice
+on the radio that is left to talk to. Before every stage there is a scene of a few lines, and they notice what state your ship is in. Read on with a
+click, or skip the scene with Space. (All of it, with spoilers: [docs/story-design.md](docs/story-design.md).)
+
+### Again, and harder
+
+The last boss isn't the end. After it the run starts over at the ocean with the ship you have, and the enemies are harder every time: LOOP 2, LOOP 3
+and so on. They come in another paint, their hulls and shields hold more, they shoot faster and attack more often, and extra fighters join their formations.
+
+**A gun that glows all the time is another weapon.** Yellow fires a fan of five, green a long burst, orange a shell at the place where
+you are now (leave the marked circle), cyan a missile. Shoot that gun off, and the weapon is gone.
+
+### Controls
+
 | Input | Action |
 |---|---|
 | Mouse | fly: the ship follows the cursor, which stays inside the window until you pause |
@@ -57,12 +73,12 @@ Every stage plays by its own rules:
 | Right mouse button | fire the secondary weapon |
 | A / D | dash left / right |
 | E | ram boost: spend your whole shield on a charge straight through whatever is ahead |
-| Esc | pause menu: resume, volume, screen (window or full screen), ship, stage, restart, exit |
-| any key | skips the title and the pause between stages |
+| Esc | pause menu: resume, volume, screen (window or full screen), ship, stage, loop, restart, exit |
+| click / Space | in a story scene: next line / skip the scene |
 | Q (hold) | cheat-wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off. The outer ring sends in the numbered enemy formation you click, in place of the one on screen; point at one to see what is in it. The button in the middle calls the stage's boss: it comes once the wave on screen is gone |
 
 Your ship is the Classic or the Talon, a violet flying wing: pick it in the pause menu under SHIP. The new one
-flies after a restart. Under STAGE you pick the stage to play; it starts when you leave the menu. SCREEN switches
+flies after a restart. Under STAGE and LOOP you pick which stage to play, and in which loop; the run starts there when you leave the menu. SCREEN switches
 between a 1920 x 1080 window and full screen; the game restarts when you leave the menu and remembers the choice. On a wide, ultrawide or tall screen the battlefield
 simply grows to fill it, with no black bars.
 
@@ -189,7 +205,9 @@ You start with the gun and the rocket. Destroyed enemies sometimes drop a crate;
 Lost pixels can grow back, from the edges of the holes inward; a lost wing takes several repair crates. Parts you tear
 off enemies also leave yellow **scrap**, and every piece regrows a few pixels. Ships that simply blow up leave none.
 
-When the boss is down, three crates wait for you: a full repair, a tier, or a random new weapon. You get only one.
+When the boss is down, three crates wait for you: a full repair, a tier, or a random new weapon. You get only one. The new
+weapon shows what it is first: take it, or keep the one you have. The repair is the only big one there is, so think about
+how your ship will get through the next stage.
 
 ## Running and changing the game
 

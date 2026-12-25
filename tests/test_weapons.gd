@@ -20,6 +20,12 @@ func pixels(e) -> int:
 	return n
 
 
+## The ship as good as new, for the next check.
+func mend(ship) -> void:
+	ship.repair(ship.missing())
+	ship.settle()
+
+
 func _initialize() -> void:
 	load("res://main.gd").stage = "EARTH"  # most checks here are about the Earth's ground
 	main = load("res://main.tscn").instantiate()
@@ -259,11 +265,11 @@ func _process(_d: float) -> bool:
 	main._update_pickups(main.SWAP_TIME)
 	assert(main.pickups.is_empty(), "and is gone after SWAP_TIME")
 	main.player.position = Vector2(950, 530)  # in the corner the drop still lands on screen, out of reach
-	main._swap(rack, {"weapon": "Laser", "tier": 1, "rounds": 0})
+	main._swap(rack, main._crate("weapon", here).merged({"weapon": "Laser"}, true))
 	var dp: Vector2 = main.pickups[0].pos
 	assert(Rect2(Vector2.ZERO, main.VIEW).has_point(dp) and dp.distance_to(main.player.position) > main.PICKUP_R, "drop on screen")
 	main.player.position = here
-	main._swap(rack, {"weapon": "Rocket", "tier": 2, "rounds": 3})
+	main._swap(rack, main._crate("weapon", here).merged({"weapon": "Rocket", "tier": 2, "rounds": 3}, true))
 
 	# the same weapon again, or a tier case: one tier up, nothing more at the top
 	wc = main._crate("weapon", here)
@@ -565,6 +571,8 @@ func _process(_d: float) -> bool:
 	_mechanics()
 	_rear_weapons()
 	_stages()
+	_story()
+	_loops()
 
 	# boss: after WAVES_PER_STAGE waves no new ones; once the sky is clear the boss comes, hovers at
 	# BOSS_Y without flying past, and once it is gone the stage is won
@@ -705,7 +713,7 @@ func _mechanics() -> void:
 	main._move_scrap(0.0)
 	assert(main.scrap.is_empty() and ship.heal == main.SCRAP_HEAL, "collected")
 
-	# the boss's choice: taking one removes the others; the gamble is a weapon you don't have
+	# the boss's choice: taking one removes the others
 	main.slots[0].merge({"weapon": "Gun", "tier": 2}, true)
 	main.slots[1].merge({"weapon": "Rocket", "tier": 1}, true)
 	for pick in 3:
@@ -716,11 +724,40 @@ func _mechanics() -> void:
 		assert(main.pickups.size() == 3, "they wait")
 		main.pickups[pick].pos = ship.position
 		main._update_pickups(0.0)
-		assert(main.pickups.all(func(c): return c.choice == ""), "the others are gone")
 		match pick:
-			0: assert(ship.heal == ship.missing(), "full repair")
-			1: assert(main.slots[1].tier == 2, "tier up")
-			2: assert(main.slots[0].weapon != "Gun" or main.slots[1].weapon != "Rocket", "new weapon")
+			0: assert(main.pickups.is_empty() and ship.heal == ship.missing(), "full repair, the others are gone")
+			1: assert(main.pickups.is_empty() and main.slots[1].tier == 2, "tier up")
+	# the random weapon is one you don't have, and only shows itself: take it, or keep the one it would replace
+	for pick in 2:
+		main.slots[0].merge({"weapon": "Gun", "tier": 2}, true)
+		main.slots[1].merge({"weapon": "Rocket", "tier": 3}, true)
+		main.ammo = {"Rocket": 5}
+		main._cleared_t = 20.0
+		main.pickups = [main._crate("gamble", ship.position)]
+		main.pickups[0].choice = "RANDOM WEAPON"
+		main._update_pickups(0.0)
+		var two: Array = main.pickups.duplicate()
+		assert(two.size() == 2 and two.all(func(c): return c.wait > 0.0 and c.left == INF) and main._cleared_t == 0.0, "two more to choose from, no hurry")
+		assert(main.slots[0].weapon == "Gun" and main.slots[1].weapon == "Rocket" and main.slots[1].tier == 3, "nothing swapped yet")
+		var fresh: String = two[0].weapon
+		var slot: Dictionary = main.slots[main.WEAPONS[fresh].slot]
+		assert(not fresh in ["Gun", "Rocket"] and two[1].weapon == slot.weapon and two[1].tier == slot.tier, "the new one and its rival")
+		assert(two[0].choice == "TAKE " + fresh and two[1].choice == "KEEP " + slot.weapon, "labels")
+		var had: Dictionary = slot.duplicate()
+		main._update_pickups(1.1)
+		two[pick].pos = ship.position
+		main._update_pickups(0.0)
+		assert(main.pickups.is_empty(), "chosen: nothing left lying about")
+		if pick == 0:
+			assert(slot.weapon == fresh and slot.tier == 1, "taken")
+		else:
+			assert(slot.weapon == had.weapon and slot.tier == had.tier and main.ammo == {"Rocket": 5}, "kept, tier and rounds too")
+	# not picked in time: the ship goes without, not through one of them
+	main._offer()
+	main._cleared_t = main.LEAVE_WAIT
+	main._leave(0.1)
+	assert(ship.away and main.pickups.is_empty(), "too late")
+	ship.away = false
 	while ship.heal > 0:
 		ship._heal(0.1)
 	assert(pixels(ship) == px and ship.gun_positions().size() == 3, "wing and gun are back")
@@ -858,7 +895,7 @@ func cut_px(x: Node, px: Array) -> void:
 func ships_with_ways() -> void:
 	var E := load("res://enemy.gd")
 	var ship = main.player
-	ship.mend()
+	mend(ship)
 	E.mark = Vector2(480, 440)
 	E.quarry = ship
 
@@ -1032,7 +1069,7 @@ func ships_with_ways() -> void:
 	clear_sky()
 	assert(main.spawn_enemy("res://enemies/prism/prism.json", Vector2(480, 150)).lights != null, "has lamps")
 	clear_sky()
-	ship.mend()
+	mend(ship)
 
 
 ## Lancer, Wraith, Lodestone, Facet, Gemini and Colony.
@@ -1040,7 +1077,7 @@ func more_ways() -> void:
 	var E := load("res://enemy.gd")
 	var ship = main.player
 	clear_sky()
-	ship.mend()
+	mend(ship)
 	E.mark = ship.position
 	var gun: Dictionary = main.WEAPONS.Gun
 
@@ -1139,7 +1176,7 @@ func more_ways() -> void:
 	main._move_bullets(0.1)
 	assert(pixels(ship) < hull0, "a bounced one does")
 	clear_sky()
-	ship.mend()
+	mend(ship)
 
 	# Gemini: opens out, the wire lights only then, sweeps down and back; it cuts whatever it touches but itself, a shield first
 	var g = main.spawn_enemy("res://enemies/gemini/gemini.json", Vector2(480, 120))
@@ -1735,7 +1772,7 @@ func _stages() -> void:
 		main._enter(s)
 		assert(main.level == s and main.stage == s and St.now == main.rules and main.scroll == 0.0, s)
 		assert(main.ground.material.shader.resource_path == r.shader, s + ": its background")
-		assert(main.player.away == false and main.player.missing() == 0, s + ": the ship back, whole")
+		assert(main.player.away == false, s + ": the ship back")
 		for y in range(0, 4000, 97):
 			for x in range(0, 960, 61):
 				var k: String = main.terrain.kind_w(Vector2(x, y))
@@ -1811,13 +1848,22 @@ func _stages() -> void:
 	for k in 30:
 		main._move_rocks(1.0 / 60)
 	assert(pixels(main.player) < ship_px and big.velocity != Vector2.ZERO, "a rock on the ship grinds it, and is nudged off")
-	main.player.mend()
+	mend(main.player)
 
-	# a stage won: the reward, then off the top, an intermezzo and the next stage
+	# a stage won: the reward, then off the top, a scene of the story and the next stage. The ship stays as it is: what it
+	# lost stays lost, only the repair it took goes on
 	main._enter("EARTH")
-	main.story.steps.clear()  # the game's intro is still on
+	main.story.steps.clear()  # the first scene is still on
 	main.cleared = true
 	main._cleared_t = 0.0
+	for i in main.player.joints[1]:
+		main.player._clear(i % main.player.W, i / main.player.W)
+	main.player.resolve()
+	var lost: int = main.player.missing()
+	assert(lost > 150, "a wing gone")
+	main.player.repair(100)
+	main.player.shield = 5.0
+	main.slots[1].tier = 2
 	main._leave(1.0 / 60)
 	assert(main.player.away and not main._fighting(), "flies off, out of the player's hands")
 	for k in 300:
@@ -1825,14 +1871,13 @@ func _stages() -> void:
 		main._leave(1.0 / 60)
 		if main.story.busy():
 			break
-	assert(main.story.busy() and main.level == "EARTH" and not main.cleared, "off the top: the intermezzo")
+	assert(main.story.busy() and main.level == "EARTH" and not main.cleared, "off the top: the story goes on")
 	main.story.skip()
 	assert(main.level == "CLOUDS" and main.player.position.y > 400.0 and not main.player.away, "the next stage, the ship at the bottom")
-	main.story.steps.clear()
-	main.story.intro("CLOUDS")
-	main.story.skip()
-	main.story._process(0.3)
-	assert(not main.story.busy(), "any key skips")
+	assert(main.player.missing() == lost - 100 and main.player.heal == 0, "no repair but the one it was given")
+	assert(main.player.shield == main.player.SHIELD_MAX and main.slots[1].tier == 2, "the shield full, the weapons as they were")
+	mend(main.player)
+	main.slots[1].tier = 1
 
 	# pause menu: the STAGE row picks where a restart begins
 	var menu = main.get_children().filter(func(ch): return ch.has_method("_step_stage"))[0]
@@ -1846,6 +1891,208 @@ func _stages() -> void:
 
 	main._enter("EARTH")  # the rest is about the Earth
 	main.player.set_process(true)
+	clear_sky()
+
+
+## The story: every scene can be shown, and plays line by line, by itself, by clicks, or skipped.
+func _story() -> void:
+	var st = main.story
+	var St = main.Stages
+	for turn in [1, 2, 3, 9]:
+		for s in St.ORDER:
+			var scene: Dictionary = st.Lines.scene(s, turn)
+			assert(not scene.is_empty(), "a scene leads to %s in loop %d" % [s, turn])
+			for picture in scene:
+				assert(ResourceLoader.exists("res://story/%s.gdshader" % picture) and st._pictures.has_method("_paint_" + picture), "a picture: " + picture)
+				for line in scene[picture]:
+					assert(st.Lines.CAST.has(line[0]) and st._faces[line[0]] != null, "somebody says it")
+					assert(line.size() < 3 or line[2] in ["static", "light"], "an end story.gd knows")
+					for text in [line[1]] if line[1] is String else line[1].values():
+						assert(st.UI.speech_lines(text, st.WIDE).size() <= 3, "fits the box: " + text)
+						for ch in text:
+							assert(st.UI.SMALL.has(ch) or st.UI.GLYPHS.has(ch), "a letter for '%s'" % ch)
+	var line := ["WREN", {"whole": "a", "hurt": "b", "torn": "c"}]
+	assert(st.Lines.words(line, 0.0) == "a" and st.Lines.words(line, 0.2) == "b" and st.Lines.words(line, 0.6) == "c", "said by the state of the ship")
+	assert(st.UI.speech_lines("one two three four", 60) == PackedStringArray(["one two", "three four"]), "rows of about the same length")
+
+	# the program starts: the title, the first scene, the card of the stage. Again on the same stage: only the card
+	st.told = ""
+	st.begin("OCEAN", 1)
+	assert(st.busy() and st.steps[0].has("title") and st._pictures.shown == "night", "the title over the first picture")
+	assert(st.steps.filter(func(x): return x.has("line")).size() == st.Lines.scene("OCEAN", 1).night.size(), "every line of it")
+	st.skip()
+	assert(st.steps[0].has("card") and st.told == "OCEAN 1", "skipped: on to the card")
+	st.skip()
+	st._process(0.3)
+	assert(not st.busy() and not st._screen.visible, "and from there into the game")
+	st.begin("OCEAN", 1)
+	assert(st.steps[0].has("card"), "the same stage again after a defeat: only its card")
+	st.begin("CLOUDS", 1)
+	assert(st.steps[0].show == "town" and not st.steps[0].has("title"), "another one picked in the menu: the scene that leads there, no title")
+
+	# a click goes on to the next line, but not one meant for the line before; the wheel and the keys to fly with don't
+	var click := func(button: int) -> void:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = button
+		ev.pressed = true
+		st._unhandled_input(ev)
+	var key := func(code: int) -> void:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = code
+		ev.pressed = true
+		st._unhandled_input(ev)
+	st._process(st.FADE)
+	assert(st.steps[0].has("line"), "the picture is there: the first line")
+	var said: Dictionary = st.steps[0]
+	click.call(MOUSE_BUTTON_LEFT)
+	assert(is_same(st.steps[0], said), "too soon")
+	st._process(st.DEAF + 0.1)
+	click.call(MOUSE_BUTTON_WHEEL_UP)
+	for k in [KEY_A, KEY_D, KEY_E]:
+		key.call(k)
+	assert(is_same(st.steps[0], said) and st._typed > 5 and st._typed < said.line[1].length(), "still being typed")
+	main.get_tree().paused = true
+	assert(not st.can_process(), "nothing goes on behind the pause menu, and its clicks and keys don't count here")
+	main.get_tree().paused = false
+	assert(st.can_process(), "Esc again: it does")
+	click.call(MOUSE_BUTTON_LEFT)
+	assert(not is_same(st.steps[0], said) and st.steps[0].has("line"), "a click: the next line")
+	said = st.steps[0]
+	st._process(said.typing + 0.01)
+	assert(st._typed == said.line[1].length() and is_same(st.steps[0], said), "typed, and time to read it")
+	st._process(said.t)
+	assert(not is_same(st.steps[0], said), "goes on by itself")
+	key.call(KEY_SPACE)
+	assert(st.steps[0].has("card"), "Space skips the rest")
+	st.steps.clear()
+
+	# the last stage won: the day begins again, a loop further, and the ship goes along as it is
+	main._enter("ALIEN CITY")
+	for i in main.player.joints[1]:
+		main.player._clear(i % main.player.W, i / main.player.W)
+	main.player.resolve()
+	var lost: int = main.player.missing()
+	main.slots[0].tier = 3
+	main.cleared = true
+	main.player.away = true
+	main.player.position.y = -200.0
+	main._leave(1.0 / 60)
+	assert(st.busy() and main.loop == 1 and main.level == "ALIEN CITY", "the outro first")
+	assert(st.steps.any(func(x): return x.show == "heart") and st.steps.any(func(x): return x.get("white", false)), "the heart breaks, and all goes white")
+	while st.busy():
+		st._process(1.0)
+	assert(main.loop == 2 and main.level == "OCEAN" and main.Loops.now.loop == 2, "the first stage again, in loop 2")
+	assert(main.player.missing() == lost and main.slots[0].tier == 3, "the ship as it was")
+	main.loop = 1
+	main.slots[0].tier = 1
+	mend(main.player)
+	main._enter("EARTH")
+	clear_sky()
+
+
+## Later loops: what they make of the enemies. The first changes nothing.
+func _loops() -> void:
+	seed(21)
+	clear_sky()
+	var L = main.Loops
+	var first: Dictionary = L.rules(1)
+	for k in ["hull", "shield", "rate", "shot", "runs"]:
+		assert(first[k] == 1.0, k + ": as ever in loop 1")
+	assert(first.refits == 0.0 and first.escorts == 0 and first.dives == 0.0 and first.paint.a == 0.0, "nothing added in loop 1")
+	for n in range(1, 12):
+		var a: Dictionary = L.rules(n)
+		var b: Dictionary = L.rules(n + 1)
+		for k in ["hull", "shield", "rate", "shot", "runs", "refits", "escorts", "dives"]:
+			assert(b[k] >= a[k] and (n > 1 or b[k] > a[k]), "%s: never easier in loop %d" % [k, n + 1])
+			assert(L.rules(100)[k] == L.rules(12)[k], k + ": has a limit")
+	var hits := func(turn: int) -> int:  # px a plane loses to the same 60 hits
+		L.now = L.rules(turn)
+		var e = plane_at(300)
+		var before := pixels(e)
+		for i in 60:
+			e._damage(e.W / 2 - 5 + i % 10, 30 + i / 10, 1)
+		var gone := before - pixels(e)
+		e.free()
+		return gone
+	assert(hits.call(1) == 60 and hits.call(3) > 20 and hits.call(3) < 45, "tougher hulls: about 1 hit in 1.8 takes a pixel")
+	L.now = L.rules(1)
+	var plain = plane_at(100)
+	L.now = L.rules(3)
+	var e = plane_at(300)
+	assert(e.img0.get_data() != plain.img0.get_data(), "another paint")
+	plain.free()
+	e.shield = 30.0
+	e.shield_hit(e.position, 10.0)
+	assert(is_equal_approx(e.shield, 25.0) and is_equal_approx(e.shield_left(), 50.0), "a shield that holds twice as much")
+	e.free()
+	assert(not main.player.has_method("takes_refit") and main.player.shield_left() == main.player.shield, "the player's ship is as ever")
+
+	# refits: one gun swapped for another weapon, gone with its gun
+	var shots := []
+	var fitted := func(kind: String) -> Node2D:
+		main.enemy_bullets.clear()
+		main.bombs.clear()
+		var s = plane_at(300)
+		s.mark = Vector2(300, 400)
+		s.fit(kind)
+		return s
+	L.now = L.rules(4)
+	e = fitted.call("FAN")
+	assert(e.guns.size() >= 1 and e.refit_gun < e.guns.size(), "one of its guns")
+	e._volley(Vector2.ZERO)
+	assert(main.enemy_bullets.size() == e.guns.size() - 1 + 5, "a fan of five, the other guns as ever")
+	assert(main.enemy_bullets[-1].vel.length() > main.ENEMY_SHOT.speed * 1.2, "and faster shots")
+	e.free()
+	e = fitted.call("REPEATER")
+	e._volley(Vector2.ZERO)
+	for i in 60:
+		e._repeat(1.0 / 60)
+	assert(main.enemy_bullets.size() == e.guns.size() - 1 + e.ROUNDS, "six in a row")
+	e.free()
+	e = fitted.call("MORTAR")
+	e._volley(Vector2.ZERO)
+	assert(main.bombs.size() == 1 and main.bombs[0].pos == e.mark and main.bombs[0].has("from"), "a shell on where the player is")
+	e.free()
+	e = fitted.call("SEEKER")
+	var there: int = main.get_tree().get_nodes_in_group("enemies").size()
+	e._volley(Vector2.ZERO)
+	assert(main.get_tree().get_nodes_in_group("enemies").size() == there + 1, "a missile")
+	e.free()
+	e = fitted.call("FAN")
+	var g: Vector2 = e.guns[e.refit_gun]
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			if e._part_at(int(g.x) + x, int(g.y) + y) >= 0:
+				e._clear(int(g.x) + x, int(g.y) + y)
+	e._volley(Vector2.ZERO)
+	assert(main.enemy_bullets.size() == e.guns.size() - 1, "shot off, it is gone")
+	e.free()
+	for path in main.ENEMY_TYPES:  # nobody gets one that would do nothing
+		var x = main._mind(path).new(path)
+		if x.takes_refit():
+			x.fit("FAN")
+			assert(x.refit_gun >= 0 and x.gun_at(x.refit_gun).is_finite(), path + ": a working gun")
+		x.free()
+
+	# escorts: more ships in every formation, the formation itself stays what it is
+	L.now = L.rules(3)
+	main.wave = []
+	main._line_up(main.WAVES.SIEGE)
+	assert(main.coming.size() == main.WAVES.SIEGE.size() + 2 and main.wave == main.WAVES.SIEGE, "two escorts")
+	main.coming.clear()
+	main.wave = []
+	main.squad = {}
+	L.now = L.rules(1)
+
+	# pause menu: the LOOP row
+	var menu = main.get_children().filter(func(ch): return ch.has_method("_step_loop"))[0]
+	assert(not menu._restarts(), "nothing picked")
+	menu.sel = menu.LOOP_ROW
+	menu._step(1)
+	assert(main.loop == 2 and menu._restarts(), "loop 2, after a restart")
+	menu._step(-2)
+	assert(main.loop == menu.LOOPS, "wraps around")
+	main.loop = 1
 	clear_sky()
 
 

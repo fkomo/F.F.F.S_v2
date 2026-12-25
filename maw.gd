@@ -76,3 +76,7 @@ func _fire(delta: float) -> void:
 		return
 	charge = 1.0 - _phase_t / AIM_TIME if phase == AIM else 1.0
 	beam.merge({"from": muzzle[0], "dir": front.rotated(rotation), "on": phase == BEAM}, true)  # keeps the `end` main put in
+
+
+func takes_refit() -> bool:
+	return false

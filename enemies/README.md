@@ -14,7 +14,8 @@ Each enemy is a folder with three files:
   ship, never the core or a critical part), `field: r` (an emitter: feeds the shields of the ships
   within r px of it), `glass: [x, y]` (a mirror facing that way in the sprite: rounds and lasers glance off that side), `cargo: "ammo"` or `"prize"` (a container: cut off intact, it becomes a crate).
   Optional for the whole ship: `hull: n` (1 to 3, default 1): every plain hull pixel takes n hits,
-  the first ones only dent and blacken it. For bosses; plates stay far tougher.
+  the first ones only dent and blacken it. For bosses; plates stay far tougher. In later loops of a run every ship's hull takes more
+  (`stages/loops.gd`).
   `spin: [lo, hi]`: it turns all the time as it flies, at a speed from lo to hi rad/s, and every few seconds turns the
   other way at a new speed (a single number: always that speed). It fires at the player whatever way it faces.
   `face: true`: it turns slowly to point its front at the player, and fires only straight ahead, along its front.

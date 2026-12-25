@@ -178,6 +178,22 @@ static func warm_up(ci, p: Vector2, k: float, col: Color) -> void:
 	ci.draw_circle(p, 0.5 + 1.8 * k, Color(col.lightened(0.6), k))
 
 
+## A gun that was swapped for another weapon (enemy.REFITS): a steady light in its colour, brighter before it fires.
+static func refit(ci, p: Vector2, col: Color, k: float, time: float) -> void:
+	var r := 5.0 + sin(time * 5.0) + 6.0 * k
+	ci.draw_circle(p, r, Color(col, 0.22 + 0.25 * k))
+	ci.draw_circle(p, r * 0.5, Color(col, 0.35 + 0.3 * k))
+
+
+## A mortar's shell on its way from a gun to its mark, k: 0..1. It is biggest at the top of its arc.
+static func shell(ci, from: Vector2, to: Vector2, k: float, col: Color) -> void:
+	var p := from.lerp(to, k)
+	var h := sin(k * PI)
+	ci.draw_line(p - (to - from) * 0.05, p, Color(col, 0.4), 2.0 + 2.0 * h)
+	ci.draw_circle(p, 3.0 + 4.0 * h, Color(col, 0.35))
+	ci.draw_circle(p, 1.5 + 2.0 * h, Color(col.lightened(0.6), 0.95))
+
+
 ## The Maw's beam: while it aims (on = false) a thin blinking line, brighter as k nears 1; then the burning thing.
 static func maw_beam(ci, a: Vector2, b: Vector2, on: bool, k: float, col: Color, time: float) -> void:
 	if not on:

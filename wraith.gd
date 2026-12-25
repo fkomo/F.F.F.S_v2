@@ -62,3 +62,7 @@ func _slip() -> void:
 	var view := get_viewport_rect().size if is_inside_tree() else Vector2(960, 540)
 	slot = _home + Vector2(randf_range(-STRAY.x, STRAY.x), randf_range(-STRAY.y, STRAY.y))
 	slot.x = clampf(squad.at.x + slot.x, 60.0, view.x - 60.0) - squad.at.x
+
+
+func takes_refit() -> bool:
+	return false

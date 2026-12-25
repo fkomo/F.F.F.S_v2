@@ -6,10 +6,11 @@ Which document to read before a change, and which to update after it.
 |---|---|
 | [`README.md`](../README.md) | the game for players: how it is played, controls, core mechanics. No technical detail |
 | [`technical.md`](technical.md) | running, tests, generators, code structure |
-| [`game-design.md`](game-design.md) | every mechanic in the game with its picture; the stages; new-mechanic checklist |
+| [`game-design.md`](game-design.md) | every mechanic in the game with its picture; the stages; the loops of a run; new-mechanic checklist |
+| [`story-design.md`](story-design.md) | the story: what happens, who speaks, the scenes between the stages, their pictures; how to change or add one |
 | [`enemy-design.md`](enemy-design.md) | how ships take damage, fly, explode and shield; enemies and the boss; new-enemy checklist |
 | [`weapon-design.md`](weapon-design.md) | the weapons in the game, how shots meet shields / plates / hull, enemy fire, moves, power-ups, repair; new-weapon checklist |
-| [`ui-design.md`](ui-design.md) | HUD, pause menu and cheat-wheel: style rules, colours, layout, states; UI checklist |
+| [`ui-design.md`](ui-design.md) | HUD, pause menu, cheat-wheel and story screens: style rules, colours, layout, states; UI checklist |
 | [`enemies/README.md`](../enemies/README.md) | file format of a ship (sprite, part mask, json) |
 
 These hold the design rules and describe the game **as it is now**. Everything new or not built yet is in
@@ -31,7 +32,9 @@ Read the documents in the row before starting. After the change, check the same 
 | The player ship (`player.gd`, `player/`) | `README.md`, `weapon-design.md` sections 5, 8 and 13, `enemies/README.md` |
 | The ship file format | `enemies/README.md`, `enemy-design.md` |
 | Terrain, effects, crashes or debris | `technical.md` section 3, `enemy-design.md` sections 4, 9 and 10 |
-| A stage, its background or rules (`stages/`), asteroids, the story scenes (`story.gd`) | `game-design.md` section 3, `enemy-design.md` sections 4, 9 to 11 and 13, `technical.md` section 3, `README.md`, `docs/screens/stages.png` |
+| A stage, its background or rules (`stages/`), asteroids | `game-design.md` section 3, `enemy-design.md` sections 4, 9 to 11 and 13, `technical.md` section 3, `README.md`, `docs/screens/stages.png` |
+| What a loop changes (`stages/loops.gd`), refits, escorts | `game-design.md` section 4, `enemy-design.md` sections 8 and 13, `README.md` |
+| The story: text, speakers, pictures, how it plays (`story.gd`, `story/`) | `story-design.md`, `ui-design.md` section 8, `docs/screens/story.png`, `README.md` for the controls |
 | Sounds | `weapon-design.md` sections 9 and 10, `technical.md` |
 | Tools, tests, commands or files added, moved or removed | `technical.md` |
 | Anything a player would notice | also `README.md` |

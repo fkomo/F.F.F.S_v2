@@ -1,18 +1,20 @@
 # UI design manual
 
-How the HUD and the pause menu look, why, and what a new UI element has to follow. Companion to
-[`enemy-design.md`](enemy-design.md) and [`weapon-design.md`](weapon-design.md).
+How the HUD, the pause menu and the story screens look, why, and what a new UI element has to follow. Companion to
+[`enemy-design.md`](enemy-design.md), [`weapon-design.md`](weapon-design.md) and [`story-design.md`](story-design.md).
 
 | File | What it holds |
 |---|---|
-| `pixui.gd` | the UI kit: colours, fonts, icons, frames, gauges, tier stars. Both screens draw only with it |
+| `pixui.gd` | the UI kit: colours, fonts, icons, frames, gauges, tier stars. All screens draw only with it |
 | `main.gd` | `_draw_hud()` (layout of every HUD frame), `_hud_weapon()` (the weapon block), `KIND`, pickup messages (`toast`) |
 | `menu.gd` | the Esc pause menu: layout, backdrop shader, input |
 | `cheat.gd` | the cheat-wheel (hold Q) |
+| `story.gd` | the story screens: talk box, title, the stage's name |
 
 Numbers are the current values in those files, in **viewport pixels** (the 960 x 540 screen, shown
 at 2x in the 1920 x 1080 window). On a bigger or differently shaped screen the field grows to fill it (`technical.md`
-section 3): the HUD keeps to the corners and the top middle, the pause menu and cheat-wheel stay in the middle.
+section 3): the HUD keeps to the corners and the top middle, the pause menu and cheat-wheel stay in the middle. The story screens
+have bigger pixels of their own (section 8).
 
 ---
 
@@ -50,7 +52,7 @@ glass (`10121e`).
 | `SLATE` | `333c57` | 1.7 | lines, empty cells, lamp off. Too dark for text on its own |
 | `NAVY`, `INK` | `29366f`, `1a1c2c` | - | scanlines; text on light key caps |
 
-- A weapon frame takes the weapon's own `color` from `WEAPONS`.
+- A weapon frame takes the weapon's own `color` from `WEAPONS`, the talk box that of who speaks (`CAST` in `story/script.gd`).
 - `STEEL` and `RED` are weak on the dark glass. Use `STEEL` only for text the player can ignore, and
   never let `RED` carry a warning alone: pair it with blinking, a number or a word.
 
@@ -61,10 +63,13 @@ glass (`10121e`).
 | Small | `text()` | 5 x 7, 6 px per letter | A-Z 0-9 `: / . - ! > < + , ( ) ' %` | values, labels, help |
 | Bold | `big()` | 9 high, width varies | A-Z 0-9 `- . : ! < >` | weapon names, buttons, titles |
 | Counter | `lcd()` | bold, 2x by default | as bold | kills; unlit 8s glow behind the digits |
+| Speech | `speech()` | capitals 7 high, small letters 5, tails 2 below; every letter as wide as it is drawn | A-Z a-z 0-9 `. , : ! ? ' " -` and a long dash | what is said in the story, nothing else |
 | Icon | `icon()` | 7 x 7 | `ICONS` | shield, hull, skull, heat |
 | Weapon icon | `icon13()` | 13 x 13 | `ICONS13`, one palette letter per pixel (`PAL13`) | weapons, crates and power-ups; has its own colours and dark outline |
 
-- A character missing from a font raises no error, it just isn't drawn. Add it to `GLYPHS` or `BIG`.
+- A character missing from a font raises no error, it just isn't drawn. Add it to `GLYPHS`, `BIG` or, for speech, `SMALL`.
+- `speech_lines()` breaks speech into as few rows as fit, about as long as each other, so no single word is left on the last
+  one. Rows are 12 px apart (`SPEECH_H`).
 - Scale by whole numbers: 1x in rows, 2x for the kill counter, skull, weapon icons and death title,
   3x for PAUSED.
 - Bold text can be two-tone (`col2` colours the lower rows). Big titles also get a black outline.
@@ -96,12 +101,12 @@ cut, and an optional status lamp in the top rim. Leave at least 4 px free above 
 ## 5. HUD layout
 
 Every frame sits 6 px from the screen edge and is 58 px high, which leaves 42 px of content. The kills frame is the
-one exception: 70 px, for the stage's name under its BOSS bar.
+one exception: 70 px, for the stage's name under its BOSS bar, and 82 px from the second loop on, for LOOP n under that.
 
 | Frame | Place | Width | Accent | Content |
 |---|---|---|---|---|
 | Status | top left | 178 | cyan | shield and hull: icon, 16 segments, number |
-| Kills | top right | 138 | yellow | skull, 5-digit counter, BOSS bar (`WAVES_PER_STAGE` segments, one per wave launched: when it is full, the boss comes), the stage's name in mist |
+| Kills | top right | 138 | yellow | skull, 5-digit counter, BOSS bar (`WAVES_PER_STAGE` segments, one per wave launched: when it is full, the boss comes), the stage's name in mist, from the second loop on LOOP n in orange |
 | Running down | under the status frame, no frame | - | each its own | DASH while the dash cools down, then each power-up: 8 segments and its name |
 | Boss | top centre, boss fight only | 346 | red | boss hull and shield: icon, 40 segments, number |
 | Primary | bottom left | 182 | weapon | weapon block, type word |
@@ -156,7 +161,8 @@ Motion means "look here", so a healthy ship's HUD is still apart from the tier b
 | heat at 70 % or more | heat bar turns red |
 | overheated | OVERHEAT in red; bar and lamp blink |
 | enemy diving at you | red brackets turn round it |
-| one of the boss's three crates | its label under it: FULL REPAIR, TIER UP, RANDOM WEAPON |
+| crates to choose from (the boss's reward) | its label under each: FULL REPAIR, TIER UP, RANDOM WEAPON; then TAKE or KEEP and the weapon, with TIER n under it |
+| an enemy's gun that is another weapon (later loops) | a steady light in its colour on the muzzle |
 | crate on the ground | glow and ring in its colour, blinking frame; a swapped-out weapon's ring runs down over its 4 s |
 | ship destroyed | death panel; its lamp and LMB key blink |
 
@@ -170,7 +176,7 @@ together.
 - **Esc** opens it and pauses the game. The mouse is kept inside the window while playing and can only
   leave it while this menu is open. The frozen game shows through as a 4 x 4 px mosaic, darkened,
   tinted navy and scanlined.
-- One 334 x 336 frame in blue: PAUSED, seven buttons (192 x 19, 24 px apart), then the controls.
+- One 334 x 360 frame in blue: PAUSED, eight buttons (192 x 19, 24 px apart), then the controls.
 - The selected button is lit blue with white text and two nudging yellow cursors, so the selection
   doesn't rely on colour alone.
 - Everything works with both mouse and keyboard: hover / click, or Up / Down and Enter / Space. Volume
@@ -182,9 +188,9 @@ together.
   centred.
 - SHIP shows the chosen player ship and switches it with Left / Right, the wheel, Enter or a click. The line under PAUSED
   says NEW SHIP AFTER RESTART while it isn't the one flying.
-- STAGE works the same way through the stages in their order (`Stages.ORDER`), for testing. The line under PAUSED says
-  NEW STAGE: RESUME RESTARTS while it isn't the one being played, and leaving the menu then restarts on it. These
-  restart notices are yellow; the usual line is steel.
+- STAGE works the same way through the stages in their order (`Stages.ORDER`), and LOOP through the loops of a run (1 to 9, `LOOPS`),
+  for testing. The line under PAUSED says NEW STAGE: RESUME RESTARTS while they aren't the ones being played, and leaving the menu
+  then restarts there, with the scene of the story that leads to it. These restart notices are yellow; the usual line is steel.
 - Sounds: `menu_move` when the selection or volume changes, `menu_select` on opening and activating.
 - The controls list (`HELP`) is the **only** place that names LMB and RMB during play. Update it
   whenever controls change.
@@ -196,15 +202,27 @@ a running one has an outline in its colour. The wedge under the cursor is lit, a
 names the power-up). Letting go of Q, or the window losing
 focus, resumes. New weapons, power-ups and formations appear on their own. Esc does nothing while it is open.
 The outer ring holds the formations of `WAVES` by number (their place in `WAVES`, from 1) and short name (at most 9 letters, or they leave their wedge): a click sends one in
-(`main.send()`, `enemy-design.md` section 13), a tooltip at the cursor lists its ships and what each does (`ABOUT`), and the one on screen has an orange outline. While the boss is there,
-the stage is won or a story scene plays, the ring is grey, the hub says NOT NOW and a click does nothing.
+(`main.send()`, `enemy-design.md` section 13), a tooltip at the cursor lists its ships and what each does (`ABOUT`), and the one on screen has an orange outline. While the boss is there
+or the stage is won, the ring is grey, the hub says NOT NOW and a click does nothing. While a story scene plays Q does nothing.
 With the cursor in the middle the hub itself is a button, BOSS: a click calls the stage's boss (`main.call_boss()`), which comes once the
 formation on screen is gone. It is lit under the cursor; once called it has an orange outline and says COMING, and the HUD's BOSS bar fills when play goes on.
 
-**Story screens** (`story.gd`, a CanvasLayer over the HUD and under the menu): for now placeholders, plain black that
-fades in and out (0.8 s), with centred text: the game's title in the big font in yellow with an orange shadow and a
-steel line under it; a stage's name in white with a mist shadow, STAGE n under it; THE END with a blinking ANY KEY: A
-NEW RUN. Any key or mouse button skips to the end of the scene; Esc still pauses. No fighting while one plays.
+**Story screens** (`story.gd`, a CanvasLayer over the HUD and under the menu; what is told in them, and how to add one: [`story-design.md`](story-design.md))
+
+![Story screens](screens/story.png)
+
+- They fill the whole screen, on **480 x 270 px**: everything in them, the frame and the letters too, has pixels twice as big as the HUD's
+  (more on a screen with room for it).
+- **Talk box**: 464 x 60 in the colour of who speaks, 8 px from the sides. On the left their 48 x 48 portrait; next to it their name in bold
+  with five little bars that dance while they talk, and under it the words in white, typed out, 2 rows as a rule and 3 at most. A `>` in the
+  lower right corner blinks once the line is complete.
+- **Hint** under the box, in steel: CLICK: NEXT, SPACE: SKIP. It is the only place in the game that tells it.
+- The Zenith speaks in capitals, its rows twitch a pixel now and then, and the picture flickers a little.
+- **Title**: F.F.F.S five times as big in yellow over orange, over the first picture. **The stage's name**: twice as big in white over
+  mist, on black, with STAGE n in steel under it and, from the second loop on, LOOP n in orange over it.
+- **Fades** are dots in an ordered pattern as big as the picture's pixels (`story/veil.gdshader`), never see-through: 0.8 s to and from black, slower and
+  white when the heart breaks.
+- What a click and the keys do: `story-design.md` section 5. No fighting while one plays.
 
 ## 9. Adding something
 
@@ -222,7 +240,8 @@ NEW RUN. Any key or mouse button skips to the end of the scene; Esc still pauses
 3. Keep the 6-px margin and 58-px height, and check it against the boss bar, which takes the top centre.
 
 **A menu button**: add it to `ITEMS` and to the `match` in `_activate()`, then make `BOX` taller by
-`ROW_H`. `VOL_ROW`, `SHIP_ROW` and `STAGE_ROW` are indexes into `ITEMS`: adjust them if the button goes above those rows.
+`ROW_H`. A row that steps through values also goes in `_picks()` and `_step()`, and its value in `_draw_ui()`. The `..._ROW` constants
+are indexes into `ITEMS`: adjust them if the button goes above those rows.
 
 ## 10. Tried and dropped
 

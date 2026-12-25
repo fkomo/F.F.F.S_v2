@@ -1,6 +1,6 @@
 extends RefCounted
-## Oldschool pixel UI kit shared by the HUD (main.gd) and the pause menu (menu.gd): a built-in
-## 5x7 bitmap font, bold 9-px BIG font, 7x7 icons, 13x13 weapon icons, cut-corner/slanted shapes, blade frames, tier stars,
+## Oldschool pixel UI kit shared by the HUD (main.gd), the pause menu (menu.gd) and the story scenes (story.gd): a built-in
+## 5x7 bitmap font (capitals only; with small letters for speech()), bold 9-px BIG font, 7x7 icons, 13x13 weapon icons, cut-corner/slanted shapes, blade frames, tier stars,
 ## gauges, LCD counters, key caps, hazard stripes and weapon slots, all on whole viewport pixels.
 ## Colours: the Sweetie 16 palette.
 
@@ -49,6 +49,30 @@ const GLYPHS := {
 }
 
 
+# What speech() has besides the capitals and digits of GLYPHS: rows from the top of a capital down, the last two for tails.
+# Every letter is as wide as it is drawn. "~" stands for a long dash
+const SMALL := {
+	"a": ["", "", ".###.", "....#", ".####", "#...#", ".####"], "b": ["#....", "#....", "####.", "#...#", "#...#", "#...#", "####."],
+	"c": ["", "", ".###", "#...", "#...", "#...", ".###"], "d": ["....#", "....#", ".####", "#...#", "#...#", "#...#", ".####"],
+	"e": ["", "", ".###.", "#...#", "#####", "#....", ".###."], "f": ["..##", ".#..", "####", ".#..", ".#..", ".#..", ".#.."],
+	"g": ["", "", ".####", "#...#", "#...#", "#...#", ".####", "....#", ".###."], "h": ["#....", "#....", "####.", "#...#", "#...#", "#...#", "#...#"],
+	"i": ["#", "", "#", "#", "#", "#", "#"], "j": ["..#", "", "..#", "..#", "..#", "..#", "..#", "#.#", ".#."],
+	"k": ["#...", "#...", "#..#", "#.#.", "##..", "#.#.", "#..#"], "l": ["#.", "#.", "#.", "#.", "#.", "#.", ".#"],
+	"m": ["", "", "##.#.", "#.#.#", "#.#.#", "#.#.#", "#.#.#"], "n": ["", "", "####.", "#...#", "#...#", "#...#", "#...#"],
+	"o": ["", "", ".###.", "#...#", "#...#", "#...#", ".###."], "p": ["", "", "####.", "#...#", "#...#", "#...#", "####.", "#....", "#...."],
+	"q": ["", "", ".####", "#...#", "#...#", "#...#", ".####", "....#", "....#"], "r": ["", "", "#.##", "##..", "#...", "#...", "#..."],
+	"s": ["", "", ".###", "#...", ".##.", "...#", "###."], "t": [".#..", ".#..", "####", ".#..", ".#..", ".#..", "..##"],
+	"u": ["", "", "#...#", "#...#", "#...#", "#...#", ".####"], "v": ["", "", "#...#", "#...#", "#...#", ".#.#.", "..#.."],
+	"w": ["", "", "#...#", "#.#.#", "#.#.#", "#.#.#", ".#.#."], "x": ["", "", "#...#", ".#.#.", "..#..", ".#.#.", "#...#"],
+	"y": ["", "", "#...#", "#...#", "#...#", "#...#", ".####", "....#", ".###."], "z": ["", "", "#####", "...#.", "..#..", ".#...", "#####"],
+	" ": ["..."], ".": ["", "", "", "", "", "", "#"], ",": ["", "", "", "", "", "", ".#", "#."], ":": ["", "", "", "#", "", "", "#"],
+	"!": ["#", "#", "#", "#", "#", "", "#"], "?": [".###.", "#...#", "....#", "..##.", "..#..", "", "..#.."],
+	"'": ["#", "#"], "\"": ["#.#", "#.#"], "-": ["", "", "", "", "###"], "~": ["", "", "", "", "#######"],
+}
+const SPEECH_H := 12  # px from line to line
+static var _cut := {}  # letter -> [its width, its runs as Rect2], of speech()
+
+
 # 7x7 icons, same bit layout as the glyphs
 const ICONS := {
 	"shield": "1111111100000110000011000001010001000101000001000",
@@ -75,6 +99,77 @@ static func text(ci: CanvasItem, pos: Vector2, t: String, col: Color, s := 1, sh
 static func text_centered(ci: CanvasItem, cx: float, y: float, t: String, col: Color, s := 1,
 		col2 := Color(0, 0, 0, 0)) -> void:
 	text(ci, Vector2(floorf(cx - text_width(t, s) / 2.0), y), t, col, s, true, col2)
+
+
+## Text in capitals and small letters, each as wide as it is, with its top-left at pos; the first n letters of it.
+static func speech(ci: CanvasItem, pos: Vector2, t: String, col: Color, n := 9999) -> void:
+	for pass_ in 2:
+		var x := pos.floor() + (Vector2.ONE if pass_ == 0 else Vector2.ZERO)
+		for ch in t.left(n):
+			var l := _letter(ch)
+			for r: Rect2 in l[1]:
+				ci.draw_rect(Rect2(x + r.position, r.size), Color.BLACK if pass_ == 0 else col)
+			x.x += l[0] + 1
+
+
+static func speech_width(t: String) -> int:
+	var w := 0
+	for ch in t:
+		w += _letter(ch)[0] + 1
+	return maxi(0, w - 1)
+
+
+## Cuts a text into as few lines as fit `wide` px, about as long as each other.
+static func speech_lines(t: String, wide: int) -> PackedStringArray:
+	var best := _wrapped(t, wide)
+	var n := best.size()
+	while n > 1 and wide > 60:
+		wide -= 8
+		var tighter := _wrapped(t, wide)
+		if tighter.size() > n:
+			break
+		best = tighter
+	return best
+
+
+static func _wrapped(t: String, wide: int) -> PackedStringArray:
+	var out := PackedStringArray([""])
+	for word in t.replace("--", "~").split(" "):
+		var longer := out[-1] + (" " if out[-1] else "") + word
+		if out[-1] and speech_width(longer) > wide:
+			out.append(word)
+		else:
+			out[-1] = longer
+	return out
+
+
+static func _letter(ch: String) -> Array:
+	if not _cut.has(ch):
+		var rows: Array = SMALL.get(ch, [])
+		if rows.is_empty() and GLYPHS.has(ch):
+			for y in GH:
+				rows.append(GLYPHS[ch].substr(y * GW, GW).replace("1", "#").replace("0", "."))
+			var left := GW
+			var right := 0
+			for r in rows:
+				if "#" in r:
+					left = mini(left, r.find("#"))
+					right = maxi(right, r.rfind("#"))
+			rows = rows.map(func(r): return r.substr(left, right - left + 1))
+		var runs := []
+		var w := 0
+		for y in rows.size():
+			var row: String = rows[y] + "."
+			w = maxi(w, row.length() - 1)
+			var from := -1
+			for i in row.length():
+				if row[i] == "#" and from < 0:
+					from = i
+				elif row[i] != "#" and from >= 0:
+					runs.append(Rect2(from, y, i - from, 1))
+					from = -1
+		_cut[ch] = [w, runs]
+	return _cut[ch]
 
 
 static func _bits(ci: CanvasItem, pos: Vector2, t: String, col: Color, col2: Color, s: int, icon := false) -> void:

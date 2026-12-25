@@ -85,3 +85,7 @@ func _grow(delta: float) -> void:
 			s.grown += 1
 		if s.grown >= s.px.size():
 			s.grown = -1
+
+
+func takes_refit() -> bool:
+	return false

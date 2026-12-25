@@ -103,14 +103,15 @@ func charge() -> bool:
 	return true
 
 
-## Whole again at once: every lost pixel back, the shield full (a new stage starts so).
-func mend() -> void:
+## Ready for the next stage: the shield is full, and what was still growing back is done. What it has lost stays lost.
+func settle() -> void:
+	regrow(heal)
 	heal = 0
-	regrow(missing())
 	fire.clear()
 	shield = SHIELD_MAX
 	knock = Vector2.ZERO
 	velocity = Vector2.ZERO
+	_refresh()
 
 
 ## Where its engines burn, for the fire main.gd draws: [the rear end of each (global), how strong 0..].

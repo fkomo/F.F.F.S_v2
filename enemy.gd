@@ -23,6 +23,10 @@ extends "res://destructible.gd"
 ## A ship with `prey` set (main._launch) doesn't stall when it loses too much lift: it dives at the prey once,
 ## and goes down when it has missed.
 
+## In later loops of a run (stages/loops.gd `now`) hulls and shields hold more, guns reload faster, the paint is
+## another, and one gun of a ship may be swapped for another weapon (REFITS): it glows in that weapon's colour, and
+## shot off like any gun it is gone.
+
 ## Hooks for ships with ways of their own: `_course` (where it flies), `_turn`, `_fire`, `limbs` (bodies that move with
 ## it) and `charge_points` (what glows before it fires). urchin.gd, hive.gd, wasp.gd, maw.gd, serpent.gd,
 ## lancer.gd, wraith.gd, gemini.gd, colony.gd and the bosses (cyclone.gd, boss.gd) use them.
@@ -33,10 +37,12 @@ signal launched(pos: Vector2, rot: float)  # sent out a wasp (hive.gd)
 signal shoot(pos: Vector2, dir: Vector2)  # dir zero: aimed at the player (main._on_enemy_shoot)
 signal spat(pos: Vector2, dir: Vector2)  # a shot of a pattern: exactly along dir (blade.gd)
 signal marked(pos: Vector2, radius: float, delay: float)  # a bomb or shell will burst there (main.bombs)
+signal lobbed(from: Vector2, pos: Vector2, radius: float, delay: float)  # the same, and it is seen flying there from a gun
 signal strained(pos: Vector2)  # shots are braking its spin, here (cyclone.gd)
 signal dived(pos: Vector2)  # it gave up flying and goes for its prey
 signal crashed(pos: Vector2)  # hit the ground after a stall; main picks the effect by terrain
 
+const Loops := preload("res://stages/loops.gd")
 const STALL := 0.6  # falls when lift < 60 % of the original
 const FALL_TIME := 2.0
 const SHIELD := 40.0  # the player's is 100
@@ -55,6 +61,18 @@ const CHARGE_TIME := 0.4  # s its guns glow before it fires
 const BLACKOUT := 3.0  # per s its lights fade at as it goes down
 const SWAY := Vector2(15.0, 10.0)  # px/s a ship drifts to and fro across, and in a formation up and down too
 const BOSS_BOB := 40.0  # px the boss moves up and down around hover_y as it sweeps
+# What one gun of a ship is swapped for in later loops, and the colour that gives it away
+const REFITS := {
+	"FAN": Color("ffcd75"),  # five rounds at once, spread out
+	"REPEATER": Color("a7f070"),  # six rounds in a row
+	"MORTAR": Color("ff8a3c"),  # a shell on the place where the player is
+	"SEEKER": Color("73eff7"),  # a missile (missile.gd)
+}
+const FAN := 0.2  # rad between the rounds of a fan
+const ROUNDS := 6  # of a repeater ...
+const ROUND_GAP := 0.12  # ... and the s between them
+const LOB := Vector2(32.0, 1.3)  # a mortar's shell: radius px, s until it bursts
+const MISSILE := "res://enemies/nightfall/missile.json"
 
 static var slow := 1.0  # time runs this fast for every enemy (the SLOW TIME power-up)
 static var mark := Vector2.INF  # where the player is, for the ships that face it (main sets it); INF: no one
@@ -91,6 +109,10 @@ var diving := false
 var _dive_t := 0.0
 var fire_interval := Vector2(1.2, 2.6)  # random seconds between bursts
 var stun := 0.0  # s its guns stay silent (Arc)
+var refit := ""  # key into REFITS: what one of its guns is swapped for
+var refit_gun := -1  # which one
+var _rounds := 0  # a repeater's still to come ...
+var _round_t := 0.0  # ... and s to the next
 var pulled := 0.0  # s since a gravity well dragged it, counting down from 1 (main._pull)
 var links := []  # a shield bearer: the ships it feeds this frame
 var fed := 0.0  # s this ship's shield is still fed by a bearer
@@ -114,6 +136,8 @@ func _init(def_path: String, flip := false, image: Image = null) -> void:
 	shield_color = Color(1.0, 0.45, 0.6)
 	if emitter >= 0:
 		shield_color = LINK_COLOR
+	if Loops.now.paint.a > 0.0 and image == null and W > 0:  # an image is a piece of a painted one (cell.gd)
+		_paint(Loops.now.paint)
 	if spin != Vector2.ZERO:
 		_turn_to = randf_range(spin.x, spin.y) * (1.0 if randf() < 0.5 else -1.0)
 		turn_rate = _turn_to
@@ -122,6 +146,60 @@ func _init(def_path: String, flip := false, image: Image = null) -> void:
 
 func _process(delta: float) -> void:
 	super(delta * slow)
+
+
+## Washes the hull with a colour, as strongly as its alpha says.
+func _paint(col: Color) -> void:
+	var wash := Image.create(W, H, false, Image.FORMAT_RGBA8)
+	wash.fill(col)
+	img.blend_rect_mask(wash, img.duplicate(), Rect2i(0, 0, W, H), Vector2i.ZERO)
+	img0 = img.duplicate()
+	tex.update(img)
+
+
+## True for a ship that may get a refit: one that fires plain rounds. (Not the ones with arms of their own.)
+func takes_refit() -> bool:
+	return not guns.is_empty()
+
+
+## Swaps one gun, at random, for `kind` (REFITS). Its muzzle is painted in that colour.
+func fit(kind: String, first := 0) -> void:
+	refit = kind
+	refit_gun = randi_range(first, guns.size() - 1)
+	if kind == "SEEKER" and kin == 0:
+		kin = get_instance_id()  # its missiles leave from inside its hull
+	var g := guns[refit_gun]
+	for y in range(int(g.y) - 3, int(g.y) + 4):
+		for x in range(int(g.x) - 3, int(g.x) + 4):
+			var d := absi(x - int(g.x)) + absi(y - int(g.y))
+			if d <= 4 and _part_at(x, y) >= 0:
+				var col: Color = Color("1a1c2c") if d == 4 else REFITS[kind].lightened(0.5) if d <= 1 else REFITS[kind]
+				img.set_pixel(x, y, col)
+				img0.set_pixel(x, y, col)
+	tex.update(img)
+
+
+## A hit on plain hull that is tougher in this loop: some hits only blacken it.
+func _damage(x: int, y: int, n: int) -> void:
+	var p := _part_at(x, y) if Loops.now.hull > 1.0 else -1
+	if p >= 0 and armor[p] == 0:
+		var told := 0
+		for i in n:
+			told += int(randf() * Loops.now.hull < 1.0)
+		if told == 0:
+			_dent(x, y)
+			return
+		n = told
+	super(x, y, n)
+
+
+## Drains less off a shield that holds more in this loop.
+func shield_hit(p: Vector2, cost := -1.0) -> bool:
+	return super(p, (shield_cost if cost < 0.0 else cost) / Loops.now.shield)
+
+
+func shield_left() -> float:
+	return shield * Loops.now.shield
 
 
 ## 0 .. 1: how far its fall has gone.
@@ -235,6 +313,7 @@ func _fly(delta: float) -> void:
 	pulled -= delta
 	charge = 0.0
 	_fire(delta)
+	_repeat(delta)
 
 
 ## It stalls: from here on it only falls. z: which side it lost more of (flight()).
@@ -275,14 +354,57 @@ func _course(delta: float, f: Vector3) -> Vector2:
 func _fire(delta: float) -> void:
 	if _reload(delta, CHARGE_TIME):
 		_fire_t = randf_range(fire_interval.x, fire_interval.y)
-		var ahead := front.rotated(rotation) if faces else Vector2.ZERO
-		for g in gun_positions():
-			shoot.emit(g, ahead)
+		_volley(front.rotated(rotation) if faces else Vector2.ZERO)
+
+
+## Every working gun from number `first` on fires along `ahead` (zero: at the player), the refitted one in its own way.
+func _volley(ahead: Vector2, first := 0) -> void:
+	for g in range(first, guns.size()):
+		var at := gun_at(g)
+		if not at.is_finite():
+			continue
+		if g != refit_gun:
+			shoot.emit(at, ahead)
+			continue
+		var dir := ahead
+		if dir == Vector2.ZERO:
+			dir = at.direction_to(mark) if mark.is_finite() else Vector2.DOWN
+		match refit:
+			"FAN":
+				for i in 5:
+					spat.emit(at, dir.rotated((i - 2) * FAN))
+			"REPEATER":
+				_rounds = ROUNDS
+				_round_t = 0.0
+			"MORTAR":
+				if mark.is_finite():
+					lobbed.emit(at, mark, LOB.x, LOB.y)
+			"SEEKER":
+				var m: Node2D = load("res://missile.gd").new(MISSILE, dir.angle() - PI / 2)
+				m.kin = kin
+				m.position = at
+				budded.emit(m)
+				if not m.is_inside_tree():  # nobody took it
+					m.free()
+
+
+## A repeater's rounds, one after the other.
+func _repeat(delta: float) -> void:
+	if _rounds <= 0:
+		return
+	_round_t -= delta
+	if _round_t > 0.0:
+		return
+	_round_t = ROUND_GAP
+	_rounds -= 1
+	var at := gun_at(refit_gun)
+	if at.is_finite() and stun <= 0.0:
+		shoot.emit(at, front.rotated(rotation) if faces else Vector2.ZERO)
 
 
 ## Runs the time to the next shots down (`charge` rises over its last `warn` s). True once it may fire.
 func _reload(delta: float, warn: float) -> bool:
-	_fire_t -= delta * (2.0 if run > 0.0 else 1.0)  # an attack run fires twice as often
+	_fire_t -= delta * Loops.now.rate * (2.0 if run > 0.0 else 1.0)  # an attack run fires twice as often
 	if stun > 0.0 or position.y <= 0:
 		return false
 	charge = clampf(1.0 - _fire_t / warn, 0.0, 1.0)

@@ -1,12 +1,12 @@
 extends CanvasLayer
 ## Esc pause menu, oldschool pixel style (pixui.gd): the paused game shows through a coarse
-## mosaic with scanlines; a bevelled box lists resume / volume / ship / stage / restart / exit with a
+## mosaic with scanlines; a bevelled box lists resume / volume / screen / ship / stage / loop / restart / exit with a
 ## blinking cursor, plus a controls reminder. It stays in the middle of a bigger field.
 ## Screen: Left/Right, the wheel, Enter or a click picks window / borderless full screen; it is applied (and
 ## saved) by a restart on leaving the menu, since the field's size, and so where everything is, changes with it. Mouse hover/click, Up/Down + Enter/Space, Esc resumes.
 ## Volume: Left/Right or the wheel over its row, Enter steps up (wrapping), click sets it.
 ## Ship: Left/Right, the wheel, Enter or a click switches; the new one flies after a restart.
-## Stage (for testing): picked the same way; closing the menu on a new one restarts the run on it.
+## Stage and loop (for testing): picked the same way; closing the menu on new ones restarts the run there.
 ## Runs while the tree is paused.
 
 const UI := preload("res://pixui.gd")
@@ -22,17 +22,19 @@ void fragment() {
 	COLOR = vec4(c, 1.0);
 }
 """
-const ITEMS := ["RESUME", "VOLUME", "SCREEN", "SHIP", "STAGE", "RESTART", "EXIT GAME"]
+const ITEMS := ["RESUME", "VOLUME", "SCREEN", "SHIP", "STAGE", "LOOP", "RESTART", "EXIT GAME"]
 const VOL_ROW := 1
 const SCREEN_ROW := 2
 const SHIP_ROW := 3
 const STAGE_ROW := 4
+const LOOP_ROW := 5
 const VOL_STEPS := 10
+const LOOPS := 9  # to pick from
 # key caps + what they do; "|" separates caps in one row
 const HELP := [["MOUSE", "FLY"], ["LMB", "PRIMARY"], ["RMB", "SECONDARY"], ["A|D", "DASH LEFT / RIGHT"],
 	["E", "RAM BOOST"], ["ESC", "RESUME"], ["Q", "HOLD: CHEATS"]]
-const BOX := Rect2(313, 99, 334, 336)
-const ROW0 := 172  # y of the first item plate
+const BOX := Rect2(313, 87, 334, 360)
+const ROW0 := 160  # y of the first item plate
 const ROW_H := 24
 
 var main: Node  # the game whose ship it picks
@@ -80,7 +82,7 @@ func _draw_ui() -> void:
 	UI.stripes(_ui, Rect2(s.position.x + 3, s.position.y + 4, s.size.x - 6, 4), UI.YELLOW, Color.BLACK)
 	UI.big_centered(_ui, c, s.position.y + 13, "PAUSED", UI.YELLOW, 3, UI.ORANGE, true)
 	var sub := "ALL SYSTEMS HOLDING" if main.ship == main.flown else "NEW SHIP AFTER RESTART"
-	if main.stage != main.level:
+	if main.stage != main.level or main.loop != main.Loops.now.loop:
 		sub = "NEW STAGE: RESUME RESTARTS"
 	if full != Sfx.fullscreen():
 		sub = "NEW SCREEN: RESUME RESTARTS"
@@ -102,11 +104,11 @@ func _draw_ui() -> void:
 			UI.gauge(_ui, _vol_gauge(r), VOL_STEPS, k, UI.GREEN if k > 0.0 else UI.RED)
 			if k <= 0.0:
 				UI.text(_ui, _vol_gauge(r) + Vector2(-22, 1), "OFF", UI.RED)
-		elif i == SHIP_ROW or i == STAGE_ROW or i == SCREEN_ROW:
+		elif _picks(i):
 			UI.big(_ui, Vector2(r.position.x + 22, r.position.y + 5), ITEMS[i], UI.WHITE if on else UI.STEEL, 1,
 				UI.MIST if on else UI.SLATE)
-			var v: String = main.ship if i == SHIP_ROW else main.stage if i == STAGE_ROW \
-				else "FULL" if full else "WINDOW"
+			var v: String = {SCREEN_ROW: "FULL" if full else "WINDOW", SHIP_ROW: main.ship, STAGE_ROW: main.stage,
+				LOOP_ROW: str(main.loop)}[i]
 			UI.text(_ui, Vector2(r.end.x - 22 - UI.text_width(v), r.position.y + 6), v, UI.CYAN)
 		else:
 			UI.big_centered(_ui, tc, r.position.y + 5, ITEMS[i], UI.WHITE if on else UI.STEEL, 1, UI.MIST if on else UI.SLATE)
@@ -136,32 +138,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
 		sel = posmod(sel + (1 if event.is_action_pressed("ui_down") else -1), ITEMS.size())
 		Sfx.play("menu_move")
-	elif sel == VOL_ROW and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
-		_step_volume(1 if event.is_action_pressed("ui_right") else -1)
-	elif sel == SCREEN_ROW and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
-		_toggle_screen()
-	elif sel == SHIP_ROW and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
-		_step_ship(1 if event.is_action_pressed("ui_right") else -1)
-	elif sel == STAGE_ROW and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
-		_step_stage(1 if event.is_action_pressed("ui_right") else -1)
+	elif (sel == VOL_ROW or _picks(sel)) and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
+		_step(1 if event.is_action_pressed("ui_right") else -1)
 	elif event.is_action_pressed("ui_accept"):
 		_activate()
-	elif event is InputEventMouseButton and event.pressed and sel == VOL_ROW \
+	elif event is InputEventMouseButton and event.pressed and (sel == VOL_ROW or _picks(sel)) \
 			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
-			and _item_rect(VOL_ROW).has_point(_ui.get_local_mouse_position()):
-		_step_volume(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
-	elif event is InputEventMouseButton and event.pressed and sel == SCREEN_ROW \
-			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
-			and _item_rect(SCREEN_ROW).has_point(_ui.get_local_mouse_position()):
-		_toggle_screen()
-	elif event is InputEventMouseButton and event.pressed and sel == SHIP_ROW \
-			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
-			and _item_rect(SHIP_ROW).has_point(_ui.get_local_mouse_position()):
-		_step_ship(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
-	elif event is InputEventMouseButton and event.pressed and sel == STAGE_ROW \
-			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
-			and _item_rect(STAGE_ROW).has_point(_ui.get_local_mouse_position()):
-		_step_stage(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+			and _item_rect(sel).has_point(_ui.get_local_mouse_position()):
+		_step(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 	elif event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed
 			and event.button_index == MOUSE_BUTTON_LEFT):
 		var m := _ui.get_local_mouse_position()
@@ -185,20 +169,29 @@ func _activate() -> void:
 	if sel == VOL_ROW:  # Enter steps up and wraps to off
 		_set_volume(0.0 if Sfx.volume >= 0.999 else Sfx.volume + 1.0 / VOL_STEPS)
 		return
-	if sel == SCREEN_ROW:
-		_toggle_screen()
-		return
-	if sel == SHIP_ROW:
-		_step_ship(1)
-		return
-	if sel == STAGE_ROW:
-		_step_stage(1)
+	if _picks(sel):
+		_step(1)
 		return
 	Sfx.play("menu_select")
 	match ITEMS[sel]:
 		"RESUME": close()
 		"RESTART": _restart()
 		"EXIT GAME": get_tree().quit()
+
+
+## True for the rows that show a value and step through it.
+func _picks(row: int) -> bool:
+	return row in [SCREEN_ROW, SHIP_ROW, STAGE_ROW, LOOP_ROW]
+
+
+## The selected row's value one up or down.
+func _step(d: int) -> void:
+	match sel:
+		VOL_ROW: _step_volume(d)
+		SCREEN_ROW: _toggle_screen()
+		SHIP_ROW: _step_ship(d)
+		STAGE_ROW: _step_stage(d)
+		LOOP_ROW: _step_loop(d)
 
 
 ## Top-left of the volume gauge inside its plate.
@@ -229,6 +222,12 @@ func _step_stage(d: int) -> void:
 	Sfx.play("menu_move")
 
 
+## Picks the next or previous time round, wrapping; the run restarts there when the menu closes.
+func _step_loop(d: int) -> void:
+	main.loop = posmod(main.loop - 1 + d, maxi(LOOPS, main.Loops.now.loop)) + 1
+	Sfx.play("menu_move")
+
+
 ## Snaps to the gauge steps, applies, saves, and beeps at the new level.
 func _set_volume(v: float) -> void:
 	Sfx.set_volume(roundf(clampf(v, 0.0, 1.0) * VOL_STEPS) / VOL_STEPS)
@@ -251,12 +250,12 @@ func close() -> void:
 	visible = false
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN
-	if _restarts():  # a new stage or screen was picked: start over with it
+	if _restarts():  # a new stage, loop or screen was picked: start over with it
 		_restart()
 
 
 func _restarts() -> bool:
-	return main.stage != main.level or full != Sfx.fullscreen()
+	return main.stage != main.level or main.loop != main.Loops.now.loop or full != Sfx.fullscreen()
 
 
 func _restart() -> void:

@@ -32,6 +32,7 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Gun loss | a destroyed gun stops firing | [picture](mechanics/gun-loss.png) | `enemy-design.md` section 8 |
 | Ramming | touching ships grind each other's pixels away | [picture](mechanics/ramming.png) | `weapon-design.md` section 7 |
 | Crates | destroyed enemies drop ammo, weapons and tiers | [picture](mechanics/crates.png) | `weapon-design.md` section 4 |
+| Damage stays | the ship goes from stage to stage as it is, holes and all; only repairs make it whole | [picture](mechanics/damage-stays.png) | `weapon-design.md` section 15 |
 | Cargo ship | a container cut off the Liner intact becomes a crate | [picture](mechanics/cargo-ship.png) | `enemy-design.md` section 12 |
 | Side-dash | a quick burst left (A) or right (D) | [picture](mechanics/side-dash.png) | `weapon-design.md` section 13 |
 | Ram boost | the whole shield for a charge that grinds through ships | [picture](mechanics/ram-boost.png) | `weapon-design.md` section 13 |
@@ -43,6 +44,7 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Repair crate | lost pixels grow back from the edges of the holes | [picture](mechanics/repair-crate.png) | `weapon-design.md` section 15 |
 | Scrap | torn-off parts leave pieces that regrow a few pixels | [picture](mechanics/scrap.png) | `weapon-design.md` section 15 |
 | Repair or upgrade | the boss leaves three crates, you take one | [picture](mechanics/repair-or-upgrade.png) | `weapon-design.md` section 15 |
+| Take or keep | the boss's random weapon shows what it is, and you may keep your own | [picture](mechanics/take-or-keep.png) | `weapon-design.md` section 15 |
 | Kamikaze | some crippled enemies dive at you instead of stalling | [picture](mechanics/kamikaze.png) | `enemy-design.md` section 4 |
 | Spinners | some ships spin all the time, now one way, now the other, and fire at you whichever way they face | [picture](mechanics/spinners.png) | `enemy-design.md` section 4 |
 | Facing | some ships turn slowly to face you and fire only straight ahead; Skews come mirrored too | [picture](mechanics/facing.png) | `enemy-design.md` section 4 |
@@ -76,7 +78,9 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Line-up | the Vertigo's floors twist and throw spirals; when they line up, beams burn and a lane leads to its core | [picture](mechanics/line-up.png) | `enemy-design.md` section 11 |
 | Coming loose | the corners of the Vertigo's floors drop off one by one; the rest turns and fires faster | [picture](mechanics/coming-loose.png) | `enemy-design.md` section 11 |
 | Waves | enemies come in formations, each ship with a job; a wave stays and hunts the player, one at a time | [picture](mechanics/waves.png) | `enemy-design.md` section 13 |
-| Stages | eight levels, each with its own background and rules for shadows, falls, crashes, smoke and fire; 10 waves and a boss each, then the ship flies on, repaired | [picture](mechanics/stages.png) | `enemy-design.md` sections 4, 9, 10, 11; [`technical.md`](technical.md) section 3 |
+| Stages | eight levels, each with its own background and rules for shadows, falls, crashes, smoke and fire; 10 waves and a boss each, then the ship flies on | [picture](mechanics/stages.png) | `enemy-design.md` sections 4, 9, 10, 11; [`technical.md`](technical.md) section 3 |
+| Loops | after the last boss the run starts over, with more, tougher and faster enemies | [picture](mechanics/loops.png) | section 4 |
+| Refits | in later loops a gun of a ship may be another weapon: it glows, and can be shot off | [picture](mechanics/refits.png) | `enemy-design.md` section 8 |
 | Asteroids | rocks drift through space: cover for both sides, they break up and grind what they touch | [picture](mechanics/asteroids.png) | `enemy-design.md` section 13, `weapon-design.md` section 6 |
 
 Mechanics that aren't built yet belong in [`todo/`](todo/), with their pictures here.
@@ -101,10 +105,37 @@ per pixel from noise, lit from the top-left, with ordered dither instead of smoo
 | Alien wastes | cracked crust plates with violet light in some cracks, rose sand seas with wind ridges, black glass flows, ring formations with a glowing core, bone ridges, lonely outposts |
 | Alien city | curved blocks of rotated building grids with roofs of different heights, dark streets, teal growth with glowing specks, beacons and wells, one canal of cyan light; towers and domes beside the streets |
 
-Between stages the ship flies off the top of the screen, and a short scene without fighting (`story.gd`, a
-placeholder for now) names the next one; the run opens with an intro and ends with an outro.
+Between stages the ship flies off the top of the screen, and a scene of the story leads to the next one
+([`story-design.md`](story-design.md)). The ship arrives as it left: with its damage, weapons, tiers and ammo.
 
-## 4. Checklist for a new mechanic
+## 4. Loops
+
+A run has no end but defeat. After the last boss it starts over on the first stage, a loop further, with the same ship, and the
+enemies are harder every time. `stages/loops.gd` holds what a loop changes. Only the enemies change, bosses included: the
+player's ship, the stages, the waves and the bosses' patterns stay the same.
+
+| What changes | Loop 1 | Loop 2 | Loop 3 | Loop 4 | Most, from loop |
+|---|---|---|---|---|---|
+| Hits per pixel of plain hull (`hull`; plates stay as they are) | x 1 | x 1.4 | x 1.8 | x 2.2 | x 3 (6) |
+| What a shield holds (`shield`) | x 1 | x 1.5 | x 2 | x 2.5 | x 4 (7) |
+| How fast guns reload (`rate`) | x 1 | x 1.15 | x 1.3 | x 1.45 | x 2 (8) |
+| How fast shots fly (`shot`) | x 1 | x 1.1 | x 1.2 | x 1.3 | x 1.6 (7) |
+| Armed ships with a refit (`refits`) | none | half | three in four | all | all (4) |
+| Kinds of refits (`kinds`) | none | fan, repeater | also mortar, seeker | | |
+| Fighters that join a formation (`escorts`) | 0 | 1 | 2 | 2 | 2 (3) |
+| Attack runs (`runs`) | x 1 | x 1.25 | x 1.5 | x 1.75 | x 2.5 (7) |
+| Crippled ships that dive at the player (`dives`, on top of `KAMIKAZE`) | + 0 | + 10 % | + 20 % | + 30 % | + 40 % (5) |
+| Paint of their hulls (`paint`) | their own | ochre | teal | violet | crimson in 5, then again |
+
+- Their hulls are washed with the loop's colour, so it shows at a glance that these are not the ships of the last loop. The HUD says LOOP n
+  from the second on, and so does the stage's name.
+- What the refits do: [`enemy-design.md`](enemy-design.md) section 8. Escorts: section 13 there.
+- A defeat restarts the stage in the same loop, as in the first, with a new ship and the starting weapons.
+- For testing, the pause menu picks a loop like a stage.
+- **Rules for a change**: loop 1 is the game as it was designed, so everything in it stays neutral. A later loop is never easier in
+  anything than the one before, and everything has a limit, so that a good player isn't stopped by the numbers alone. The tests check all three.
+
+## 5. Checklist for a new mechanic
 
 - [ ] Picture in `docs/mechanics/<name>.png`, drawn before building.
 - [ ] It works with the damage model (pixels, parts, lasting damage) and doesn't sidestep it.

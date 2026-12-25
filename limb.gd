@@ -50,6 +50,11 @@ func _shield_tick(delta: float) -> void:
 	_share()
 
 
+## What its host doesn't fire for it has ways of its own (blade.gd); a turret can (battery.gd).
+func takes_refit() -> bool:
+	return false
+
+
 ## Pinned to its host: at `at`, turned to `rot`, as high and as dark as it.
 func pin(at: Vector2, rot: float) -> void:
 	position = at

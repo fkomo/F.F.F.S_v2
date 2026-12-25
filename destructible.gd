@@ -344,6 +344,11 @@ func shield_hit(p: Vector2, cost := -1.0) -> bool:
 	return true
 
 
+## How much its shield can still soak.
+func shield_left() -> float:
+	return shield
+
+
 ## Recharge after shield_delay s without hits; ages impact flashes. Subclasses call it from _tick.
 func _shield_tick(delta: float) -> void:
 	_since_hit += delta
@@ -379,11 +384,7 @@ func _process(delta: float) -> void:
 		_field = _field_new.pop_back()
 	if not fire.is_empty():
 		_burn(delta)
-	if dirty:
-		dirty = false
-		resolve()
-		tex.update(img)
-		_cool_smoke()
+	_refresh()
 	_tick(delta)
 	if _stale.has_area() and not intangible and (shield > 0.0 or shield_max > 0.0 and _since_hit > shield_delay - FIELD_AHEAD):  # else changes just add up
 		_reshape_field()
@@ -393,6 +394,15 @@ func _process(delta: float) -> void:
 	lift_to(self, shadow, altitude)
 	if lights:
 		lights.material.set_shader_parameter("power", lamp_power)
+
+
+## What came off or grew back since the last time: works out what it does, and shows it.
+func _refresh() -> void:
+	if dirty:
+		dirty = false
+		resolve()
+		tex.update(img)
+		_cool_smoke()
 
 
 ## Sets plain hull within r px of a local position burning for `secs`; plates don't burn. spread: chance
@@ -510,9 +520,17 @@ func out_of_fuel() -> bool:
 func gun_positions(first := 0) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for g in range(first, guns.size()):
-		if _gun_solid(guns[g]) * 2 > gun_px[g]:
-			out.append(to_global(guns[g] + Vector2(0.5, 0.5) - Vector2(W, H) / 2.0))
+		var at := gun_at(g)
+		if at.is_finite():
+			out.append(at)
 	return out
+
+
+## World position of gun number g, INF once it is destroyed.
+func gun_at(g: int) -> Vector2:
+	if _gun_solid(guns[g]) * 2 <= gun_px[g]:
+		return Vector2.INF
+	return to_global(guns[g] + Vector2(0.5, 0.5) - Vector2(W, H) / 2.0)
 
 
 ## World position of the tail muzzle, empty once it is shot away.
@@ -1033,10 +1051,15 @@ func _damage(x: int, y: int, n: int) -> void:
 		hp[i] -= n
 		if armor[p] > 0:
 			img.set_pixel(x, y, img0.get_pixel(x, y).lerp(PLATE_LIGHT, 0.5 * (1.0 - float(hp[i]) / armor[p])))
-		else:  # tough hull: dented and blackened before it gives
-			img.set_pixel(x, y, img.get_pixel(x, y).lerp(Color(CHAR, img.get_pixel(x, y).a), 0.45))
+		else:  # tough hull
+			_dent(x, y)
 		return
 	_clear(x, y)
+
+
+## A hit that hull holds: it is blackened before it gives.
+func _dent(x: int, y: int) -> void:
+	img.set_pixel(x, y, img.get_pixel(x, y).lerp(Color(CHAR, img.get_pixel(x, y).a), 0.45))
 
 
 func _clear(x: int, y: int) -> void:
@@ -1056,6 +1079,11 @@ func missing() -> int:
 	for p in skeleton.size():
 		n += total[p] - count[p]
 	return n
+
+
+## The same as a share of all it had, 0..1.
+func share_lost() -> float:
+	return float(missing()) / maxi(1, part0.size() - part0.count(0))
 
 
 ## Brings back up to n lost pixels, inward from the edges of the holes; a part that was torn off grows out

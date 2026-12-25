@@ -5,12 +5,13 @@ import copy
 import json
 import math
 import os
+import re
 import sys
 
 from PIL import Image, ImageDraw
 
 from boss_max_sketches import BAND
-from weapon_sketches import (BACK, BLUE, CYAN, GREEN, INK, MIST, ORANGE, PH, PURPLE, PW, RED, REPO, SLATE, STEEL,
+from weapon_sketches import (BACK, BLUE, CYAN, GREEN, INK, MIST, ORANGE, PH, PURPLE, PW, RED, REPO, SLATE, SRC, STEEL,
                              WHITE, YELLOW, Scene, Ship, a, big, caption, heading, hexc, off, toward)
 
 OUT = os.path.join(REPO, "docs", "mechanics")
@@ -1297,6 +1298,96 @@ def cells_free(sc, t):
             shot(sc, q, toward(q, p.pos))
 
 
+# --- between the stages, and the next time round ------------------------------------------------------------------------------
+def weapon_icon(d, name, p, s):
+    """A weapon's icon out of pixui.gd, centred on p, s times its size."""
+    pal = dict(zip("ktmwyorbPv", (INK, STEEL, MIST, WHITE, YELLOW, ORANGE, RED, BLUE, PURPLE, hexc("e0b0ff"))))
+    for y, row in enumerate(re.findall(r'"([^"]{13})"', re.search(r'"%s": \[([^]]*)' % name, SRC).group(1))):
+        for x, ch in enumerate(row):
+            if ch != ".":
+                q = off(p, (x - 6.5) * s, (y - 6.5) * s)
+                d.rectangle((q[0], q[1], q[0] + s - 1, q[1] + s - 1), fill=pal[ch])
+
+
+def take_or_keep(sc, t):
+    boxes = [((85, 75), "gamble", PURPLE, "RANDOM"), ((215, 75), "Flak", PURPLE, "NEW")] if t == 1 else \
+        [((85, 75), "Flak", PURPLE, "NEW"), ((215, 75), "Rocket", YELLOW, "YOURS")]
+    for (x, y), name, c, label in boxes:
+        sc.md.rectangle((x - 38, y - 45, x + 38, y + 45), fill=INK, outline=c, width=2)
+        weapon_icon(sc.md, name, (x, y - 8), 4)
+        big(sc.md, x - big(ImageDraw.Draw(Image.new("RGBA", (1, 1))), 0, 0, label, c) / 2, y + 29, label, c)
+    p = me(sc, (85 if t == 1 else 150, 190), 0.9)
+    if t == 1:
+        arrow(sc, off(p.pos, 0, -28), (85, 128), MIST)
+        arrow(sc, (130, 75), (170, 75), WHITE)
+    else:
+        for x, c in ((85, PURPLE), (215, YELLOW)):
+            arrow(sc, off(p.pos, math.copysign(26, x - 150), -20), (x + math.copysign(12, 150 - x), 128), c)
+
+
+def damage_stays(sc, t):
+    if t == 2:  # over another ground
+        sc.base.paste(hexc("3a2c24"), (0, 0, PW, PH))
+    p = (150, 80 if t == 1 else 125)
+    s = Ship("player", p, 1.6, player=True)
+    for q in cells(s, "player", "wing_r"):
+        if q[0] > p[0] + 26:
+            s.px[q[0] - s.ox, q[1] - s.oy] = (0, 0, 0, 0)
+    sc.ships.append(s)
+    holes(sc, s, [(-32, 18), (-24, 8), (4, 30), (24, 6)], 7)
+    if t == 1:
+        for x in (-10, 10):
+            for k in range(5):
+                sc.dot(off(p, x, 54 + k * 14), 5 - k * 0.8, ORANGE, 190 - k * 30)
+        arrow(sc, (225, 120), (225, 40), GREEN)
+    else:
+        for x, y in ((-32, 18), (24, 6), (4, 30)):
+            sc.ring(off(p, x, y), 12, RED, 200, 2)
+
+
+def painted(sc, s, col, k=0.4):
+    """Washes a ship's hull with a colour, as enemy._paint does."""
+    wash = Image.new("RGBA", s.img.size, col)
+    wash.putalpha(s.img.getchannel("A"))
+    s.img = Image.blend(s.img, wash, k)
+    s.px = s.img.load()
+    return s
+
+
+def loops(sc, t):
+    me(sc, (150, 205), 0.8)
+    flock = [("lantern", (150, 50)), ("kite", (85, 85)), ("kite", (215, 85))]
+    if t == 2:
+        flock += [("rift", (32, 45)), ("eclipse", (268, 45))]
+    for name, p in flock:
+        s = sc.ship(name, p, 0.55)
+        if t == 2:
+            painted(sc, s, hexc("dcae48"))
+            for dx in (-6, 6):
+                shot(sc, off(p, dx, 55 + (p[0] * 7 % 25)), BACK)
+        elif name == "kite":
+            shot(sc, off(p, 0, 55), BACK)
+
+
+def refits(sc, t):
+    s = painted(sc, sc.ship("kite", (150, 75), 1.0), hexc("dcae48"), 0.3)
+    left, right = (100, 62), (199, 62)
+    for k in (45, 85, 125):
+        shot(sc, off(right, 0, k), BACK)
+    if t == 1:
+        sc.dot(left, 12, YELLOW, 90)
+        sc.dot(left, 6, YELLOW, 230)
+        sc.dot(left, 2.5, WHITE)
+        for i in range(5):
+            dx, dy = heading(BACK + (i - 2) * 0.28)
+            shot(sc, off(left, dx * 75, dy * 75), BACK + (i - 2) * 0.28)
+    else:
+        s.hole(left, 13, sc.rng)
+        sc.sparks(left, 10, YELLOW)
+        sc.smoke(off(left, -8, -8), 7)
+        tracer(sc, (100, 225), (100, 80), YELLOW, False)
+
+
 # file name, colour, drawing, panels: (title, caption of up to 2 lines)
 MECHANICS = [
     ("pixel-damage", YELLOW, pixel_damage, [("SHOOT", "EVERY HIT REMOVES THE PIXELS IT HITS.", ""),
@@ -1415,6 +1506,14 @@ MECHANICS = [
                                 ("IN LINE", "BEAMS BURN, AND A LANE LEADS TO THE", "CORE. MOVE ALONG WITH IT.")]),
     ("coming-loose", ORANGE, loose, [("SHOOT ONE CORNER", "FROM THE LOWEST FLOOR UP.", ""),
                                      ("IT COMES LOOSE", "WHAT IS LEFT IS SMALLER,", "AND FASTER.")]),
+    ("take-or-keep", PURPLE, take_or_keep, [("A NEW WEAPON", "THE RANDOM CRATE SHOWS WHAT IT IS.", ""),
+                                            ("TAKE IT OR KEEP YOURS", "FLY TO THE ONE YOU WANT.", "")]),
+    ("damage-stays", ORANGE, damage_stays, [("STAGE WON", "YOUR SHIP FLIES ON JUST AS IT IS.", ""),
+                                            ("NEXT STAGE", "THE DAMAGE CAME ALONG. ONLY REPAIRS", "MAKE IT WHOLE AGAIN.")]),
+    ("loops", ORANGE, loops, [("THE FIRST TIME", "BEAT THE LAST BOSS, AND THE RUN", "STARTS OVER."),
+                              ("THE NEXT LOOP", "THE SAME STAGES, IN NEW PAINT:", "MORE SHIPS, TOUGHER AND FASTER.")]),
+    ("refits", YELLOW, refits, [("A GUN THAT GLOWS", "IN LATER LOOPS SOME GUNS ARE ANOTHER", "WEAPON: HERE A FAN OF SHOTS."),
+                                ("SHOOT IT OFF", "LIKE ANY GUN, IT IS GONE THEN.", "")]),
 ]
 
 

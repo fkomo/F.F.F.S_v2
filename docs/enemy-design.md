@@ -72,7 +72,7 @@ Design rules:
       Nothing is left.
     - `drift` (space): it doesn't fall. It keeps flying at the speed it had, tumbling, and blows up at the end of the
       fall time.
-- **Kamikaze**: 35 % of the armed ships that come in waves (`KAMIKAZE`, `main._launch`), never a Lantern, a Liner, a Hive, a
+- **Kamikaze**: 35 % of the armed ships that come in waves (`KAMIKAZE`, `main._launch`; more in later loops), never a Lantern, a Liner, a Hive, a
   Maw, a Serpent, a Lancer, a Gemini or the boss, don't stall when they lose their lift. Such a ship drops its shield, stops shooting and dives at the player at
   260 px/s, turning at most 1.5 rad/s, with red brackets round it and an alarm. It can be shot and grinds what it
   rams. Once it is past the player, or after 4 s, it falls like any other. Out of fuel, it just falls (`_dive`, `enemy.gd`).
@@ -242,6 +242,8 @@ Design rules:
     is redone (`_reshape_field`, `destructible.gd`); while the shield is down the changes add up until just before it returns.
   - It collapses when the ship stalls.
   - The Wraith and the Facet have none (section 14), so a Lantern can't feed them.
+  - In later loops of a run it holds more ([`game-design.md`](game-design.md) section 4): every hit drains that much less off it
+    (`enemy.shield_hit`; `shield_left()` is what it can still soak).
 - A shot that hits the shield stops there; the hull takes nothing.
 
   | Weapon | Shield drain |
@@ -277,12 +279,28 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
 - `"guns": [[x, y], ...]` in sprite pixels.
 - A gun fires while more than half of the 3 x 3 pixels around its muzzle are intact, so a gun
   dies when it is shot away or its part is lost.
-- Enemies fire bursts from all working guns every 1.2 to 2.6 s: at the player, or straight ahead for a ship that
+- Enemies fire bursts from all working guns every 1.2 to 2.6 s (faster in later loops): at the player, or straight ahead for a ship that
   faces it (section 4).
 - **They warn**: for the last 0.4 s before a burst a pink light swells at every muzzle that is about to fire
   (`CHARGE_TIME`, `charge`, `charge_points()`; drawn by `Fx.warm_up`). A ship with an attack of its own glows longer (section 14).
 - An Arc hit on bare hull silences all of a ship's guns for 1 s (`stun`). A ship dragged by
   Gravity (`pulled`) rams others instead of keeping its distance; the boss can't be dragged.
+- **Refits**: in later loops of a run a ship may come with one gun, picked at random, swapped for another weapon (`main._refit`,
+  `enemy.fit`, `REFITS`; how many ships and which kinds: [`game-design.md`](game-design.md) section 4). It fires together with the
+  others:
+
+  | Refit | Its light | What it fires |
+  |---|---|---|
+  | `FAN` | yellow | five rounds at once, 0.2 rad apart |
+  | `REPEATER` | green | six rounds one after the other, 0.12 s apart |
+  | `MORTAR` | orange | a shell that is seen flying to where the player is now: a marked circle of 32 px, and 1.3 s to leave it (`lobbed`; it hits like the bombs of the bosses, section 11) |
+  | `SEEKER` | cyan | one of the Nightfall's missiles (section 11) |
+
+  - The muzzle is painted in that colour and glows in it all the time, brighter just before it fires (`Fx.refit`).
+  - It is a gun like any other: shot off, or lost with its part, the weapon is gone.
+  - `takes_refit()` says who gets one: also the turrets of bosses (`battery.gd`), but no ship without guns, none whose guns have a way
+    of their own (Urchin, Maw, Wraith), and no limb that isn't a turret. Wasps and cells never do. A new ship whose guns don't
+    fire plain bursts has to override it.
 - **Design rules**
   - At least **4 guns** (checked by the tests), except a shield bearer (the Lantern has 2), a cargo ship (the Liner has
     none) and ships with an attack of their own (section 14: Hive, Lancer and Gemini none, Maw 1, Serpent's head 2): list such a ship in `FEW_GUNS` in `tests/test_damage.gd`. The **first gun on a non-core part**.
@@ -294,6 +312,8 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
 
 - **Holes**: each hit removes the pixel and a ragged 1 px crater around it. The hull is charred
   3 px around every hole, darker with repeated hits, with bare-metal glints on the torn rim.
+- **Later loops** of a run ([`game-design.md`](game-design.md) section 4): plain hull is tougher, so some hits only blacken their pixel
+  (`enemy._damage`, on top of a boss's `hull`; plates stay as they are), and the whole hull is washed with the loop's colour (`enemy._paint`).
 - **Smoke**: each hit heats a smoke spot (up to 10 per ship; when all are taken, new damage
   takes over the faintest). Light damage gives grey wisps; heavy damage gives black smoke and
   embers. Smoke streams down the screen in the air flow.
@@ -553,8 +573,8 @@ now:
   side, moving up and down a little as it goes (`BOSS_BOB`, 40 px, in `enemy.gd`; the newer ones 15). It never flies
   past; it stays until it is brought down (or the player dies).
 - When it is gone, it leaves a choice of three crates ([`weapon-design.md`](weapon-design.md) section 15). Once one is
-  taken (or after `LEAVE_WAIT`, 25 s) the player's ship flies off the top of the screen, and an intermezzo leads to the
-  next stage (`main._leave`); after the last stage, the outro.
+  taken (or after `LEAVE_WAIT`, 25 s) the player's ship flies off the top of the screen, and a scene of the story leads to the
+  next stage (`main._leave`, [`story-design.md`](story-design.md)); after the last stage back to the first, a loop further.
 - It gets a shield, shared by all its bodies, of `BOSS_SHIELD` (500) that recharges at 30 per s after 2 s without hits,
   and fires every 1.2 to 2.2 s.
 - It is built on a worker thread with its limbs while the sky clears, because loading it takes ~0.3 s.
@@ -606,7 +626,9 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
   (`ROAM_EVERY`) it picks a new height between 90 and 250 px (`ROAM_Y`), never lower than 60 % of the screen minus its
   depth. Each ship sways a little across and up and down around its place (`SWAY`, `enemy.gd`). Each ship keeps its place in the formation, so
   escorts stay by their Lantern and keep being fed.
-- **Attack runs**: every 2 to 4.5 s (`RUN_EVERY`) one armed ship that is not a shield bearer breaks formation and flies
+- **Escorts**: in later loops of a run one or two fighters join every formation (`main._escorts`; `ESCORTS`: Kite, Rift, Eclipse, Skew, Prism,
+  Triskel), 115 px beside its outermost ship, on one side and then the other. They belong to it like the rest.
+- **Attack runs**: every 2 to 4.5 s (`RUN_EVERY`; more often in later loops) one armed ship that is not a shield bearer breaks formation and flies
   at a point 150 px above the player (`RUN_GAP`), beside it, following it and firing twice as often, for 3.5 s
   (`RUN_TIME`); then it flies back to its place. Kamikazes still dive when they lose their lift.
 - A stage has `WAVES_PER_STAGE` (10) of them, then its boss (section 11). The HUD's BOSS bar counts them: full, the boss comes.
@@ -728,7 +750,8 @@ can't be dragged by Gravity (`led`), and fall when it is lost. `limbs()` makes t
 3. Add the json path to `ENEMY_TYPES` in `main.gd` and the ship to a formation in `WAVES` (section 13). The Hammer and the Strider are not in it: they are kept, but don't
    fit the alien style for now. The tests still check them (`UNUSED` in `tests/test_damage.gd`).
    Give it a line in `ABOUT` in `cheat.gd` for the cheat-wheel's tooltip.
-   A ship that needs a script of its own goes in `MINDS` too (section 14), with tests in `ships_with_ways` (`tests/test_weapons.gd`).
+   A ship that needs a script of its own goes in `MINDS` too (section 14), with tests in `ships_with_ways` (`tests/test_weapons.gd`), and
+   says in `takes_refit()` whether its guns can be swapped (section 8).
 4. Run the three test suites ([`technical.md`](technical.md) section 2). The damage test checks every enemy type for:
    - loading;
    - guns, and that a destroyed turret stops firing;
@@ -752,4 +775,5 @@ can't be dragged by Gravity (`led`), and fall when it is lost. `limbs()` makes t
 - [ ] Shield values decided (default or boss).
 - [ ] How it turns decided: banks, `spin` (with a range) or `face` (with its `front`), and whether it may come `mirror`ed
       (section 4).
+- [ ] Looked at and fought in a later loop too (pause menu, LOOP): tougher, painted, with a refit.
 - [ ] Generated, reimported, added to `ENEMY_TYPES` and `WAVES`, all three test suites pass.

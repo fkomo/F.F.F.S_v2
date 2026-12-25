@@ -143,6 +143,29 @@ def flamer_loop():
     return crush(body, 40, 2)
 
 
+def swell(x, top):
+    """Rises to its loudest at `top` (share of the length), then dies away."""
+    out = []
+    for i, v in enumerate(x):
+        k = i / max(1, len(x) - 1)
+        out.append(v * ((k / top) ** 1.8 if k < top else (1.0 - (k - top) / (1.0 - top)) ** 1.6))
+    return out
+
+
+def static():
+    """A radio losing its station: hiss that comes in shreds, whistles, then nothing."""
+    hiss = lowpass(noise(0.95), 0.7, 0.35)
+    out, on, left = [], 1.0, 0
+    for i, v in enumerate(hiss):
+        if left == 0:
+            left, on = n(rnd.uniform(0.012, 0.07)), rnd.choice([1.0, 1.0, 0.75, 0.2, 0.0])
+        left -= 1
+        k = i / len(hiss)
+        out.append(v * on * min(1.0, 0.35 + 1.6 * k) * (1.0 if k < 0.88 else 0.0))
+    whistle = env(tone(0.6, 2300, 700, "sine", vib=0.05, vib_hz=13), 0.2, 1.0, 1.0)
+    return crush(mix((out, 1.0, 0), (whistle, 0.14, 0.1)), 24, 2)
+
+
 SOUNDS = {
     "gun": lambda: crush(mix(
         (env(tone(0.07, 1100, 260, "square", 0.25), 0.001, 1.0, 1.5), 0.6, 0),
@@ -221,6 +244,12 @@ SOUNDS = {
     "beam_up": lambda: crush(mix(
         (env(tone(1.0, 110, 760, "saw", vib=0.04, vib_hz=22), 0.7, 1.0, 0.6), 0.45, 0),
         (env(tone(1.0, 220, 1520, "sine"), 0.8, 1.0, 0.6), 0.5, 0)), 24, 2),
+    "talk": lambda: crush(lowpass(env(tone(0.045, 430, 400, "square", 0.3), 0.003, 1.0, 1.4), 0.45), 20, 2),
+    "static": static,
+    "light": lambda: crush(mix(
+        (swell(tone(2.6, 90, 880, "sine", vib=0.01, vib_hz=7), 0.62), 0.45, 0),
+        (swell(tone(2.6, 180, 1770, "tri", vib=0.012, vib_hz=9), 0.62), 0.25, 0),
+        (swell(lowpass(noise(2.6), 0.02, 0.8), 0.62), 0.6, 0)), 40, 2),
 }
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ func _fly(delta: float) -> void:
 	if falling or not hosted() or host.falling or intangible or silent:
 		return
 	_fire(delta * host.fury())
+	_repeat(delta)
 
 
 func _tick(delta: float) -> void:
@@ -60,7 +61,7 @@ func shield_hit(p: Vector2, cost := -1.0) -> bool:
 		return super(p, cost)
 	if shield <= 0.0:
 		return false
-	shield = maxf(0.0, shield - (shield_cost if cost < 0.0 else cost))
+	shield = maxf(0.0, shield - (shield_cost if cost < 0.0 else cost) / Loops.now.shield)
 	_since_hit = 0.0
 	if flashes.is_empty() or flashes[-1][1] > 0.08:
 		flashes.append([to_local(p), 0.0])
@@ -78,8 +79,7 @@ func resolve() -> void:
 func _fire(delta: float) -> void:
 	if guns.size() > tips and _reload(delta, CHARGE_TIME):
 		_fire_t = randf_range(every.x, every.y)
-		for g in charge_points():
-			shoot.emit(g, Vector2.ZERO)
+		_volley(Vector2.ZERO, tips)
 
 
 ## One round from every tip that is left, straight away from p.
@@ -94,3 +94,11 @@ func spit(p: Vector2) -> void:
 
 func charge_points() -> PackedVector2Array:
 	return gun_positions(tips)
+
+
+func takes_refit() -> bool:
+	return guns.size() > tips and not silent
+
+
+func fit(kind: String, _first := 0) -> void:
+	super(kind, tips)
