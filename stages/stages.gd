@@ -25,6 +25,7 @@ extends RefCounted
 
 const ORDER := ["OCEAN", "EARTH", "CLOUDS", "EDGE OF SPACE", "SPACE", "ALIEN DESCENT", "ALIEN WASTES", "ALIEN CITY"]
 const CYCLONE := "res://enemies/cyclone/cyclone.json"  # of the alien descent; every stage's until it has its own
+const SOLSTICE := "res://enemies/solstice/solstice.json"
 const VERTIGO := "res://enemies/vertigo/vertigo.json"
 const CRESCENT := "res://enemies/crescent/crescent.json"  # the first boss: kept, but no stage uses it
 const BASE := {"ground": "", "scroll": 22.0, "shadow": 1.0, "dark": 1.0, "tint": Color.BLACK, "on_clouds": false,
@@ -32,7 +33,7 @@ const BASE := {"ground": "", "scroll": 22.0, "shadow": 1.0, "dark": 1.0, "tint":
 	"buildings": false, "rocks": false, "boss": CYCLONE}
 const STAGES := {
 	"OCEAN": {"shader": "res://stages/ocean.gdshader", "ground": "res://stages/ocean.gd", "scroll": 34.0,
-		"shadow": 0.6, "dark": 1.3, "splash_all": true},
+		"shadow": 0.6, "dark": 1.3, "splash_all": true, "boss": SOLSTICE},
 	"EARTH": {"shader": "res://terrain.gdshader", "ground": "res://terrain.gd", "buildings": true},
 	"CLOUDS": {"shader": "res://stages/clouds.gdshader", "shadow": 0.45, "on_clouds": true, "falls": "far", "fall": 2.2,
 		"sink": 0.2},

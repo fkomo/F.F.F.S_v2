@@ -218,6 +218,38 @@ static func path(ci, pts: PackedVector2Array, k: float, col: Color, time: float)
 			ci.draw_line(pts[i], pts[i + 1], c, 2.0)
 
 
+## The Solstice's star (enemy.glare): its shafts of light, only their edges while it is dim, and the star itself, drawn out into points
+## toward the magnets that hold it.
+static func glare(ci, g: Dictionary, col: Color, time: float) -> void:
+	var c: Vector2 = g.from
+	for s in g.shafts:
+		var n := maxi(1, ceili((s.y - s.x) / 0.12))
+		if g.on:
+			var pts := PackedVector2Array()
+			var cols := PackedColorArray()
+			for i in n + 1:
+				pts.append(c + Vector2.from_angle(lerpf(s.x, s.y, float(i) / n)) * g.r)
+				cols.append(Color(col.lightened(0.5), 0.5 + 0.06 * sin(time * 31.0)))
+			for i in range(n, -1, -1):
+				pts.append(c + Vector2.from_angle(lerpf(s.x, s.y, float(i) / n)) * g.reach)
+				cols.append(Color(col, 0.2))
+			ci.draw_polygon(pts, cols)
+		var a: float = (0.9 if g.on else 0.15 + 0.7 * g.k * (1.0 if fmod(time, 0.14) < 0.09 else 0.4))
+		for q in [s.x, s.y] if s.y - s.x < TAU - 0.01 else []:
+			ci.draw_line(c + Vector2.from_angle(q) * g.r, c + Vector2.from_angle(q) * g.reach, Color(col.lightened(0.3), a * 0.7), 1.5)
+	var r := (g.get("size", 52.0) as float) * (1.0 + 0.03 * sin(time * 23.0))
+	ci.draw_circle(c, r * 1.35, Color(col, 0.16))
+	for q in g.held:
+		var d := Vector2.from_angle(q)
+		var o := d.orthogonal() * r * 0.2
+		ci.draw_colored_polygon(PackedVector2Array([c + d * r * 0.9 + o, c + d * r * (1.32 + 0.05 * sin(time * 17.0 + q * 5.0)), c + d * r * 0.9 - o]), Color(col, 0.8))
+	ci.draw_circle(c, r, Color(1.0, 0.45, 0.1, 0.95))
+	ci.draw_circle(c, r * 0.86, Color(1.0, 0.7, 0.25, 0.8))
+	for i in 7:  # it boils
+		ci.draw_circle(c + Vector2.from_angle(i * 2.4 + time * 0.5) * r * (0.45 + 0.2 * sin(time * 1.3 + i)), r * 0.24, Color(1.0, 0.9, 0.6, 0.35))
+	ci.draw_circle(c, r * (0.5 + 0.2 * (g.k if not g.on else 1.0)), Color(1.0, 0.97, 0.85, 0.8))
+
+
 ## Where a bomb or a shell is about to burst, k: 0..1 how soon: its circle, and a ring closing in on the middle.
 static func bomb_mark(ci, p: Vector2, r: float, k: float, col: Color) -> void:
 	ci.draw_circle(p, r, Color(col, 0.08 + 0.12 * k))

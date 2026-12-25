@@ -1,0 +1,77 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"pivot": [
+		98,
+		165
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "collar",
+			"critical": 0.3,
+			"color": "#ffffff"
+		},
+		{
+			"name": "magnet_0",
+			"parent": "collar",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "magnet_1",
+			"parent": "collar",
+			"color": "#b44cff"
+		},
+		{
+			"name": "magnet_2",
+			"parent": "collar",
+			"color": "#ffdf00"
+		},
+		{
+			"name": "magnet_3",
+			"parent": "collar",
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "magnet_4",
+			"parent": "collar",
+			"color": "#ff0089"
+		},
+		{
+			"name": "magnet_5",
+			"parent": "collar",
+			"color": "#78ff4c"
+		},
+		{
+			"name": "magnet_6",
+			"parent": "collar",
+			"color": "#0a00ff"
+		},
+		{
+			"name": "magnet_7",
+			"parent": "collar",
+			"color": "#ff884c"
+		},
+		{
+			"name": "magnet_8",
+			"parent": "collar",
+			"color": "#00ff9f"
+		},
+		{
+			"name": "magnet_9",
+			"parent": "collar",
+			"color": "#f04cff"
+		},
+		{
+			"name": "magnet_10",
+			"parent": "collar",
+			"color": "#c9ff00"
+		},
+		{
+			"name": "magnet_11",
+			"parent": "collar",
+			"color": "#4ca5ff"
+		}
+	]
+}

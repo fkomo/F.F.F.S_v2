@@ -1,0 +1,34 @@
+{
+	"sprite": "spear_back.png",
+	"mask": "spear_back_parts.png",
+	"guns": [],
+	"pivot": [
+		23,
+		155
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "root",
+			"critical": 0.3,
+			"color": "#ffffff"
+		},
+		{
+			"name": "needle",
+			"parent": "root",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "cheek_l",
+			"parent": "root",
+			"armor": 4,
+			"color": "#b44cff"
+		},
+		{
+			"name": "cheek_r",
+			"parent": "root",
+			"armor": 4,
+			"color": "#ffdf00"
+		}
+	]
+}

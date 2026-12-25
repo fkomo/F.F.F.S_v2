@@ -1,0 +1,47 @@
+{
+	"sprite": "block.png",
+	"mask": "block_parts.png",
+	"guns": [
+		[
+			48,
+			55
+		],
+		[
+			54,
+			55
+		]
+	],
+	"pivot": [
+		51,
+		-93
+	],
+	"hull": 2,
+	"spin": [
+		0.2,
+		0.2
+	],
+	"parts": [
+		{
+			"name": "block",
+			"critical": 0.3,
+			"color": "#ffffff"
+		},
+		{
+			"name": "turret",
+			"parent": "block",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "plate_l",
+			"parent": "block",
+			"armor": 4,
+			"color": "#b44cff"
+		},
+		{
+			"name": "plate_r",
+			"parent": "block",
+			"armor": 4,
+			"color": "#ffdf00"
+		}
+	]
+}

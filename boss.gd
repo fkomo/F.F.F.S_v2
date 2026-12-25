@@ -74,7 +74,7 @@ func _count_losses() -> void:
 			continue
 		prizes.erase(l)
 		lost += 1
-		if lost % 2 == 1:
+		if lost % 2 == 1 and health() > 0.0:
 			unloaded.emit("ammo", (_spots.get(l, position) as Vector2).clamp(Vector2(40, 40), view() - Vector2(40, 200)))
 
 

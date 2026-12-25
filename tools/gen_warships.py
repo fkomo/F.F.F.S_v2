@@ -366,6 +366,86 @@ def vertigo():
     return kit, [built(0, 12), built(60, 0)]
 
 
+# --- Solstice: a collar of twelve magnets round a star, a ring of eight blocks, and four spears ----------------------
+SPEARS = {"spear_front": (90, 186, 27), "spear_left": (180, 322, 32), "spear_right": (0, 322, 32), "spear_back": (270, 156, 23)}
+
+
+def collar():
+    b = Body("collar", critical=.3)
+    for x, w in ((-54, 30), (-18, 34), (18, 34), (54, 30)):
+        b.nozzle(x, -144 + abs(x) * .12, w, 20)
+        b.add(rect(x - w * .4, -146, x + w * .4, -88), "obsidian", 5, 4, z=1)
+        b.groove([(x, -140), (x, -98)], 1.4)
+    b.add(wedge(0, 0, 84, 98, 0, 360), "obsidian", 5, 3, z=1)
+    for k in range(12):
+        with b.at(*pol(0, 0, 82, k * 30 + 15), k * 30 + 105):
+            b.add([(-16, -8), (16, -8), (12, 8), (-12, 8)], "gunmetal", 9, 4, z=4)
+            b.add([(-7, 6), (7, 6), (4, 15), (-4, 15)], "obsidian", 6, 3, z=4)
+            b.add([(-4, 11), (4, 11), (2.5, 16), (-2.5, 16)], "ember", 0, 1, "flat", solid=False)
+            b.groove([(-12, -1), (12, -1)], 1)
+            b.part("magnet_%d" % k, [(-16, -9), (16, -9), (12, 17), (-12, 17)], "collar")
+    return b
+
+
+def block():
+    """One of the eight, the one at the bottom; its front is gold, and its back is lit by the star."""
+    b = Body("block", critical=.3)
+    wide = 45 - 2 * 4.4
+    a = [90 - wide / 2 + wide * t for t in (0, .5, 1)]
+    out, brow, top, back = ([pol(0, 0, r, q) for q in a] for r in (162, 151, 128, 98))
+    b.add(out + back[::-1], "obsidian", 6, 3, z=2)
+    for i in (0, 1):
+        b.face([(*top[i], 30), (*brow[i], 18), (*brow[i + 1], 18), (*top[i + 1], 30)], "ivory", .2, 2.2, 6.6)
+        b.face([(*brow[i], 18), (*out[i], 6), (*out[i + 1], 6), (*brow[i + 1], 18)], "gold", .3, 2.4, 6.8)
+        b.face([(*top[i], 30), (*back[i], 20), (*back[i + 1], 20), (*top[i + 1], 30)], "ivory", -.2, 2.2, 6.4)
+    for t in (.24, .76):
+        q = a[0] + wide * t
+        b.groove([pol(0, 0, 100, q), pol(0, 0, 162, q)], 1.2)
+    b.add([pol(0, 0, 102, a[0] + 2 + (wide - 4) * t) for t in (0, .5, 1)], "ember", .3, 1, "flat", solid=False, width=2)
+    b.turret(0, 126, 0, r=11, metal="steel", length=24)
+    b.guns = [(q[0], q[1] - 5) for q in b.muzzles]
+    b.part("turret", disc(0, 126, 14), "block")
+    b.part("turret", rect(-9, 126, 9, 153), "block")
+    for i, s in enumerate((-1, 1)):
+        q = 90 + s * wide * .37
+        b.part("plate_" + "lr"[i], wedge(0, 0, 146, 170, q - wide * .13, q + wide * .13), "block", armor=4)
+    return b
+
+
+def spear(a, n, w):
+    b = Body("root", critical=.3)
+    with b.at(0, 0, a - 90):
+        m = n - 74
+        c, e = 74 + m * .3, 74 + m * .56
+        for s in (-1, 1):
+            b.face([(0, c, 46), (0, 74, 36), (s * w, c, 27)], "gold", .3, 2.4, 7)
+            b.face([(0, c, 46), (s * w, c, 27), (s * w * .44, e, 26), (0, e, 40)], "gold", .3, 2.4, 7)
+            b.face([(0, e, 40), (s * w * .44, e, 26), (0, n, 19)], "gold", .3, 2.4, 7)
+            b.groove([(s * w * .9, c + 5), (s * 4, c + m * .1)], 1.2)
+            b.groove([(s * w * .8, c + m * .1), (s * 3, c + m * .17)], 1.2)
+            if n > 200:
+                b.face([(s * w * .42, e - 30, 32), (s * w * 1.35, e + 4, 20), (s * w * .3, e + 26, 30)], "ivory", .2, 2.2, 6.6)
+                b.groove([(s * w * .5, e - 8), (s * w * .95, e + 3)], 1)
+        b.strip([(0, c + 14), (0, n - 36)], "ember", 1.8)
+        b.add(ngon(0, c - 6, 9, 6), "obsidian", 2, 2, z=44)
+        b.add(ngon(0, c - 6, 6, 6), "ember", .4, 1, "flat", solid=False)
+        b.part("needle", rect(-60, e, 60, n + 9), "root")
+        for i, s in enumerate((-1, 1)):
+            b.part("cheek_" + "lr"[i], [(s * w * .7, c - 9), (s * w * 1.1, c), (s * w * .66, c + m * .16), (s * w * .4, c + m * .1)], "root", only="root", armor=4)
+    return b
+
+
+def solstice():
+    out = os.path.join(REPO, "enemies", "solstice")
+    kit = {"collar": collar().save(out, "solstice", hull=3), "block": block().save(out, "block", True, hull=2, spin=[.2, .2])}
+    for name, q in SPEARS.items():
+        kit[name] = spear(*q).save(out, name, True, hull=2)
+
+    def built(turn, there):
+        return assembled(680, 440, [(kit["collar"], 0, 0)] + [(kit["block"], 0, 0, turn + 45 * k) for k in there] + [(kit[q], 0, 0) for q in SPEARS])
+    return kit, [built(20, range(8)), built(0, (1, 3, 4, 5, 6))]
+
+
 def assembled(w, h, bodies):
     """The bodies put together, each (body, dx, dy, turned by so many degrees, mirrored)."""
     im = Image.new("RGBA", (w, h))
@@ -381,7 +461,7 @@ def assembled(w, h, bodies):
     return im
 
 
-SHIPS = {"cyclone": cyclone, "vertigo": vertigo}
+SHIPS = {"cyclone": cyclone, "vertigo": vertigo, "solstice": solstice}
 
 if __name__ == "__main__":
     args = sys.argv[1:]

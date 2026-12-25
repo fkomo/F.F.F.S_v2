@@ -1870,7 +1870,7 @@ func _boss_check() -> bool:
 	assert(not main.boss_fight and main.cleared, "boss gone: the stage is won")
 
 	_bombs_and_beams()
-	for boss in ["vertigo"]:
+	for boss in ["vertigo", "solstice"]:
 		var b := _bring(boss)
 		call("_" + boss, b)
 		for l in main.get_tree().get_nodes_in_group("enemies"):
@@ -1994,6 +1994,45 @@ func _vertigo(b: Node2D) -> void:
 		b.core.resolve()
 	_steps(b, 0.1)
 	assert(b.is_queued_for_deletion() or b.falling, "without its core it is down")
+
+
+## The boss of the ocean (solstice.gd): light between its blocks, shade behind them, a star held by magnets.
+func _solstice(b: Node2D) -> void:
+	assert(b.blocks.size() == 8 and b.spears.size() == 4)
+	_steps(b, b.DIM + 0.1)
+	assert(b.glare.on and b.glare.shafts.size() >= 4, "light between the blocks")
+	var p: Node2D = main.player
+	p.invulnerable = false
+	var gap: float = b.turned + PI / 8.0  # between two blocks; behind a spear there may be none
+	while absf(wrapf(gap - PI / 2.0, -PI, PI)) < 0.35 or absf(wrapf(gap, -PI / 2.0, PI / 2.0)) < 0.35 or sin(gap) < 0.0:
+		gap += PI / 4.0
+	p.position = b.mid() + Vector2.from_angle(gap) * 260.0
+	p.shield = p.shield_max
+	main._move_glare(0.1)
+	assert(p.shield < p.shield_max, "it burns")
+	p.shield = 0.0
+	var px: int = Array(p.count).reduce(func(a, c): return a + c)
+	main._move_glare(0.5)
+	assert(Array(p.count).reduce(func(a, c): return a + c) < px, "the hull too")
+	p.shield = p.shield_max
+	p.position = b.mid() + Vector2(0, 280)
+	main._move_glare(0.1)
+	assert(p.shield == p.shield_max, "shade below the front spear")
+	var lit := func() -> float: return b.shafts().reduce(func(a, s): return a + s.y - s.x, 0.0)
+	var was: float = lit.call()
+	b.blocks[0]._go_down()
+	assert(lit.call() > was + 0.3, "a block less, more light")
+	b.spears.spear_front._go_down()
+	_steps(b, 0.1)
+	assert(b.lost == 2 and b.fury() > 1.1)
+	for k in 4:
+		b.count[1 + k] = 0
+	assert(b.health() > 0.0, "four magnets are not enough")
+	b.count[5] = 0
+	_boss_step(b)
+	assert(b.phase == b.LOOSE and b.health() == 0.0, "the star breaks out")
+	_steps(b, b.ROLL_TIME + 0.1)
+	assert(b.falling, "without it the ship goes down")
 
 
 func _boss_step(bs: Node2D) -> void:

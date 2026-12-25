@@ -223,6 +223,7 @@ Design rules:
     | Gemini | the whole outer edge of both |
     | Colony | a shell round every cell, the middle one between the necks; the necks are bare |
     | Cyclone | outer edges and tips of all six blades, blocks round the hub, a strip on each shutter; the eye has none |
+    | Solstice | both front corners of each block, the cheeks of each spear; collar and magnets have none |
     | Vertigo | beside one slot of each corner, a strip on each side tower; the core has none |
 
     Most ships are 15 to 35 % plated (the Serpent's tank link 10 %, the Wraith 11 %, Maw's skull under 10 %); each keeps its weak point (core, eye, dome or tank) and some hull bare.
@@ -330,6 +331,7 @@ built yet uses the **Cyclone**.
 
 | Stage | Boss |
 |---|---|
+| Ocean | Solstice |
 | Alien descent | Cyclone |
 | Alien wastes | Vertigo |
 
@@ -392,6 +394,21 @@ take 3 hits per pixel, floors and side towers 2.
 - It goes down with its core, or with the middle of its arms.
 - **Measured** (scripted players, as for the Cyclone): about 120 s with the gun, invulnerable and aiming almost perfectly; a simple dodging one survived the
   80 s it was given.
+
+### Solstice
+
+`solstice.gd`, `enemies/solstice/`. A small star held by twelve magnets in a collar, a turning ring of eight blocks round it, and four spears across
+it; about 640 px. 13 bodies: the collar with the magnets as its parts (3 hits per pixel), blocks and spears (2).
+
+- **The star's light burns** (`glare`, `main._move_glare`): it gets out wherever no block and no spear is in the way, for 7 of every 10 s; the
+  edges of its shafts flicker before it is back. In full light the shield loses 45 per s, then the hull burns. Nothing but the star itself is there to be hit
+  by it: it doesn't hurt the ship.
+- **The ring turns** at 0.24 rad/s, now one way, now the other (`TURN_EVERY`), so you fly along in the shade of a block, with its twin turret aiming at you.
+- **Each block lost** (it comes loose at 80 %) bares the magnets behind it and lets much more light out. The spears don't turn: below the front one there is
+  always shade, but it stands in the way of your own shots, and comes loose at 72 %. Every loss makes the rest 9 % faster.
+- **The end**: with five magnets next to each other gone (less than 30 % of each left), the star breaks out on that side, melts what it touches and rolls off. Keep 105 px
+  away from it. Without it the ship goes down. The boss bar shows how close the weakest five are.
+- **Measured** (scripted): about 60 to 100 s with a simple dodging player, who stayed alive.
 
 ### Crescent
 

@@ -1,7 +1,7 @@
 # Bosses: eight warships
 
 Eight bosses, one per stage. All eight are chosen. The **Cyclone is built**
-([`enemy-design.md`](../enemy-design.md) section 11), and every stage uses it until it has its own. The **Vertigo is built** too.
+([`enemy-design.md`](../enemy-design.md) section 11), and every stage uses it until it has its own. The **Vertigo** and the **Solstice** are built too.
 
 All eight are warships of the fleet you already fight, grown to boss size: flat armour faces with fine seams, in the
 metals and the light of `tools/hs.py`. Each is one simple, hard shape: a ring, cut stones, a wing, a knot, tiles,
@@ -246,5 +246,6 @@ The **Zenith** comes last. Its silos and stones come from Nightfall and the Amet
 - [ ] Points 3 and 5, with the first boss that has tanks or lasts that long
 - [x] Cyclone
 - [x] Vertigo
+- [x] Solstice
 - [ ] Build the others one by one: generator in `tools/`, picture of the rule, time to kill measured, `boss` set in
   `stages/stages.gd`, the documents named in the [index](../index.md) updated

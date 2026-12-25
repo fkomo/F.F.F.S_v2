@@ -835,7 +835,7 @@ def pinned(sc, name, at, k, rot=0, mirror=False):
     px, py = d.get("pivot", [w / 2, h / 2])
     im = s.img.transpose(Image.FLIP_LEFT_RIGHT) if mirror else s.img
     px = w - px if mirror else px
-    r = int(max(s.img.size)) + 4
+    r = int(math.hypot(max(abs(px), abs(w - px)), max(abs(py), abs(h - py))) * k) + 4
     big_ = Image.new("RGBA", (2 * r, 2 * r), (0, 0, 0, 0))
     big_.paste(im, (round(r - px * k), round(r - py * k)))
     s.img = big_.rotate(-rot, Image.NEAREST)
@@ -940,6 +940,57 @@ def loose(sc, t):
         bits(sc, (150, 125), 20, 34)
         spin_arrow(sc, c, 88, True, SHOT)
         big(sc.md, 116, 160, "FASTER", SHOT)
+
+
+def solstice_ship(sc, c, k, turn, there=range(8), front=True, star=None):
+    """The Solstice at c, its ring turned to turn (degrees). star: where its star is, if it has left."""
+    pinned(sc, "solstice", c, k)
+    for i in there:
+        pinned(sc, "solstice/block", c, k, turn + 45 * i)
+    for name in ("spear_left", "spear_right", "spear_back") + (("spear_front",) if front else ()):
+        pinned(sc, "solstice/" + name, c, k)
+    for r, col, a_ in ((62, ORANGE, 60), (52, ORANGE, 255), (42, YELLOW, 255), (26, WHITE, 255)):
+        sc.dot(star or c, r * k, col, a_)
+
+
+def shaft(sc, c, k, a0, a1):
+    p = [(c[0] + math.cos(math.radians(q)) * r, c[1] + math.sin(math.radians(q)) * r) for q, r in ((a0, 90 * k), (a1, 90 * k), (a1, 400), (a0, 400))]
+    sc.fd.polygon(p, fill=a(ORANGE, 90))
+    for u, v in ((p[0], p[3]), (p[1], p[2])):
+        sc.fd.line([u, v], fill=a(YELLOW, 200), width=1)
+
+
+def shade(sc, t):
+    c, k = (150, 80), 0.42
+    if t == 1:
+        solstice_ship(sc, c, k, 8)
+        for i in range(8):
+            q = 90 + 8 + 22.5 + 45 * i
+            shaft(sc, c, k, q - 4.4, q + 4.4)
+        me(sc, (140, 205), 0.7)
+        spin_arrow(sc, c, 74, True, YELLOW)
+    else:
+        solstice_ship(sc, c, k, 8, (2, 3, 4, 5, 6))
+        for a0, a1 in ((14, 76), (104, 162)):
+            shaft(sc, c, k, a0, a1)
+        me(sc, (150, 205), 0.7)
+        tracer(sc, (150, 180), (150, 160), YELLOW)
+
+
+def break_out(sc, t):
+    c, k = (150, 72), 0.42
+    if t == 1:
+        solstice_ship(sc, c, k, 8, (3, 4, 5), False)
+        me(sc, (170, 205), 0.7)
+        tracer(sc, (170, 180), (170, 112), YELLOW)
+        for q in (45, 75, 105, 135):
+            sc.ring((c[0] + math.cos(math.radians(q)) * 82 * k, c[1] + math.sin(math.radians(q)) * 82 * k), 6, YELLOW, 255, 1)
+    else:
+        solstice_ship(sc, c, k, 8, (3, 4, 5), False, (75, 165))
+        for i in range(4):
+            sc.dot((132 - i * 17, 100 + i * 17), 9 - i, ORANGE, 120)
+        bits(sc, (128, 104), 24, 40, ORANGE)
+        me(sc, (225, 205), 0.7)
 
 
 def cells_free(sc, t):
@@ -1049,6 +1100,10 @@ MECHANICS = [
                             ("STOPPED", "ITS EYE OPENS FOR A MOMENT.", "SHOOT IT THROUGH THE GAP.")]),
     ("thrown-blade", SHOT, thrown_blade, [("MARKS ITS PATH", "THE CYCLONE IS ABOUT TO THROW", "A BLADE ALONG THE LINE."),
                                           ("ONCE ROUND", "STAY INSIDE THE LOOP. IT RETURNS", "TO ITS PLACE.")]),
+    ("light-and-shade", ORANGE, shade, [("STAY IN THE SHADE", "LIGHT BURNS BETWEEN THE BLOCKS,", "AND THE RING TURNS."),
+                                        ("MORE LIGHT", "EVERY BLOCK YOU BREAK LETS MORE OUT.", "THE FRONT SPEAR'S SHADE STAYS PUT.")]),
+    ("star-breaks-out", ORANGE, break_out, [("SHOOT THE MAGNETS", "ENOUGH OF THEM", "NEXT TO EACH OTHER."),
+                                            ("THE STAR BREAKS OUT", "WITHOUT IT THE SOLSTICE GOES DOWN.", "KEEP CLEAR OF IT.")]),
     ("line-up", CYAN, line_up, [("TWISTED", "THE VERTIGO'S CORNERS THROW", "SPIRALS. ITS CORE IS COVERED."),
                                 ("IN LINE", "BEAMS BURN, AND A LANE LEADS TO THE", "CORE. MOVE ALONG WITH IT.")]),
     ("coming-loose", ORANGE, loose, [("SHOOT ONE CORNER", "FROM THE LOWEST FLOOR UP.", ""),

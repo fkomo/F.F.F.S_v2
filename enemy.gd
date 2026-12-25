@@ -68,6 +68,7 @@ var charge := 0.0  # 0..1 as it is about to fire, for the glow at charge_points(
 var veiled := false  # its tank doesn't glow: something covers it
 var beam := {}  # a beam it aims or fires: {from, dir, on}; main._move_beams adds `end` and does the damage
 var beams := []  # more of them at once, each as `beam`, and if it likes: len (px it reaches), color, charge
+var glare := {}  # a star and its light (solstice.gd): {from, r, shafts: [Vector2(from, to angle)], k: 0..1, on, reach, held: [angles]}; main._move_glare
 var lane := PackedVector2Array()  # from, to: the way it is about to charge (lancer.gd); main draws it
 var path := PackedVector2Array()  # the way it is about to fly (blade.gd); main draws it
 var wire := PackedVector2Array()  # from, to: a cutting wire (gemini.gd); main._move_wires does the damage once it is `live`
@@ -243,6 +244,7 @@ func _go_down(z := 0.0) -> void:
 	charge = 0.0
 	beam = {}
 	beams = []
+	glare = {}
 	z_index = -2  # sinks below the planes still flying
 	_spin = 3.0 * (signf(z) if z != 0.0 else 1.0)
 

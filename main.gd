@@ -35,7 +35,7 @@ const MINDS := {"urchin": preload("res://urchin.gd"), "hive": preload("res://hiv
 	"lancer": preload("res://lancer.gd"), "wraith": preload("res://wraith.gd"), "lodestone": preload("res://lodestone.gd"),
 	"facet": preload("res://facet.gd"), "gemini": preload("res://gemini.gd"), "colony": preload("res://colony.gd"),
 	"cyclone": preload("res://cyclone.gd"),
-	"vertigo": preload("res://vertigo.gd")}
+	"vertigo": preload("res://vertigo.gd"), "solstice": preload("res://solstice.gd")}
 const WASP := "res://enemies/hive/wasp.json"
 const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json"}
 const WAVES_PER_STAGE := 10  # then no more enemies, and the stage's boss comes once the sky is clear
@@ -185,6 +185,7 @@ const WEAPONS := {
 const SPAT := {"crater": 2, "shield": 10.0, "color": Color("b55cff")}
 const ENEMY_SHOT := {"speed": 240.0, "energy": 3, "crater": 1, "aim_error": 0.12, "color": Color("ff4d6d")}
 const BEAM := {"shield": 65.0, "power": 45.0, "crater": 1, "color": Color("ff8a3c")}  # the Maw's: shield drained, holes burnt / s
+const GLARE := {"shield": 45.0, "power": 26.0, "color": Color("ffb860")}  # the light of the Solstice's star, per s in full light
 const BOMB := {"shield": 35.0, "crater": 7}  # what a bomb or a shell does to the ship in its circle
 const BEAM_SIDES := [0.0, -4.0, 4.0]  # its rays, px off the middle
 const WIRE := {"shield": 65.0, "power": 55.0, "crater": 1, "color": Color("ff7ae8")}  # Gemini's, as BEAM
@@ -507,6 +508,7 @@ func _process(delta: float) -> void:
 	_move_beams(delta * Enemy.slow)
 	_move_wires(delta * Enemy.slow)
 	_move_bombs(delta * Enemy.slow)
+	_move_glare(delta * Enemy.slow)
 	_lure(delta)
 	_rams()
 	_crashes_between(delta)
@@ -1983,6 +1985,42 @@ func _move_beam(b: Dictionary, delta: float) -> void:
 					Sfx.play("hit_player", at)
 
 
+## The star in the Solstice: wherever one of its shafts of light falls on the player, the shield drains, then the hull burns.
+func _move_glare(delta: float) -> void:
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.glare.is_empty() or not e.glare.on or not _alive() or player.away:
+			continue
+		var lit := 0.0
+		for o in [Vector2.ZERO, Vector2(0, -22), Vector2(-20, 10), Vector2(20, 10)]:
+			lit += 0.25 * float(in_glare(e.glare, player.position + o))
+		if lit == 0.0:
+			continue
+		loops["laser"] = [time + 0.15, player.position]
+		if player.invulnerable or _on("REFLECTOR") and player.shield > 0.0:
+			continue
+		if player.shield > 0.0:
+			player.shield_hit(player.position + (e.glare.from as Vector2).direction_to(player.position) * -26.0, GLARE.shield * lit * delta)
+			continue
+		var burn: float = e.get_meta("glare", 0.0) + GLARE.power * lit * delta
+		e.set_meta("glare", fmod(burn, 1.0))
+		for i in int(burn):
+			var q := player.position + _rnd(30.0)
+			var c: Color = player.color_at(player.to_local(q))
+			if in_glare(e.glare, q) and player.hit(player.to_local(q), 1):
+				_hit_fx(q, (e.glare.from as Vector2).direction_to(q), GLARE.color, c, 2)
+				Sfx.play("hit_player", q)
+
+
+static func in_glare(g: Dictionary, p: Vector2) -> bool:
+	var to: Vector2 = p - g.from
+	if to.length() > g.reach:
+		return false
+	for s in g.shafts:
+		if fposmod(to.angle() - s.x, TAU) < s.y - s.x:
+			return true
+	return false
+
+
 ## The circles bombs and shells are about to burst in: whoever is still inside then loses shield, or a piece of hull.
 func _move_bombs(delta: float) -> void:
 	for b in bombs:
@@ -2620,6 +2658,8 @@ func _draw_fx() -> void:
 			Fx.wire(fx, e.wire[0], e.wire[1], e.live, e.charge, WIRE.color, time)
 		if e.lode > 0.0:
 			Fx.lode(fx, e.position, LURE_R, e.lode, Color("b55cff"), time)
+		if not e.glare.is_empty():
+			Fx.glare(fx, e.glare, GLARE.color, time)
 		for b in [e.beam] + e.beams:
 			if b.has("end"):
 				Fx.maw_beam(fx, b.from, b.end, b.on, b.get("charge", e.charge), b.get("color", BEAM.color), time)
