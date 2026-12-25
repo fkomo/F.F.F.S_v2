@@ -1,0 +1,23 @@
+{
+	"sprite": "band_1.png",
+	"mask": "band_1_parts.png",
+	"guns": [],
+	"pivot": [
+		-126,
+		164
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "band",
+			"critical": 0.2,
+			"color": "#ffffff"
+		},
+		{
+			"name": "crossing",
+			"parent": "band",
+			"armor": 5,
+			"color": "#00ff4a"
+		}
+	]
+}

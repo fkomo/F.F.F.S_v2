@@ -1870,7 +1870,7 @@ func _boss_check() -> bool:
 	assert(not main.boss_fight and main.cleared, "boss gone: the stage is won")
 
 	_bombs_and_beams()
-	for boss in ["vertigo", "solstice", "amethyst"]:
+	for boss in ["vertigo", "solstice", "amethyst", "nightfall", "gordian"]:
 		var b := _bring(boss)
 		call("_" + boss, b)
 		for l in main.get_tree().get_nodes_in_group("enemies"):
@@ -1931,14 +1931,14 @@ func _bombs_and_beams() -> void:
 	assert(is_equal_approx(e.beams[1].end.y, 190.0), "the second only reaches as far as it is long")
 	e.free()
 	p.shield = p.shield_max
-	main.bombs = [{"pos": Vector2(480, 400), "r": 30.0, "t": 0.0, "life": 0.5}, {"pos": Vector2(100, 400), "r": 30.0, "t": 0.0, "life": 0.5}]
+	main.bombs = [{"pos": Vector2(480, 400), "r": main.BOMB.full, "t": 0.0, "life": 0.5}, {"pos": Vector2(100, 400), "r": 30.0, "t": 0.0, "life": 0.5}]
 	main._move_bombs(0.3)
 	assert(p.shield == p.shield_max and main.bombs.size() == 2, "only marked so far")
 	main._move_bombs(0.3)
 	assert(is_equal_approx(p.shield, p.shield_max - main.BOMB.shield) and main.bombs.is_empty(), "they burst: one of them on the player")
 	p.shield = 0.0
 	var px: int = Array(p.count).reduce(func(a, b): return a + b)
-	main.bombs = [{"pos": Vector2(480, 400), "r": 30.0, "t": 0.0, "life": 0.0}]
+	main.bombs = [{"pos": Vector2(480, 400), "r": main.BOMB.full, "t": 0.0, "life": 0.0}]
 	main._move_bombs(0.1)
 	assert(Array(p.count).reduce(func(a, b): return a + b) < px, "without a shield it tears a hole")
 	p.shield = p.shield_max
@@ -2076,6 +2076,134 @@ func _amethyst(b: Node2D) -> void:
 	for k in 3:
 		_boss_step(b)
 	assert(b.is_queued_for_deletion(), "it goes down with that")
+
+
+## Mirrors when shut, silos that open in waves, missiles, bombs; then it drops its wings and dives.
+func _nightfall(b: Node2D) -> void:
+	main.bombs.clear()
+	b._wave_t = 9.0
+	b._trap_t = 9.0
+	b._bomb_t = 9.0
+	_steps(b, 0.1)
+	var s: Node2D = b.silos[1]
+	var before := func() -> Vector2: return b.mid() + Vector2(-128, 58)  # on the wing, in front of that silo
+	var front: Vector2 = before.call()
+	assert(not s.visible and s.intangible and b.wings[0].part_at(b.wings[0].to_local(front)) >= 0)
+	assert(b.wings[0].glass_at(front) != Vector2.ZERO and b.glass_at(b.position) != Vector2.ZERO, "shut, it mirrors")
+	b._wave_t = 0.0
+	_steps(b, 0.1)
+	front = before.call()
+	assert(b.silos.filter(func(x): return x.get_meta("on")).size() == 4 and not s.intangible, "a wave opens")
+	assert(b.wings[0].glass_at(front) == Vector2.ZERO and not b.wings[0].hit(b.wings[0].to_local(front)), "shots fly over the front to it")
+	var flying := func() -> Array: return main.get_tree().get_nodes_in_group("enemies").filter(func(e): return "LIFE" in e and not e.is_queued_for_deletion())
+	_steps(b, b.LAUNCH)
+	assert(flying.call().size() == 4, "each sends a missile")
+	var m: Node2D = flying.call()[0]
+	main.player.position = m.position + Vector2(300, 200)
+	b.mark = main.player.position
+	var off := absf(angle_difference(m.rotation, m.position.angle_to_point(b.mark) - PI / 2.0))
+	for k in 60:
+		m._tick(1.0 / 60)
+	assert(absf(angle_difference(m.rotation, m.position.angle_to_point(b.mark) - PI / 2.0)) < off, "it curves toward the player")
+	b.quarry = main.player
+	m.position = main.player.position + Vector2(0, -10)
+	m._tick(1.0 / 60)
+	assert(m.is_queued_for_deletion() and main.bombs.size() == 1, "and bursts there")
+	for x in flying.call():
+		x.queue_free()
+	_steps(b, b.OPEN_TIME - b.LAUNCH)
+	front = before.call()
+	assert(not s.visible and b.wings[0].glass_at(front) != Vector2.ZERO, "shut again")
+	s.set_meta("t", 1.0)
+	_boss_step(b)
+	var whole: float = b.wings[0].left()
+	s.blast(Vector2.ZERO, 6)
+	s.blast(Vector2.ZERO, 6)
+	s.blast(Vector2.ZERO, 6)
+	s.blast(Vector2.ZERO, 6)
+	_steps(b, 0.1)
+	front = before.call()
+	assert(not b.up(s) and b.wings[0].left() < whole, "its missile blows, and tears into the wing")
+	assert(b.wings[0].glass_at(front) == Vector2.ZERO, "nothing mirrors in front of a broken silo")
+	b._bomb_t = 0.0
+	main.bombs.clear()
+	_steps(b, 1.0)
+	assert(main.bombs.size() >= 2, "a row of bombs")
+	for i in range(2, 2 + b.BREAK - 1):
+		b.silos[i]._go_down()
+	_steps(b, 0.1)
+	assert(b.phase == b.BREAKING and is_equal_approx(b.health(), 0.5 * b.integrity()))
+	_steps(b, b.BREAK_TIME + 0.1)
+	assert(not b.up(b.wings[0]) and not b.up(b.wings[1]) and b.phase in [b.BACK, b.AIMING], "its wings are gone")
+	assert(b.glass_at(b.position) == Vector2.ZERO and b.shield == 0.0, "and with them mirrors and shield")
+	for k in 600:
+		if b.phase == b.AIMING:
+			break
+		_boss_step(b)
+	_boss_step(b)
+	assert(b.phase == b.AIMING and b.lane.size() == 2, "it shows its lane")
+	_steps(b, b.AIM + 0.6)
+	assert(b.phase == b.PLUNGE and b.velocity.length() > b.DIVE * 0.9, "and dives")
+	_steps(b, 2.5)
+	assert(b.phase in [b.BACK, b.AIMING] and is_instance_valid(b) and b.position.y < 200.0, "it comes back from the top")
+	main.bombs.clear()
+
+
+## Cars on a band, light that feeds the core, cuts, what falls off, the net.
+func _gordian(b: Node2D) -> void:
+	b._net = 99.0
+	assert(b.band.size() == 14 and b.cars.size() == b.CARS)
+	assert(is_equal_approx(b._long, 2799.5) or absf(b._long - 2799.5) < 0.5, "as long as in the drawing")
+	for i in 14:
+		var j: int = b._mate[i]
+		assert(b._mate[j] == i and (i + j) % 2 == 1 and b.at(b.CROSS[i]).distance_to(b.at(b.CROSS[j])) < 2.0, "a bridge over a tunnel")
+	b.shield = b.SHIELD_FED
+	_steps(b, 0.1)
+	assert(b.shield > 0.0 and b.band[3].shield == 0.0 and not b.band[3].shield_hit(b.band[3].position), "only the core has a shield")
+	var was: float = b._s[0]
+	_steps(b, 1.0)
+	assert(b._apart(b._s[0], was) > 50.0, "the cars race")
+	for k in b.CARS:
+		b._s[k] = fposmod(840.0 - 60.0 * k, b._long)
+	var gun_car: Node2D = b.cars[0]
+	b._s[0] = 960.0
+	b.band[5]._go_down()
+	b.band[5].falling = true
+	_steps(b, 0.1)
+	assert(b.cut.size() == 1 and b.shield == 0.0, "cut: the shield is down")
+	_steps(b, 2.0)
+	assert(not b.up(gun_car), "a car runs off the end")
+	_steps(b, b.DOWN_TIME)
+	assert(b.shield > 0.0, "the light has found another way")
+	var left: int = b.cars.filter(b.up).size()
+	assert(left > 0)
+	_steps(b, 3.0)
+	assert(b.cars.filter(b.up).size() == left, "the others turn back")
+	b._net = b.AIM_TIME - 0.01
+	b.position.y = b.hover_y + 80.0
+	_steps(b, 0.05)
+	var n: int = b.beams.size()
+	assert(n >= 4 and not b.beams[0].on, "the net aims")
+	b._net = -0.1
+	_steps(b, 0.05)
+	assert(b.beams[0].on)
+	b.band[4]._go_down()
+	_steps(b, 0.05)
+	assert(b.beams.size() == n - 1, "a piece takes its beam along")
+	for i in [7, b._mate[6]]:  # 5 is gone already
+		b.band[i]._go_down()
+	assert(b.up(b.band[6]))
+	_steps(b, 0.1)
+	assert(not b.up(b.band[6]) and b.up(b.band[0]), "what hangs on nothing falls")
+	for i in [8, 9]:
+		if b.up(b.band[i]):
+			b.band[i]._go_down()
+	_steps(b, b.DOWN_TIME + 1.0)
+	assert(b.cut.size() >= b.CUTS and b.shield == 0.0 and b.health() <= 0.5, "no way round is left")
+	b.band[0]._go_down()
+	b.band[13]._go_down()
+	_steps(b, 0.1)
+	assert(b.falling, "nothing holds the core")
 
 
 func _boss_step(bs: Node2D) -> void:

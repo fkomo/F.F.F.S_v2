@@ -1,0 +1,51 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"pivot": [
+		66,
+		96
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "hull",
+			"critical": 0.81,
+			"glass": [
+				0,
+				1
+			],
+			"color": "#ffffff"
+		},
+		{
+			"name": "engine_l",
+			"parent": "hull",
+			"glass": [
+				0,
+				1
+			],
+			"color": "#00ff4a"
+		},
+		{
+			"name": "plate_l",
+			"parent": "hull",
+			"armor": 5,
+			"color": "#b44cff"
+		},
+		{
+			"name": "engine_r",
+			"parent": "hull",
+			"glass": [
+				0,
+				1
+			],
+			"color": "#ffdf00"
+		},
+		{
+			"name": "plate_r",
+			"parent": "hull",
+			"armor": 5,
+			"color": "#4ce1ff"
+		}
+	]
+}

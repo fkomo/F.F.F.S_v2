@@ -12,7 +12,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-from boss_max_sketches import SPINE, STONES, Hull, along, bar, bearing, disc, mix, ngon, pol, rect, shrink, stone, tower, wedge
+from boss_max_sketches import BAND, KNOT, SILOS, SPINE, STONES, SWEEP, Hull, along, bar, bearing, cap, car, disc, gem, lay, missile, mix, ngon, nightfall as flying_wing, pol, rect, shrink, stone, tower, wedge
 from weapon_sketches import REPO
 
 MID = 480, 270  # where (0, 0) lies on the canvas
@@ -520,6 +520,101 @@ def amethyst():
     return kit, [built(range(4)), built((0,))]
 
 
+# --- Nightfall: the middle, two wings with eight silos each, and what opens in them: silos and turrets ----------------
+SEAM = [(-54, -122), (-54, -50), (-66, -50), (-66, -16), (-54, -16), (-54, 18), (-66, 18), (-66, 52), (-54, 52), (-54, 150)]  # where the wings part
+TRAPS = (-36, -22), (-156, -66), (-284, -46)  # turrets, as in nightfall.gd
+
+
+def nightfall():
+    out = os.path.join(REPO, "enemies", "nightfall")
+    m = Body("hull", critical=.81, glass=[0, 1])
+    flying_wing(guns=(), h=m, traps=TRAPS)
+    for s in (-1, 1):
+        m.cut([(-s * x, y) for x, y in SEAM] + [(s * 470, 150), (s * 470, -122)])
+        m.part("engine_" + "lr"[s > 0], rect(min(s * 40, s * 90), -120, max(s * 40, s * 90), -50), "hull", glass=[0, 1])
+        m.part("plate_" + "lr"[s > 0], [(s * 40, 110), (s * 8, 126), (s * 8, 112), (s * 36, 98)], "hull", armor=5)
+    w = Body("wing", critical=.2, glass=[0, 1])
+    flying_wing(guns=(), h=w, traps=TRAPS)
+    w.cut(SEAM + [(470, 150), (470, -122)])
+    w.part("edge", [(-318, -18), (-326, -44), (-306, -48), (-298, -14)], "wing", armor=5)
+    w.part("lip", [(-150, 59), (-54, 103), (-54, 94), (-150, 50)], "wing", armor=5)
+
+    o = Body("frame", critical=.3)
+    o.add(rect(-16, -14, 16, 14, 2), "crimson", 2, 2, tone=0)
+    o.add(rect(-11, -10, 11, 10), "obsidian", -1, 1, "flat", tone=-2)
+    o.add(rect(-9, -8, 9, 8), "red", .3, 1, "flat")
+    o.add(disc(0, 0, 8), "obsidian", 0, 1, "flat", z=5, tone=-2)
+    o.add(disc(0, 0, 7), "ivory", 3, 2.5, z=8, tone=1)
+    o.add(disc(0, 0, 4.2), "ivory", 2, 2, z=11, tone=1.5)
+    o.add(disc(0, 0, 1.8), "crimson", 1, 1, "flat", tone=0)
+    for k in (-1, 1):  # its doors stand up
+        o.add(rect(k * 18 - 3, -13, k * 18 + 3, 13, 1), "obsidian", 8, 2.5, z=14, tone=1.4)
+        o.add([(k * 15.5, -11), (k * 15.5, 11)], "crimson", 0, 1, "flat", solid=False, width=1.6)
+        o.part("door_" + "lr"[k > 0], rect(k * 18 - 4, -14, k * 18 + 4, 14), "frame", armor=3)
+    o.part("missile", disc(0, 0, 8), "frame", explosive=30)
+
+    t = Body("turret", critical=.5)
+    t.add(rect(-12, -12, 12, 12, 3), "crimson", 2, 2, tone=-.5)
+    t.turret(0, 0, 0, r=9, metal="crimson")
+    t.guns = [(q[0], q[1] - 5) for q in t.muzzles]
+
+    r = Body("missile", critical=.4)
+    missile(r, 0, 0, 0, 1.15)
+    r.part("warhead", rect(-6, 2, 6, 20), "missile", explosive=9)
+
+    kit = {"middle": m.save(out, "nightfall", hull=2), "wing": w.save(out, "wing", True, hull=2), "silo": o.save(out, "silo", True, hull=4),
+           "turret": t.save(out, "turret", True, hull=3), "missile": r.save(out, "missile", True)}
+
+    def built(open_, guns):
+        them = [(kit["wing"], 0, 0), (kit["wing"], 0, 0, 0, True), (kit["middle"], 0, 0)]
+        for s in (-1, 1):
+            them += [(kit["silo"], -s * x, y, -s * SWEEP, s > 0) for k, (x, y) in enumerate(SILOS) if k in open_]
+            them += [(kit["turret"], -s * x, y) for k, (x, y) in enumerate(TRAPS) if k in guns]
+        return assembled(680, 320, them)
+    return kit, [built((), ()), built(range(8), range(3))]
+
+
+# --- Gordian: a band in a knot, cut into fourteen pieces, one round each place where it crosses itself; its cars; its core
+def band_piece(i):
+    """From half way to the crossing before to half way to the next. Bridges are even, tunnels odd."""
+    x = [BAND.cross[-1] - BAND.long, *BAND.cross, BAND.cross[0] + BAND.long]
+    a, q, z = (x[i] + x[i + 1]) / 2, x[i + 1], (x[i + 1] + x[i + 2]) / 2
+    b = Body("band", critical=.2)
+    for n in (-100, -50, 0, 50, 100):  # its engines, on the straight at the top
+        if a <= BAND.turns[6] + n + 122 < z:
+            b.nozzle(n, -142, 38, 20, glow="red")
+    turns = [t + k for k in (-BAND.long, 0, BAND.long) for t in BAND.turns]
+    cuts = sorted([a, q, z] + [t for t in turns if a < t < z])
+    lay(b, list(zip(cuts, cuts[1:])), ())
+    for k, (_, y) in enumerate(KNOT):
+        if y > 0 and any(a < BAND.turns[k] + d < z for d in (-BAND.long, 0, BAND.long)):
+            cap(b, k)
+    b.part("crossing", [BAND.beside(q - 23, -26), BAND.beside(q + 23, -26), BAND.beside(q + 23, 26), BAND.beside(q - 23, 26)], "band", armor=5)
+    return b
+
+
+def gordian():
+    out = os.path.join(REPO, "enemies", "gordian")
+    g = Body("core", critical=.3)
+    gem(g, 0, 80)
+    for s in (-1, 1):
+        for t in (-1, 1):
+            g.part("claw_" + "lr"[s > 0] + "ud"[t > 0], bar((s * 40, 80 + t * 30), (s * 54, 80 + t * 45), 30, 30), "core", armor=4)
+    kit = {"core": g.save(out, "gordian", hull=3)}
+    for i in range(14):
+        kit["band_%d" % i] = band_piece(i).save(out, "band_%d" % i, True, hull=2 if i % 13 else 3)
+    c = Body("car", critical=.4)
+    car(c, 0, 0, 0, None)
+    c.guns = [(-2, 0)]
+    kit["car"] = c.save(out, "car", True, hull=2)
+
+    def built(there):
+        them = [(kit["band_%d" % i], 0, 0) for i in (*range(1, 14, 2), *range(0, 14, 2)) if i in there]
+        cars = [BAND.long * (k + .5) / 12 for k in range(12)]
+        return assembled(720, 420, them + [(kit["core"], 0, 0)] + [(kit["car"], *BAND.at(s), np.degrees(BAND.heading(s))) for s in cars if BAND.high(s) > .5])
+    return kit, [built(range(14)), built([0, 1, 2, 5, 6, 7, 8, 13])]
+
+
 def assembled(w, h, bodies):
     """The bodies put together, each (body, dx, dy, turned by so many degrees, mirrored)."""
     im = Image.new("RGBA", (w, h))
@@ -535,7 +630,7 @@ def assembled(w, h, bodies):
     return im
 
 
-SHIPS = {"cyclone": cyclone, "vertigo": vertigo, "solstice": solstice, "amethyst": amethyst}
+SHIPS = {"cyclone": cyclone, "vertigo": vertigo, "solstice": solstice, "amethyst": amethyst, "nightfall": nightfall, "gordian": gordian}
 
 if __name__ == "__main__":
     args = sys.argv[1:]

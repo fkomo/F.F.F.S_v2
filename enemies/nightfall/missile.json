@@ -1,0 +1,22 @@
+{
+	"sprite": "missile.png",
+	"mask": "missile_parts.png",
+	"guns": [],
+	"pivot": [
+		8,
+		17
+	],
+	"parts": [
+		{
+			"name": "missile",
+			"critical": 0.4,
+			"color": "#ffffff"
+		},
+		{
+			"name": "warhead",
+			"parent": "missile",
+			"explosive": 9,
+			"color": "#00ff4a"
+		}
+	]
+}

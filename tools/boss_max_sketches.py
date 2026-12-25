@@ -1053,9 +1053,10 @@ def missile(h, x, y, turn=0, k=1):
         h.paint(rect(-3, -8, 3, -6), "crimson")
 
 
-def nightfall(open_=(), guns=(0, 1, 2, 3, 4, 5), bay=True, aim=(480, 470), holes=()):
-    """A black flying wing. open_: which silos (0-7 left, 8-15 right) and guns: which turrets (0-2, 3-5) are out."""
-    h = Hull(480, 142)
+def nightfall(open_=(), guns=(0, 1, 2, 3, 4, 5), bay=True, aim=(480, 470), holes=(), h=None, traps=((-56, -34), (-156, -66), (-284, -46))):
+    """A black flying wing. open_: which silos (0-7 left, 8-15 right) and guns: which turrets (0-2, 3-5) are out.
+    h: the Hull to draw it on, traps: where its turrets are (tools/gen_warships.py)."""
+    h = h or Hull(480, 142)
     edge = [(0, 128), (-40, 110), (-318, -18), (-326, -44), (-312, -68), (-264, -98), (-206, -58), (-190, -58), (-128, -114), (-76, -68), (-60, -68), (-38, -96), (0, -96)]
     h.add(edge, "obsidian", 2, 2, z=0)
     # flat faces, each tilted its own way
@@ -1136,7 +1137,7 @@ def nightfall(open_=(), guns=(0, 1, 2, 3, 4, 5), bay=True, aim=(480, 470), holes
                 for k in (-1, 1):
                     h.paint(rect(k * 8 - 2.5, 5, k * 8 + 2.5, 7), "crimson", 1)
     for i in range(6):
-        x, y = ((-56, -34), (-156, -66), (-284, -46))[i % 3]
+        x, y = traps[i % 3]
         x = x if i < 3 else -x
         with h.at(x, y):
             if i in guns:
@@ -1308,7 +1309,10 @@ def car(h, x, y, turn, aim):
         for s in (-1, 1):
             h.add([(11, s * 13), (10, s * 25), (-12, s * 25), (-17, s * 13)], "crimson", 4, 3, z="top")
             h.lamp(-2, s * 20, "red", 1.4)
-        h.aimed(-2, 0, aim, r=9.5)
+        if aim:
+            h.aimed(-2, 0, aim, r=9.5)
+        else:
+            h.dome(-2, 0, 9, "redglass", "gunmetal")
 
 
 def cap(h, i):

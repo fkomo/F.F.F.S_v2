@@ -9,6 +9,7 @@ import sys
 
 from PIL import Image, ImageDraw
 
+from boss_max_sketches import BAND
 from weapon_sketches import (BACK, BLUE, CYAN, GREEN, INK, MIST, ORANGE, PH, PURPLE, PW, RED, REPO, SLATE, STEEL,
                              WHITE, YELLOW, Scene, Ship, a, big, caption, heading, hexc, off, toward)
 
@@ -1042,6 +1043,90 @@ def light_star(sc, t):
         tracer(sc, (170, 140), (222, 168), YELLOW)
 
 
+SILOS_AT = ((-84, 62), (-128, 42), (-172, 22), (-216, 2), (-100, 14), (-146, -8), (-194, -28), (-240, -48))  # as in nightfall.gd
+
+
+def nightfall_ship(sc, c, k, left=(), right=(), spread=0, turn=0):
+    """Its silos left and right that are open; its wings that far off and turned by turn degrees."""
+    for s in (-1, 1):
+        at = (c[0] + s * spread, c[1] + spread * .6)
+        pinned(sc, "nightfall/wing", at, k, s * turn, s > 0)
+        for i in left if s < 0 else right:
+            x, y = SILOS_AT[i]
+            pinned(sc, "nightfall/silo", (at[0] - s * x * k, at[1] + y * k), k, -s * 24.7, s > 0)
+    pinned(sc, "nightfall", c, k)
+
+
+def silos(sc, t):
+    c, k = (150, 72), 0.44
+    if t == 1:
+        nightfall_ship(sc, c, k)
+        me(sc, (205, 205), 0.7)
+        tracer(sc, (205, 180), (205, 94), YELLOW)
+        tracer(sc, (205, 94), (245, 160), YELLOW)
+    else:
+        nightfall_ship(sc, c, k, (4, 5, 6, 7), (4, 5))
+        me(sc, (214, 205), 0.7)
+        tracer(sc, (214, 180), (214, 74), YELLOW)
+        for x, y, q in ((110, 128, -20), (84, 140, -45), (60, 118, -30)):
+            pinned(sc, "nightfall/missile", (x, y), 0.8, q)
+
+
+def drops_wings(sc, t):
+    if t == 1:
+        nightfall_ship(sc, (150, 66), 0.42, spread=26, turn=14)
+        for s in (-1, 1):
+            for i in range(4):
+                bits(sc, (150 + s * 38, 30 + i * 22), 6, 9, ORANGE)
+        me(sc, (150, 210), 0.7)
+    else:
+        for x in (118, 182):
+            for y in range(0, 230, 12):
+                sc.dot((x, y), 1, SHOT, 200)
+        pinned(sc, "nightfall", (150, 80), 0.6)
+        for x, y in ((228, 120), (240, 160)):
+            sc.ring((x, y), 16, SHOT, 220, 1)
+        me(sc, (235, 205), 0.7)
+        tracer(sc, (226, 182), (176, 100), YELLOW)
+
+
+def gordian_ship(sc, c, k, without=(), cars=range(12)):
+    for i in (*range(1, 14, 2), *range(0, 14, 2)):
+        if i not in without:
+            pinned(sc, "gordian/band_%d" % i, c, k)
+    pinned(sc, "gordian", c, k)
+    for n in cars:
+        s = BAND.long * (n + .5) / 12
+        if BAND.high(s) > .5:
+            x, y = BAND.at(s)
+            pinned(sc, "gordian/car", (c[0] + x * k, c[1] + y * k), k, math.degrees(BAND.heading(s)))
+
+
+def cut_band(sc, t):
+    c, k = (150, 84), 0.42
+    if t == 1:
+        gordian_ship(sc, c, k)
+        sc.ring((c[0], c[1] + 80 * k), 30, SHOT, 220, 1)
+        me(sc, (85, 208), 0.7)
+        tracer(sc, (85, 184), (85, 134), YELLOW)
+    else:
+        gordian_ship(sc, c, k, (4,), (0, 1, 2, 5, 6, 7, 8, 9, 10, 11))
+        bits(sc, (88, 122), 16, 22, ORANGE)
+        for x, y, q in ((70, 158, 130), (44, 140, 200)):
+            pinned(sc, "gordian/car", (x, y), k, q)
+        me(sc, (150, 214), 0.7)
+        tracer(sc, (150, 190), (150, 136), YELLOW)
+
+
+def net_of_light(sc, t):
+    c, k = (150, 62), 0.36
+    gordian_ship(sc, c, k, () if t == 1 else (3, 4, 5))
+    out = ((-296, 12, 141), (-106, 94, 144), (0, 148, 135), (0, 148, 45), (106, 94, 36), (296, 12, 39))
+    for x, y, q in out if t == 1 else out[2:]:
+        beam_line(sc, (c[0] + x * k, c[1] + y * k), q, 400, SHOT)
+    me(sc, (150, 190) if t == 1 else (46, 140), 0.6)
+
+
 def cells_free(sc, t):
     p = me(sc, (150, 205), 0.8)
     if t == 1:
@@ -1157,6 +1242,14 @@ MECHANICS = [
                                      ("THE NEXT LIES BARE", "WITH THE STONE ITS SHIELD IS GONE.", "SHOOT ITS LIGHT, OR ITS MOUNT.")]),
     ("light-star", VIOLET, light_star, [("THE STAR CLOSES", "STONES FLY OUT AROUND YOU.", "STAY OFF THE LINES AS THEY TURN."),
                                            ("THE WAY OUT", "THE LINES GO OUT ONE BY ONE.", "THEN THE STONES FLY BACK.")]),
+    ("silos", SHOT, silos, [("MIRRORS WHILE SHUT", "ROUNDS AND LASERS GLANCE OFF", "ITS BLACK FACES."),
+                            ("SHOOT WHAT OPENS", "AN OPEN SILO IS SOFT, AND ITS", "MISSILE BLOWS A HOLE IN THE WING.")]),
+    ("drops-its-wings", SHOT, drops_wings, [("ENOUGH SILOS GONE", "BOTH WINGS TEAR OFF.", ""),
+                                            ("THE MIDDLE DIVES", "OUT OF ITS LANE! NOTHING MIRRORS", "ANY MORE: SHOOT IT.")]),
+    ("cut-the-band", SHOT, cut_band, [("LIGHT FEEDS THE CORE", "ITS SHIELD HOLDS AS LONG AS THE", "LIGHT RUNS ROUND IN THE BAND."),
+                                      ("SHOOT A GAP", "THE SHIELD FAILS FOR A MOMENT, AND", "GUN CARS RUN OFF THE END.")]),
+    ("net-of-light", SHOT, net_of_light, [("THE CORNERS OPEN", "BEAMS CROSS THE WHOLE SCREEN.", "STAY IN ONE OF THE CELLS."),
+                                          ("FEWER BEAMS", "A PIECE THAT FALLS OFF TAKES", "ITS BEAM ALONG.")]),
     ("line-up", CYAN, line_up, [("TWISTED", "THE VERTIGO'S CORNERS THROW", "SPIRALS. ITS CORE IS COVERED."),
                                 ("IN LINE", "BEAMS BURN, AND A LANE LEADS TO THE", "CORE. MOVE ALONG WITH IT.")]),
     ("coming-loose", ORANGE, loose, [("SHOOT ONE CORNER", "FROM THE LOWEST FLOOR UP.", ""),

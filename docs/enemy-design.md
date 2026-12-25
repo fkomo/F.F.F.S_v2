@@ -224,6 +224,8 @@ Design rules:
     | Colony | a shell round every cell, the middle one between the necks; the necks are bare |
     | Cyclone | outer edges and tips of all six blades, blocks round the hub, a strip on each shutter; the eye has none |
     | Amethyst | the inner end of each arm, the front corners of the hub, a facet of each stone |
+    | Gordian | the band where it crosses itself, the four claws of the core |
+    | Nightfall | wing tips, front edge beside the nose, the doors of each silo; all its closed faces mirror |
     | Solstice | both front corners of each block, the cheeks of each spear; collar and magnets have none |
     | Vertigo | beside one slot of each corner, a strip on each side tower; the core has none |
 
@@ -335,6 +337,8 @@ built yet uses the **Cyclone**.
 | Ocean | Solstice |
 | Alien descent | Cyclone |
 | Earth | Amethyst |
+| Clouds | Nightfall |
+| Edge of space | Gordian |
 | Alien wastes | Vertigo |
 
 All but the Cyclone are a **`boss.gd`** with **`battery.gd`** limbs:
@@ -345,11 +349,12 @@ All but the Cyclone are a **`boss.gd`** with **`battery.gd`** limbs:
 - A battery **comes loose** and drops whole once less than `holds` of its pixels are left: a big body can't be shot away pixel by pixel in the time a fight has.
 - A battery with a `feeder` has a shield of its own as long as that body is up: 110 strong, back after 1.2 s without a hit (`GUARD`).
 - Bodies that are `aloft` fly over the player: shots hit them, but the two don't touch.
+- A `bare` battery has no part in the shield of its host; a `dark` one has its lamps out.
 - Every second battery lost leaves an **ammo crate**. No tank of theirs brings them down (`out_of_fuel`).
 - A heart (`boss.Core`) shot in two stays where it is until too little of it is left.
 - Bodies that lie on top of each other are `stacked`: a blast beside the pile hits only the nearest (`main._blast_near`).
 - Heavy weapons: any number of `beams` at once, each like the Maw's (section 14), and `marked` circles where a bomb or shell bursts after a moment:
-  whoever is still inside loses 35 shield, or gets a crater of 7 px (`BOMB` in `main.gd`).
+  whoever is still inside loses 35 shield, or gets a crater of 5 px (`BOMB` in `main.gd`); less in circles under 44 px.
 
 ### Cyclone
 
@@ -412,6 +417,41 @@ take 3 hits per pixel, floors and side towers 2.
   turns and shrinks from 215 to 165 px. Its lines show for 2 s before they burn, the turrets wait, and after 1.6 s the lines go out one after another.
 - **The great one alone** burns for 5 s at a time and swings after you at 0.33 rad/s, at most 0.6 rad. The ship goes down with it, or with its hub.
 - **Measured** (scripted): about 65 s with the gun, invulnerable and aiming almost perfectly; a simple dodging one survived the 60 to 80 s it was given.
+
+### Nightfall
+
+`nightfall.gd`, `missile.gd`, `enemies/nightfall/`. A black flying wing of 652 px. 25 bodies: the middle, two wings, sixteen silos and six
+turrets; a silo or a turret is seen, and can be hit, only while it is open.
+
+- **Shut, it mirrors** (`glass`, as the Facet's in section 14): rounds and lasers glance off all of its front. What explodes still hurts it.
+- **Silos** open in waves of four to six, every 4.2 s, for 2.7 s. 1.4 s after opening each sends a **missile** (`missile.gd`): 165 px/s, curves at
+  1.2 rad/s, bursts near you for about 20 shield, burns out after 5.5 s. A shot into its nose blows it up.
+- **Shots fly over the wing's front to whatever is open** behind it (`over()`), so the back row can be hit too. An open silo's missile is a tank: hit, it
+  tears a hole into the wing and can set off its open neighbours. In front of a broken silo nothing mirrors any more (`cracked()`).
+- Three **turrets** at a time come up through trapdoors for 2.6 s. Every 7 s five **bombs** fall on marked circles, each where you were at that moment.
+- **With ten silos gone, or a wing** (it comes loose at 50 %), blasts run along the seams and both wings fall, and with them mirrors and shield.
+- **The middle dives**: it shows its lane for 1.3 s, the last 0.5 s of it fixed, dives down it at 390 px/s and out of the screen, and comes back from
+  the top over the player. Two turrets and the bombs go with it. It goes down with 19 % of its hull gone, or rammed under INVULNERABLE.
+- The boss bar shows the silos in its first half, the middle in the second.
+- **Measured** (scripted): the wings go after 30 to 45 s. A simple dodging player survived the 80 s of one run and died after 28 to 55 s in others, so it is one of
+  the harder ones.
+
+### Gordian
+
+`gordian.gd`, `enemies/gordian/`. One endless band of armour tied in a knot, 690 px across, with a core behind its nose. 27 bodies: the core (critical), fourteen
+pieces of the band, one round each place where it crosses itself (even ones bridges, odd ones tunnels), and twelve gun cars.
+
+- **The cars** race round at 78 px/s and fire aimed rounds from wherever they are; in a tunnel they are silent. They turn back when they meet.
+- **Light feeds the core's shield** (260, back at 110 per s without a pause), so nothing gets through to it. Only the core has it.
+- **A cut**: a piece with less than 90 % left has a gap. Its light goes out, the shield is down for 5 s (`DOWN_TIME`), and cars that come along in that time run
+  off the end; later they turn back in front of it. Then the light has found another way and the shield is back, but **after five cuts** (`CUTS`) it stays down.
+- **What falls**: a piece comes loose at 76 %, and whatever no longer hangs together with the core falls too. The two pieces at the nose
+  carry the core and don't come loose; without both the ship goes down.
+- **The net** (every 13 s): the corners open, six lines show for 1.7 s, then beams burn along them for 3.2 s while the ship drifts to one side. Every cell
+  has room for the ship and at least 20 px more. A cut piece has no beam.
+- It goes down with 70 % of its core gone. The boss bar falls with each cut, and with the core.
+- **Structure checks** (`resolve`) run per piece, so none costs more than for a common ship; one body for the whole knot would have been 240 000 px to search.
+- **Measured** (scripted): about 80 to 100 s, for the gun and for gun and rockets; a simple dodging player stayed alive in all runs.
 
 ### Solstice
 

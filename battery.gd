@@ -6,6 +6,8 @@ var every := Vector2(1.6, 2.8)
 var silent := false
 var holds := 0.0  # with a smaller share of its pixels left it comes loose and falls
 var tips := 0
+var bare := false  # its host's shield is not for it
+var dark := false  # its lamps are out
 var feeder: Node2D  # as long as this body is up, this one has a shield of its own, GUARD strong and fast to come back
 
 const GUARD := 110.0
@@ -26,12 +28,21 @@ func _fly(delta: float) -> void:
 	_fire(delta * host.fury())
 
 
+func _tick(delta: float) -> void:
+	super(delta)
+	if dark:
+		lamp_power = move_toward(lamp_power, 0.0, 2.0 * BLACKOUT * delta)
+
+
 func fed_now() -> bool:
 	return feeder != null and is_instance_valid(feeder) and not feeder.falling and not feeder.is_queued_for_deletion()
 
 
 func _share() -> void:
-	if not fed_now():
+	if bare:
+		shield = 0.0
+		shield_max = 0.0
+	elif not fed_now():
 		shield_regen = 0.0
 		super()
 	elif shield_regen == 0.0:  # it starts full
@@ -43,6 +54,8 @@ func _share() -> void:
 
 
 func shield_hit(p: Vector2, cost := -1.0) -> bool:
+	if bare:
+		return false
 	if not fed_now():
 		return super(p, cost)
 	if shield <= 0.0:

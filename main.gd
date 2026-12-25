@@ -36,7 +36,9 @@ const MINDS := {"urchin": preload("res://urchin.gd"), "hive": preload("res://hiv
 	"facet": preload("res://facet.gd"), "gemini": preload("res://gemini.gd"), "colony": preload("res://colony.gd"),
 	"cyclone": preload("res://cyclone.gd"),
 	"vertigo": preload("res://vertigo.gd"), "solstice": preload("res://solstice.gd"),
-	"amethyst": preload("res://amethyst.gd")}
+	"amethyst": preload("res://amethyst.gd"),
+	"nightfall": preload("res://nightfall.gd"),
+	"gordian": preload("res://gordian.gd")}
 const WASP := "res://enemies/hive/wasp.json"
 const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json"}
 const WAVES_PER_STAGE := 10  # then no more enemies, and the stage's boss comes once the sky is clear
@@ -187,7 +189,7 @@ const SPAT := {"crater": 2, "shield": 10.0, "color": Color("b55cff")}
 const ENEMY_SHOT := {"speed": 240.0, "energy": 3, "crater": 1, "aim_error": 0.12, "color": Color("ff4d6d")}
 const BEAM := {"shield": 65.0, "power": 45.0, "crater": 1, "color": Color("ff8a3c")}  # the Maw's: shield drained, holes burnt / s
 const GLARE := {"shield": 45.0, "power": 26.0, "color": Color("ffb860")}  # the light of the Solstice's star, per s in full light
-const BOMB := {"shield": 35.0, "crater": 7}  # what a bomb or a shell does to the ship in its circle
+const BOMB := {"full": 44.0, "shield": 35.0, "crater": 5}  # what a bomb or a shell does to the ship in its circle
 const BEAM_SIDES := [0.0, -4.0, 4.0]  # its rays, px off the middle
 const WIRE := {"shield": 65.0, "power": 55.0, "crater": 1, "color": Color("ff7ae8")}  # Gemini's, as BEAM
 const BEND_R := 160.0  # px from a Lodestone its pull on shots begins at ...
@@ -2034,8 +2036,9 @@ func _move_bombs(delta: float) -> void:
 		var q := _edge(player, b.pos)
 		if q.distance_to(b.pos) > b.r or player.invulnerable or _on("REFLECTOR") and player.shield > 0.0:
 			continue
-		if not _soak(player, q, BOMB.shield):
-			player.blast(player.to_local(q), BOMB.crater)
+		var k := minf(1.0, b.r / BOMB.full)
+		if not _soak(player, q, BOMB.shield * k):
+			player.blast(player.to_local(q), roundi(BOMB.crater * k))
 			Sfx.play("hit_player", q)
 	bombs = bombs.filter(func(b): return b.t < b.life)
 

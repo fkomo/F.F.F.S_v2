@@ -1,0 +1,22 @@
+{
+	"sprite": "car.png",
+	"mask": "car_parts.png",
+	"guns": [
+		[
+			4,
+			4
+		]
+	],
+	"pivot": [
+		21,
+		27
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "car",
+			"critical": 0.4,
+			"color": "#ffffff"
+		}
+	]
+}

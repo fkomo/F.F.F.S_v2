@@ -1,0 +1,33 @@
+{
+	"sprite": "wing.png",
+	"mask": "wing_parts.png",
+	"guns": [],
+	"pivot": [
+		326,
+		114
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "wing",
+			"critical": 0.2,
+			"glass": [
+				0,
+				1
+			],
+			"color": "#ffffff"
+		},
+		{
+			"name": "edge",
+			"parent": "wing",
+			"armor": 5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "lip",
+			"parent": "wing",
+			"armor": 5,
+			"color": "#b44cff"
+		}
+	]
+}

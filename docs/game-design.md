@@ -63,6 +63,10 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Star breaks out | without enough magnets on one side the Solstice loses its star, and goes down | [picture](mechanics/star-breaks-out.png) | `enemy-design.md` section 11 |
 | Feeding | each stone of the Amethyst feeds the shield of the next one in; only the outermost are bare | [picture](mechanics/feeding.png) | `enemy-design.md` section 11 |
 | Star of light | the Amethyst's stones fly out and close a star of beams round you; its lines go out one by one | [picture](mechanics/light-star.png) | `enemy-design.md` section 11 |
+| Silos | the Nightfall mirrors shots while it is shut: hit the silos in the moment they open | [picture](mechanics/silos.png) | `enemy-design.md` section 11 |
+| Drops its wings | with enough silos gone the Nightfall sheds its wings, and the middle dives at you | [picture](mechanics/drops-its-wings.png) | `enemy-design.md` section 11 |
+| Cutting the band | light running round in the Gordian's band feeds its core's shield: shoot a gap, and the core is bare for a moment | [picture](mechanics/cut-the-band.png) | `enemy-design.md` section 11 |
+| Net of light | the Gordian's corners open and beams cross the whole screen; stay in a cell | [picture](mechanics/net-of-light.png) | `enemy-design.md` section 11 |
 | Line-up | the Vertigo's floors twist and throw spirals; when they line up, beams burn and a lane leads to its core | [picture](mechanics/line-up.png) | `enemy-design.md` section 11 |
 | Coming loose | the corners of the Vertigo's floors drop off one by one; the rest turns and fires faster | [picture](mechanics/coming-loose.png) | `enemy-design.md` section 11 |
 | Waves | enemies come in formations, each ship with a job; a wave stays and hunts the player, one at a time | [picture](mechanics/waves.png) | `enemy-design.md` section 13 |

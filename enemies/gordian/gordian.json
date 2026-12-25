@@ -1,0 +1,41 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"pivot": [
+		57,
+		-33
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "core",
+			"critical": 0.3,
+			"color": "#ffffff"
+		},
+		{
+			"name": "claw_lu",
+			"parent": "core",
+			"armor": 4,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "claw_ld",
+			"parent": "core",
+			"armor": 4,
+			"color": "#b44cff"
+		},
+		{
+			"name": "claw_ru",
+			"parent": "core",
+			"armor": 4,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "claw_rd",
+			"parent": "core",
+			"armor": 4,
+			"color": "#4ce1ff"
+		}
+	]
+}
