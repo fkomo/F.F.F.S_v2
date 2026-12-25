@@ -1,0 +1,64 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"pivot": [
+		48,
+		49
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "core",
+			"color": "#ffffff"
+		},
+		{
+			"name": "eye",
+			"parent": "core",
+			"critical": 0.12,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "cell_0",
+			"parent": "core",
+			"explosive": 12,
+			"color": "#b44cff"
+		},
+		{
+			"name": "cell_1",
+			"parent": "core",
+			"explosive": 12,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "cell_2",
+			"parent": "core",
+			"explosive": 12,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "cell_3",
+			"parent": "core",
+			"explosive": 12,
+			"color": "#ff0089"
+		},
+		{
+			"name": "guard_0",
+			"parent": "core",
+			"armor": 6,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "guard_1",
+			"parent": "core",
+			"armor": 6,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "guard_2",
+			"parent": "core",
+			"armor": 6,
+			"color": "#ff884c"
+		}
+	]
+}

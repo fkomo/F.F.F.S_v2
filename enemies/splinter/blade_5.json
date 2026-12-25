@@ -1,0 +1,23 @@
+{
+	"sprite": "blade_5.png",
+	"mask": "blade_5_parts.png",
+	"guns": [
+		[
+			0,
+			78
+		]
+	],
+	"pivot": [
+		218,
+		-9
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "blade_5",
+			"lift": 0.07142857142857142,
+			"thrust": 0.07142857142857142,
+			"color": "#ffffff"
+		}
+	]
+}

@@ -33,6 +33,8 @@ signal launched(pos: Vector2, rot: float)  # sent out a wasp (hive.gd)
 signal shoot(pos: Vector2, dir: Vector2)  # dir zero: aimed at the player (main._on_enemy_shoot)
 signal spat(pos: Vector2, dir: Vector2)  # a shot of a pattern: exactly along dir (blade.gd)
 signal marked(pos: Vector2, radius: float, delay: float)  # a bomb or shell will burst there (main.bombs)
+signal ploughed(from: Vector2, to: Vector2, half: float)  # a slug tore along there, so many px to either side (sunder.gd)
+signal adrift(img: Image, pos: Vector2, vel: Vector2, rot: float)  # a piece of it goes on as an asteroid (orrery.gd)
 signal strained(pos: Vector2)  # shots are braking its spin, here (cyclone.gd)
 signal dived(pos: Vector2)  # it gave up flying and goes for its prey
 signal crashed(pos: Vector2)  # hit the ground after a stall; main picks the effect by terrain
@@ -68,8 +70,11 @@ var kin := 0  # bodies with the same number belong together and don't touch each
 var charge := 0.0  # 0..1 as it is about to fire, for the glow at charge_points()
 var veiled := false  # its tank doesn't glow: something covers it
 var beam := {}  # a beam it aims or fires: {from, dir, on}; main._move_beams adds `end` and does the damage
-var beams := []  # more of them at once, each as `beam`, and if it likes: len (px it reaches), color, charge
+var beams := []  # more of them at once, each as `beam`, and if it likes: len (px it reaches), color, charge, power (x as strong and wide), bolt (lightning)
 var glare := {}  # a star and its light (solstice.gd): {from, r, shafts: [Vector2(from, to angle)], k: 0..1, on, reach, held: [angles]}; main._move_glare
+var gloom := {}  # it puts the light out (black_sun.gd): {k: 0..1, from, turned, holes: 12 x 0..1}; main._update_gloom
+var wakes := []  # torpedoes under the water (trident.gd): {pos, trail: [[pos, s old]], up: surfaced}; main draws them
+var rocks_wanted := 1  # asteroids at once while this boss is there (space)
 var lane := PackedVector2Array()  # from, to: the way it is about to charge (lancer.gd); main draws it
 var lane_w := 0.0  # px it is wide to either side, 0 = as its ship
 var path := PackedVector2Array()  # the way it is about to fly (blade.gd); main draws it
@@ -247,6 +252,7 @@ func _go_down(z := 0.0) -> void:
 	beam = {}
 	beams = []
 	glare = {}
+	gloom = {}
 	z_index = -2  # sinks below the planes still flying
 	_spin = 3.0 * (signf(z) if z != 0.0 else 1.0)
 

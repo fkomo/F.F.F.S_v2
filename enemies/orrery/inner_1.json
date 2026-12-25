@@ -1,0 +1,38 @@
+{
+	"sprite": "inner_1.png",
+	"mask": "inner_1_parts.png",
+	"guns": [
+		[
+			29,
+			14
+		],
+		[
+			57,
+			49
+		],
+		[
+			67,
+			92
+		],
+		[
+			57,
+			136
+		],
+		[
+			29,
+			171
+		]
+	],
+	"pivot": [
+		-33,
+		92
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "inner_1",
+			"lift": 0.2,
+			"color": "#ffffff"
+		}
+	]
+}

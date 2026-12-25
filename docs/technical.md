@@ -38,6 +38,7 @@ python tools/gen_sprites.py   # Classic player ship + old test plane
 python tools/talon.py         # the Talon, the second player ship
 python tools/gen_boss.py enemies/crescent   # the Crescent boss (without the folder: preview only)
 python tools/gen_warships.py  # the bosses since: Cyclone, Vertigo, Solstice, Amethyst, Nightfall, Gordian, Phalanx, Zenith (needs NumPy)
+python tools/gen_alternates.py  # the alternate bosses: Trident, Sunder, Thunderhead, Helios, Orrery, Splinter, Black Sun (names as arguments: only those; needs NumPy)
 python tools/gen_sfx.py       # sound effects -> sfx/*.wav (no Pillow needed)
 ```
 
@@ -105,7 +106,8 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   hits and goes through its phases (`TURNING`, `OPEN`, `BARE`). Its blades are **`blade.gd`** (extends `limb.gd`), pinned by their `pivot`
   (`hold()`), or on their way round the screen (`state`, `path`). `spat` is a shot with an exact direction, `strained` the grinding.
 - **`boss.gd`** (extends `enemy.gd`): what the later bosses share (`_act`, `_place`, `bodies`, `prizes`, `mid()`), and **`battery.gd`** (extends
-  `limb.gd`): a limb with guns of its own that comes loose. On them: `vertigo.gd`, `solstice.gd` (`glare`), `amethyst.gd`, `nightfall.gd` (with `missile.gd`), `gordian.gd`, `phalanx.gd`, `zenith.gd`. [`enemy-design.md`](enemy-design.md) section 11.
+  `limb.gd`): a limb with guns of its own that comes loose. On them: `vertigo.gd`, `solstice.gd` (`glare`), `amethyst.gd`, `nightfall.gd` (with `missile.gd`), `gordian.gd`, `phalanx.gd`, `zenith.gd`, and the alternate ones `trident.gd` (`wakes`),
+  `sunder.gd` (`ploughed`), `thunderhead.gd`, `helios.gd`, `orrery.gd` (`adrift`), `splinter.gd`, `black_sun.gd` (`gloom`). [`enemy-design.md`](enemy-design.md) section 11.
 - **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
   shield; with the shield up, shots and rams drain it instead of hull pixels. It also has the moves (`dash`, `charge`) and
   regrows what `repair()` was given. `mend()` makes it whole at once (a new stage); with `away` set it flies off the
@@ -119,7 +121,7 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
   shields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair; `_offer`: the boss's three;
-  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom, whole; `level` is the one played, `stage` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the intermezzo; `_fighting()` is false while a scene plays or the ship leaves), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss: `_spawning`, `_next_wave`, `_launch`; `_add_limbs` adds a ship's other bodies; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`), Gemini's wires (`_move_wires`), the Lodestone's pull (`_bend`, `_lure`), mirrors (`_glance`, `_bystanders`) + enemy
+  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom, whole; `level` is the one played, `stage` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the intermezzo; `_fighting()` is false while a scene plays or the ship leaves), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss, or its `alternate`: `_spawning`, `_next_wave`, `_launch`; `_add_limbs` adds a ship's other bodies; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`), Gemini's wires (`_move_wires`), the Lodestone's pull (`_bend`, `_lure`), mirrors (`_glance`, `_bystanders`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
   its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,
   `_fire_laser`, `_impact`, `_separate`, `_update_pickups`...).
@@ -135,12 +137,14 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `skip()`.
 - **`rock.gd`** (extends `destructible.gd`): an asteroid. `image(r)` draws a fresh one; it drifts, turns, and splits
   into 2 or 3 pieces (`broke`) once worn down below `SPLIT`.
-- **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, novas, drones, enemy shots, the glow before they fire, beams, marked circles, the Solstice's star, the Lancer's lane, the path of the Cyclone's blade, Gemini's wire, the Lodestone's rings, spines, engine fire and the light on fuel tanks are drawn. Static functions that draw on
+- **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, novas, drones, enemy shots, the glow before they fire, beams, marked circles, torpedo wakes, the Solstice's star, the Lancer's lane, the path of the Cyclone's blade, Gemini's wire, the Lodestone's rings, spines, engine fire and the light on fuel tanks are drawn. Static functions that draw on
   the canvas they are given, so a stand-in can record them without a window.
 - **`distort.gdshader`**: bends ships and ground around wells, along railgun shots and under nova waves, below the `fx` layer.
   `main._update_distort` feeds it and hides it when nothing bends. Headless runs report its compile errors.
+- **`gloom.gdshader`**: the dark the Black Sun makes, over the ships and below the `fx` layer: lamps, and the shafts of light from the holes in its shell. `main._update_gloom` feeds it and
+  hides it when no body has a `gloom`.
 - **`cheat.gd`**: cheat-wheel, also a CanvasLayer that pauses the tree; open while Q is held, changes
-  `main.slots`, `main.ammo` and `main.powers` directly, and calls `main.send()` (a formation of `WAVES`) and `main.call_boss()`.
+  `main.slots`, `main.ammo` and `main.powers` directly, and calls `main.send()` (a formation of `WAVES`) and `main.call_boss()` (the stage's boss or its alternate).
 - **`pixui.gd`**: the oldschool UI kit for HUD and menu: built-in 5x7 bitmap font (`GLYPHS`, add
   missing characters there) plus a bold proportional 9-px `BIG` font for headings, 7x7 `ICONS`,
   13x13 colour `ICONS13` for the weapons and crates, `crate()`,
@@ -151,7 +155,7 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
 - **`stages/stages.gd`**: the stages: `ORDER`, and for each its rules on top of `BASE` (`rules()`; `after()` gives the
   next). A rule is a shader and ground script, scroll speed, shadows (`shadow`, `dark`, `tint`, `on_clouds`), how
   things fall (`falls`: ground / far / burn / drift; `fall`, `sink`, `drag`), smoke and fire, `air` (how fast smoke
-  is carried), `splash_all`, `buildings`, `rocks` and `boss`. `Stages.now` (static) holds the current stage's, so
+  is carried), `splash_all`, `buildings`, `rocks`, `boss` and `alt` (the alternate boss). `Stages.now` (static) holds the current stage's, so
   `destructible.gd`, `enemy.gd` and `debris.gd` can read them.
 - **Backgrounds**: one full-screen ColorRect whose shader `_enter` swaps; each takes `size`, `scroll`, `dim` and `seed`
   and draws every pixel from noise. `terrain.gdshader` (Earth) and in `stages/`: `ocean`, `clouds`, `edge`, `space`,
@@ -192,7 +196,7 @@ The full format is in [`enemies/README.md`](../enemies/README.md), the design ru
 | `enemies/<name>/` | enemies; the ones in play are listed in `ENEMY_TYPES` in `main.gd` |
 | `enemies/cyclone/` | the boss of the alien descent |
 | `enemies/solstice/`, `enemies/amethyst/`, `enemies/nightfall/`, `enemies/gordian/`, `enemies/phalanx/`, `enemies/vertigo/`, `enemies/zenith/` | the bosses of the ocean, the Earth, the clouds, the edge of space, space, the alien wastes and the alien city |
-| `enemies/crescent/` | the first boss, kept but not used (`CRESCENT`) |
+| `enemies/trident/`, `enemies/sunder/`, `enemies/thunderhead/`, `enemies/helios/`, `enemies/orrery/`, `enemies/splinter/`, `enemies/crescent/`, `enemies/black_sun/` | the alternate bosses, in the order of the stages; the Crescent is the first boss of all |
 | `enemies/plane/` | an old plane, kept only because the tests use it |
 | `enemies/hammer/`, `enemies/strider/` | kept but not spawned |
 | `player/` | the player ship Classic |
@@ -207,7 +211,7 @@ shadows, AO, specular, rim light and glow spill; `assign()` maps regions to part
 all three files (snapping guns onto solid pixels). New enemies go in `tools/gen_ships.py`.
 `tools/gen_sprites.py` is the older pillow-shaded generator still used for the Classic player ship; `tools/talon.py` makes the Talon.
 `tools/gen_boss.py` builds the Crescent with the same renderer; `tools/gen_warships.py` the bosses since, from the height maps of
-`tools/boss_max_sketches.py`, so keep that one.
+`tools/boss_max_sketches.py`, and `tools/gen_alternates.py` the alternate ones from the drawings of `tools/stage_boss_sketches.py`, so keep those two.
 
 ## 5. Tests
 

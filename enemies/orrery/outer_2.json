@@ -1,0 +1,27 @@
+{
+	"sprite": "outer_2.png",
+	"mask": "outer_2_parts.png",
+	"guns": [
+		[
+			84,
+			92
+		]
+	],
+	"pivot": [
+		-53,
+		13
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "outer_2",
+			"lift": 0.2,
+			"color": "#ffffff"
+		},
+		{
+			"name": "moon_2",
+			"parent": "outer_2",
+			"color": "#00ff4a"
+		}
+	]
+}

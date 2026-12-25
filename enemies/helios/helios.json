@@ -1,0 +1,46 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"pivot": [
+		61,
+		90
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "hub",
+			"color": "#ffffff"
+		},
+		{
+			"name": "lens",
+			"parent": "hub",
+			"critical": 0.55,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "tank_l",
+			"parent": "hub",
+			"explosive": 16,
+			"color": "#b44cff"
+		},
+		{
+			"name": "tank_r",
+			"parent": "hub",
+			"explosive": 16,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "jaw_l",
+			"parent": "hub",
+			"armor": 5,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "jaw_r",
+			"parent": "hub",
+			"armor": 5,
+			"color": "#ff0089"
+		}
+	]
+}

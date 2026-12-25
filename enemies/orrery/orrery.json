@@ -1,0 +1,40 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"pivot": [
+		58,
+		58
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "heart",
+			"color": "#ffffff"
+		},
+		{
+			"name": "eye",
+			"parent": "heart",
+			"critical": 0.25,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "cell_0",
+			"parent": "heart",
+			"explosive": 12,
+			"color": "#b44cff"
+		},
+		{
+			"name": "cell_1",
+			"parent": "heart",
+			"explosive": 12,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "cell_2",
+			"parent": "heart",
+			"explosive": 12,
+			"color": "#4ce1ff"
+		}
+	]
+}

@@ -1,0 +1,87 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			175,
+			218
+		],
+		[
+			181,
+			218
+		],
+		[
+			175,
+			52
+		],
+		[
+			181,
+			52
+		]
+	],
+	"pivot": [
+		179,
+		140
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "keel",
+			"color": "#ffffff"
+		},
+		{
+			"name": "bridge",
+			"parent": "keel",
+			"critical": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "foil_l",
+			"parent": "keel",
+			"color": "#b44cff"
+		},
+		{
+			"name": "foil_r",
+			"parent": "keel",
+			"color": "#ffdf00"
+		},
+		{
+			"name": "aft_foil_l",
+			"parent": "keel",
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "aft_foil_r",
+			"parent": "keel",
+			"color": "#ff0089"
+		},
+		{
+			"name": "keel_tank_l",
+			"parent": "keel",
+			"explosive": 14,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "keel_tank_r",
+			"parent": "keel",
+			"explosive": 14,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "prow",
+			"parent": "keel",
+			"armor": 5,
+			"color": "#ff884c"
+		},
+		{
+			"name": "bow_gun",
+			"parent": "keel",
+			"color": "#00ff9f"
+		},
+		{
+			"name": "stern_gun",
+			"parent": "keel",
+			"color": "#f04cff"
+		}
+	]
+}

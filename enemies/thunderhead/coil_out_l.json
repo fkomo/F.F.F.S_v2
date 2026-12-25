@@ -1,0 +1,21 @@
+{
+	"sprite": "coil_out_l.png",
+	"mask": "coil_out_l_parts.png",
+	"guns": [
+		[
+			14,
+			164
+		]
+	],
+	"pivot": [
+		201,
+		86
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "coil_out_l",
+			"color": "#ffffff"
+		}
+	]
+}

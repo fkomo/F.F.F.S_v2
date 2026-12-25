@@ -198,8 +198,9 @@ focus, resumes. New weapons, power-ups and formations appear on their own. Esc d
 The outer ring holds the formations of `WAVES` by number (their place in `WAVES`, from 1) and short name (at most 9 letters, or they leave their wedge): a click sends one in
 (`main.send()`, `enemy-design.md` section 13), a tooltip at the cursor lists its ships and what each does (`ABOUT`), and the one on screen has an orange outline. While the boss is there,
 the stage is won or a story scene plays, the ring is grey, the hub says NOT NOW and a click does nothing.
-With the cursor in the middle the hub itself is a button, BOSS: a click calls the stage's boss (`main.call_boss()`), which comes once the
-formation on screen is gone. It is lit under the cursor; once called it has an orange outline and says COMING, and the HUD's BOSS bar fills when play goes on.
+With the cursor in the middle, or off every ring, the hub is two half-circle buttons, each with a boss's name: the upper one calls the stage's boss (BOSS), the lower one its
+alternate (ALT BOSS, `main.call_boss(true)`), which comes no other way. It comes once the formation on screen is gone. The half under the cursor is lit and says CALL; the one that was called has a thick orange
+outline and says COMING, and the HUD's BOSS bar fills when play goes on. Until the boss is being built, a click on the other half changes your mind.
 
 **Story screens** (`story.gd`, a CanvasLayer over the HUD and under the menu): for now placeholders, plain black that
 fades in and out (0.8 s), with centred text: the game's title in the big font in yellow with an orange shadow and a

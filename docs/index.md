@@ -31,7 +31,7 @@ Read the documents in the row before starting. After the change, check the same 
 | The player ship (`player.gd`, `player/`) | `README.md`, `weapon-design.md` sections 5, 8 and 13, `enemies/README.md` |
 | The ship file format | `enemies/README.md`, `enemy-design.md` |
 | Terrain, effects, crashes or debris | `technical.md` section 3, `enemy-design.md` sections 4, 9 and 10 |
-| A stage, its background or rules (`stages/`), asteroids, the story scenes (`story.gd`) | `game-design.md` section 3, `enemy-design.md` sections 4, 9 to 11 and 13, `technical.md` section 3, `README.md`, `docs/screens/stages.png` |
+| A stage, its background or rules (`stages/`), asteroids, the story scenes (`story.gd`) | `game-design.md` section 3, `enemy-design.md` sections 4, 9 to 11 and 13, `technical.md` section 3, `README.md`, `docs/screens/stages.png`, `docs/screens/alternate-bosses.png` |
 | Sounds | `weapon-design.md` sections 9 and 10, `technical.md` |
 | Tools, tests, commands or files added, moved or removed | `technical.md` |
 | Anything a player would notice | also `README.md` |

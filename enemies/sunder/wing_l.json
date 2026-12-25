@@ -1,0 +1,63 @@
+{
+	"sprite": "wing_l.png",
+	"mask": "wing_l_parts.png",
+	"guns": [
+		[
+			25,
+			94
+		],
+		[
+			31,
+			94
+		],
+		[
+			143,
+			82
+		],
+		[
+			149,
+			82
+		]
+	],
+	"pivot": [
+		265,
+		110
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "wing_l",
+			"lift": 0.35,
+			"color": "#ffffff"
+		},
+		{
+			"name": "pod_l",
+			"parent": "wing_l",
+			"lift": 0.1,
+			"thrust": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "wing_cell_l",
+			"parent": "wing_l",
+			"explosive": 15,
+			"color": "#b44cff"
+		},
+		{
+			"name": "wing_plate_l",
+			"parent": "wing_l",
+			"armor": 5,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "pod_gun_l",
+			"parent": "pod_l",
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "flak_l",
+			"parent": "wing_l",
+			"color": "#ff0089"
+		}
+	]
+}

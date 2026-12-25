@@ -1,0 +1,22 @@
+{
+	"sprite": "lid.png",
+	"mask": "lid_parts.png",
+	"guns": [],
+	"pivot": [
+		29,
+		20
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "lid",
+			"color": "#ffffff"
+		},
+		{
+			"name": "rim",
+			"parent": "lid",
+			"armor": 4,
+			"color": "#00ff4a"
+		}
+	]
+}

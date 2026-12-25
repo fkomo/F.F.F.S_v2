@@ -1,7 +1,8 @@
 """Boss ideas, one per stage: each drawn in the hard-surface style (tools/hs.py) over its stage, in the middle of its
 attack, with its part map and two steps of being shot apart.
 run: python tools/stage_boss_sketches.py [stage | final_1 | final_2 ...] -> docs/todo/sketches/boss_<name>.png; without names
-all of them and the overviews, boss_ideas.png and boss_finals.png (two to choose from for the last stage). The ideas are in docs/todo/bosses.md. Sketches only: nothing here is used by the game."""
+all of them and the overviews, boss_ideas.png and boss_finals.png (two to choose from for the last stage). tools/gen_alternates.py makes
+the alternate bosses from these drawings (docs/enemy-design.md section 11), so keep them; the Pendulum was dropped."""
 import colorsys
 import math
 import os
