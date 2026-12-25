@@ -1,13 +1,13 @@
 # Bosses: eight warships
 
-Eight boss ideas, one per stage. **Nothing here is built.** Amethyst, Nightfall, Phalanx, Cyclone and Zenith are chosen;
-Solstice, Schism and Vertigo are proposals in the same spirit.
+Eight boss ideas, one per stage. **Nothing here is built.** Seven are chosen; the Gordian is a proposal in the same
+spirit.
 
 All eight are warships of the fleet you already fight, grown to boss size: flat armour faces with fine seams, in the
-metals and the light of `tools/hs.py`. Each is one simple, hard shape: a ring, cut stones, a wing, a cracked wedge,
-tiles, blades, a tower, a disc. It has one main metal and one glow, and mostly **one thing repeated many times**:
-blocks, stones, silos, teeth, shields, blades or floors. What is repeated is the weapon or the armour, so you see at
-once what the ship does and where to shoot.
+metals and the light of `tools/hs.py`. Each is one simple, hard shape: a ring, cut stones, a wing, a knot, tiles,
+blades, a tower, a disc. It has one main metal and one glow, and mostly **one thing repeated many times**: blocks,
+stones, silos, gun cars, shields, blades or floors. What is repeated is the weapon or the armour, so you see at once
+what the ship does and where to shoot.
 
 The invaders only pass through our stages, so no boss belongs to its place. The stage is picked for contrast, and most
 of them can swap.
@@ -22,7 +22,7 @@ fight, the ship at twice its size with its parts named, and two more moments of 
 | Ocean | [Solstice](#1-solstice-ocean) | a captive star in a ring of armour; stay out of its light and shoot its magnets | Eclipse | medium |
 | Earth | [Amethyst](#2-amethyst-earth) | nine cut stones that burn beams down the screen; break them from the outside in | Prism | medium |
 | Clouds | [Nightfall](#3-nightfall-clouds) | a black wing full of silos; hit what it opens | Kite | medium |
-| Edge of space | [Schism](#4-schism-edge-of-space) | one hull torn in two that snaps shut on you; hit its core while it is open | Rift, Gemini | small |
+| Edge of space | [Gordian](#4-gordian-edge-of-space) | one endless band tied in a knot, with gun cars racing round it; cut it, and they run off the end | Warden, Serpent | medium |
 | Space | [Phalanx](#5-phalanx-space) | 31 shields that fly as a wall, a spear or a ring round you; every one you destroy is a gap | Liner, Rift | large |
 | Alien descent | [Cyclone](#6-cyclone-alien-descent) | two rotors on one hub; shoot it to a standstill and its eye opens | Triskel | medium |
 | Alien wastes | [Vertigo](#7-vertigo-alien-wastes) | a twisted tower, seen from above; when its floors line up, a lane opens to its core | Triskel, Facet | medium |
@@ -36,14 +36,14 @@ to 5. All numbers here are first guesses to tune in play.
 
 **Harder to kill**
 
-- 1.5 to 3.3 times the metal of the Crescent, the Zenith far more. 3 hits per pixel (`hull`) where the Crescent has 2,
+- 1.5 to 2.8 times the metal of the Crescent, the Zenith far more. 3 hits per pixel (`hull`) where the Crescent has 2,
   and about 30 % armour where it has 16 %.
 - Three layers: a defence to break first, then the weapons, then a critical part that is open only at times.
 - No quick win through the tanks. One that blows up tears a big hole and takes a weapon along, but the ship flies on.
 
 **Harder to survive**
 
-- Always two kinds of fire: one takes room away (a lane, a beam, a ring, marked places), the other is aimed at you.
+- Always two kinds of fire: one takes room away (a lane, beams, a ring, marked places), the other is aimed at you.
 - Every weapon you destroy makes the others fire faster, and after each big loss it fights in a new way.
 - Still fair, as every heavy attack in the game: it warns first, leaves a way out, and opens the ship while it lasts.
 
@@ -101,23 +101,28 @@ inside.
 - **Watch out**: it needs a bright ground; over Space nobody would see it. Silos look different open and shut, and a
   part has only one picture today.
 
-## 4. Schism (Edge of space)
+## 4. Gordian (Edge of space)
 
-![Schism: the fight, the ship, two more moments](sketches/boss_max_schism.png)
+![Gordian: the fight, the ship, two more moments](sketches/boss_max_gordian.png)
 
-684 x 342 px. One hull, torn in two along a jagged crack. After the Zenith the heaviest of the eight.
+689 x 346 px. One endless band of armour, tied in a knot. It crosses itself seven times, over and under in turns.
 
-- **Look**: red plates like cut stones on a black frame, grey splinters round them, steel teeth that fit into each
-  other. Magenta lightning burns in the crack and runs on, weaker, between the plates.
-- **Attacks**: the halves slide apart, and lightning jumps between them. Then it comes down a marked lane, over you, and
-  **snaps shut**. Eight twin turrets cross their fire from both sides.
-- **Defence**: shut, it is one block of armour, and the core lies behind the upper teeth.
-- **Take it apart**: open, its core (critical) hangs bare in the lightning. The teeth break pixel by pixel, like any
-  hull: **shoot a gap into both rows, and you can sit in it while they shut**, with the core right in front of you. The
-  plates hang on each other, so an inner one takes the outer ones along. When one half is lost, the other hides the core
-  behind itself and fights on, whipping loose lightning about.
-- **Uses**: the Gemini: two ships that open, a wire between them, and one left alone that whips the loose end.
-- **Watch out**: your ship is 58 px wide. Light up the edges of a gap as soon as it is 70 px.
+- **Look**: polished steel with red corners, and a line of red light that runs round and round in it. In the loop at the
+  nose hangs the core, a cut red stone.
+- **Attacks**: twelve gun cars race round the band, so their aimed fire keeps coming from somewhere else. Every 15 s the
+  corners open, and the light goes straight on: **eight beams cross in a net over the whole screen**. The net moves with
+  the ship, and you have to stay in one of its cells.
+- **Defence**: the light feeds the shield. When the band is cut, it finds another way over the crossings, and the shield
+  comes back.
+- **Take it apart**: **shoot a gap into the band.** The cars that come along run off the end, the light is out from one
+  crossing to the next, and the shield is down for 5 s. A loop cut at both ends falls off, and its beams are gone from
+  the net. When the light has no way round left, the shield stays down, and the core (critical) has only the nose in
+  front of it.
+- **Uses**: `limb.gd` for the cars, the Maw's beam for the net, the running lamps (`lights.gdshader`) for the light.
+  What is cut off falls by itself, as on every ship.
+- **Watch out**: on the sheet, the cell under its nose is hardly bigger than your ship (58 x 64 px). Give it 20 px more,
+  because it is the best place to shoot at the core from. One hole in a crossing cuts the band twice, so the crossings
+  need the hardest armour.
 
 ## 5. Phalanx (Space)
 
@@ -203,40 +208,39 @@ edge.
 
 1. **A script of its own**: `main._spawning` builds every boss as a plain `Enemy`. It has to pick the script (`MINDS`)
    and add the ship's `limbs()`, as `spawn_enemy` does.
-2. **The boss bar**: `health()` counts only the ship's own body. It has to count the halves, the floors, the stones or
-   the shields too.
+2. **The boss bar**: `health()` counts only the ship's own body. It has to count the floors, the stones or the shields
+   too.
 3. **Tanks that are only bombs**: today a ship goes down when its last tank has blown (`out_of_fuel()`). A boss needs a
    way to say that it doesn't.
-4. **Phases**: something is lost (one half, two floors, half the wing) and the boss fights in a new way.
+4. **Phases**: something is lost (a loop, two floors, half the wing) and the boss fights in a new way.
 5. **Ammo on the way**: crates come only from kills, so the second weapon would run dry in a fight this long.
    Containers (`cargo`) that leave ammo when cut off whole already work, on the Liner.
-6. **Speed**: cutting through a joint checks the whole hull, about 20 ms on the Crescent, and these have up to 3.3 times
-   its metal. Floors, stones, shields and big plates that are bodies of their own keep that down.
+6. **Speed**: cutting through a joint checks the whole hull, about 20 ms on the Crescent, and these have up to 2.8 times
+   its metal. Floors, stones and shields that are bodies of their own keep that down. The Gordian's band is one body, so
+   measure it there.
 
 The sprites can come from the sketches: `tools/boss_max_sketches.py` builds each ship from a height map at game size,
 with the metals and the light of the real ships. The part mask and the json are missing.
 
 ## Where to start
 
-With the **Schism**. It is two hulls that only slide apart and together, and the Gemini already do most of that: two
-ships, a wire between them, and one that fights on alone. The gap in its teeth needs no code at all, because ships touch
-pixel by pixel. It also brings points 1 to 4 above, which the others need too. Each half has 1.7 times the metal of the
-Crescent, so look at point 6 early. The **Cyclone** or the **Vertigo** would be next: both are bodies that spin round
-one middle, so the second one is half done with the first.
+With the **Cyclone**. It is the smallest, and a Triskel grown big: the spin is there, and `limb.gd` can carry the rear
+rotor and the loose blade. It also brings points 1, 2 and 4 above, which the others need too. The **Vertigo** would be
+next: its floors turn round one middle as well, so it is half done by then.
 
 The **Zenith** comes last. Its silos and stones come from Nightfall and the Amethyst.
 
 ## Open questions
 
-- Do Solstice, Schism and Vertigo stay, and does every boss keep its stage?
+- Does the Gordian stay, and does every boss keep its stage?
 - Is 2 to 3 minutes the right length for a boss fight?
 - Should the first bosses be easier than the last ones? As written, all but the Zenith are about equally hard.
 
 ## Steps
 
 - [x] Ideas and a sheet for each
-- [x] Five chosen: Amethyst, Nightfall, Phalanx, Cyclone, Zenith
-- [ ] Decide on Solstice, Schism and Vertigo, and on the first one to build
+- [x] Seven chosen: all but the Gordian
+- [ ] Decide on the Gordian, and on the first one to build
 - [ ] Points 1 to 4 of "What they need first"
 - [ ] Build them one by one: generator in `tools/`, picture of the rule, time to kill measured, `boss` set in
   `stages/stages.gd`, the documents named in the [index](../index.md) updated

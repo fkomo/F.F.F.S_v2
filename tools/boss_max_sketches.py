@@ -730,24 +730,6 @@ class Scene:
         lit = F((255, 182, 88)) * (.08 + .46 * far ** 1.6 + 2.2 * lum)
         self.c = lerp(self.c * dusk, lit, np.clip(s * (d > r), 0, 1)[..., None] * (.35 + .55 * far))
 
-    def bolt(self, pts, glow="magenta", w=3.0, jag=4, seed=1):
-        """Lightning along a line, w px thick."""
-        rng, p = random.Random(seed), []
-        for a, b in zip(pts, pts[1:]):
-            d = math.dist(a, b)
-            n = max(1, int(d / 9))
-            for k in range(n):
-                j, c = rng.uniform(-jag, jag) / d if k else 0, mix(a, b, k / n)
-                p.append((c[0] * 2 + (b[1] - a[1]) * j * 2, c[1] * 2 - (b[0] - a[0]) * j * 2))
-        p.append((pts[-1][0] * 2, pts[-1][1] * 2))
-        for k, i in ((2.2, 1), (1.4, 2), (.8, 3), (.35, 4)):
-            im = Image.new("1", (VW * 2, VH * 2))
-            ImageDraw.Draw(im).line(p, fill=1, width=max(1, round(w * k * 2)), joint="curve")
-            m = np.array(im)[::2, ::2]
-            self.c[m] = RGB[NM[glow], i]
-            if i == 1:
-                self.glow(m, RGB[NM[glow], 2], 8, 1.1)
-
     def sparks(self, x, y, n, r, seed=1, glow="ember", a0=0, a1=360):
         rng = random.Random(seed)
         for _ in range(n):
@@ -1226,129 +1208,205 @@ def nightfall_states():
     yield "IT DROPS ITS WINGS, AND THE MIDDLE DIVES AT YOU", sc
 
 
-# --- 4 Schism --------------------------------------------------------------------------------------
-SEAM = [(14, -150), (-28, -108), (30, -66), (-36, -20), (34, 26), (-26, 72), (18, 116), (0, 184)]  # the crack, from the top
-ROOT = [72, 78, 80, 78, 72, 60, 40, 5]  # how far from the middle its teeth begin, at each corner
-PLATES = [  # of the right half: four big ones and the one at the nose, then three splinters
-    [(84, -146), (190, -146), (151, -42), (84, -66)], [(201, -146), (336, -146), (266, -54), (162, -42)],
-    [(84, -54), (149, -31), (122, 80), (76, 60)], [(160, -31), (262, -43), (198, 50), (132, 81)],
-    [(70, 73), (122, 92), (98, 130), (50, 150)],
-    [(279, -50), (322, -106), (326, -14)], [(209, 54), (266, -26), (252, 66)], [(133, 93), (170, 78), (146, 140)]]
-FRAME = [(76, -140), (326, -140), (262, -46), (200, 48), (128, 88), (100, 122), (54, 144)]
-CRACKS = [[(84, -60), (150, -36), (214, -45), (262, -48)], [(153, -40), (172, -88), (195, -140)],
-          [(153, -32), (140, 28), (127, 82)], [(74, 66), (124, 86), (160, 68)]]
+# --- 4 Gordian -------------------------------------------------------------------------------------
+KNOT = [(0, 148), (276, -124), (130, -80), (-106, 94), (-204, 94), (-296, 12), (-122, -128),
+        (122, -128), (296, 12), (204, 94), (106, 94), (-130, -80), (-276, -124)]  # the corners of its band, from the nose on
+HALF = 21  # half as wide as the band
 
 
-def half(h, s, aim, teeth, there):
-    """The left half (s = -1) or the right one: plates of armour on a dark frame, and steel teeth along the crack. teeth, there:
-    the teeth and plates it still has."""
-    P = lambda *p: [(s * x, y) for x, y in p]
-    for x, y, w in ((112, -136, 36), (160, -136, 34), (240, -136, 32)):
-        h.nozzle(s * x, y, w, 20, 0, "magenta")
-    for p, q, i in (((240, -76), (304, -58), 5), ((206, 10), (240, 26), 6), ((116, 90), (148, 102), 7)):
-        if i in there:
-            h.add(bar(*P(p, q), 12), "gunmetal", 4, 3, z=-3, tone=-.6)
-    h.add(P(*FRAME), "obsidian", 2, 2, z=-3, tone=-.9)
-    for line in CRACKS:  # the light of the great crack, weaker with every bend
-        for k, pair in enumerate(zip(line, line[1:])):
-            h.add(P(*pair), "magenta", .2, 1, "flat", solid=False, width=1.8 - k * .3, tone=.2 - k * 1.1)
-    for i in there:
-        p, big_one = P(*PLATES[i]), i < 5
-        c, z = (sum(x for x, _ in p) / len(p) - 7, sum(y for _, y in p) / len(p) - 6), 32 if big_one else 20
-        h.add(shrink(p, -3), "obsidian", 6, 3, z=0)
-        for a, b in zip(p, p[1:] + p[:1]):
-            h.face([(*c, z), (*a, 8), (*b, 8)], "crimson" if big_one else "gunmetal", 0, 1.2, 6)
-            if big_one:
-                h.groove([mix(a, c, .5), mix(b, c, .5)], 1.1)
-                h.groove([mix(mix(a, c, .5), mix(b, c, .5), .5), mix(a, b, .5)], .8)
-                h.bolts([mix(a, c, .2), mix(mix(a, b, .33), c, .13), mix(mix(a, b, .66), c, .13)])
-    for i, x, y, r in ((0, 128, -102, 11), (1, 244, -112, 12), (2, 110, 4, 10), (3, 188, -2, 11)):
-        if i in there:
-            h.add(ngon(s * x, y, r + 5, 8, 22), "obsidian", 2, 2, z="top")
-            h.aimed(s * x, y, aim, r=r, metal="steel")
-    for i, x, y in ((0, 172, -122), (1, 290, -128), (3, 226, -26), (4, 96, 100)):
-        if i in there:
-            h.lamp(s * x, y, "magenta", 1.8)
-    if len(teeth) == 7:
-        back = [(r + 6, y) for r, (_, y) in zip(ROOT, SEAM)] + [(0, 184), (0, 150), (20, 100), (30, -150)]
-        h.add(P(*back), "obsidian", 14, 5, z=8)
-    for i in teeth:
-        a, b = ((x + s * 7, y) for x, y in SEAM[i:i + 2])
-        p, q = (s * ROOT[i], a[1]), (s * ROOT[i + 1], b[1])
-        c = (*mix(mix(p, q, .5), mix(a, b, .5), .25), 34)  # its highest point; it falls off to its tip and to its sides
-        h.add([(s * (ROOT[i] + 6), a[1]), a, b, (s * (ROOT[i + 1] + 6), b[1])], "obsidian", 14, 4, z=8)
-        for t, metal in (([a, b], "steel"), ([p, a], "steel"), ([b, q], "steel"), ([p, q], "gunmetal")):
-            h.face([c, (*t[0], 14 if t[0] is a else 22), (*t[1], 14 if t[1] is b else 22)], metal, .2, 1.2, 6.4)
+class Band:
+    """An endless band. A place on it is so many px from its first corner. Where it crosses itself, it is a bridge and a
+    tunnel in turns; what lies between two crossings is a stretch."""
+
+    def __init__(self, corners):
+        n = len(corners)
+        ends = [(corners[i], corners[(i + 1) % n]) for i in range(n)]
+        self.x, self.y = zip(*corners)
+        self.way = [math.atan2(q[1] - p[1], q[0] - p[0]) for p, q in ends]
+        self.turns = [sum(math.dist(*e) for e in ends[:i]) for i in range(n + 1)]
+        self.long = self.turns.pop()
+        self.cross = []
+        for i, (a, b) in enumerate(ends):
+            for j, (c, d) in enumerate(ends):
+                u, v, w = (b[0] - a[0], b[1] - a[1]), (d[0] - c[0], d[1] - c[1]), (c[0] - a[0], c[1] - a[1])
+                k = u[0] * v[1] - u[1] * v[0]
+                if (i - j) % n not in (0, 1, n - 1) and abs(k) > 1:
+                    s, t = (w[0] * v[1] - w[1] * v[0]) / k, (w[0] * u[1] - w[1] * u[0]) / k
+                    if 0 < s < 1 and 0 < t < 1:
+                        self.cross.append(self.turns[i] + s * math.dist(a, b))
+        self.cross.sort()
+
+    def at(self, s):
+        return tuple(float(np.interp(s, self.turns, q, period=self.long)) for q in (self.x, self.y))
+
+    def heading(self, s):
+        return self.way[sum(t <= s % self.long for t in self.turns) - 1]
+
+    def high(self, s):
+        """0 in a tunnel, 1 on a bridge."""
+        return float(np.interp(s, self.cross, [1 - i % 2 for i in range(len(self.cross))], period=self.long))
+
+    def stretch(self, s):
+        return (sum(x <= s % self.long for x in self.cross) - 1) % len(self.cross)
+
+    def beside(self, s, d):
+        """The point d px beside that place; at a corner, where the two sides meet."""
+        (x, y), u, v = self.at(s), self.heading(s - .4), self.heading(s + .4)
+        t = (v - u + math.pi) % math.tau - math.pi
+        k = d / max(.3, math.cos(t / 2))
+        return x - math.sin(u + t / 2) * k, y + math.cos(u + t / 2) * k
+
+    def bits(self, up):
+        """The straight bits of all bridges or of all tunnels, each from half way to its neighbours."""
+        x = [self.cross[-1] - self.long, *self.cross, self.cross[0] + self.long]
+        for p, q, r in list(zip(x, x[1:], x[2:]))[1 - up::2]:
+            a, b = (p + q) / 2, (q + r) / 2
+            cuts = sorted([a, q, b] + [t for t in self.turns if a < t < b])
+            yield from zip(cuts, cuts[1:])
 
 
-def schism(gap=0, aim=(480, 470), teeth=(range(7), range(7)), there=(range(8), range(8)), holes=(), at=(480, 158)):
-    """One hull torn in two along a crack. gap: how far each half has moved out; teeth, there: what each half still has."""
+BAND = Band(KNOT)
+CARS = [BAND.long * (k + .5) / 12 for k in range(12)]
+
+
+def lay(h, bits, dark):
+    """Lays bits of the band: a keel, slanted sides, plates of armour left and right, and the light in its bed of coils."""
+    on = lambda s, d, z: (*BAND.beside(s, d), 10 + 16 * BAND.high(s) + z)
+    area = lambda a, b, d, e: [BAND.beside(a, d), BAND.beside(b, d), BAND.beside(b, e), BAND.beside(a, e)]
+    for a, b in bits:
+        h.add(area(a, b, -HALF - 3, HALF + 3), "obsidian", 5, 3, z=3 + 16 * min(BAND.high(a), BAND.high(b)))
+    for a, b in bits:
+        for s in (-1, 1):
+            h.face([on(a, s * (HALF - 5), 8), on(a, s * HALF, 0), on(b, s * HALF, 0), on(b, s * (HALF - 5), 8)], "steel", 1, 1.4, 6.4)
+            h.face([on(a, s * (HALF - 5), 8), on(b, s * (HALF - 5), 8), on(b, s * 7, 8), on(a, s * 7, 8)], "gunmetal", 0, 1.6, 5)
+        h.face([on(a, -7, 4), on(b, -7, 4), on(b, 7, 4), on(a, 7, 4)], "obsidian", 0, 1.6, 4.8)
+        n = max(1, round((b - a) / 36))
+        for k in range(n):
+            p, q = a + (b - a) * k / n + (1.2 if k else 0), a + (b - a) * (k + 1) / n - (1.2 if k < n - 1 else 0)
+            m = (p + q) / 2
+            for s in (-1, 1):
+                h.add(area(p, q, s * 8, s * (HALF - 3)), "steel", 2.2, 1.7, solid=False, tone=1)
+                if q - p > 28 and (k + int(a)) % 3 == 1:
+                    h.add(area(m - 9, m + 9, s * 11, s * 14.5), "obsidian", -2, 1, "flat", solid=False)
+                elif q - p > 20:
+                    h.bolts([BAND.beside(p + 5, s * 13), BAND.beside(q - 5, s * 13)])
+        n = max(1, round((b - a) / 9))
+        for k in range(n):
+            m = a + (b - a) * (k + .5) / n
+            for s in (-1, 1):
+                h.groove([BAND.beside(m, s * 3), BAND.beside(m, s * 7)], -1.6, 2.2)
+    for a, b in bits:
+        if BAND.stretch((a + b) / 2) not in dark:
+            h.add([BAND.beside(a, 0), BAND.beside(b, 0)], "red", .3, 1, "flat", solid=False, width=3.4)
+
+
+def car(h, x, y, turn, aim):
+    """A gun car: it grips the band from both sides and runs along it."""
+    with h.at(x, y, turn):
+        h.add([(27, 0), (16, -14), (13, -27), (-14, -27), (-21, -14), (-21, 14), (-14, 27), (13, 27), (16, 14)], "obsidian", 5, 3, z="top")
+        h.add([(23, 0), (13, -12), (-18, -12), (-18, 12), (13, 12)], "gunmetal", 4, 3, z="top")
+        for s in (-1, 1):
+            h.add([(11, s * 13), (10, s * 25), (-12, s * 25), (-17, s * 13)], "crimson", 4, 3, z="top")
+            h.lamp(-2, s * 20, "red", 1.4)
+        h.aimed(-2, 0, aim, r=9.5)
+
+
+def cap(h, i):
+    """The armour round corner i of the band. It opens to let the light out."""
+    s, t = BAND.turns[i], (BAND.way[i] - BAND.way[i - 1] + math.pi) % math.tau - math.pi
+    side = -math.copysign(1, t)
+    o = [BAND.beside(s + k * 17, side * d) for d, k in ((HALF + 3, -1), (HALF + 3, 0), (HALF + 3, 1), (9, .8), (9, 0), (9, -.8))]
+    h.add(o, "crimson", 4, 3, z="top", tone=-.7)
+    h.add([BAND.beside(s + k * 8, side * (HALF - 5)) for k in (-1, 0, 1)], "red", .3, 1, "flat", solid=False, width=1.2)
+
+
+def gem(h, x, y):
+    """Its core, a cut stone held by four claws in the loop at the nose."""
+    k = lambda a, b: [(x, y - b), (x + a, y), (x, y + b), (x - a, y)]
+    for u in (-1, 1):
+        for v in (-1, 1):
+            h.add(bar((x + u * 14, y + v * 12), (x + u * 50, y + v * 42), 15, 11), "obsidian", 6, 3, z=22)
+            h.add(bar((x + u * 14, y + v * 12), (x + u * 48, y + v * 40), 10, 7), "steel", 5, 3, z=26)
+    h.add(k(57, 47), "obsidian", 6, 4, z=24)
+    h.block(k(54, 44.5), k(42, 34.5), 28, 38, "crimson", lo=1.4, hi=6.8)
+    h.add(k(40, 32.5), "obsidian", -4, 2, solid=False)
+    h.block(k(36, 29), k(19, 15.5), 36, 46, "redglass", "red", tone=.4, lo=1.6, hi=6.6)
+
+
+def gordian(there=range(14), dark=(), cars=CARS, aim=(480, 500), holes=(), core=True, at=(480, 184)):
+    """A band of armour tied in a knot, with gun cars running round it. there: the stretches it still has; dark: those whose
+    light is out; core: with its core and engines."""
     h = Hull(*at)
-    for k, s in enumerate((-1, 1)):
-        with h.at(s * gap, 0):
-            if there[k]:
-                half(h, s, aim, teeth[k], there[k])
-    for x, y, r, seed in holes:
-        h.hole(x, y, r, seed)
-    if not gap:
-        line = [(at[0] + x, at[1] + y) for x, y in SEAM]
-        h.over.append(lambda sc: [sc.bolt(line[i:i + 2], "magenta", 4, 3, i) for i in teeth[0] if i in teeth[1]])
+    if core:
+        for x in (-100, -50, 0, 50, 100):
+            h.nozzle(x, -142, 38, 20, glow="red")
+    for up in (0, 1):
+        lay(h, [q for q in BAND.bits(up) if BAND.stretch(sum(q) / 2) in there], dark)
+    for s in cars:
+        if BAND.stretch(s) in there and BAND.high(s) > .1:  # else it is in a tunnel
+            car(h, *BAND.at(s), math.degrees(BAND.heading(s)), aim)
+    for i, (_, y) in enumerate(KNOT):
+        if y > 0 and BAND.stretch(BAND.turns[i]) in there:
+            cap(h, i)
+    if core:
+        gem(h, 0, 80)
+    for q in holes:
+        h.hole(*q)
     return h
 
 
-def core(sc, x, y):
-    """What the lightning comes from: behind the upper teeth, until they open."""
-    h = Hull(x, y)
-    o = [(0, -52), (26, -8), (0, 58), (-26, -8)]
-    h.add(shrink(o, -5), "obsidian", 6, 4, z=0)
-    for a, b in zip(o, o[1:] + o[:1]):
-        h.face([(-3, -6, 30), (*a, 8), (*b, 8)], "steel", .2, 1.4, 6.4)
-    h.add([(0, -26), (12, -5), (0, 30), (-12, -5)], "obsidian", 1, 2, z="top")
-    h.add([(0, -20), (8, -4), (0, 23), (-8, -4)], "magenta", .4, 1, "flat", solid=False)
-    sc.ship(h)
+def ways_out():
+    """Where the light can leave the band: at a corner, straight on. The place and the direction, for all that lead down."""
+    for i, (x, y) in enumerate(KNOT):
+        for way in (BAND.way[i - 1], BAND.way[i] + math.pi):
+            if y > 0 and math.sin(way) > .3:
+                yield x, y, way
 
 
-def schism_fight():
-    sc = Scene("edge_of_space")
-    me, at, gap = (446, 462), (480, 158), 74
-    h = schism(gap, me, holes=((-250, -96, 15, 3), (-196, 30, 12, 6), (196, 92, 10, 5)))
-    sc.lane(at[0] - gap + 36, at[0] + gap - 36, 0)
-    sc.ship(h)
-    deep = at[1] - 60
-    for i, (x, y) in enumerate(SEAM[:-1]):  # from the core to every tooth
-        for s in (-1, 1):
-            tip = at[0] + x + s * (gap + 4), at[1] + y
-            sc.bolt([(at[0], deep + (i - 3) * 15), tip], "magenta", 1.1 if i % 2 else 1.9, 7, i * 2 + s + 9)
-    core(sc, at[0], deep)
-    for i, m in enumerate(h.muzzles):
-        if i % 2 == 0:
-            sc.volley(m, me, 4, 16 + i * 5, 62)
-    sc.gun(449, 412, .1, 7, 36)
-    sc.sparks(480, 150, 18, 20, 3)
+def net(sc, at, shut=()):
+    """The band's corners open: its light goes straight on, over the whole screen."""
+    for x, y, way in ways_out():
+        if (x, y) not in shut:
+            p = at[0] + x, at[1] + y
+            sc.beam(p, (p[0] + math.cos(way) * 900, p[1] + math.sin(way) * 900), 7, "red", 8)
+
+
+def gordian_fight():
+    sc, me, at = Scene("edge_of_space"), (738, 454), (480, 176)
+    net(sc, at)
+    sc.ship(gordian(aim=me, at=at, holes=((258, 60, 8, 3), (243, 50, 6, 5), (272, 44, 5, 9))))
+    for i, s in enumerate(q for q in CARS if BAND.high(q) > .1):
+        x, y = BAND.at(s)
+        sc.volley((at[0] + x, at[1] + y), (me[0] + (i % 4 - 1.5) * 44, me[1]), 4, 84 + i % 3 * 22, 56)
+    for x in (-9, 9):
+        sc.gun(me[0] + x, me[1] - 40, 0, 6, 30)
+    sc.sparks(738, 238, 30, 26, 4)
     sc.me(*me)
     return sc
 
 
-def schism_states():
-    sc = Scene("edge_of_space")
-    left = 0, 1, 5, 6
-    core(sc, 480, 112)
-    sc.ship(schism(0, (480, 330), (left, left), at=(480, 162)))
-    sc.sparks(480, 146, 14, 14, 3)
-    sc.me(480, 201, False)
-    yield "SHOOT A GAP INTO ITS TEETH: SAFE, AND FACING THE CORE", sc
-    sc = Scene("edge_of_space")
-    lost = schism(74, teeth=((0, 1, 2, 4, 5), ()), there=(range(1, 8), ()), holes=((-250, -60, 26, 3), (-200, 20, 18, 6), (-130, -60, 14, 2)))
-    at = sc.wreck(lost, 262, 186, 24, .62, .55)
-    for i, (x, y, r) in enumerate(((-250, -60, 20), (-150, 60, 15), (-210, -130, 13))):
-        sc.fire(*at(480 + x, 158 + y), r, 3 + i)
-    x0, y0 = 392, 150
-    sc.ship(schism(88, (380, 320), there=((), range(8)), at=(x0, y0)))
-    for k, w, *way in ((1, 1.8, (416, 84), (374, 128)), (3, 2.6, (420, 176), (380, 222), (396, 262)), (5, 1.8, (444, 256), (430, 318)),
-                       (6, 1.2, (464, 304), (486, 336))):  # loose lightning from its teeth
-        sc.bolt([(x0 + 92 + SEAM[k][0], y0 + SEAM[k][1]), *way], "magenta", w, 8, 20 + k)
-    sc.me(350, 304)
-    yield "ONE HALF GONE: THE OTHER FIGHTS ON, LIGHTNING AND ALL", sc
+def gordian_states():
+    sc, at = Scene("edge_of_space"), (540, 134)
+    gap = (-206, 78, 20, 3), (-190, 104, 19, 8), (-222, 92, 15, 5)
+    sc.ship(gordian(dark=(4,), cars=[s for s in CARS if BAND.stretch(s) != 4], aim=(300, 520), at=at, holes=gap))
+    for i, (x, y, turn, k) in enumerate(((356, 262, 160, 1), (292, 296, 215, .94), (214, 318, 290, .86))):
+        n = Hull(480, 270)
+        car(n, 0, 0, 0, (480, 500))
+        sc.wreck(n, x, y, turn, k, .85)
+        sc.sparks(x + 20, y - 20, 16, 26, 4 + i, "red")
+    sc.sparks(368, 228, 60, 40, 5, "red")
+    sc.sparks(312, 194, 40, 34, 7, "red")
+    yield "SHOOT A GAP, AND ITS GUN CARS RUN OFF THE END", sc
+    sc, at = Scene("edge_of_space"), (430, 146)
+    net(sc, at, [q for q in KNOT if q[0] > 0 or q[1] < 90])
+    torn = (*BAND.at(1648), 17, 4), (*BAND.at(1668), 14, 7), (*BAND.at(2003), 16, 5)
+    sc.wreck(gordian((8,), (8,), core=False, holes=torn), 706, 214, 28, .9, .8)
+    sc.ship(gordian([k for k in range(14) if k != 8], aim=(480, 520), at=at, holes=((*BAND.at(1640), 13, 4),)))
+    x, y = BAND.at(1640)
+    sc.fire(at[0] + x, at[1] + y, 15, 3)
+    sc.smoke(790, 196, 9, 5, .7, n=9, dx=-.5)
+    sc.blast(790, 200, 10, 6)
+    yield "A LOOP YOU CUT AT BOTH ENDS FALLS OFF", sc
 
 
 # --- 5 Phalanx -------------------------------------------------------------------------------------
@@ -2036,13 +2094,13 @@ BOSSES = {
         ("a silo while it is open", "its missile tears up the wing", "a broken silo can't shut again"),
         ((195, 95, "turret, out"), (290, 113, "silo, open"), (413, 78, "engine"), (480, 120, "bomb bay"), (636, 76, "turret, shut"), (740, 60, "fin")),
         ((300, 190, "warning light"), (480, 230, "visor"), (560, 205, "silo, shut"), (732, 122, "mirror-black armour"))),
-    "schism": Boss(
-        "edge_of_space", "One hull, torn in two", "crimson steel gunmetal magenta", schism,
-        ("its halves snap shut on you", "lightning between its teeth", "8 twin turrets, from both sides"),
-        ("shut, its teeth hide the core", "each half fights on alone"),
-        ("the core, while it is open", "broken teeth leave a gap for you", "a lost plate takes others along"),
-        ((210, 26, "armour plate"), (351, 53, "twin turret"), (440, 60, "steel teeth"), (484, 106, "behind them: the core"), (663, 60, "light between the plates")),
-        ((236, 200, "splinter"), (482, 258, "the crack"), (707, 177, "strut"))),
+    "gordian": Boss(
+        "edge_of_space", "One endless band, tied in a knot", "steel gunmetal crimson red", gordian,
+        ("12 gun cars race round the band", "corners open: its light makes a", "net of beams over the screen"),
+        ("the light keeps its shield up", "cut, it finds another way round"),
+        ("a gap: the cars run off the end", "cut at both ends, a loop falls", "its core, while the light is out"),
+        ((231, 86, "gun car"), (430, 28, "engine"), (520, 56, "the light"), (648, 93, "one of 7 crossings"), (800, 34, "wing tip")),
+        ((268, 288, "cap, opens for a beam"), (447, 296, "claw"), (480, 264, "the core"), (508, 303, "coils"), (640, 291, "armour plate"))),
     "phalanx": Boss(
         "space", "31 shields and one mind", "steel teal gold acid", phalanx,
         ("a ring round you, firing inwards", "a spear of ten shields rams you", "6 twin turrets"),
