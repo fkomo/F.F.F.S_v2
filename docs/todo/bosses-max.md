@@ -1,12 +1,13 @@
 # Bosses: eight warships
 
-Eight boss ideas, one per stage. **Nothing here is built.** Nightfall and Phalanx are chosen; the other six are
-proposals in the same spirit.
+Eight boss ideas, one per stage. **Nothing here is built.** Amethyst, Nightfall, Phalanx, Cyclone and Zenith are chosen;
+Solstice, Schism and Vertigo are proposals in the same spirit.
 
 All eight are warships of the fleet you already fight, grown to boss size: flat armour faces with fine seams, in the
-metals and the light of `tools/hs.py`. Each has a clear outline, one main metal and one glow, and most have **one thing
-repeated many times**: fighters, stones, silos, shields, blades or turrets. What is repeated is also the weapon, so you
-see at once what the ship does and where to shoot.
+metals and the light of `tools/hs.py`. Each is one simple, hard shape: a ring, cut stones, a wing, a cracked wedge,
+tiles, blades, a tower, a disc. It has one main metal and one glow, and mostly **one thing repeated many times**:
+blocks, stones, silos, teeth, shields, blades or floors. What is repeated is the weapon or the armour, so you see at
+once what the ship does and where to shoot.
 
 The invaders only pass through our stages, so no boss belongs to its place. The stage is picked for contrast, and most
 of them can swap.
@@ -18,13 +19,13 @@ fight, the ship at twice its size with its parts named, and two more moments of 
 
 | Stage | Boss | What it is, and how you beat it | Takes after | Work |
 |---|---|---|---|---|
-| Ocean | [Armada](#1-armada-ocean) | a carrier with two flight decks; hole a runway and its own fighters crash into it | Hive, Hammer | large |
+| Ocean | [Solstice](#1-solstice-ocean) | a captive star in a ring of armour; stay out of its light and shoot its magnets | Eclipse | medium |
 | Earth | [Amethyst](#2-amethyst-earth) | nine cut stones that burn beams down the screen; break them from the outside in | Prism | medium |
 | Clouds | [Nightfall](#3-nightfall-clouds) | a black wing full of silos; hit what it opens | Kite | medium |
-| Edge of space | [Ravager](#4-ravager-edge-of-space) | a gunship that dives through the whole screen; shoot its engines as it climbs back | Skew, Lancer | medium |
+| Edge of space | [Schism](#4-schism-edge-of-space) | one hull torn in two that snaps shut on you; hit its core while it is open | Rift, Gemini | small |
 | Space | [Phalanx](#5-phalanx-space) | 31 shields that fly as a wall, a spear or a ring round you; every one you destroy is a gap | Liner, Rift | large |
 | Alien descent | [Cyclone](#6-cyclone-alien-descent) | two rotors on one hub; shoot it to a standstill and its eye opens | Triskel | medium |
-| Alien wastes | [Barrage](#7-barrage-alien-wastes) | five triple turrets on one hull; hit their shells while they load | Warden, Hammer | small |
+| Alien wastes | [Vertigo](#7-vertigo-alien-wastes) | a twisted tower, seen from above; when its floors line up, a lane opens to its core | Triskel, Facet | medium |
 | Alien city (final) | [Zenith](#8-zenith-alien-city-the-final-boss) | the mothership; it turns side after side to you, and what you broke stays broken | War Halo | large |
 
 ## What makes them hard
@@ -35,7 +36,7 @@ to 5. All numbers here are first guesses to tune in play.
 
 **Harder to kill**
 
-- 1.5 to 3.4 times the metal of the Crescent, the Zenith far more. 3 hits per pixel (`hull`) where the Crescent has 2,
+- 1.5 to 3.3 times the metal of the Crescent, the Zenith far more. 3 hits per pixel (`hull`) where the Crescent has 2,
   and about 30 % armour where it has 16 %.
 - Three layers: a defence to break first, then the weapons, then a critical part that is open only at times.
 - No quick win through the tanks. One that blows up tears a big hole and takes a weapon along, but the ship flies on.
@@ -46,24 +47,24 @@ to 5. All numbers here are first guesses to tune in play.
 - Every weapon you destroy makes the others fire faster, and after each big loss it fights in a new way.
 - Still fair, as every heavy attack in the game: it warns first, leaves a way out, and opens the ship while it lasts.
 
-## 1. Armada (Ocean)
+## 1. Solstice (Ocean)
 
-![Armada: the fight, the ship, two more moments](sketches/boss_max_armada.png)
+![Solstice: the fight, the ship, two more moments](sketches/boss_max_solstice.png)
 
-668 x 327 px. A carrier: a heavy hull between two flight decks.
+636 x 349 px. A small star in a ring of eight armoured blocks, held in its place by twelve magnets.
 
-- **Look**: dark steel with one red stripe, sixteen red fighters parked in rows, and blue arrows that run down both
-  runways all the time.
-- **Attacks**: the **fighters take off two at a time** down a lit runway, come round at you and land again. When the
-  arrows race, the next one is shot straight down the screen in a marked lane. Twelve twin turrets cross their fire from
-  the rims and the hull.
-- **Defence**: a thick armoured rim round each deck. As long as a deck works, it sends a new fighter for every one you
-  shoot down.
-- **Take it apart**: the rim is open only at the launch gate, so shoot in there. Parked fighters are bombs and set each
-  other off. **Tear a hole in a runway, and the next fighter to start crashes into it** on its own deck. Each deck hangs
-  on one joint. Without both, the hull fights on alone, faster, and its command tower (critical) is bare.
-- **Uses**: the Hive's wasps for the fighters, the Lancer's marked lane, `limb.gd` for the decks.
-- **Watch out**: sixteen more ships. At most six in the air at once.
+- **Look**: ivory blocks with gold edges, four golden spears, and dark magnets that pull the star out into points. Its
+  light falls through the gaps onto the sea.
+- **Attacks**: **its light burns.** It comes out between the blocks in eight shafts, and the ring turns, so they sweep
+  round the screen. You fly along in the shade of a block while eight twin turrets fire into it.
+- **Defence**: the blocks are thick, and the ring turns every hole you shot away from you.
+- **Take it apart**: a block you destroy bares the magnets behind it, but lets out much more light. The front spear
+  throws a shade that never moves, and **your own shots break that spear**. Shoot away four magnets next to each other,
+  and **the star breaks out there**: it melts what is in its way and rolls off over the sea. Without it the ship is
+  dead.
+- **Uses**: the spin of the ships that turn, `limb.gd` for the ring, the damage of the Maw's beam for the light.
+- **Watch out**: the shade has to be at least 120 px wide where you fly, with clear edges on every ground. The light
+  takes your shield first, so that you can cross a shaft.
 
 ## 2. Amethyst (Earth)
 
@@ -100,22 +101,23 @@ inside.
 - **Watch out**: it needs a bright ground; over Space nobody would see it. Silos look different open and shut, and a
   part has only one picture today.
 
-## 4. Ravager (Edge of space)
+## 4. Schism (Edge of space)
 
-![Ravager: the fight, the ship, two more moments](sketches/boss_max_ravager.png)
+![Schism: the fight, the ship, two more moments](sketches/boss_max_schism.png)
 
-658 x 362 px. A gunship with its wings swept forward and a long cannon on each tip.
+684 x 342 px. One hull, torn in two along a jagged crack. After the Zenith the heaviest of the eight.
 
-- **Look**: red plates, a black back, steel stripes, amber light along the front edges. It is the one that really flies:
-  it banks, swings round and uses the whole screen.
-- **Attacks**: the two **long cannons** fire slow, heavy shells in turn, six missiles curve toward you, and six twin
-  turrets fill the gaps. Every 15 s it pulls in its wings and **dives through the whole screen**, down a marked lane.
-- **Defence**: it never sits still, and the front edges of its wings are plated.
-- **Take it apart**: after the dive it climbs back past you, nose up, and **for 3 s its engines are open to your guns**.
-  Missiles still under a wing blow up there. A cannon comes off with its pod. With one wing gone it flies on, but it
-  limps and dives askew. The reactor on its back is critical.
-- **Uses**: the Lancer's lane and charge, `limb.gd` for the wings, which slide in.
-- **Watch out**: the lane is 370 px wide, more than a third of the screen. Light it up 1.5 s before.
+- **Look**: red plates like cut stones on a black frame, grey splinters round them, steel teeth that fit into each
+  other. Magenta lightning burns in the crack and runs on, weaker, between the plates.
+- **Attacks**: the halves slide apart, and lightning jumps between them. Then it comes down a marked lane, over you, and
+  **snaps shut**. Eight twin turrets cross their fire from both sides.
+- **Defence**: shut, it is one block of armour, and the core lies behind the upper teeth.
+- **Take it apart**: open, its core (critical) hangs bare in the lightning. The teeth break pixel by pixel, like any
+  hull: **shoot a gap into both rows, and you can sit in it while they shut**, with the core right in front of you. The
+  plates hang on each other, so an inner one takes the outer ones along. When one half is lost, the other hides the core
+  behind itself and fights on, whipping loose lightning about.
+- **Uses**: the Gemini: two ships that open, a wire between them, and one left alone that whips the loose end.
+- **Watch out**: your ship is 58 px wide. Light up the edges of a gap as soon as it is 70 px.
 
 ## 5. Phalanx (Space)
 
@@ -154,23 +156,26 @@ inside.
 - **Watch out**: show which side brakes it, with sparks and a deep grinding. It has the least metal of the eight, so its
   hull has to be the hardest.
 
-## 7. Barrage (Alien wastes)
+## 7. Vertigo (Alien wastes)
 
-![Barrage: the fight, the ship, two more moments](sketches/boss_max_barrage.png)
+![Vertigo: the fight, the ship, two more moments](sketches/boss_max_vertigo.png)
 
-656 x 302 px. Five battleship turrets with three barrels each, side by side on one broad hull.
+636 x 292 px. A tower, seen from above: six triangles on top of each other, each smaller than the one below and turned
+12 degrees further. A small tower on either side turns the other way.
 
-- **Look**: pale steel, dark turret edges, a red stripe over every turret. The turrets turn after you, the barrels kick
-  back, glow red and cool down again.
-- **Attacks**: the turrets fire in turn at **marked places**. The shells land after 1 s and burst into rings of shots.
-  Every 20 s all turn straight down and fire **all fifteen barrels at once**; you fly between the shells. Four small
-  turrets aim at you all the while.
-- **Defence**: a turret always turns its thick face to you.
-- **Take it apart**: barrels come off one by one, and a turret without barrels is silent. After a salvo it loads for
-  3 s with the **shell lifts beside it open: a hit there sets off the magazine, which throws the whole turret off the
-  ship**. The bridge (critical) lies behind the middle turret.
-- **Uses**: `limb.gd` for the turrets, the Flak's bursts for the shells.
-- **Watch out**: the marks have to stand out on every ground.
+- **Look**: blue steel and dark metal in turns, a line of blue light along every edge, the white core on top. The floors
+  shift a little against each other as it flies, so you really look down into it.
+- **Attacks**: the floors never stop turning, and their corners leave **spirals of shots**; those of the side towers run
+  against them. Fifteen small turrets aim at you. Every 20 s **all floors line up, and three beams burn from the
+  corners** and turn on slowly.
+- **Defence**: the core lies in the middle, five floors deep, and a hole you shot turns away from you.
+- **Take it apart**: every floor has a slot in each of its three edges. **When the floors line up, the slots make a lane
+  straight to the core** (critical): get between two beams, turn with them and shoot in. Or break it from the outside
+  in: with every floor gone, what is left is smaller and turns faster. A side tower takes its spirals along.
+- **Uses**: the Triskel's spin, the Maw's beam, `limb.gd` for the floors and the side towers.
+- **Watch out**: the floors are bodies in the same place, and a blast hits every body near it (`main._blast_near`). Let
+  only the lowest one take it. As each floor goes on under the next, the tower alone has 2.3 times the metal of the
+  Crescent.
 
 ## 8. Zenith (Alien city, the final boss)
 
@@ -181,14 +186,16 @@ edge.
 
 - **Look**: the mothership the others came from. A rim of sloped armour, a gallery of red turrets behind it, a trench
   full of light, and in the middle a city of towers with lit windows.
-- **Attacks**: it has eight sides, and each carries a weapon you know by then: two triple turrets (Barrage), three
-  runways (Armada), eighteen silos (Nightfall) or a row of stones (Amethyst), each kind twice. It **turns a new side to
-  you** every 20 s. The gallery fires all the time.
+- **Attacks**: it has eight sides, and each carries one of four weapons: two triple turrets that shell marked places,
+  three runways that send fighters, eighteen silos (Nightfall) or a row of stones (Amethyst), each kind twice. It
+  **turns a new side to you** every 20 s. The gallery fires all the time.
 - **Defence**: the rim takes whatever comes from below. A side that is badly hit is turned away, and a fresh one comes.
-- **Take it apart**: **what you break stays broken, and comes round again.** Behind a wrecked side the lit trench lies
-  open: burn it out there. After four of the eight sides the disc breaks up and its **heart** drops out, a fast ship of
-  273 x 272 px with eight turrets that spins its fire into spirals. That is the second fight.
-- **Uses**: the weapons of the four bosses named above, `limb.gd` for the sides.
+- **Take it apart**: **what you break stays broken, and comes round again.** A hole in a runway stops its fighters, and
+  a triple turret blows up if you hit it while it loads. Behind a wrecked side the lit trench lies open: burn it out
+  there. After four of the eight sides the disc breaks up and its **heart** drops out, a fast ship of 273 x 272 px with
+  eight turrets that spins its fire into spirals. That is the second fight.
+- **Uses**: Nightfall's silos, the Amethyst's stones, the Hive's wasps for the fighters, the Flak's bursts for the
+  shells, `limb.gd` for the sides.
 - **Watch out**: each side has 1.7 times the metal of the Crescent. At most three are on the screen; the others have to
   sleep.
 
@@ -196,39 +203,40 @@ edge.
 
 1. **A script of its own**: `main._spawning` builds every boss as a plain `Enemy`. It has to pick the script (`MINDS`)
    and add the ship's `limbs()`, as `spawn_enemy` does.
-2. **The boss bar**: `health()` counts only the ship's own body. It has to count the decks, the stones or the
-   shields too.
+2. **The boss bar**: `health()` counts only the ship's own body. It has to count the halves, the floors, the stones or
+   the shields too.
 3. **Tanks that are only bombs**: today a ship goes down when its last tank has blown (`out_of_fuel()`). A boss needs a
    way to say that it doesn't.
-4. **Phases**: something is lost (a deck, a wing, half the hull) and the boss fights in a new way.
+4. **Phases**: something is lost (one half, two floors, half the wing) and the boss fights in a new way.
 5. **Ammo on the way**: crates come only from kills, so the second weapon would run dry in a fight this long.
    Containers (`cargo`) that leave ammo when cut off whole already work, on the Liner.
-6. **Speed**: cutting through a joint checks the whole hull, about 20 ms on the Crescent, and these have up to 3.4 times
-   its metal. Decks, stones and turrets that are bodies of their own keep that down.
+6. **Speed**: cutting through a joint checks the whole hull, about 20 ms on the Crescent, and these have up to 3.3 times
+   its metal. Floors, stones, shields and big plates that are bodies of their own keep that down.
 
 The sprites can come from the sketches: `tools/boss_max_sketches.py` builds each ship from a height map at game size,
 with the metals and the light of the real ships. The part mask and the json are missing.
 
 ## Where to start
 
-With the **Barrage**. Only its turrets move, and all five are one design in three sizes. Marked places, barrels that
-come off and a magazine that blows up are a whole boss fight already. It also brings points 1 to 4 above, which the
-others need too. The **Ravager** would be next: its lane and its dive exist in the Lancer.
+With the **Schism**. It is two hulls that only slide apart and together, and the Gemini already do most of that: two
+ships, a wire between them, and one that fights on alone. The gap in its teeth needs no code at all, because ships touch
+pixel by pixel. It also brings points 1 to 4 above, which the others need too. Each half has 1.7 times the metal of the
+Crescent, so look at point 6 early. The **Cyclone** or the **Vertigo** would be next: both are bodies that spin round
+one middle, so the second one is half done with the first.
 
-The **Zenith** comes last. Its sides are the weapons of the Barrage, the Armada, Nightfall and the Amethyst, so most of
-it is done once those are.
+The **Zenith** comes last. Its silos and stones come from Nightfall and the Amethyst.
 
 ## Open questions
 
-- Are the six new ones right, and which stage does each get?
+- Do Solstice, Schism and Vertigo stay, and does every boss keep its stage?
 - Is 2 to 3 minutes the right length for a boss fight?
 - Should the first bosses be easier than the last ones? As written, all but the Zenith are about equally hard.
 
 ## Steps
 
 - [x] Ideas and a sheet for each
-- [x] Nightfall and Phalanx chosen
-- [ ] Decide on the other six, and on the first one to build
+- [x] Five chosen: Amethyst, Nightfall, Phalanx, Cyclone, Zenith
+- [ ] Decide on Solstice, Schism and Vertigo, and on the first one to build
 - [ ] Points 1 to 4 of "What they need first"
 - [ ] Build them one by one: generator in `tools/`, picture of the rule, time to kill measured, `boss` set in
   `stages/stages.gd`, the documents named in the [index](../index.md) updated

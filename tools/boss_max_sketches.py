@@ -161,6 +161,7 @@ class Hull:
         self.m, self.t = np.zeros((VH, VW), np.int8), np.zeros((VH, VW), F)  # metal; panels a little lighter or darker
         self.go = (1, 0, 0, 1, x, y)
         self.muzzles = []
+        self.under, self.over = [], []  # light that is no part of its pixels: drawn in a scene before and after it
 
     @contextlib.contextmanager
     def at(self, x, y, turn=0, k=1, flip=False):
@@ -558,8 +559,12 @@ class Scene:
             sx = ((X - cx - 26 * shadow) / .6 + cx).astype(int).clip(0, VW - 1)
             sy = ((Y - cy - 44 * shadow) / .6 + cy).astype(int).clip(0, VH - 1)
             self.dim(m[sy, sx], 1 - 105 / 255)
+        for f in hull.under:
+            f(self)
         self.c[m] = c[m]
         self.light += blur(c * shine[..., None], 5) * bloom
+        for f in hull.over:
+            f(self)
 
     def glow(self, where, colour, r, k=1.0):
         """Light around the pixels of a mask, over everything."""
@@ -669,17 +674,6 @@ class Scene:
             self.c[box][core < r * k] = RGB[NM[glow], i]
         self.glow(np.hypot(X - x, Y - y) < 5, RGB[NM[glow], 2], 8, 1)
 
-    def target(self, x, y, r):
-        """The mark where something will come down."""
-        d = np.hypot(X - x, (Y - y) * 1.12)
-        m = (d < r) & ((X + Y) // 4 % 3 == 0)
-        self.c[m] = lerp(self.c[m], F(SHOT[:3]), .3)
-        self.c[np.abs(d - r) < 1.3] = SHOT[:3]
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            for k in range(int(r - 7), int(r + 5)):
-                u, v = int(x + dx * k), int(y + dy * k / 1.12)
-                self.c[v:v + 2, u:u + 2] = SHOT[:3]
-
     def wreck(self, hull, x, y, turn=0, k=.9, dark=.6):
         """A piece that falls out of the sky, its middle at (x, y): turned, smaller, darker. Returns a function that says where
         a point of the hull is now."""
@@ -704,6 +698,55 @@ class Scene:
         for k, i in ((1, 1), (.77, 2), (.54, 3), (.35, 4)):
             self.c[box][d < k] = RGB[NM[glow], i]
         self.glow(np.hypot(X - x, Y - y) < r, RGB[NM[glow], 2], r, 1.2)
+
+    def star(self, x, y, r, pull=(), seed=3):
+        """A star r px wide: white-hot, grainy, orange at its rim. pull: the angles at which a magnet draws it out to a point."""
+        box = around(x, y, r * 1.7)
+        u, v = X[box] - x, Y[box] - y
+        d, t = np.hypot(u, v) / r, np.degrees(np.arctan2(v, u))
+        edge = 1 + .05 * (noise(t / 14 + 40, d * 0, seed) - .5)
+        for a in pull:
+            edge = edge + .2 * np.clip(1 - np.abs((t - a + 180) % 360 - 180) / 9, 0, 1) ** 1.7
+        if not pull:
+            edge = edge + .3 * noise(t / 7 + 40, d * 1.5, seed + 2) ** 3
+        d = d / edge
+        grain = np.abs(noise(u / 7 + 30, v / 7 + 30, seed) - .5) * 2
+        spot = np.clip(noise(u / 15 + 9, v / 15 + 9, seed + 5) - .66, 0, 1) * 5
+        k = 4.9 - 2.7 * np.clip(d, 0, 1) ** 4 - .9 * np.clip(.3 - grain, 0, 1) / .3 * np.clip(d + .2, 0, 1) - spot + (BAYER[box] - .5) * .7
+        on = d < 1
+        self.c[box][on] = RGB[NM["ember"], np.clip(k, 1, 4).astype(int)][on]
+        self.glow(np.hypot(X - x, Y - y) < r, RGB[NM["ember"], 2], r * .4, .9)
+
+    def rays(self, x, y, r, gaps, dark=(), dusk=.62, reach=760):
+        """The light of a star at (x, y) on the ground, from r px on: through gaps (from one angle to another), but not where
+        something dark lies in its way. dusk: how bright the rest of the ground still is."""
+        d, t = np.hypot(X - x, Y - y), np.degrees(np.arctan2(Y - y, X - x)) % 360
+        inside = lambda a, b: np.clip(np.minimum((t - a) % 360, (b - t) % 360) * d / 57.3 / 2.5, 0, 1) * ((t - a) % 360 < b - a)
+        s = np.max([inside(a, b) for a, b in gaps], axis=0)
+        for a, b in dark:
+            s = s * (1 - inside(a, b))
+        far = np.clip(1.05 - d / reach, 0, 1)[..., None]
+        lum = self.c.mean(2, keepdims=True) / 255
+        lit = F((255, 182, 88)) * (.08 + .46 * far ** 1.6 + 2.2 * lum)
+        self.c = lerp(self.c * dusk, lit, np.clip(s * (d > r), 0, 1)[..., None] * (.35 + .55 * far))
+
+    def bolt(self, pts, glow="magenta", w=3.0, jag=4, seed=1):
+        """Lightning along a line, w px thick."""
+        rng, p = random.Random(seed), []
+        for a, b in zip(pts, pts[1:]):
+            d = math.dist(a, b)
+            n = max(1, int(d / 9))
+            for k in range(n):
+                j, c = rng.uniform(-jag, jag) / d if k else 0, mix(a, b, k / n)
+                p.append((c[0] * 2 + (b[1] - a[1]) * j * 2, c[1] * 2 - (b[0] - a[0]) * j * 2))
+        p.append((pts[-1][0] * 2, pts[-1][1] * 2))
+        for k, i in ((2.2, 1), (1.4, 2), (.8, 3), (.35, 4)):
+            im = Image.new("1", (VW * 2, VH * 2))
+            ImageDraw.Draw(im).line(p, fill=1, width=max(1, round(w * k * 2)), joint="curve")
+            m = np.array(im)[::2, ::2]
+            self.c[m] = RGB[NM[glow], i]
+            if i == 1:
+                self.glow(m, RGB[NM[glow], 2], 8, 1.1)
 
     def sparks(self, x, y, n, r, seed=1, glow="ember", a0=0, a1=360):
         rng = random.Random(seed)
@@ -782,179 +825,102 @@ class Scene:
         return np.clip(c + self.light + g + blur(g, 4), 0, 255)
 
 
-# --- 1 Armada --------------------------------------------------------------------------------------
-DECK = [(-128, -112), (-196, -122), (-270, -112), (-304, -80), (-312, 58), (-280, 126), (-244, 153), (-200, 153), (-166, 130), (-128, 58)]  # the left one
-GATE = 6  # the side of it that is open: here they fly out
-SPOTS = [(x, y, turn) for y in (-60, -18, 24, 66) for x, turn in ((-267, -40), (-172, 40))]  # where its fighters stand
+# --- 1 Solstice ------------------------------------------------------------------------------------
+SPEARS = ((0, 322, 32), (180, 322, 32), (90, 186, 27), (270, 156, 23))  # angle, how far out the tip is, half its width
+SLIT = 4.4  # half of the gap between two blocks, in degrees
 
 
-def fighter(h, x, y, turn=0, k=1.0):
-    """One of its fighters, 30 px wide, nose toward +y."""
-    with h.at(x, y, turn, k):
-        z = h.level(0, 0) + 3
-        for s in (-1, 1):
-            h.face([(0, 9, z + 4), (0, -9, z + 4), (s * 15, -14, z), (s * 11, -2, z)], "crimson", .5 if s < 0 else -.4, 2, 5.6)
-            h.add([(s * 14, -14), (s * 15.5, -14), (s * 12, 5), (s * 10.5, 5)], "gunmetal", 2, 1, z=z)
-        h.add([(-3, -12), (3, -12), (4, 2), (0, 16), (-4, 2)], "obsidian", 5, 3, z=z + 2, tone=1.2)
-        h.add(rect(-2, -14, 2, -11), "ember", 0, 1, "flat", z=z + 4)
-        h.add([(-1.5, 3), (1.5, 3), (0, 9)], "ember", 0, 1, "flat", solid=False)
+def shafts(turn, there):
+    """Where the light gets out of the ring, from one angle to another: between its blocks, and wherever one is gone."""
+    a = [turn + k * 45 for k in range(8)]
+    return [(q - SLIT, q + SLIT) for q in a] + [(a[k] - SLIT, a[k] + 45 + SLIT) for k in range(8) if k not in there]
 
 
-def armada(parked=range(16), aim=(480, 470), holes=(), dark=(), hull=True, decks=(1, 1)):
-    """A carrier with two decks. parked: which fighters stand on them (0-7 left, 8-15 right); dark: chevrons that are out."""
-    h = Hull(480, 146)
-    for s in h.both():
-        if not decks[s]:
+def solstice(turn=0, aim=(480, 470), there=range(8), holds=range(12), spears=range(4), holes=(), star=True, at=(480, 168)):
+    """A star in a ring of eight blocks, held by twelve magnets. turn: the ring's; there, holds, spears: the blocks, magnets
+    and spears it still has."""
+    h = Hull(*at)
+    if star:
+        h.add(disc(0, 0, 53), "ember", 0, 1, "flat", z=0)
+        h.over.append(lambda sc: sc.star(*at, 56, [k * 30 + 15 for k in holds]))
+        h.under.append(lambda sc: sc.rays(*at, 90, shafts(turn, there), [(SPEARS[i][0] - 15, SPEARS[i][0] + 15) for i in spears]))
+    for x, w in ((-54, 30), (-18, 34), (18, 34), (54, 30)):
+        h.nozzle(x, -144 + abs(x) * .12, w, 20)
+    for k in range(12):  # the collar: magnets that point at the star
+        h.add(wedge(0, 0, 84, 98, k * 30, k * 30 + 30), "obsidian", 5, 3, z=1)
+        if k not in holds:
             continue
-        # the bridge between hull and deck
-        h.add([(-40, -92), (-150, -100), (-150, 22), (-60, 44)], "obsidian", 7, 6, z=0)
-        h.panels((-44, -86), (-134, -92), (-134, 14), (-60, 32), 4, 5, 9, busy=.3)
-        for y in (-70, -58, 4):
-            h.tube([(-60, y), (-140, y - 5)], 6, "gunmetal", z=8, clamps=20)
-        # engines
-        h.add([(-156, -104), (-244, -108), (-252, -126), (-150, -124)], "gunmetal", 7, 5, z=2)
-        for x, y in ((-170, -118), (-201, -121), (-232, -119)):
-            h.nozzle(x, y, 27, 17, 0, "plasma")
-        # the deck: an armoured rim round a dark floor
-        mid, floor = shrink(DECK, 10), shrink(DECK, 21)
-        for k in range(len(DECK)):
-            if k == GATE:
-                continue
-            j = (k + 1) % len(DECK)
-            h.face([(*mid[k], 18), (*DECK[k], 8), (*DECK[j], 8), (*mid[j], 18)], "steel", .2, 2.2, 5.6)
-            h.face([(*mid[k], 18), (*floor[k], 11), (*floor[j], 11), (*mid[j], 18)], "gunmetal", 0, 2.2, 5.4)
-            n = max(1, round(math.dist(DECK[k], DECK[j]) / 26))
-            for i in range(n):
-                h.groove([mix(DECK[k], DECK[j], i / n), mix(floor[k], floor[j], i / n)], 1.2)
-        for k in (2, 5):  # painted corners
-            h.paint([mix(DECK[k], DECK[k + 1], .12), mix(DECK[k], DECK[k + 1], .88), mix(mid[k], mid[k + 1], .88), mix(mid[k], mid[k + 1], .12)], "crimson")
-        for a in (floor, rect(-242, 110, -202, 158)):
-            h.add(a, "obsidian", 0, 1, "flat", z=8, tone=-.4)
-        for y in range(-76, 128, 34):
-            h.groove([(-288, y), (-148, y)], .7)
-        for x in (-196, -248):
-            h.groove([(x, -100), (x, 124)], 1.2)
-            h.windows((x, -92), (x, 114), 19, "plasma", .7)
-        for x in (-245, -199):  # the gate at its end
-            o = rect(x - 6, 126, x + 6, 164)
-            h.block(o, shrink(o, 3), 14, 24, "gunmetal", "steel", up=.3)
-            for y in (134, 143, 152):
-                h.lamp(x, y, "plasma", 1.5)
-        for k, y in enumerate(range(-84, 142, 16)):  # chevrons run down the runway
-            if k not in dark:
-                h.add([(-222, y + 8), (-214, y), (-209, y), (-222, y + 13), (-235, y), (-230, y)], "plasma", 0, 1, "flat", solid=False)
-        for x, y in ((-298, -98), (-318, -12), (-310, 84), (-274, 147)):  # turrets on platforms outside the rim
-            h.add(ngon(x, y, 17, 8, 22), "obsidian", 5, 4, z=8)
-            h.add(ngon(x, y, 14, 8, 22), "gunmetal", 3, 3, z=12)
-            h.aimed(x, y, aim, r=10, metal="steel")
-    if hull:
-        for s in h.both():
-            for x, y, w in ((-22, -118, 32), (-58, -112, 28)):
-                h.nozzle(x, y, w, 20, 0, "plasma")
-            rows = [[(0, -122, 24), (-30, -120, 22), (-68, -106, 8)], [(0, -44, 40), (-36, -40, 34), (-80, -22, 8)], [(0, 62, 40), (-30, 62, 34), (-64, 72, 8)],
-                    [(0, 132, 24), (-14, 132, 20), (-32, 136, 6)], [(0, 186, 10), (-3, 186, 9), (-6, 184, 6)]]
-            h.loft(rows, ("gunmetal", "steel"), (0, -.2))
-            for a, b in zip(rows, rows[1:-1]):
-                h.panels(a[1], b[1], b[2], a[2], 3, 2, seed=int(a[0][1]) + 300, busy=.25)
-            for y in (-104, -88, -72):
-                h.groove([(0, y), (-30, y + 1)], 1)
-            h.vent(-12, -96, 16, 9)
-            h.vent(-12, -58, 16, 9)
-            h.strip([(-37, -34), (-31, 58)], "plasma", 1.6)
-            h.paint([(0, 96), (-23, 96), (-48, 100), (-44, 110), (-20, 106), (0, 106)], "crimson")
-            for x, y in ((-52, 20), (-46, 52)):
-                h.aimed(x, y, aim, r=7, metal="steel")
-        # the bridge: a tower with a window all along its front
-        o = [(-28, -36), (28, -36), (34, -4), (20, 42), (-20, 42), (-34, -4)]
-        h.block(o, shrink(o, 9), 36, 52, "gunmetal", "steel", up=.3)
-        h.add([(-19, 27), (19, 27), (15, 36), (-15, 36)], "glass", 1, 1, z=47, tone=1)
-        h.vent(0, -14, 18, 10)
-        h.add(rect(-1.5, 2, 1.5, 22), "gunmetal", 3, 1, z=52)
-        h.lamp(0, 2, "plasma", 2)
-    for i in parked:
-        x, y, turn = SPOTS[i % 8]
-        s = -1 if i > 7 else 1
-        if decks[i // 8]:
-            fighter(h, s * x, y, s * turn)
+        with h.at(*pol(0, 0, 82, k * 30 + 15), k * 30 + 105):
+            h.add([(-16, -8), (16, -8), (12, 8), (-12, 8)], "gunmetal", 9, 4, z=4)
+            h.add([(-7, 6), (7, 6), (4, 15), (-4, 15)], "obsidian", 6, 3, z=4)
+            h.add([(-4, 11), (4, 11), (2.5, 16), (-2.5, 16)], "ember", 0, 1, "flat", solid=False)
+            h.groove([(-12, -1), (12, -1)], 1)
+    for k in there:  # the ring: each block has a gold front, two ivory slopes and an edge lit by the star
+        wide = 45 - 2 * SLIT
+        a = [turn + k * 45 + SLIT + wide * t for t in (0, .5, 1)]
+        out, brow, top, back = ([pol(0, 0, r, q) for q in a] for r in (162, 151, 128, 98))
+        h.add(out + back[::-1], "obsidian", 6, 3, z=2)
+        for i in (0, 1):
+            h.face([(*top[i], 30), (*brow[i], 18), (*brow[i + 1], 18), (*top[i + 1], 30)], "ivory", .2, 2.2, 6.6)
+            h.face([(*brow[i], 18), (*out[i], 6), (*out[i + 1], 6), (*brow[i + 1], 18)], "gold", .3, 2.4, 6.8)
+            h.face([(*top[i], 30), (*back[i], 20), (*back[i + 1], 20), (*top[i + 1], 30)], "ivory", -.2, 2.2, 6.4)
+        for t in (.24, .76):
+            q = a[0] + wide * t
+            h.groove([pol(0, 0, 100, q), pol(0, 0, 162, q)], 1.2)
+        for t in (.1, .9):
+            h.bolts([pol(0, 0, r, a[0] + wide * t) for r in (112, 128, 143)])
+        h.add([pol(0, 0, 102, a[0] + 2 + (wide - 4) * t) for t in (0, .5, 1)], "ember", .3, 1, "flat", solid=False, width=2)
+        h.aimed(*pol(0, 0, 130, a[1]), aim, r=11, metal="steel")
+    for a, n, w in (SPEARS[i] for i in spears):  # across the ring, from the collar out
+        with h.at(0, 0, a - 90):
+            m = n - 74
+            c, e = 74 + m * .3, 74 + m * .56  # where it is widest, and where it narrows to a needle
+            for s in (-1, 1):
+                h.face([(0, c, 46), (0, 74, 36), (s * w, c, 27)], "gold", .3, 2.4, 7)
+                h.face([(0, c, 46), (s * w, c, 27), (s * w * .44, e, 26), (0, e, 40)], "gold", .3, 2.4, 7)
+                h.face([(0, e, 40), (s * w * .44, e, 26), (0, n, 19)], "gold", .3, 2.4, 7)
+                h.groove([(s * w * .9, c + 5), (s * 4, c + m * .1)], 1.2)
+                h.groove([(s * w * .8, c + m * .1), (s * 3, c + m * .17)], 1.2)
+                if n > 200:  # a fin
+                    h.face([(s * w * .42, e - 30, 32), (s * w * 1.35, e + 4, 20), (s * w * .3, e + 26, 30)], "ivory", .2, 2.2, 6.6)
+                    h.groove([(s * w * .5, e - 8), (s * w * .95, e + 3)], 1)
+            h.strip([(0, c + 14), (0, n - 36)], "ember", 1.8)
+            h.add(ngon(0, c - 6, 9, 6), "obsidian", 2, 2, z=44)
+            h.add(ngon(0, c - 6, 6, 6), "ember", .4, 1, "flat", solid=False)
     for x, y, r, seed in holes:
         h.hole(x, y, r, seed)
     return h
 
 
-def flight(sc, paths, k=1.1):
-    """Fighters in the air, each at the end of its path."""
-    air = Hull(0, 0)
-    for i, q in enumerate(paths):
-        c = curve(q, 9)
-        turn = bearing(c[-3], c[-1])
-        for j, (x, y) in enumerate(c[:-1]):
-            t = j / len(c)
-            sc.puff(x, y, 3.4 * (1.7 - t), i * 9 + j, (70, 66, 82), .1 + .45 * t)
-        with air.at(*c[-1], turn, k):
-            sc.plume(*air.pt(0, -12), turn, 24, 4)
-        fighter(air, *c[-1], turn, k)
-    sc.ship(air)
-
-
-def take_off(sc, places):
-    """Fighters racing down their runway."""
-    air = Hull(0, 0)
-    for x, y in places:
-        sc.plume(x, y - 12, 0, 34, 5)
-        fighter(air, x, y, 0, 1.1)
-    sc.ship(air)
-
-
-def armada_fight():
+def solstice_fight():
     sc = Scene("ocean")
-    me = 640, 458
-    h = armada((0, 1, 2, 3, 5, 7, 8, 9, 10), me, ((198, -6, 17, 4), (222, 30, 26, 6), (262, 44, 17, 9), (178, 58, 15, 12), (214, 78, 12, 2)))
-    sc.ship(h, .6)
-    for x, y, r, k in ((736, 182, 27, 3), (696, 172, 20, 5), (660, 208, 17, 8), (690, 226, 14, 11)):
-        sc.blast(x, y, r, k)
-    for x, y, k in ((702, 150, 3), (742, 160, 9)):
-        sc.smoke(x, y, 11, k, .8, n=9, dx=.1)
-    sc.sparks(700, 190, 60, 74, 4)
-    take_off(sc, ((258, 170), (258, 262)))
-    flight(sc, [((258, 300), (250, 370), (300, 430), (390, 430)), ((258, 318), (330, 372), (452, 392), (520, 424)), ((258, 330), (120, 330), (60, 400), (110, 470)),
-                ((702, 316), (800, 330), (860, 400), (800, 452)), ((258, 326), (180, 370), (190, 450), (260, 492))])
-    for i, m in enumerate(h.muzzles[:16]):
+    me = 492, 470
+    h = solstice(24, me, (0, 1, 3, 4, 5, 6, 7), (0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11), holes=((66, 122, 12, 4), (118, 72, 9, 7)))
+    sc.ship(h)
+    for i, m in enumerate(h.muzzles):
         if i % 2 == 0:
-            sc.volley(m, me, 5, 14 + i * 5, 58)
-    for p, q in (((400, 430), (610, 462)), ((524, 428), (612, 448)), ((792, 454), (670, 462))):
-        sc.volley(p, q, 2, 16, 28, 3)
-    sc.gun(646, 410, .06, 5, 38)
+            sc.volley(m, me, 4, 20 + i * 6, 60)
+    sc.gun(452, 424, -.32, 5, 34)
+    sc.sparks(404, 252, 26, 22, 4)
     sc.me(*me)
     return sc
 
 
-def armada_states():
+def solstice_states():
     sc = Scene("ocean")
-    h = armada((0, 2, 6, 8, 9, 10, 11, 12, 13, 14, 15), (300, 330), ((-222, 46, 30, 4), (-196, 66, 18, 9), (-250, 22, 14, 6), (-172, 24, 15, 3), (-240, 84, 12, 5)), range(8, 15))
-    sc.ship(h, .6)
-    for x, y, r, k in ((258, 176, 30, 3), (292, 196, 20, 7), (226, 204, 15, 9)):
-        sc.blast(x, y, r, k)
-    sc.smoke(262, 150, 11, 5, .8, n=8, dx=.1)
-    sc.sparks(258, 180, 70, 80, 6)
-    take_off(sc, ((258, 90), (702, 214), (702, 296)))
-    for i, m in enumerate(h.muzzles[8:16]):
-        if i % 2 == 0:
-            sc.volley(m, (430, 420), 4, 14 + i * 9, 50)
-    yield "A HOLE IN THE RUNWAY: THE NEXT TO START CRASHES INTO IT", sc
+    sc.ship(solstice(24, (480, 300), (4, 5, 6), range(4, 11), holes=((92, -40, 10, 3),), at=(480, 92)))
+    sc.me(480, 296)
+    yield "EVERY BLOCK YOU BREAK LETS MORE OF ITS LIGHT OUT", sc
     sc = Scene("ocean")
-    both = armada((1, 4, 11), (560, 330), ((-222, 40, 30, 4), (-250, -20, 20, 9), (-190, 90, 22, 6), (222, 0, 34, 3), (250, 70, 22, 5), (196, -60, 18, 8)), range(15), hull=False)
-    for x0, x1, to, turn, burning in ((0, 404, (236, 206), 17, ((258, 186, 36), (228, 126, 24), (292, 236, 26))), (556, 960, (730, 214), -14, ((702, 150, 38), (732, 218, 26), (676, 88, 21)))):
-        now = sc.wreck(both.piece(rect(x0, 0, x1, 340)), *to, turn, .84)
-        for x, y, r in burning:
-            sc.fire(*now(x, y), r, x % 9)
-    for x in (-58, -22, 22, 58):
-        sc.plume(480 + x, 12 + abs(x) * .16, 0, 34, 12, "plasma")
-    h = armada((), (560, 330), ((-20, -70, 9, 3), (46, 30, 10, 7)), decks=(0, 0)).piece(rect(0, 0, VW, VH), 0, 6)
-    sc.ship(h, .6)
-    for p in ((434, 190), (440, 222), (520, 222), (526, 190)):
-        sc.volley(p, (560, 330), 4, 10, 34)
-    sc.volley((480, 336), (480, 540), 2, 0, 24, 5)
-    yield "BOTH DECKS GONE: THE HULL FIGHTS ON ALONE, AND FASTER", sc
+    sun, ring = (306, 236), (560, 128)
+    sc.rays(*sun, 40, ((-10, 190), (170, 370)), (), .8, 560)
+    torn = (-88, 46, 20, 3), (-60, 78, 15, 5)
+    sc.ship(solstice(24, (480, 300), (0, 3, 4, 5, 6, 7), (0, 1, 2, 7, 8, 9, 10, 11), (0, 2, 3), torn, False, ring))
+    for i, k in enumerate((.18, .36, .52, .68)):  # the way it came
+        sc.blast(*mix(sun, ring, k), 40 - i * 8, 5 + i)
+    sc.star(*sun, 56)
+    sc.sparks(*sun, 60, 120, 6)
+    yield "WITHOUT ITS MAGNETS THE STAR BREAKS OUT", sc
 
 
 # --- 2 Amethyst ------------------------------------------------------------------------------------
@@ -1260,128 +1226,129 @@ def nightfall_states():
     yield "IT DROPS ITS WINGS, AND THE MIDDLE DIVES AT YOU", sc
 
 
-# --- 4 Ravager -------------------------------------------------------------------------------------
-def cannon(h, x, y):
-    """The long gun on the tip of a wing."""
-    with h.at(x, y):
-        h.add(rect(-9, 20, 9, 132), "steel", 9, 8, "dome", z=5, tone=-.8)
-        for q in range(66, 116, 9):
-            h.add(rect(-10.5, q, 10.5, q + 4), "gunmetal", 10, 7, "dome", z=5)
-        h.add(rect(-12.5, 112, 12.5, 136, 3), "gunmetal", 12, 6, z=5)
-        h.add(rect(-5, 131, 5, 136), "ember", 0, 1, "flat", z=9)
-        rows = [[(-9, -82, 7), (-4, -86, 14), (4, -86, 14), (9, -82, 7)], [(-27, -44, 7), (-11, -48, 27), (11, -48, 27), (27, -44, 7)],
-                [(-27, 36, 7), (-11, 36, 29), (11, 36, 29), (27, 36, 7)], [(-14, 72, 7), (-7, 74, 20), (7, 74, 20), (14, 72, 7)]]
-        h.loft(rows, ("gunmetal", "crimson", "gunmetal"), (0, .2, 0))
-        for q in (-26, -8, 10):
-            h.groove([(-25, q), (-11, q - 2), (11, q - 2), (25, q)], 1.2)
-        h.strip([(0, -36), (0, 24)], "ember", 3)
-        h.vent(0, 50, 11, 12)
-        h.muzzles.append(h.pt(0, 142))
+# --- 4 Schism --------------------------------------------------------------------------------------
+SEAM = [(14, -150), (-28, -108), (30, -66), (-36, -20), (34, 26), (-26, 72), (18, 116), (0, 184)]  # the crack, from the top
+ROOT = [72, 78, 80, 78, 72, 60, 40, 5]  # how far from the middle its teeth begin, at each corner
+PLATES = [  # of the right half: four big ones and the one at the nose, then three splinters
+    [(84, -146), (190, -146), (151, -42), (84, -66)], [(201, -146), (336, -146), (266, -54), (162, -42)],
+    [(84, -54), (149, -31), (122, 80), (76, 60)], [(160, -31), (262, -43), (198, 50), (132, 81)],
+    [(70, 73), (122, 92), (98, 130), (50, 150)],
+    [(279, -50), (322, -106), (326, -14)], [(209, 54), (266, -26), (252, 66)], [(133, 93), (170, 78), (146, 140)]]
+FRAME = [(76, -140), (326, -140), (262, -46), (200, 48), (128, 88), (100, 122), (54, 144)]
+CRACKS = [[(84, -60), (150, -36), (214, -45), (262, -48)], [(153, -40), (172, -88), (195, -140)],
+          [(153, -32), (140, 28), (127, 82)], [(74, 66), (124, 86), (160, 68)]]
 
 
-def ravager(span=1.0, aim=(480, 470), holes=(), missiles=6, at=(480, 143), turn=0):
-    """A gunship with its wings swept forward. span: how much of them is out; turn: the way it flies."""
+def half(h, s, aim, teeth, there):
+    """The left half (s = -1) or the right one: plates of armour on a dark frame, and steel teeth along the crack. teeth, there:
+    the teeth and plates it still has."""
+    P = lambda *p: [(s * x, y) for x, y in p]
+    for x, y, w in ((112, -136, 36), (160, -136, 34), (240, -136, 32)):
+        h.nozzle(s * x, y, w, 20, 0, "magenta")
+    for p, q, i in (((240, -76), (304, -58), 5), ((206, 10), (240, 26), 6), ((116, 90), (148, 102), 7)):
+        if i in there:
+            h.add(bar(*P(p, q), 12), "gunmetal", 4, 3, z=-3, tone=-.6)
+    h.add(P(*FRAME), "obsidian", 2, 2, z=-3, tone=-.9)
+    for line in CRACKS:  # the light of the great crack, weaker with every bend
+        for k, pair in enumerate(zip(line, line[1:])):
+            h.add(P(*pair), "magenta", .2, 1, "flat", solid=False, width=1.8 - k * .3, tone=.2 - k * 1.1)
+    for i in there:
+        p, big_one = P(*PLATES[i]), i < 5
+        c, z = (sum(x for x, _ in p) / len(p) - 7, sum(y for _, y in p) / len(p) - 6), 32 if big_one else 20
+        h.add(shrink(p, -3), "obsidian", 6, 3, z=0)
+        for a, b in zip(p, p[1:] + p[:1]):
+            h.face([(*c, z), (*a, 8), (*b, 8)], "crimson" if big_one else "gunmetal", 0, 1.2, 6)
+            if big_one:
+                h.groove([mix(a, c, .5), mix(b, c, .5)], 1.1)
+                h.groove([mix(mix(a, c, .5), mix(b, c, .5), .5), mix(a, b, .5)], .8)
+                h.bolts([mix(a, c, .2), mix(mix(a, b, .33), c, .13), mix(mix(a, b, .66), c, .13)])
+    for i, x, y, r in ((0, 128, -102, 11), (1, 244, -112, 12), (2, 110, 4, 10), (3, 188, -2, 11)):
+        if i in there:
+            h.add(ngon(s * x, y, r + 5, 8, 22), "obsidian", 2, 2, z="top")
+            h.aimed(s * x, y, aim, r=r, metal="steel")
+    for i, x, y in ((0, 172, -122), (1, 290, -128), (3, 226, -26), (4, 96, 100)):
+        if i in there:
+            h.lamp(s * x, y, "magenta", 1.8)
+    if len(teeth) == 7:
+        back = [(r + 6, y) for r, (_, y) in zip(ROOT, SEAM)] + [(0, 184), (0, 150), (20, 100), (30, -150)]
+        h.add(P(*back), "obsidian", 14, 5, z=8)
+    for i in teeth:
+        a, b = ((x + s * 7, y) for x, y in SEAM[i:i + 2])
+        p, q = (s * ROOT[i], a[1]), (s * ROOT[i + 1], b[1])
+        c = (*mix(mix(p, q, .5), mix(a, b, .5), .25), 34)  # its highest point; it falls off to its tip and to its sides
+        h.add([(s * (ROOT[i] + 6), a[1]), a, b, (s * (ROOT[i + 1] + 6), b[1])], "obsidian", 14, 4, z=8)
+        for t, metal in (([a, b], "steel"), ([p, a], "steel"), ([b, q], "steel"), ([p, q], "gunmetal")):
+            h.face([c, (*t[0], 14 if t[0] is a else 22), (*t[1], 14 if t[1] is b else 22)], metal, .2, 1.2, 6.4)
+
+
+def schism(gap=0, aim=(480, 470), teeth=(range(7), range(7)), there=(range(8), range(8)), holes=(), at=(480, 158)):
+    """One hull torn in two along a crack. gap: how far each half has moved out; teeth, there: what each half still has."""
     h = Hull(*at)
-    out = span > .7
-    with h.at(0, 0, turn):
-        for s in h.both():
-            for x in (-18, -54):
-                h.nozzle(x, -104, 30, 22, 0, "ember")
-            h.loft([[(-36, -112, 6), (-40, -90, 15), (-44, -58, 6)], [(-154, -138, 5), (-149, -128, 8), (-140, -110, 5)]], "crimson")  # tail
-            h.groove([(-84, -124), (-78, -84)], 1)
-            h.groove([(-118, -131), (-112, -98)], 1)
-            h.paint([(-154, -138), (-140, -110), (-133, -108), (-146, -136)], "gunmetal", .8)
-            # the wing: pulled in, it slides along itself
-            w = lambda x, y, *z: (-44 + (x + 44) * span, y + (1 - span) * (x + 44) * .47, *z)
-            for k in range(missiles // 2):  # missiles under the front edge
-                with h.at(*w(-104 - k * 62, 62 + k * 21)):
-                    h.add(rect(-4, -14, 4, 12), "gunmetal", 5, 4, "dome", z=2)
-                    h.add([(-4, 12), (4, 12), (0, 22)], "crimson", 5, 4, "dome", z=2, tone=.8)
-            rows = [[w(-40, -98, 8), w(-44, -40, 27), w(-44, 40, 8)], [w(-170, -26, 8), w(-166, 20, 20), w(-160, 78, 8)], [w(-302, 62, 7), w(-298, 92, 14), w(-292, 122, 7)]]
-            h.add([w(-36, -92), w(-302, 58), w(-296, 132), w(-36, 52)], "obsidian", 5, 4, z=0)
-            h.loft(rows, "crimson", (.1, 0))
-            for a, b, seed in ((rows[0], rows[1], 3), (rows[1], rows[2], 8)):
-                for k in (0, 1):
-                    h.panels(a[k], b[k], b[k + 1], a[k + 1], 4 if out else 2, 2, seed + k)
-            h.strip([w(-52, 38), w(-158, 74), w(-288, 117)], "ember", 1.8)
-            h.paint([w(-196, -9), w(-214, 3), w(-206, 95), w(-188, 89)], "gunmetal", .7)
-            for x, y in ((-96, 6), (-152, 30), (-236, 72)) if out else ((-170, 40),):
-                h.aimed(*w(x, y), aim, r=10, metal="gunmetal")
-            cannon(h, *w(-302, 88))
-            # small wings by the nose, and an air intake
-            h.loft([[(-24, 72, 6), (-24, 90, 13), (-24, 112, 6)], [(-98, 116, 5), (-95, 124, 8), (-91, 134, 5)]], "crimson")
-            h.groove([(-62, 92), (-58, 124)], 1)
-            h.block([(-86, -20), (-60, -26), (-56, 44), (-80, 40)], [(-80, -14), (-66, -18), (-63, 32), (-75, 30)], 12, 26, "gunmetal")
-            for y in (-8, 2, 12):
-                h.groove([(-79, y), (-65, y - 3)], 1.4)
-            h.add([(-79, 24), (-63, 27), (-58, 41), (-77, 38)], "obsidian", 0, 1, "flat", z=10, tone=-2)
-            h.strip([(-74, 31), (-64, 33)], "ember", 2)
-        for s in h.both():  # the hull
-            rows = [[(0, -124, 26), (-30, -122, 24), (-64, -106, 10)], [(0, -60, 42), (-34, -56, 36), (-72, -42, 10)], [(0, 22, 44), (-32, 24, 36), (-64, 36, 10)],
-                    [(0, 98, 34), (-20, 100, 26), (-37, 106, 8)], [(0, 184, 12), (-3, 182, 10), (-6, 176, 6)]]
-            h.loft(rows, ("obsidian", "crimson"), (.9, 0))
-            for a, b in zip(rows[:3], rows[1:4]):
-                h.panels(a[1], b[1], b[2], a[2], 3, 2, seed=int(a[0][1]) + 300, busy=.2)
-            for y in (-108, -92, -76):
-                h.groove([(0, y), (-31, y + 1)], 1)
-            h.vent(-15, -100, 18, 9)
-            h.vent(-15, -84, 18, 9)
-            h.strip([(-33, -48), (-30, 18)], "ember", 1.8)
-            h.groove([(0, 40), (-28, 41)], 1)
-            h.groove([(0, 62), (-25, 63)], 1)
-            h.bolts([(-22, 46), (-22, 57), (-8, 46), (-8, 57)])
-            h.paint([(0, 148), (-12, 148), (-6, 178), (0, 184)], "gunmetal", .8)
-        h.add([(0, 80), (-14, 94), (-12, 122), (0, 148), (12, 122), (14, 94)], "gunmetal", 3, 2, z=30)
-        h.add([(0, 86), (-10, 97), (-9, 120), (0, 141), (9, 120), (10, 97)], "redglass", 6, 6, z=32)
-        h.dome(0, -18, 17, "redglass", h=12)
-        for x, y, r, seed in holes:
-            h.hole(x, y, r, seed)
+    for k, s in enumerate((-1, 1)):
+        with h.at(s * gap, 0):
+            if there[k]:
+                half(h, s, aim, teeth[k], there[k])
+    for x, y, r, seed in holes:
+        h.hole(x, y, r, seed)
+    if not gap:
+        line = [(at[0] + x, at[1] + y) for x, y in SEAM]
+        h.over.append(lambda sc: [sc.bolt(line[i:i + 2], "magenta", 4, 3, i) for i in teeth[0] if i in teeth[1]])
     return h
 
 
-def ravager_fight():
+def core(sc, x, y):
+    """What the lightning comes from: behind the upper teeth, until they open."""
+    h = Hull(x, y)
+    o = [(0, -52), (26, -8), (0, 58), (-26, -8)]
+    h.add(shrink(o, -5), "obsidian", 6, 4, z=0)
+    for a, b in zip(o, o[1:] + o[:1]):
+        h.face([(-3, -6, 30), (*a, 8), (*b, 8)], "steel", .2, 1.4, 6.4)
+    h.add([(0, -26), (12, -5), (0, 30), (-12, -5)], "obsidian", 1, 2, z="top")
+    h.add([(0, -20), (8, -4), (0, 23), (-8, -4)], "magenta", .4, 1, "flat", solid=False)
+    sc.ship(h)
+
+
+def schism_fight():
     sc = Scene("edge_of_space")
-    me, turn = (560, 462), -9
-    h = ravager(1, me, ((180, 20, 13, 3), (206, 34, 9, 6)), 2, (440, 142), turn)
-    with h.at(0, 0, turn):
-        for x in (-54, -18, 18, 54):
-            sc.plume(*h.pt(x, -126), turn, 44, 12)
-        sc.ship(h)
-        sc.fire(*h.pt(184, 16), 17, 3)
-        for s in (-1, 1):  # its big guns: slow, heavy shells
-            sc.flash(*h.pt(s * 302, 230), turn, 46)
-            for d in (92, 176, 262):
-                sc.shell(*h.pt(s * 302, 230 + d), turn, 60, k=1.25)
-        air = Hull(0, 0)
-        for i, (p, *q) in enumerate((((-226, 104), (250, 300), (330, 372)), ((-164, 84), (330, 300), (424, 400)), ((232, 104), (690, 260), (668, 366)), ((-104, 62), (380, 260), (452, 300)))):
-            missile(air, *sc.trail((h.pt(*p), *q), i * 20 + 3), 1.25)
-    sc.ship(air)
-    for i, m in enumerate(h.muzzles[:14]):
+    me, at, gap = (446, 462), (480, 158), 74
+    h = schism(gap, me, holes=((-250, -96, 15, 3), (-196, 30, 12, 6), (196, 92, 10, 5)))
+    sc.lane(at[0] - gap + 36, at[0] + gap - 36, 0)
+    sc.ship(h)
+    deep = at[1] - 60
+    for i, (x, y) in enumerate(SEAM[:-1]):  # from the core to every tooth
+        for s in (-1, 1):
+            tip = at[0] + x + s * (gap + 4), at[1] + y
+            sc.bolt([(at[0], deep + (i - 3) * 15), tip], "magenta", 1.1 if i % 2 else 1.9, 7, i * 2 + s + 9)
+    core(sc, at[0], deep)
+    for i, m in enumerate(h.muzzles):
         if i % 2 == 0:
-            sc.volley(m, me, 4, 16 + i * 6, 62)
-    sc.gun(566, 414, .13, 6, 38)
+            sc.volley(m, me, 4, 16 + i * 5, 62)
+    sc.gun(449, 412, .1, 7, 36)
+    sc.sparks(480, 150, 18, 20, 3)
     sc.me(*me)
     return sc
 
 
-def ravager_states():
+def schism_states():
     sc = Scene("edge_of_space")
-    sc.lane(296, 664, 0)
-    sc.streak(300, 660, 0, 250, RGB[NM["ember"], 3], .7, 60)
-    for x in (-54, -18, 18, 54):
-        sc.plume(480 + x, 16, 0, 60, 13)
-    sc.ship(ravager(.5, (480, 900), missiles=0, at=(480, 142)))
-    yield "ITS WINGS PULLED IN, IT DIVES DOWN A MARKED LANE", sc
+    left = 0, 1, 5, 6
+    core(sc, 480, 112)
+    sc.ship(schism(0, (480, 330), (left, left), at=(480, 162)))
+    sc.sparks(480, 146, 14, 14, 3)
+    sc.me(480, 201, False)
+    yield "SHOOT A GAP INTO ITS TEETH: SAFE, AND FACING THE CORE", sc
     sc = Scene("edge_of_space")
-    sc.ship(ravager(1, (480, 900), ((-40, -60, 12, 3), (150, 40, 15, 5), (176, 60, 10, 8)), 0, (480, 96), 180))
-    for x, n in ((-54, 74), (18, 44), (54, 74)):
-        sc.plume(480 + x, 222, 180, n, 14)
-    sc.blast(498, 222, 21, 5)
-    sc.sparks(498, 222, 60, 52, 3)
-    sc.smoke(500, 206, 9, 4, .8, n=6)
-    sc.gun(486, 258, .1, 1, 30)
-    sc.me(482, 292)
-    yield "THEN IT CLIMBS PAST YOU, ITS ENGINES OPEN TO YOUR GUNS", sc
+    lost = schism(74, teeth=((0, 1, 2, 4, 5), ()), there=(range(1, 8), ()), holes=((-250, -60, 26, 3), (-200, 20, 18, 6), (-130, -60, 14, 2)))
+    at = sc.wreck(lost, 262, 186, 24, .62, .55)
+    for i, (x, y, r) in enumerate(((-250, -60, 20), (-150, 60, 15), (-210, -130, 13))):
+        sc.fire(*at(480 + x, 158 + y), r, 3 + i)
+    x0, y0 = 392, 150
+    sc.ship(schism(88, (380, 320), there=((), range(8)), at=(x0, y0)))
+    for k, w, *way in ((1, 1.8, (416, 84), (374, 128)), (3, 2.6, (420, 176), (380, 222), (396, 262)), (5, 1.8, (444, 256), (430, 318)),
+                       (6, 1.2, (464, 304), (486, 336))):  # loose lightning from its teeth
+        sc.bolt([(x0 + 92 + SEAM[k][0], y0 + SEAM[k][1]), *way], "magenta", w, 8, 20 + k)
+    sc.me(350, 304)
+    yield "ONE HALF GONE: THE OTHER FIGHTS ON, LIGHTNING AND ALL", sc
 
 
 # --- 5 Phalanx -------------------------------------------------------------------------------------
@@ -1642,8 +1609,148 @@ def cyclone_states():
     yield "A BLADE COMES OFF, SWEEPS ROUND THE SCREEN AND RETURNS", sc
 
 
-# --- 7 Barrage -------------------------------------------------------------------------------------
-GUNS = [(0, 34, 1.0), (-130, -2, .92), (130, -2, .92), (-252, -44, .84), (252, -44, .84)]  # x, y, size
+# --- 7 Vertigo -------------------------------------------------------------------------------------
+def tower(h, r, floors, turn, step, aim, z=14, rise=13, lean=3, armed=3, there=None, notch=0):
+    """A tower seen from above: triangles on top of each other, each smaller than the one below and turned step further.
+    there: the floors it still has; armed: so many floors carry guns; notch: how wide the slots in its edges are."""
+    R = [r * .747 ** k for k in range(floors)]
+    walls = [[(x, y - k * lean) for x, y in ngon(0, 0, R[k], 3, turn + step * k)] for k in range(floors)]
+    for k in there or range(floors):
+        o, z0, z1, metal = walls[k], z + k * rise, z + (k + 1) * rise, ("glass", "gunmetal")[k % 2]
+        big_one = R[k] > 90
+        roof = shrink(o, max(2.2, R[k] * .03))
+        h.block(o, roof, z0, z1, metal, tone=.5, lo=1.6, hi=6.6)
+        if k == floors - 1:  # the core
+            h.add(shrink(roof, R[k] * .1), "obsidian", 1, 2, z=z1)
+            h.add(shrink(roof, R[k] * .17), "plasma", 0, 1, "flat", solid=False, tone=-1.6)
+            h.add(shrink(roof, R[k] * .26), "plasma", 0, 1, "flat", solid=False, tone=.4)
+            break
+        up = walls[k + 1]
+        for i, v in enumerate(roof):  # what the next floor leaves free: a corner that slopes down to its tip
+            a, b = sorted(up, key=lambda p: math.dist(p, v))[:2]
+            if not step:  # the floors line up: a terrace along each edge
+                w = roof[(i + 1) % 3]
+                h.face([(*v, z1 - 4), (*w, z1 - 4), (*up[(i + 1) % 3], z1 + 1), (*up[i], z1 + 1)], metal, .2, 1.7, 5.6)
+                a, b = up[i], w
+            else:
+                h.face([(*v, z1 - 5), (*a, z1 + 1), (*b, z1 + 1)], metal, .2, 1.7, 5.6)
+                if R[k] > 60:
+                    inner = shrink([v, a, b], 5 if big_one else 3.5)
+                    h.add(inner, None, 1.8, 1.6, solid=False)
+                    n = max(2, round(R[k] / 46))
+                    for t in (q / n for q in range(1, n)):  # ribs from its outer edge in to the next floor
+                        h.groove([mix(inner[0], inner[2], t), mix(inner[0], inner[1], t) if t < .5 else mix(inner[1], inner[2], t * .9)], 1)
+            h.strip([mix(v, b, .1), mix(v, b, .95)], "plasma", 1.7 if big_one else 1)
+            h.lamp(*mix(v, mix(a, b, .5), .14), "plasma", 1.6 if big_one else 1)
+        if notch:
+            for a, b in zip(roof, roof[1:] + roof[:1]):  # a slot in the middle of each edge, as deep as the next floor lets it
+                c, u = mix(a, b, .5), mix(up[0], mix(up[1], up[2], .5), 2 / 3)
+                with h.at(*c, math.degrees(math.atan2(c[1] - u[1], c[0] - u[0])) - 90):
+                    w, d = notch / 2, R[k] * .5 - R[k + 1] * .5 + 2
+                    h.add(rect(-w - 2.5, -d, w + 2.5, 3), "gunmetal", 0, 1, "flat", z=z1 + 1.5, solid=False, tone=.6)
+                    metal, tone = ("obsidian", -1.2) if step else ("plasma", -.5)  # in line, the light of the core falls through them
+                    h.add(rect(-w, -d, w, 4), metal, 0, 1, "flat", z=z1 - 3, solid=False, tone=tone)
+                    for q in (-w, w - 1.4):
+                        h.add(rect(q, -d, q + 1.4, 2), "plasma", 0, 1, "flat", solid=False, tone=-.4)
+        for v in roof if k < armed else ():
+            a, b = sorted(up, key=lambda p: math.dist(p, v))[:2]
+            c = mix(v, mix(a, b, .5), .42) if step else mix(v, a, .5)
+            n = max(5.5, R[k] * .058)
+            h.add(ngon(*c, n + 4, 8, 22), "obsidian", 2, 2, z="top", solid=False)
+            h.aimed(*c, aim, r=n, metal="steel")
+
+
+def vertigo(turn=90, step=12, aim=(480, 470), there=range(6), sides=(1, 1), holes=(), at=(480, 150)):
+    """The great tower, and on its arms two small ones that turn the other way. turn: its lowest floor's; step: how much further
+    each floor above is turned; there, sides: the floors and side towers it still has."""
+    h = Hull(*at)
+    for s in h.both():
+        for x, w in ((-52, 34), (-96, 28), (-138, 24)):
+            h.nozzle(x, -84 + (abs(x) - 52) * .06, w, 20, 0, "plasma")
+        x, end = (-236, [(-250, -78), (-268, -52), (-250, -28)]) if sides[s] else (-180, [(-196, -82), (-182, -66), (-204, -50), (-188, -36)])
+        h.add([(0, -92), *end, (0, 10)], "obsidian", 8, 6, z=0)  # the arm, or its torn stump
+        h.panels((-20, -84), (x, -72), (x, -37), (-20, -4), -x // 25, 3, 5, busy=.25)
+        for y in (-66, -40):
+            h.tube([(-150, y), (x + (10 if sides[s] else -12), y + 2)], 6, "gunmetal", z=8, clamps=16)
+    for k, s in enumerate((-1, 1)):
+        if sides[k]:
+            with h.at(s * 246, -50):
+                tower(h, 84, 4, turn, -step * s, aim, 10, 10, 2, 1)
+    tower(h, 186, 6, turn, step, aim, there=there, notch=13)
+    for x, y, r, seed in holes:
+        h.hole(x, y, r, seed)
+    return h
+
+
+def vertigo_fight():
+    sc = Scene("alien_wastes")
+    me = 566, 466
+    h = vertigo(90, 12, me, holes=((-72, 60, 15, 4), (-56, 84, 11, 9), (262, -14, 11, 6)))
+    sc.ship(h, .6)
+    for k in range(3):  # its corners leave long spirals of shots, the side towers' go the other way
+        for j in range(26):
+            sc.ball(*pol(480, 150, 198 + j * 17, 90 + k * 120 - j * 5))
+        for j in range(9):
+            for s in (-1, 1):
+                x, y = pol(480 + s * 246, 100, 92 + j * 18, 90 + k * 120 + s * j * 9)
+                if math.dist((x, y), (480, 150)) > 190:
+                    sc.ball(x, y, 3)
+    sc.gun(560, 414, -.12, 5, 36)
+    sc.sparks(532, 232, 18, 20, 3)
+    sc.me(*me)
+    return sc
+
+
+def vertigo_states():
+    sc = Scene("alien_wastes")
+    sc.ship(vertigo(30, 0, (480, 300)), .6)
+    for a in (30, 150, 270):
+        sc.beam(pol(480, 150, 178, a), pol(480, 150, 900, a), 13, "plasma", 14)
+    sc.gun(480, 262, 0, 3, 30)
+    sc.me(480, 304)
+    yield "ITS FLOORS LINE UP: THREE BEAMS, AND A LANE TO THE CORE", sc
+    sc = Scene("alien_wastes")
+    for k, x, y, turn, tear in ((0, 286, 236, 40, 62), (1, 690, 262, -28, 44)):  # the two floors it has lost
+        h = Hull(480, 270)
+        tower(h, 186, 6, 90, 12, (480, 540), there=(k,), notch=13)
+        h.hole(0, 0, tear, 3 + k)
+        at = sc.wreck(h, x, y, turn, .8, .55)
+        for i, a in enumerate((80, 200, 320)):
+            sc.fire(*at(*pol(480, 270, tear + 12, a + k * 50)), 13 - i * 2, i + k * 4)
+    sc.ship(vertigo(90, 12, (480, 320), range(2, 6), (0, 1)), .6)
+    sc.fire(286, 88, 13, 3)
+    yield "TWO FLOORS GONE: WHAT IS LEFT TURNS FASTER", sc
+
+
+# --- 8 Zenith --------------------------------------------------------------------------------------
+RADIUS, RISE = 640, -378  # a disc so big that its middle lies this far above the screen
+
+
+def fighter(h, x, y, turn=0, k=1.0):
+    """One of its fighters, 30 px wide, nose toward +y."""
+    with h.at(x, y, turn, k):
+        z = h.level(0, 0) + 3
+        for s in (-1, 1):
+            h.face([(0, 9, z + 4), (0, -9, z + 4), (s * 15, -14, z), (s * 11, -2, z)], "crimson", .5 if s < 0 else -.4, 2, 5.6)
+            h.add([(s * 14, -14), (s * 15.5, -14), (s * 12, 5), (s * 10.5, 5)], "gunmetal", 2, 1, z=z)
+        h.add([(-3, -12), (3, -12), (4, 2), (0, 16), (-4, 2)], "obsidian", 5, 3, z=z + 2, tone=1.2)
+        h.add(rect(-2, -14, 2, -11), "ember", 0, 1, "flat", z=z + 4)
+        h.add([(-1.5, 3), (1.5, 3), (0, 9)], "ember", 0, 1, "flat", solid=False)
+
+
+def flight(sc, paths, k=1.1):
+    """Fighters in the air, each at the end of its path."""
+    air = Hull(0, 0)
+    for i, q in enumerate(paths):
+        c = curve(q, 9)
+        turn = bearing(c[-3], c[-1])
+        for j, (x, y) in enumerate(c[:-1]):
+            t = j / len(c)
+            sc.puff(x, y, 3.4 * (1.7 - t), i * 9 + j, (70, 66, 82), .1 + .45 * t)
+        with air.at(*c[-1], turn, k):
+            sc.plume(*air.pt(0, -12), turn, 24, 4)
+        fighter(air, *c[-1], turn, k)
+    sc.ship(air)
 
 
 def triple(h, x, y, turn=0, k=1.0, z=22, barrels=(1, 1, 1), hot=0, back=0):
@@ -1682,56 +1789,6 @@ def triple(h, x, y, turn=0, k=1.0, z=22, barrels=(1, 1, 1), hot=0, back=0):
         h.lamp(0, -6, "ember", 3)
 
 
-def barrage(aim=(480, 470), holes=(), there=(1,) * 5, hot=0, back=0, at=(480, 132)):
-    """Five turrets on one broad hull. there: which of them it still has, the middle one first."""
-    h = Hull(*at)
-    for s in h.both():
-        for x, y, w in ((-22, -98, 34), (-62, -98, 34), (-168, -106, 26), (-198, -106, 26), (-296, -90, 22)):
-            h.nozzle(x, y, w, 19, 0, "ember")
-        h.add([(1, -96), (-84, -96), (-100, -108), (-312, -100), (-328, -82), (-328, -28), (-300, 0), (-206, 26), (-186, 44), (-86, 66), (-58, 92), (1, 100)], "obsidian", 8, 6, z=0)
-        h.add([(1, -84), (-84, -84), (-104, -98), (-306, -90), (-316, -78), (-316, -34), (-294, -10), (-200, 14), (-178, 32), (-80, 54), (-50, 78), (1, 86)], "gunmetal", 8, 9, z=6)
-        for a, b, c, d, nu, nv, seed in (((-84, -82), (1, -82), (1, 80), (-84, 50), 3, 5, 4), ((-184, -92), (-88, -92), (-88, 50), (-184, 28), 4, 5, 6), ((-306, -84), (-188, -90), (-188, 24), (-306, -18), 5, 4, 8)):
-            h.panels(a, b, c, d, nu, nv, seed, busy=.2)
-        for x0, x1 in ((-148, -106), (-262, -218)):  # heat sinks along the rear edge
-            h.add(rect(x0, -92, x1, -74, 2), "obsidian", -2, 1, "flat", solid=False)
-            for x in range(x0 + 4, x1 - 1, 5):
-                h.add(rect(x, -90, x + 2, -76), "ember", 0, 1, "flat", solid=False)
-        h.strip([(-206, 20), (-298, -6)], "ember", 1.8)
-        h.strip([(-86, 60), (-180, 38)], "ember", 1.8)
-        h.paint([(-328, -82), (-312, -100), (-300, -100), (-300, 0), (-328, -28)], "crimson")
-        for x, y in ((-68, -44), (-194, -52)):  # shell lifts between the turrets
-            q = [(x - 15, y - 24), (x + 15, y - 24), (x + 19, y + 12), (x + 9, y + 24), (x - 9, y + 24), (x - 19, y + 12)]
-            h.block(q, shrink(q, 6), 14, 26, "steel", up=.2)
-            h.add(rect(x - 7, y - 14, x + 7, y + 8), "obsidian", -3, 1, "flat", solid=False, tone=-1)
-            for u in (x - 3.4, x + 3.4):
-                h.add([(u - 2.4, y - 11), (u + 2.4, y - 11), (u + 2.4, y + 1), (u, y + 6), (u - 2.4, y + 1)], "gold", 3, 2, "dome", solid=False)
-        for x, y in ((-64, 62), (-192, 20)):
-            h.add(ngon(x, y, 14, 8, 22), "obsidian", 3, 2, z="top")
-            h.aimed(x, y, aim, r=8, metal="steel")
-    # the bridge
-    o = [(-26, -100), (26, -100), (36, -78), (26, -44), (-26, -44), (-36, -78)]
-    h.block(o, shrink(o, 9), 14, 36, "steel", up=.2)
-    h.add([(-19, -57), (19, -57), (22, -48), (-22, -48)], "redglass", 1, 1, z=28, tone=1)
-    h.vent(0, -79, 20, 9)
-    for (x, y, k), ok in zip(GUNS, there):
-        if ok:
-            triple(h, x, y, bearing(h.pt(x, y), aim), k, 24, hot=hot, back=back)
-        else:
-            h.add(ngon(x, y, 58 * k, 16, 11), "obsidian", 5, 4, z=16)
-            h.add(ngon(x, y, 48 * k, 16, 11), "obsidian", -8, 3, solid=False, tone=-2)
-    for x, y, r, seed in holes:
-        h.hole(x, y, r, seed)
-    return h
-
-
-def impact(sc, x, y, r, n, a0=0, seed=1, far=30):
-    """A shell comes down: fire, a crater, and a ring of n shots."""
-    sc.dim(np.hypot(X - x, (Y - y) * 1.2) < r * 1.25, .45)
-    sc.blast(x, y, r, seed)
-    sc.smoke(x, y - r * .5, r * .5, seed, .6, n=6)
-    sc.ring(x, y, far, n, a0)
-
-
 def shots(sc, muzzles, aim, flying=(), fire=True):
     """The barrels of one turret: their fire, and shells so many px on their way."""
     turn = bearing(muzzles[1], aim)
@@ -1741,57 +1798,6 @@ def shots(sc, muzzles, aim, flying=(), fire=True):
             sc.flash(x, y, turn, 48 if k == 1 else 40)
         for d in flying:
             sc.shell(x - math.sin(a) * (d + k * 9), y + math.cos(a) * (d + k * 9), turn, 50)
-
-
-def barrage_fight():
-    sc = Scene("alien_wastes")
-    me = 330, 456
-    h = barrage(me, ((-270, -62, 14, 4), (-232, -18, 11, 6), (-150, -78, 10, 9)), (1, 1, 1, 0, 1), .5)
-    for x, y in ((262, 424), (396, 422), (212, 496), (456, 490)):
-        sc.target(x, y, 27)
-    impact(sc, 604, 450, 27, 12, 8, 3, 58)
-    impact(sc, 100, 412, 24, 12, 0, 7, 44)
-    impact(sc, 742, 504, 20, 0, 0, 11)
-    sc.ship(h, 1)
-    sc.fire(230, 90, 36, 5)
-    sc.fire(252, 114, 20, 8)
-    shots(sc, h.muzzles[8:11], me, (96,))
-    shots(sc, h.muzzles[11:14], me, (64,), False)
-    shots(sc, h.muzzles[14:17], me, (150,))
-    for i in range(0, 8, 2):
-        sc.volley(h.muzzles[i], me, 3, 20 + i * 6, 58)
-    sc.gun(320, 408, -.25, 6, 38)
-    sc.me(*me)
-    return sc
-
-
-def barrage_states():
-    sc = Scene("alien_wastes")
-    h = barrage((480, 9999), hot=1, back=7, at=(480, 112))
-    sc.ship(h, 1)
-    for i in range(8, 23, 3):
-        shots(sc, h.muzzles[i:i + 3], (h.muzzles[i + 1][0], 9999), (92,))
-    yield "ALL 15 BARRELS AT ONCE: FLY BETWEEN THE SHELLS", sc
-    sc = Scene("alien_wastes")
-    me = 420, 420
-    h = barrage(me, ((-150, 40, 16, 3), (-100, -40, 13, 5), (-176, -20, 12, 8)), (1, 0, 1, 1, 1), at=(480, 122))
-    sc.ship(h, 1)
-    for x, y, r, k in ((350, 118, 46, 3), (316, 96, 24, 6), (390, 90, 20, 9)):
-        sc.fire(x, y, r, k)
-    off = Hull(480, 200)
-    triple(off, 0, 0, 0, .92, 20, (1, 1, 0))
-    sc.wreck(off, 262, 246, 118, .96, .8)
-    sc.smoke(290, 214, 13, 4, .7, n=5, dx=.5)
-    sc.blast(300, 214, 17, 12)
-    sc.sparks(340, 150, 130, 130, 4)
-    shots(sc, h.muzzles[11:14], me)
-    for i in range(0, 8, 2):
-        sc.volley(h.muzzles[i], me, 3, 20 + i * 6, 50)
-    yield "A MAGAZINE BLOWS AND THROWS ITS TURRET OFF THE SHIP", sc
-
-
-# --- 8 Zenith --------------------------------------------------------------------------------------
-RADIUS, RISE = 640, -378  # a disc so big that its middle lies this far above the screen
 
 
 def seg(h, r0, z0, r1, z1, a0, a1, metal, tone=0, gap=.1, **k):
@@ -2009,13 +2015,13 @@ class Boss(typing.NamedTuple):
 
 
 BOSSES = {
-    "armada": Boss(
-        "ocean", "A carrier with two decks", "gunmetal steel crimson plasma", armada,
-        ("16 fighters, launched in pairs", "some race at you down the runway", "12 twin turrets in crossfire"),
-        ("thick rims round both decks", "a deck that lives sends more"),
-        ("parked fighters set each other off", "a hole in the runway stops it", "without decks the hull is bare"),
-        ((182, 46, "twin turret"), (258, 82, "runway"), (375, 95, "joint"), (480, 124, "command tower"), (640, 82, "parked fighter")),
-        ((322, 238, "armoured rim"), (434, 198, "small turret"), (702, 291, "launch gate"))),
+    "solstice": Boss(
+        "ocean", "A captive star in a ring of armour", "ivory gold gunmetal ember", solstice,
+        ("the light of its star burns", "the ring turns, the shafts sweep", "8 twin turrets on the ring"),
+        ("eight blocks of thick armour", "the ring turns damage away"),
+        ("the magnets, under a lost block", "without them the star breaks out", "and melts its own ship"),
+        ((262, 166, "spear"), (430, 46, "twin turret"), (480, 160, "the star"), (564, 46, "armoured block"), (697, 143, "fin")),
+        ((396, 252, "its light gets out here"), (501, 246, "magnet"), (566, 292, "plated front"))),
     "amethyst": Boss(
         "earth", "Nine cut stones on one spine", "violet gunmetal steel magenta", amethyst,
         ("nine beams sweep down the screen", "the stones fly off and cage you", "8 twin turrets on the spine"),
@@ -2030,13 +2036,13 @@ BOSSES = {
         ("a silo while it is open", "its missile tears up the wing", "a broken silo can't shut again"),
         ((195, 95, "turret, out"), (290, 113, "silo, open"), (413, 78, "engine"), (480, 120, "bomb bay"), (636, 76, "turret, shut"), (740, 60, "fin")),
         ((300, 190, "warning light"), (480, 230, "visor"), (560, 205, "silo, shut"), (732, 122, "mirror-black armour"))),
-    "ravager": Boss(
-        "edge_of_space", "A gunship that never sits still", "crimson obsidian gunmetal ember", ravager,
-        ("2 long cannons, slow heavy shells", "a dive through the whole screen", "6 missiles, 6 twin turrets"),
-        ("it moves all the time", "its front edges are plated"),
-        ("its engines, after every dive", "missiles still under its wings", "a wing: it flies on, but limps"),
-        ((178, 195, "long cannon"), (328, 170, "twin turret"), (428, 16, "engines"), (480, 123, "reactor"), (553, 135, "air intake"), (622, 29, "tail")),
-        ((178, 355, "muzzle"), (313, 246, "missile"), (480, 250, "cockpit"), (640, 217, "plated edge"))),
+    "schism": Boss(
+        "edge_of_space", "One hull, torn in two", "crimson steel gunmetal magenta", schism,
+        ("its halves snap shut on you", "lightning between its teeth", "8 twin turrets, from both sides"),
+        ("shut, its teeth hide the core", "each half fights on alone"),
+        ("the core, while it is open", "broken teeth leave a gap for you", "a lost plate takes others along"),
+        ((210, 26, "armour plate"), (351, 53, "twin turret"), (440, 60, "steel teeth"), (484, 106, "behind them: the core"), (663, 60, "light between the plates")),
+        ((236, 200, "splinter"), (482, 258, "the crack"), (707, 177, "strut"))),
     "phalanx": Boss(
         "space", "31 shields and one mind", "steel teal gold acid", phalanx,
         ("a ring round you, firing inwards", "a spear of ten shields rams you", "6 twin turrets"),
@@ -2051,13 +2057,13 @@ BOSSES = {
         ("hits against the spin brake it", "stopped, its eye opens for 4 s", "a lost blade makes it wobble"),
         ((350, 125, "rear blade"), (452, 68, "twin turret"), (480, 200, "eye, shut"), (548, 28, "front blade")),
         ((372, 244, "line of light"), (512, 244, "armoured hub"), (612, 300, "twin turret"))),
-    "barrage": Boss(
-        "alien_wastes", "Five triple turrets on one hull", "steel gunmetal crimson ember", barrage,
-        ("15 heavy barrels on marked places", "shells burst into rings of shots", "all 15 at once, down the screen"),
-        ("thick faces on every turret", "4 small turrets cover the gaps"),
-        ("barrels come off one by one", "the shell lifts, while they load", "a magazine throws its turret off"),
-        ((159, 75, "side armour"), (286, 74, "shell lift"), (354, 48, "heat sink"), (480, 60, "bridge"), (611, 124, "triple turret")),
-        ((273, 187, "barrel"), (416, 192, "small turret"), (480, 160, "magazine under it"))),
+    "vertigo": Boss(
+        "alien_wastes", "A twisted tower, seen from above", "glass gunmetal steel plasma", vertigo,
+        ("spirals of shots, left and right", "3 beams when its floors line up", "15 small turrets aim at you"),
+        ("its core is five floors deep", "a hole you shot turns away"),
+        ("floor by floor, from outside in", "the lane, when the slots line up", "a lost side tower: less to dodge"),
+        ((234, 95, "side tower"), (364, 104, "twin turret"), (431, 50, "engine"), (480, 135, "the core"), (560, 84, "lowest floor"), (655, 95, "arm")),
+        ((406, 187, "slot"), (447, 236, "second floor"), (520, 236, "strip of light"))),
     "zenith": Boss(
         "alien_city", "The mothership, one side at a time", "gunmetal steel crimson ember", zenith,
         ("8 sides, 4 kinds of weapons", "triple turrets, fighters, silos", "a gallery of guns round the rim"),
@@ -2157,6 +2163,12 @@ def sheet(job):
     left = 480 - (WIDE - GAP * 2) // 4
     c, on, shine = hull.lit()
     glow = blur(c * shine[..., None], 5) * .55
+    if hull.over:
+        sc = Scene()
+        sc.c = c.copy()
+        for f in hull.over:
+            f(sc)
+        on, c, glow = on | (sc.c != c).any(2), sc.c, glow + sc.light
     box = np.s_[top:deep, left:left + (WIDE - GAP * 2) // 2]
     twice = lambda q: q[box].repeat(2, 0).repeat(2, 1)
     paper = np.asarray(im.crop((GAP, y0, WIDE - GAP, y0 + (deep - top) * 2)), F)
