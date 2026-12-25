@@ -1,0 +1,22 @@
+{
+	"sprite": "shutter.png",
+	"mask": "shutter_parts.png",
+	"guns": [],
+	"pivot": [
+		33,
+		33
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "leaf",
+			"color": "#ffffff"
+		},
+		{
+			"name": "bolt",
+			"parent": "leaf",
+			"armor": 5,
+			"color": "#00ff4a"
+		}
+	]
+}

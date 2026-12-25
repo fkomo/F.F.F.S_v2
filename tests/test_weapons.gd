@@ -1847,19 +1847,143 @@ func _boss_check() -> bool:
 		assert(boss_frames < 600, "boss arrives once the sky is clear")
 		return false
 	assert(main.boss.load_error == "", main.boss.load_error)
-	assert(main.get_tree().get_nodes_in_group("enemies").size() == 1, "no wave enemies with it")
+	var ships := func() -> int:  # a body of its own limbs doesn't count
+		return main.get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.minor).size()
+	assert(ships.call() == 1, "no wave enemies with it")
 	var bs = main.boss
-	assert(bs.shield_max == main.BOSS_SHIELD and bs.gun_positions().size() >= 8, "boss: big shield, many guns")
+	assert(bs.shield_max == main.BOSS_SHIELD, "boss: big shield")
 	assert(is_equal_approx(bs.health(), 1.0), "boss: full health bar on arrival")
+	bs.shield = 0.0
+	bs.shield_regen = 0.0
+	bs._throw_t = INF
 	for k in 60 * 20:
-		bs._tick(1.0 / 60)
-	assert(is_instance_valid(bs) and absf(bs.position.y - main.BOSS_Y) < bs.BOSS_BOB + 2.0, "boss hovers, doesn't fly past")
+		_boss_step(bs)
+	assert(is_instance_valid(bs) and absf(bs.position.y - bs.hover_y) < 20.0, "boss hovers, doesn't fly past")
 	main._spawning(1.0)
-	assert(main.get_tree().get_nodes_in_group("enemies").size() == 1, "nothing else while the boss fights")
-	bs.free()
+	assert(ships.call() == 1, "nothing else while the boss fights")
+	_cyclone(bs)
+	assert(not is_instance_valid(bs) or bs.is_queued_for_deletion(), "the Cyclone is down")
+	for l in main.get_tree().get_nodes_in_group("enemies"):
+		l.free()
 	main._spawning(1.0)
 	assert(not main.boss_fight and main.cleared, "boss gone: the stage is won")
 
 	print("weapon tests OK")
 	quit()
 	return false
+
+
+func _boss_step(bs: Node2D) -> void:
+	for l in [bs] + bs.front_blades + bs.rear_blades + [bs.eye] + bs.shutters:
+		if is_instance_valid(l) and not l.is_queued_for_deletion():
+			if l.dirty:
+				l.dirty = false
+				l.resolve()
+			l._tick(1.0 / 60)
+
+
+## The boss of the alien descent: its rotor, its eye, its thrown blades (cyclone.gd, blade.gd).
+func _cyclone(bs: Node2D) -> void:
+	assert(bs.front_blades.size() == 3 and bs.rear_blades.size() == 3 and bs.shutters.size() == 2, "all its bodies")
+	for l in bs.front_blades + bs.rear_blades + [bs.eye] + bs.shutters:
+		assert(l.load_error == "" and l.minor and l.kin == bs.kin, "a limb of it: " + l.load_error)
+	assert(bs.gun_positions().is_empty() and bs.front_blades[0].gun_positions().size() == 6, "the guns are on the blades")
+	assert(bs.phase == bs.TURNING and not bs._winding, "up to speed")
+
+	# a hit pushes the way the shot flies: brakes it where the blades come down, speeds it up on the other side
+	var down := Vector2(100.0 * bs.way, 60.0)
+	bs.mark = bs.position + Vector2(down.x, 300.0)
+	var was: float = absf(bs.rate)
+	for k in 10:
+		bs.pushed(bs.position + down, 1.0)
+		_boss_step(bs)
+	assert(absf(bs.rate) < was, "braked")
+	was = absf(bs.rate)
+	bs.mark = bs.position + Vector2(-down.x, 300.0)
+	for k in 10:
+		bs.pushed(bs.position + Vector2(-down.x, down.y), 1.0)
+		_boss_step(bs)
+	assert(absf(bs.rate) > was, "sped up")
+	was = absf(bs.rate)
+	bs._push = 0.0
+	bs.mark = Vector2(bs.position.x, bs.position.y + 300.0)
+	bs.pushed(bs.position + Vector2(0, 100), 1.0)
+	assert(absf(bs._push) < 0.0001, "a hit in the middle does nothing")
+	var tip: Node2D = bs.front_blades[0]
+	bs.mark = tip.position + Vector2(5, 300)
+	for y in range(-tip.H / 2, tip.H / 2, 3):
+		tip.hit(Vector2(0, y))
+	assert(bs._push != 0.0, "hits on a front blade are what pushes it")
+
+	# shot to a standstill: the lane to the eye is free, the shutters aside, the eye can be hit
+	bs._push = 0.0
+	bs.rate = 0.0
+	var turned: float = bs.way
+	_boss_step(bs)
+	assert(bs.phase == bs.OPEN, "stopped")
+	for k in 90:
+		_boss_step(bs)
+	assert(bs.gape == 1.0 and bs.shutters.all(func(s): return s.intangible) and not bs.eye.intangible, "the eye is bare")
+	for x in range(-8, 9, 4):
+		var p: Vector2 = bs.position + Vector2(x, 260.0)
+		var struck: Node2D = null
+		while struck == null and p.y > bs.position.y - 100.0:
+			p.y -= 1.0
+			for l in bs.front_blades + bs.rear_blades + [bs, bs.eye]:
+				if l.part_at(l.to_local(p)) >= 0:
+					struck = l
+		assert(struck == bs.eye, "nothing in the way of the eye, %d px off its middle" % x)
+
+	# it stands only so much in one opening, then it is out of reach and the rotor starts the other way
+	var hp: float = bs.eye.integrity()
+	var k0 := 0
+	while not bs._flinched and k0 < 60:
+		k0 += 1
+		bs.eye.blast(Vector2(randf_range(-20, 20), randf_range(-20, 20)), 5)
+		_boss_step(bs)
+	_boss_step(bs)
+	assert(bs._flinched and bs.eye.intangible, "it flinches")
+	assert(bs.eye.integrity() < hp - bs.FLINCH and bs.eye.integrity() > hp - bs.FLINCH - 0.1, "after a share of it")
+	assert(is_equal_approx(bs.health(), bs.eye.integrity()), "which the boss bar shows")
+	for k in 60:
+		_boss_step(bs)
+	assert(bs.phase == bs.TURNING and bs.gape == 0.0 and bs.way == -turned, "shut, and it turns the other way")
+
+	# a thrown blade shows its path, goes round and comes home
+	var b: Node2D = bs.front_blades[1]
+	b.throw_out(bs.way)
+	_boss_step(bs)
+	assert(b.path.size() > 10, "the path is shown first")
+	var far := 0.0
+	for k in 60 * 7:
+		_boss_step(bs)
+		far = maxf(far, b.position.distance_to(bs.position))
+		if b.state == b.OUT:
+			for l in bs.front_blades + bs.rear_blades:
+				for y in range(396, 477, 4):  # as tall as the player
+					assert(l.part_at(l.to_local(Vector2(480, y))) < 0, "inside its loop, below the boss, you are safe")
+		if b.state == b.OUT:
+			for l in bs.front_blades + bs.rear_blades:
+				for y in range(396, 477, 4):  # as tall as the player
+					assert(l.part_at(l.to_local(Vector2(480, y))) < 0, "inside its loop, below the boss, you are safe")
+	assert(far > 250.0 and b.state == b.HELD and b.position.distance_to(bs.position) < bs.SPAN, "round the screen and back")
+
+	# without two of its front blades it can't close again, and the eye fires
+	var shots := [0]
+	bs.spat.connect(func(_p, _d): shots[0] += 1)
+	for i in 2:
+		for k in 4:  # its hull takes three
+			bs.front_blades[i].blast(Vector2.ZERO, 300)
+	for k in 60 * 5:
+		_boss_step(bs)
+	assert(bs.phase == bs.BARE and bs.gape == 1.0 and not bs.eye.intangible, "the eye stays bare")
+	assert(shots[0] >= 9, "and fires")
+	assert(bs.fury() > 1.5, "the last blade fires faster")
+
+	# it goes down with its eye
+	for k in 4:
+		bs.eye.blast(Vector2.ZERO, 300)
+	for k in 60 * 20:
+		if bs.is_queued_for_deletion():
+			break
+		_boss_step(bs)

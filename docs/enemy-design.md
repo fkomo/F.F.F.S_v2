@@ -78,13 +78,14 @@ Design rules:
   rams. Once it is past the player, or after 4 s, it falls like any other. Out of fuel, it just falls (`_dive`, `enemy.gd`).
 - **How a ship turns** (`enemy._turn`). Velocity never comes from where the nose points: every ship flies wherever it is
   headed (its place in the formation, an attack run, the boss's sweep), in any direction.
-  - Most ships (Kite, Liner, the boss) **bank** toward lost lift and fire at the player.
+  - Most ships (Kite, Liner, the Crescent) **bank** toward lost lift and fire at the player.
   - `"spin": [lo, hi]` (Lantern, Triskel, Warden, War Halo, Urchin, Hive, Lodestone, Colony): it **spins** all the time instead of banking, at a speed
     picked from that range (rad/s), either way round. Every 2 to 6 s (`SPIN_HOLD`) it eases round (`SPIN_ACCEL`,
     1.5 rad/s per s) to the other way, at a new speed from the range. Its guns fire at the player whatever way they point.
   - `"face": true` (Rift, Prism, Eclipse, Skew, Maw, Wraith, Facet): it **turns slowly to face the player** with its `"front"`, at most
     0.8 rad/s (`FACE_TURN`; the Maw 0.5, the Facet 0.4, a wasp 5; toward `Enemy.mark`, where main says the player is), and fires only **straight ahead**,
     along its front. A player who keeps moving stays out of its line of fire.
+  - The Cyclone's hub stays upright; its rotors turn round it (section 11).
   - The Serpent's head flies the way it points, and its links trail it (section 14).
   - Lopsided losses swing a spinning or facing ship sideways instead of banking it (`WOBBLE`).
   - `"mirror": true` (Skew): half of them come x-mirrored (`main.spawn_enemy`; `flipped` in `destructible.gd` flips the
@@ -221,6 +222,7 @@ Design rules:
     | Facet | shoulders and keel, the upper end of each mirror |
     | Gemini | the whole outer edge of both |
     | Colony | a shell round every cell, the middle one between the necks; the necks are bare |
+    | Cyclone | outer edges and tips of all six blades, blocks round the hub, a strip on each shutter; the eye has none |
 
     Most ships are 15 to 35 % plated (the Serpent's tank link 10 %, the Wraith 11 %, Maw's skull under 10 %); each keeps its weak point (core, eye, dome or tank) and some hull bare.
 
@@ -320,9 +322,46 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
 
 ## 11. Bosses
 
-The boss is an ordinary enemy body with `hover_y` set (`enemy.gd`), so every mechanic above
-applies to it unchanged. Each stage names its boss (`boss` in `stages/stages.gd`); today every stage uses the
-**Crescent** (`tools/gen_boss.py`, `enemies/crescent/`):
+A boss is an ordinary enemy body with `hover_y` set (`enemy.gd`), so every mechanic above applies to it unchanged. It can
+have a script of its own (`MINDS`) and limbs, like the ships of section 14. Each stage names its boss (`boss` in
+`stages/stages.gd`). Eight are planned, one per stage ([`todo/bosses-max.md`](todo/bosses-max.md)); until the others are
+built, every stage uses the **Cyclone**.
+
+### Cyclone
+
+`cyclone.gd`, `blade.gd`, `enemies/cyclone/`, `tools/gen_warships.py`. A hub with an eye behind two shutters, and two rotors of
+three blades each that turn against each other. About 420 px across.
+
+- **Bodies:** ten: the hub, and as its limbs six blades, the eye and two shutters. Every plain hull pixel takes 3 hits (`hull: 3`),
+  about a third of the hub and the blades is plated, and there are no tanks.
+- **Attacks:**
+  - Each front blade has three twin turrets. The two inner ones aim at the player. The outer one fires straight out in bursts, and
+    the spin (0.9 rad/s, `SPIN`) bends them into spirals.
+  - Every 9 to 13 s (`THROW`) it throws a front blade: a dashed line shows the path for 1.4 s, then the blade flies once
+    round the screen in 4.6 s, lengthwise along that line, and returns to its place. Meanwhile the hub rises 45 px (`RISE`): inside
+    the loop, below the boss, and in the corners you are safe from the blades.
+- **The way in: hits push the front rotor** the way the shot flies (`pushed`). On the side where its blades come down toward
+  the player they brake it, on the other side they speed it up, at most to 1.7 x; in the middle they do nothing. Braking throws sparks and
+  grinds. Left alone for 1 s, it slowly comes back to speed.
+- **Stopped**, both rotors settle with a gap in front of the hub, the shutters slide aside and the eye (critical) is bare for
+  4 s (`OPEN_TIME`). Once it has lost 17 % in one opening (`FLINCH`) it goes dark, can't be hit, and the shutters close early: so it takes
+  about six openings. Then the rotor starts again, the other way round.
+- **The other way in: the blades.** A blade shot through leaves a stump that turns on until its root is gone. Each front blade cut
+  short makes the others fire 30 % faster (`FURY`), and the boss lurches as it turns. With fewer than two front blades it can't shut its eye
+  any more: the rear rotor races, and the eye itself glows, then fires three spirals for 1.6 of every 3 s.
+- It goes down with its eye, with its hub, or without any blade left. The boss bar shows whichever is closer (`health()`).
+- **Measured time to kill** (scripted, invulnerable player who aims almost perfectly; the script isn't in the repo). It varies with where the rotor stands:
+
+  | Player | Time |
+  |---|---|
+  | gun only, braking | ~95 to 140 s |
+  | gun, and rockets into the open eye | ~90 to 130 s |
+  | gun only, sweeping or staying in the middle | not down after 120 s, eye hardly touched |
+
+### Crescent
+
+The first boss (`CRESCENT` in `stages/stages.gd`, `tools/gen_boss.py`, `enemies/crescent/`). It is kept, but no stage uses it
+now:
 
 - **What it is:** a 560 x 250 px ship (~10x a normal enemy's area) made of 46 parts, with 12
   guns, 4 fuel tanks (crater radius 14, force ~23) and 16 % armor. Its plain hull takes 2 hits per pixel (`hull: 2`).
@@ -348,25 +387,27 @@ applies to it unchanged. Each stage names its boss (`boss` in `stages/stages.gd`
   | gun only, aimed at the tanks | ~37 s |
   | gun + 6 rockets, aimed at the tanks | ~11 s |
 
-**When it comes** (`main._spawning`):
+### When a boss comes
+
+`main._spawning`:
 
 - After `WAVES_PER_STAGE` (10) waves, no new enemies spawn.
-- Once the sky is clear, the boss comes down to `BOSS_Y` and sweeps side to side, moving up and down up to 40 px
-  around it as it goes (`BOSS_BOB`, `enemy.gd`). It never flies
+- Once the sky is clear, the boss comes down to its `hover_y` (`BOSS_Y`, unless it has its own: the Cyclone's is 190) and sweeps side to
+  side, moving up and down a little as it goes (`BOSS_BOB`, 40 px, in `enemy.gd`; the Cyclone 15). It never flies
   past; it stays until it is brought down (or the player dies).
 - When it is gone, it leaves a choice of three crates ([`weapon-design.md`](weapon-design.md) section 15). Once one is
   taken (or after `LEAVE_WAIT`, 25 s) the player's ship flies off the top of the screen, and an intermezzo leads to the
   next stage (`main._leave`); after the last stage, the outro.
-- It gets a shield of `BOSS_SHIELD` (500) that recharges at 30 per s after 2 s without hits,
+- It gets a shield, shared by all its bodies, of `BOSS_SHIELD` (500) that recharges at 30 per s after 2 s without hits,
   and fires every 1.2 to 2.2 s.
-- It is built on a worker thread while the sky clears, because loading it takes ~0.3 s.
+- It is built on a worker thread with its limbs while the sky clears, because loading it takes ~0.3 s.
 
 **Design rules for big ships:**
 
 - **Width:** keep it under the screen width minus some room to sweep (960 px screen). Big ships
   bank less (`enemy.gd` scales the bank by 120 / width).
 - **Thin connections** (girders, struts) are great weak points, but each one cut through costs
-  a full structure check. It takes ~20 ms on the boss, because ordinary hits take a fast path
+  a full structure check. It takes ~20 ms on the Crescent, because ordinary hits take a fast path
   (`destructible._still_whole`).
 - **Armor rings:** a plate that surrounds a part cuts it off from its parent (parts connect only
   along skeleton joints). Parent the enclosed part to the plate, as the cockpit is to its frame.
@@ -509,9 +550,10 @@ dies with the nucleus in the middle (critical).
 - When the middle dies, all the other live cells go free at once. A cell flies like a wasp, has no shield, fires at the player and dies with its
   nucleus. The Colony is one kill, its cells none.
 
-**Bodies that belong to a ship** (jaws, links) are `limb.gd`: each has its own pixels, holes and tear-offs, takes shots like
+**Bodies that belong to a ship** (jaws, links, the Cyclone's blades) are `limb.gd`: each has its own pixels, holes and tear-offs, takes shots like
 any ship, and is put in its place by its `host` every frame. They share the host's shield and stun, don't push or grind their own ship (`kin`),
-can't be dragged by Gravity (`led`), and fall when it is lost. `limbs()` makes them, `main.spawn_enemy` adds them.
+can't be dragged by Gravity (`led`), and fall when it is lost. `limbs()` makes them, `main._add_limbs` adds them, for a boss too. `hold()` pins one by its
+`pivot`.
 
 **Design rule**: such an attack warns first, can be dodged, and leaves the ship open while it lasts.
 

@@ -33,10 +33,11 @@ bad-input case. Messages about leaked objects or Vulkan can be ignored.
 Generators (they overwrite their output; reimport afterwards):
 
 ```powershell
-python tools/gen_ships.py     # all enemies but the boss (names as arguments: only those)
+python tools/gen_ships.py     # all enemies but the bosses (names as arguments: only those)
 python tools/gen_sprites.py   # Classic player ship + old test plane
 python tools/talon.py         # the Talon, the second player ship
 python tools/gen_boss.py enemies/crescent   # the Crescent boss (without the folder: preview only)
+python tools/gen_warships.py  # the bosses since, for now the Cyclone (needs NumPy)
 python tools/gen_sfx.py       # sound effects -> sfx/*.wav (no Pillow needed)
 ```
 
@@ -100,6 +101,9 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
 - **`limb.gd`** (extends `enemy.gd`): a body of its own that belongs to a `host` and goes where that puts it: the Maw's jaws
   (`maw._place` pins them), the Serpent's links (`serpent_link.gd` trails the link `ahead`). It shares the host's shield.
   `minor` bodies are no kill, `led` ones are not pushed or dragged, bodies of one `kin` ignore each other.
+- **`cyclone.gd`** (extends `enemy.gd`): the boss Cyclone, its hub; it turns its rotors (`turns`, `rate`), takes `pushed()` from their
+  hits and goes through its phases (`TURNING`, `OPEN`, `BARE`). Its blades are **`blade.gd`** (extends `limb.gd`), pinned by their `pivot`
+  (`hold()`), or on their way round the screen (`state`, `path`). `spat` is a shot with an exact direction, `strained` the grinding.
 - **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
   shield; with the shield up, shots and rams drain it instead of hull pixels. It also has the moves (`dash`, `charge`) and
   regrows what `repair()` was given. `mend()` makes it whole at once (a new stage); with `away` set it flies off the
@@ -113,7 +117,7 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
   shields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair; `_offer`: the boss's three;
-  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom, whole; `level` is the one played, `stage` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the intermezzo; `_fighting()` is false while a scene plays or the ship leaves), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss: `_spawning`, `_next_wave`, `_launch`; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`), Gemini's wires (`_move_wires`), the Lodestone's pull (`_bend`, `_lure`), mirrors (`_glance`, `_bystanders`) + enemy
+  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom, whole; `level` is the one played, `stage` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the intermezzo; `_fighting()` is false while a scene plays or the ship leaves), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss: `_spawning`, `_next_wave`, `_launch`; `_add_limbs` adds a ship's other bodies; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`), Gemini's wires (`_move_wires`), the Lodestone's pull (`_bend`, `_lure`), mirrors (`_glance`, `_bystanders`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
   its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,
   `_fire_laser`, `_impact`, `_separate`, `_update_pickups`...).
@@ -129,7 +133,7 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `skip()`.
 - **`rock.gd`** (extends `destructible.gd`): an asteroid. `image(r)` draws a fresh one; it drifts, turns, and splits
   into 2 or 3 pieces (`broke`) once worn down below `SPLIT`.
-- **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, novas, drones, enemy shots, the glow before they fire, the Maw's beam, the Lancer's lane, Gemini's wire, the Lodestone's rings, spines, engine fire and the light on fuel tanks are drawn. Static functions that draw on
+- **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, novas, drones, enemy shots, the glow before they fire, the Maw's beam, the Lancer's lane, the path of the Cyclone's blade, Gemini's wire, the Lodestone's rings, spines, engine fire and the light on fuel tanks are drawn. Static functions that draw on
   the canvas they are given, so a stand-in can record them without a window.
 - **`distort.gdshader`**: bends ships and ground around wells, along railgun shots and under nova waves, below the `fx` layer.
   `main._update_distort` feeds it and hides it when nothing bends. Headless runs report its compile errors.
@@ -184,7 +188,8 @@ The full format is in [`enemies/README.md`](../enemies/README.md), the design ru
 | Folder | What |
 |---|---|
 | `enemies/<name>/` | enemies; the ones in play are listed in `ENEMY_TYPES` in `main.gd` |
-| `enemies/crescent/` | the boss (`CRESCENT` in `stages/stages.gd`, every stage's `boss` for now) |
+| `enemies/cyclone/` | the boss (`CYCLONE` in `stages/stages.gd`, every stage's `boss` for now) |
+| `enemies/crescent/` | the first boss, kept but not used (`CRESCENT`) |
 | `enemies/plane/` | an old plane, kept only because the tests use it |
 | `enemies/hammer/`, `enemies/strider/` | kept but not spawned |
 | `player/` | the player ship Classic |
@@ -198,7 +203,8 @@ Sprites and their part masks:
 shadows, AO, specular, rim light and glow spill; `assign()` maps regions to parts and `save()` writes
 all three files (snapping guns onto solid pixels). New enemies go in `tools/gen_ships.py`.
 `tools/gen_sprites.py` is the older pillow-shaded generator still used for the Classic player ship; `tools/talon.py` makes the Talon.
-`tools/gen_boss.py` builds the boss with the same renderer.
+`tools/gen_boss.py` builds the Crescent with the same renderer; `tools/gen_warships.py` the bosses since, from the height maps of
+`tools/boss_max_sketches.py`, so keep that one.
 
 ## 5. Tests
 

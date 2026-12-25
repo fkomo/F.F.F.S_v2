@@ -826,6 +826,61 @@ def wire(sc, t):
         target(sc, (222, 90), 13)
 
 
+def cyclone_ship(sc, c, k, front, rear, open_, without=None):
+    """The Cyclone at c, its rotors turned to front and rear (degrees); open_: its shutters aside; without: a blade that is away."""
+    def limb(name, at, rot, mirror=False):
+        s = Ship("cyclone/" + name, (0, 0), k)
+        d = json.load(open(os.path.join(REPO, "enemies", "cyclone", name + ".json"), encoding="utf-8"))
+        w, h = (v / k for v in s.img.size)
+        px, py = d.get("pivot", [w / 2, h / 2])
+        im = s.img.transpose(Image.FLIP_LEFT_RIGHT) if mirror else s.img
+        px = w - px if mirror else px
+        r = 200
+        big_ = Image.new("RGBA", (2 * r, 2 * r), (0, 0, 0, 0))
+        big_.paste(im, (round(r - px * k), round(r - py * k)))
+        s.img = big_.rotate(-rot, Image.NEAREST)
+        s.px = s.img.load()
+        s.ox, s.oy = round(at[0] - r), round(at[1] - r)
+        s.pos = at
+        sc.ships.append(s)
+    for i in range(3):
+        limb("rear", c, rear + 120 * i, True)
+    for i in range(3):
+        if i != without:
+            limb("blade", c, front + 120 * i)
+    limb("eye", c, 0)
+    for side in (-1, 1):
+        limb("shutter", off(c, side * 28 * k * open_, 0), 0, side > 0)
+    sc.ship("cyclone", c, k)
+
+
+def rotor(sc, t):
+    c = (150, 82)
+    if t == 1:
+        cyclone_ship(sc, c, 0.42, 5, 60, 0)
+        spin_arrow(sc, c, 80, True, CYAN)
+        me(sc, (198, 205), 0.7)
+        tracer(sc, (198, 180), (198, 126), YELLOW)
+        big(sc.md, 222, 150, "SLOWER", YELLOW)
+    else:
+        cyclone_ship(sc, c, 0.42, 22, 98, 1)
+        me(sc, (150, 205), 0.7)
+        tracer(sc, (150, 180), (150, 92), YELLOW)
+        target(sc, c, 16)
+
+
+def thrown_blade(sc, t):
+    c, m, r = (150, 62), (150, 118), (118, 78)
+    cyclone_ship(sc, c, 0.3, 60, 10, 0, without=None if t == 1 else 1)
+    for i in range(0, 60, 2):
+        p, q = ((m[0] + math.cos(v / 60 * math.tau) * r[0], m[1] + math.sin(v / 60 * math.tau) * r[1]) for v in (i, i + 1))
+        sc.glow_line(p, q, SHOT, 1, 220 if t == 1 else 110)
+    me(sc, (150, 158), 0.6)
+    if t == 2:
+        s = sc.ship("cyclone/blade", (264, 112), 0.3)
+        arrow(sc, (284, 95), (282, 135), SHOT)
+
+
 def cells_free(sc, t):
     p = me(sc, (150, 205), 0.8)
     if t == 1:
@@ -929,6 +984,10 @@ MECHANICS = [
                             ("ONE LEFT", "NO WIRE BETWEEN THEM, BUT THE OTHER", "COMES FOR YOU.")]),
     ("splitting", GREEN, cells_free, [("CUT A NECK", "OR HIT THE MIDDLE.", ""),
                                       ("CELLS FLY ON", "EACH WITH A LIVE NUCLEUS IS A SHIP", "OF ITS OWN.")]),
+    ("rotor", CYAN, rotor, [("BRAKE IT", "SHOOT THE SIDE WHERE ITS BLADES", "COME DOWN TOWARD YOU."),
+                            ("STOPPED", "ITS EYE OPENS FOR A MOMENT.", "SHOOT IT THROUGH THE GAP.")]),
+    ("thrown-blade", SHOT, thrown_blade, [("MARKS ITS PATH", "THE CYCLONE IS ABOUT TO THROW", "A BLADE ALONG THE LINE."),
+                                          ("ONCE ROUND", "STAY INSIDE THE LOOP. IT RETURNS", "TO ITS PLACE.")]),
 ]
 
 

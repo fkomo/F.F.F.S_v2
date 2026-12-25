@@ -1,6 +1,7 @@
 # Bosses: eight warships
 
-Eight bosses, one per stage. All eight are chosen, but **nothing here is built yet.**
+Eight bosses, one per stage. All eight are chosen. The **Cyclone is built**
+([`enemy-design.md`](../enemy-design.md) section 11), and every stage uses it until it has its own. The others are not built yet.
 
 All eight are warships of the fleet you already fight, grown to boss size: flat armour faces with fine seams, in the
 metals and the light of `tools/hs.py`. Each is one simple, hard shape: a ring, cut stones, a wing, a knot, tiles,
@@ -148,6 +149,7 @@ inside.
 
 351 x 348 px. Two rotors of three blades each on one hub, turning against each other.
 
+- **Built.** What differs from this sheet: `enemy-design.md` section 11 describes it as it is.
 - **Look**: bright steel blades in front, dark ones behind, a line of blue light along each. The smallest of the eight,
   and nothing on it ever stands still.
 - **Attacks**: nine twin turrets ride on the front blades, so **its spin turns their fire into spirals**, and you fly
@@ -205,13 +207,13 @@ edge.
 
 ## What they need first
 
-1. **A script of its own**: `main._spawning` builds every boss as a plain `Enemy`. It has to pick the script (`MINDS`)
-   and add the ship's `limbs()`, as `spawn_enemy` does.
-2. **The boss bar**: `health()` counts only the ship's own body. It has to count the floors, the stones or the shields
-   too.
+1. **A script of its own** (done with the Cyclone): `main._spawning` picks the script (`MINDS`) and adds the ship's `limbs()`.
+2. **The boss bar** (done with the Cyclone): `health()` counts only the ship's own body, so a boss overrides it to count its
+   floors, stones or shields too.
 3. **Tanks that are only bombs**: today a ship goes down when its last tank has blown (`out_of_fuel()`). A boss needs a
    way to say that it doesn't.
-4. **Phases**: something is lost (a loop, two floors, half the wing) and the boss fights in a new way.
+4. **Phases** (done for the Cyclone, in its script): something is lost (a loop, two floors, half the wing) and the boss
+   fights in a new way.
 5. **Ammo on the way**: crates come only from kills, so the second weapon would run dry in a fight this long.
    Containers (`cargo`) that leave ammo when cut off whole already work, on the Liner.
 6. **Speed**: cutting through a joint checks the whole hull, about 20 ms on the Crescent, and these have up to 2.8 times
@@ -219,13 +221,13 @@ edge.
    measure it there.
 
 The sprites can come from the sketches: `tools/boss_max_sketches.py` builds each ship from a height map at game size,
-with the metals and the light of the real ships. The part mask and the json are missing.
+with the metals and the light of the real ships. `tools/gen_warships.py` turns them into game files with a part mask and a
+json; it has the Cyclone.
 
 ## Where to start
 
-With the **Cyclone**. It is the smallest, and a Triskel grown big: the spin is there, and `limb.gd` can carry the rear
-rotor and the loose blade. It also brings points 1, 2 and 4 above, which the others need too. The **Vertigo** would be
-next: its floors turn round one middle as well, so it is half done by then.
+The **Cyclone** came first and brought points 1, 2 and 4 above. The **Vertigo** would be next: its floors turn round one
+middle as well, so it is half done.
 
 The **Zenith** comes last. Its silos and stones come from Nightfall and the Amethyst.
 
@@ -239,7 +241,9 @@ The **Zenith** comes last. Its silos and stones come from Nightfall and the Amet
 
 - [x] Ideas and a sheet for each
 - [x] All eight chosen
-- [ ] Decide on the first one to build
-- [ ] Points 1 to 4 of "What they need first"
-- [ ] Build them one by one: generator in `tools/`, picture of the rule, time to kill measured, `boss` set in
+- [x] Decide on the first one to build: the Cyclone
+- [x] Points 1, 2 and 4 of "What they need first"
+- [ ] Points 3 and 5, with the first boss that has tanks or lasts that long
+- [x] Cyclone
+- [ ] Build the other seven one by one: generator in `tools/`, picture of the rule, time to kill measured, `boss` set in
   `stages/stages.gd`, the documents named in the [index](../index.md) updated

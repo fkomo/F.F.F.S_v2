@@ -120,6 +120,7 @@ var intangible := false  # bullets pass (e.g. falling below them)
 var velocity := Vector2.ZERO  # debris inherits it
 var guns := PackedVector2Array()  # sprite pixel positions
 var gun_px := PackedInt32Array()  # solid pixels around each muzzle at load
+var pivot := Vector2.ZERO  # sprite point its ship holds it by (limb.hold); the middle unless the def says so
 var tail := Vector2.INF  # muzzle at the stern (player only); not a gun, but dies like one
 var tail_px := 0
 var altitude := 1.0
@@ -144,7 +145,7 @@ static var shadow_material: Material  # set for every new shadow (main.gd: the c
 # What _load and _drop_specks fill in, kept per def: reading a ship pixel by pixel takes ~50 ms
 const LOADED := ["W", "H", "img", "part", "skeleton", "count", "total", "lift", "thrust", "explosive", "armor", "hp",
 	"hull", "critical", "_tank0", "cargo", "emitter", "field_r", "spin", "faces", "front", "mirrors", "glass", "side", "centroid",
-	"joints", "guns", "gun_px", "tail", "tail_px", "_lift0", "_thrust0", "_seen", "_holes", "_lamps"]
+	"joints", "guns", "gun_px", "pivot", "tail", "tail_px", "_lift0", "_thrust0", "_seen", "_holes", "_lamps"]
 static var _loaded := {}
 var _lift0 := 0.0
 var _thrust0 := 0.0
@@ -1229,6 +1230,8 @@ func _load(def_path: String) -> String:
 			return "gun at %s is not on a part" % v
 		guns.append(v)
 		gun_px.append(_gun_solid(v))
+	var h: Array = def.get("pivot", [W / 2.0, H / 2.0])
+	pivot = Vector2(W - h[0] if flipped else h[0], h[1])
 	if def.has("tail"):
 		tail = Vector2(W - 1 - def.tail[0] if flipped else def.tail[0], def.tail[1])
 		if _part_at(int(tail.x), int(tail.y)) < 0:

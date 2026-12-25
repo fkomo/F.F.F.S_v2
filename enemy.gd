@@ -25,12 +25,14 @@ extends "res://destructible.gd"
 
 ## Hooks for ships with ways of their own: `_course` (where it flies), `_turn`, `_fire`, `limbs` (bodies that move with
 ## it) and `charge_points` (what glows before it fires). urchin.gd, hive.gd, wasp.gd, maw.gd, serpent.gd,
-## lancer.gd, wraith.gd, gemini.gd and colony.gd use them.
+## lancer.gd, wraith.gd, gemini.gd, colony.gd and the boss cyclone.gd use them.
 
 signal flung(img: Image, pos: Vector2, vel: Vector2, rot: float)  # threw a piece of itself (urchin.gd)
 signal budded(cell: Node2D)  # a piece of it flies on as a ship of its own (colony.gd)
 signal launched(pos: Vector2, rot: float)  # sent out a wasp (hive.gd)
 signal shoot(pos: Vector2, dir: Vector2)  # dir zero: aimed at the player (main._on_enemy_shoot)
+signal spat(pos: Vector2, dir: Vector2)  # a shot of a pattern: exactly along dir (blade.gd)
+signal strained(pos: Vector2)  # shots are braking its spin, here (cyclone.gd)
 signal dived(pos: Vector2)  # it gave up flying and goes for its prey
 signal crashed(pos: Vector2)  # hit the ground after a stall; main picks the effect by terrain
 
@@ -63,6 +65,7 @@ var charge := 0.0  # 0..1 as it is about to fire, for the glow at charge_points(
 var veiled := false  # its tank doesn't glow: something covers it
 var beam := {}  # a beam it aims or fires: {from, dir, on}; main._move_beams adds `end` and does the damage
 var lane := PackedVector2Array()  # from, to: the way it is about to charge (lancer.gd); main draws it
+var path := PackedVector2Array()  # the way it is about to fly (blade.gd); main draws it
 var wire := PackedVector2Array()  # from, to: a cutting wire (gemini.gd); main._move_wires does the damage once it is `live`
 var live := false
 var unseen := false  # faded out (wraith.gd): nothing that aims by itself finds it
@@ -275,6 +278,11 @@ func _reload(delta: float, warn: float) -> bool:
 		return false
 	charge = clampf(1.0 - _fire_t / warn, 0.0, 1.0)
 	return _fire_t <= 0.0
+
+
+## px from its middle to its outermost pixel, with its limbs: how far above the screen a boss starts.
+func reach() -> float:
+	return H / 2.0
 
 
 ## Where it glows before it fires, global.

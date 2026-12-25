@@ -1,6 +1,6 @@
 extends "res://enemy.gd"
 ## A body with its own pixels that belongs to another ship, its `host`, and goes where that puts it: a jaw of the Maw
-## (maw.gd), a link of the Serpent (serpent_link.gd). Shots, blasts and rams treat it like any ship. While the
+## (maw.gd), a link of the Serpent (serpent_link.gd), a blade of the Cyclone (blade.gd). Shots, blasts and rams treat it like any ship. While the
 ## host lives they share one shield, the host's. It is no kill of its own; without its host it falls.
 
 var host: Node2D
@@ -51,6 +51,11 @@ func pin(at: Vector2, rot: float) -> void:
 	intangible = host.intangible
 	stun = maxf(stun, host.stun)  # stunned together, whichever was struck
 	host.stun = stun
+
+
+## Pinned with its pivot (destructible.gd) at global `at`, turned to `rot`.
+func hold(at: Vector2, rot: float) -> void:
+	pin(at - (pivot - Vector2(W, H) / 2.0).rotated(rot) * host.scale.x, rot)
 
 
 func _fly(delta: float) -> void:

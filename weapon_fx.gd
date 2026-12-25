@@ -209,6 +209,15 @@ static func lane(ci, a: Vector2, b: Vector2, half: float, k: float, col: Color, 
 		at += 60.0
 
 
+## The way a blade of the Cyclone is about to fly: dashes running along it, brighter the sooner (k 0..1).
+static func path(ci, pts: PackedVector2Array, k: float, col: Color, time: float) -> void:
+	var c := Color(col, 0.35 + 0.55 * k)
+	var run := int(time * 16.0)
+	for i in pts.size() - 1:
+		if posmod(i - run, 4) < 2:
+			ci.draw_line(pts[i], pts[i + 1], c, 2.0)
+
+
 ## Gemini's wire from a to b: only sparks while it is not live, k: 0..1 how soon; then it burns.
 static func wire(ci, a: Vector2, b: Vector2, on: bool, k: float, col: Color, time: float) -> void:
 	var rng := RandomNumberGenerator.new()

@@ -33,12 +33,13 @@ const ENEMY_TYPES := ["res://enemies/war_halo/war_halo.json", "res://enemies/war
 const MINDS := {"urchin": preload("res://urchin.gd"), "hive": preload("res://hive.gd"), "wasp": preload("res://wasp.gd"),
 	"maw": preload("res://maw.gd"), "serpent": preload("res://serpent.gd"),
 	"lancer": preload("res://lancer.gd"), "wraith": preload("res://wraith.gd"), "lodestone": preload("res://lodestone.gd"),
-	"facet": preload("res://facet.gd"), "gemini": preload("res://gemini.gd"), "colony": preload("res://colony.gd")}
+	"facet": preload("res://facet.gd"), "gemini": preload("res://gemini.gd"), "colony": preload("res://colony.gd"),
+	"cyclone": preload("res://cyclone.gd")}
 const WASP := "res://enemies/hive/wasp.json"
 const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json"}
 const WAVES_PER_STAGE := 10  # then no more enemies, and the stage's boss comes once the sky is clear
 const LEAVE_WAIT := 25.0  # s the ship waits for the boss's reward to be picked before it flies off anyway
-const BOSS_Y := 140.0  # where the boss hovers
+const BOSS_Y := 140.0  # where a boss hovers that has no height of its own (hover_y)
 const BOSS_SHIELD := 500.0
 const BOSS_SHIELD_REGEN := 30.0  # per s, after 2 s without hits
 const COOL_RATE := 0.6  # heat lost per s when the weapon is not firing (overheated: must cool to 0)
@@ -230,6 +231,7 @@ var boss: Node2D  # the boss while it fights
 var boss_fight := false
 var _boss_task := -1  # WorkerThreadPool task building the next boss
 var _boss_next: Node2D
+var _boss_limbs := []  # the bodies that belong to it
 var hud: Node2D  # on its own CanvasLayer: screen shake doesn't move it
 var bullets := []  # player shots, each: {pos, vel, energy, w}
 var enemy_bullets := []  # each: {pos, vel, energy}
@@ -545,13 +547,20 @@ func _spawning(delta: float) -> void:
 	if waves_done >= WAVES_PER_STAGE and coming.is_empty():
 		if _boss_task < 0:  # building it takes ~0.3 s: do it off the main thread while the sky clears
 			var path: String = rules.boss
-			_boss_task = WorkerThreadPool.add_task(func(): _boss_next = Enemy.new(path))
+			_boss_task = WorkerThreadPool.add_task(func():
+				_boss_next = _mind(path).new(path)
+				_boss_limbs = _boss_next.limbs())
 		if WorkerThreadPool.is_task_completed(_boss_task) and get_tree().get_nodes_in_group("enemies").is_empty():
 			WorkerThreadPool.wait_for_task_completion(_boss_task)
 			_boss_task = -1
-			boss = _add_enemy(_boss_next, Vector2(VIEW.x / 2.0, -_boss_next.H / 2.0))
+			boss = _add_enemy(_boss_next, Vector2(VIEW.x / 2.0, -_boss_next.reach()))
+			_add_limbs(boss, _boss_limbs)
+			for l in _boss_limbs:  # what comes off them leaves scrap too
+				l.debris.connect(_drop_scrap.bind(l))
+			_boss_limbs = []
 			boss_fight = true
-			boss.hover_y = BOSS_Y
+			if is_nan(boss.hover_y):
+				boss.hover_y = BOSS_Y
 			boss.speed = 70.0
 			boss.fire_interval = Vector2(1.2, 2.2)
 			boss.shield_max = BOSS_SHIELD
@@ -1309,6 +1318,11 @@ func _on_screen(p: Vector2) -> bool:
 	return Rect2(Vector2(-10, -10), VIEW + Vector2(20, 20)).has_point(p)
 
 
+## The ships a shot at p can meet within d px: a big one is many bodies, and every px of its way asks each of them.
+func _in_reach(enemies: Array, p: Vector2, d: float) -> Array:
+	return enemies.filter(func(e): return e.position.distance_to(p) < maxf(e.W, e.H) * 0.75 + 12.0 + d)
+
+
 ## Bullets move 1 px per step so they can't tunnel through thin parts.
 func _move_bullets(delta: float) -> void:
 	var all := _shootable()
@@ -1331,6 +1345,7 @@ func _move_bullets(delta: float) -> void:
 			_spark(back, -b.vel * 0.3 + _rnd(30.0), randf_range(0.08, 0.16), Color(1.0, 0.6, 0.2), 1.0, 4.0)
 		var steps := maxi(1, ceili(b.vel.length() * delta))
 		var step: Vector2 = b.vel * delta / steps
+		enemies = _in_reach(enemies, b.pos, steps)
 		for s in steps:
 			b.pos += step
 			var n := _glance(mirrors, b.pos, b.vel) if _bounces(b) else Vector2.ZERO
@@ -1341,7 +1356,7 @@ func _move_bullets(delta: float) -> void:
 				step = step.bounce(n)
 				b.energy = maxi(1, b.energy / 2)
 				b.bounced = true
-				enemies = _bystanders(all)
+				enemies = _in_reach(_bystanders(all), b.pos, steps)
 				continue
 			var sh := _absorb(enemies, b.pos, b.w.shield)
 			if sh:  # forcefield takes the whole shot
@@ -1750,14 +1765,22 @@ func _rams() -> void:
 
 
 ## A shot from an enemy gun: along dir (straight ahead of a ship that faces the player), or with dir zero aimed
-## at the player.
-func _on_enemy_shoot(from: Vector2, dir: Vector2) -> void:
+## at the player. error: rad it may miss by.
+func _on_enemy_shoot(from: Vector2, dir: Vector2, error: float = ENEMY_SHOT.aim_error) -> void:
 	if dir == Vector2.ZERO:
 		dir = from.direction_to(player.position) if _alive() else Vector2.DOWN
-	dir = dir.rotated(randf_range(-ENEMY_SHOT.aim_error, ENEMY_SHOT.aim_error))
+	dir = dir.rotated(randf_range(-error, error))
 	enemy_bullets.append({"pos": from, "vel": dir * ENEMY_SHOT.speed, "energy": ENEMY_SHOT.energy})
 	_muzzle(from, dir, ENEMY_SHOT.color, 5.0)
 	Sfx.play("enemy_shot", from)
+
+
+## The Cyclone's rotor grinds against the shots that brake it: sparks thrown off where they hit.
+func _on_strained(p: Vector2) -> void:
+	for i in 4:
+		_spark(p, Vector2.DOWN.rotated(randf_range(-1.3, 1.3)) * randf_range(90, 260), randf_range(0.2, 0.45),
+			Color(0.48, 0.89, 1.0) if i % 2 else Color.WHITE, 1.0, 2.0)
+	Sfx.play("grind", p)
 
 
 ## Hitscan beam from the nose gun along the ship's heading; burns `power` px/s, so sweeping it slices
@@ -1835,15 +1858,21 @@ func spawn_enemy(def_path: String, pos: Vector2) -> Node2D:
 		ship = mind.new(def_path, true)
 	var e := _add_enemy(ship, pos)
 	e.speed = randf_range(25.0, 45.0)
-	for l in e.limbs():
-		_add_enemy(l, l.position)
-		move_child(l, e.get_index())  # drawn under it
+	_add_limbs(e, e.limbs())
 	return e
+
+
+func _add_limbs(e: Node2D, limbs: Array) -> void:
+	for l in limbs:
+		_add_enemy(l, l.position)
+		move_child(l, e.get_index())  # drawn under it, the later ones over the earlier
 
 
 func _add_enemy(e: Node2D, pos: Vector2) -> Node2D:
 	e.position = pos
 	e.shoot.connect(_on_enemy_shoot)
+	e.spat.connect(_on_enemy_shoot.bind(0.0))
+	e.strained.connect(_on_strained)
 	if not e.minor:
 		e.destroyed.connect(_on_enemy_destroyed)
 		e.debris.connect(_drop_scrap.bind(e))
@@ -2546,6 +2575,8 @@ func _draw_fx() -> void:
 				Fx.warm_up(fx, q, e.charge, ENEMY_SHOT.color)
 		if not e.lane.is_empty():
 			Fx.lane(fx, e.lane[0], e.lane[1], e.W * 0.3, e.charge, ENEMY_SHOT.color, time)
+		if not e.path.is_empty():
+			Fx.path(fx, e.path, e.charge, ENEMY_SHOT.color, time)
 		if not e.wire.is_empty():
 			Fx.wire(fx, e.wire[0], e.wire[1], e.live, e.charge, WIRE.color, time)
 		if e.lode > 0.0:

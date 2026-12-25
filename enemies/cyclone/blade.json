@@ -1,0 +1,101 @@
+{
+	"sprite": "blade.png",
+	"mask": "blade_parts.png",
+	"guns": [
+		[
+			61,
+			56
+		],
+		[
+			62,
+			51
+		],
+		[
+			83,
+			106
+		],
+		[
+			85,
+			101
+		],
+		[
+			81,
+			155
+		],
+		[
+			84,
+			152
+		]
+	],
+	"pivot": [
+		-47,
+		35
+	],
+	"hull": 3,
+	"spin": [
+		0.8,
+		0.8
+	],
+	"parts": [
+		{
+			"name": "root",
+			"critical": 0.3,
+			"color": "#ffffff"
+		},
+		{
+			"name": "mid",
+			"parent": "root",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "tip",
+			"parent": "mid",
+			"color": "#b44cff"
+		},
+		{
+			"name": "turret_0",
+			"parent": "root",
+			"color": "#ffdf00"
+		},
+		{
+			"name": "turret_1",
+			"parent": "mid",
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "turret_2",
+			"parent": "tip",
+			"color": "#ff0089"
+		},
+		{
+			"name": "edge_root",
+			"parent": "root",
+			"armor": 5,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "edge_mid",
+			"parent": "mid",
+			"armor": 5,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "lip_mid",
+			"parent": "mid",
+			"armor": 5,
+			"color": "#ff884c"
+		},
+		{
+			"name": "edge_tip",
+			"parent": "tip",
+			"armor": 5,
+			"color": "#00ff9f"
+		},
+		{
+			"name": "lip_tip",
+			"parent": "tip",
+			"armor": 5,
+			"color": "#f04cff"
+		}
+	]
+}

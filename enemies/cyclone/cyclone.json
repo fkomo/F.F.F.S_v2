@@ -1,0 +1,87 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"pivot": [
+		64,
+		64
+	],
+	"hull": 3,
+	"spin": [
+		0.8,
+		0.8
+	],
+	"parts": [
+		{
+			"name": "ring",
+			"critical": 0.2,
+			"color": "#ffffff"
+		},
+		{
+			"name": "rim_0",
+			"parent": "ring",
+			"armor": 6,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "rim_1",
+			"parent": "ring",
+			"armor": 6,
+			"color": "#b44cff"
+		},
+		{
+			"name": "rim_5",
+			"parent": "ring",
+			"armor": 6,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "rim_6",
+			"parent": "ring",
+			"armor": 6,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "rim_7",
+			"parent": "ring",
+			"armor": 6,
+			"color": "#ff0089"
+		},
+		{
+			"name": "rim_8",
+			"parent": "ring",
+			"armor": 6,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "rim_9",
+			"parent": "ring",
+			"armor": 6,
+			"color": "#0a00ff"
+		},
+		{
+			"name": "rim_10",
+			"parent": "ring",
+			"armor": 6,
+			"color": "#ff884c"
+		},
+		{
+			"name": "rim_11",
+			"parent": "ring",
+			"armor": 6,
+			"color": "#00ff9f"
+		},
+		{
+			"name": "gate_l",
+			"parent": "ring",
+			"armor": 6,
+			"color": "#f04cff"
+		},
+		{
+			"name": "gate_r",
+			"parent": "ring",
+			"armor": 6,
+			"color": "#c9ff00"
+		}
+	]
+}

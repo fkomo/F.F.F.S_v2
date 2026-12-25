@@ -1,4 +1,4 @@
-"""Concept sheet of the eight bosses in docs/todo/bosses-extra.md: each in its stage at the game's true size (960x540), doing
+"""Concept sheet of eight bosses that were not chosen (their plan is gone): each in its stage at the game's true size (960x540), doing
 what makes it special, with its part mask under it. Hard-surface style (tools/hs.py), front = bottom.
 run: python tools/boss_extra_sketches.py -> docs/todo/sketches/boss_concepts_extra.png
      python tools/boss_extra_sketches.py roc icarus out.png -> only those, into a file of your own
