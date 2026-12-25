@@ -3,8 +3,8 @@
 	"mask": "floor_2_parts.png",
 	"guns": [
 		[
-			0,
-			8
+			40,
+			70
 		],
 		[
 			38,

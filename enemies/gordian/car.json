@@ -3,8 +3,8 @@
 	"mask": "car_parts.png",
 	"guns": [
 		[
-			4,
-			4
+			19,
+			27
 		]
 	],
 	"pivot": [

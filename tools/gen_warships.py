@@ -302,7 +302,7 @@ def corner(k):
     b.part("tip", [(-r, tip - r * .16), (r, tip - r * .16), (r, r + 9), (-r, r + 9)], "root")
     with b.at(0, 0, 60):  # plates on one of its edges, beside the slot
         b.part("edge", rect(SLOT + 5, r / 2 - max(5, r * .07), r * .42, r / 2 + 2), "root", only="root", armor=4)
-    b.guns.append((0, r - 7))
+    b.guns.append(b.pt(0, r - 7))
     if k < 3:
         n = max(5.5, r * .058)
         y = r * .72 if k else r * .7
@@ -317,7 +317,7 @@ def corner(k):
 def side_tower():
     b = Body("heart", critical=.35)
     tower(b, 84, 4, 90, 12, (480, 700), 10, 10, 0, 1)
-    b.guns = [pol(0, 0, 77, a) for a in (90, 210, 330)]
+    b.guns = [b.pt(*pol(0, 0, 77, a)) for a in (90, 210, 330)]
     b.guns += [(q[0], q[1]) for q in b.muzzles[1::2]]
     for k, a in enumerate((90, 210, 330)):
         b.part("arm_%d" % k, wedge(0, 0, 42, 90, a - 40, a + 40), "heart")
@@ -495,7 +495,7 @@ def spine():
 def cut_stone(w, up, down, great=False):
     b = Body("root", critical=.2)
     stone(b, 0, 0, w, up, down, 0, 28 if great else 19, 26 if great else None)
-    b.guns = [(0, down - 3)]
+    b.guns = [b.pt(0, down - 3)]
     b.part("tip", rect(-w, down * .62, w, down + 5), "root")
     if not great:  # its light: shot through to that, it shatters
         q = .28
@@ -605,7 +605,7 @@ def gordian():
         kit["band_%d" % i] = band_piece(i).save(out, "band_%d" % i, True, hull=2 if i % 13 else 3)
     c = Body("car", critical=.4)
     car(c, 0, 0, 0, None)
-    c.guns = [(-2, 0)]
+    c.guns = [c.pt(-2, 0)]
     kit["car"] = c.save(out, "car", True, hull=2)
 
     def built(there):

@@ -3,8 +3,8 @@
 	"mask": "stone_2_parts.png",
 	"guns": [
 		[
-			4,
-			35
+			22,
+			140
 		]
 	],
 	"pivot": [

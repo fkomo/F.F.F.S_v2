@@ -3,8 +3,8 @@
 	"mask": "floor_4_parts.png",
 	"guns": [
 		[
-			0,
-			6
+			19,
+			34
 		]
 	],
 	"pivot": [
