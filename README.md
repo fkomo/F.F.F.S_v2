@@ -59,7 +59,7 @@ Every stage plays by its own rules:
 | E | ram boost: spend your whole shield on a charge straight through whatever is ahead |
 | Esc | pause menu: resume, volume, screen (window or full screen), ship, stage, restart, exit |
 | any key | skips the title and the pause between stages |
-| Q (hold) | cheat-wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off. The outer ring sends in the numbered enemy formation you click, in place of the one on screen; point at one to see what is in it |
+| Q (hold) | cheat-wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off. The outer ring sends in the numbered enemy formation you click, in place of the one on screen; point at one to see what is in it. The button in the middle calls the stage's boss: it comes once the wave on screen is gone |
 
 Your ship is the Classic or the Talon, a violet flying wing: pick it in the pause menu under SHIP. The new one
 flies after a restart. Under STAGE you pick the stage to play; it starts when you leave the menu. SCREEN switches

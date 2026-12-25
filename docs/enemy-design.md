@@ -612,6 +612,8 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
 - A stage has `WAVES_PER_STAGE` (10) of them, then its boss (section 11). The HUD's BOSS bar counts them: full, the boss comes.
 - **Picking one** (`main.send()`, only from the cheat-wheel, for testing): the formation takes the place of the one that is there (no kills, no
   loot) and doesn't count as a wave. The next wave comes once it is gone.
+- **Calling the boss** (`main.call_boss()`, the middle of the cheat-wheel, for testing): counts all waves of the stage as done, so the boss comes
+  once the formation that is there is gone. A formation can still be sent in before it.
 - **Asteroids** (`rock.gd`, space only, `rocks` in `stages/stages.gd`): each wave allows 0 to 4 at once (`rock_max`,
   `main._spawn_rocks`), one during the boss; a new one comes from above every 2 to 6 s while there is room. A rock is a
   pixel body made from a generated image (`Rock.image`), one part, 2 hits per pixel (`TOUGH`), drifting at a constant

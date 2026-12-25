@@ -48,7 +48,7 @@ to run each of the others, and where it draws, is at the top of its script:
 |---|---|
 | `tools/weapon_sketches.py` | sheets of the last five weapons, Broadside to Nova (names as arguments draw only those); the sheets of the first eight are kept as pictures only |
 | `tools/mechanic_sketches.py` | one picture per mechanic ([`game-design.md`](game-design.md)); names as arguments draw only those |
-| `tools/boss_sketches.py`, `tools/crescent_sketches.py`, `tools/stage_boss_sketches.py`, `tools/boss_extra_sketches.py`, `tools/boss_max_sketches.py` | concept art of bosses |
+| `tools/boss_sketches.py`, `tools/crescent_sketches.py`, `tools/stage_boss_sketches.py`, `tools/boss_max_sketches.py` | concept art of bosses |
 
 The weapon and mechanic sheets take their ground from `docs/screens/sketch_ground.png`, a piece of an old screenshot without ships.
 
@@ -140,7 +140,7 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
 - **`distort.gdshader`**: bends ships and ground around wells, along railgun shots and under nova waves, below the `fx` layer.
   `main._update_distort` feeds it and hides it when nothing bends. Headless runs report its compile errors.
 - **`cheat.gd`**: cheat-wheel, also a CanvasLayer that pauses the tree; open while Q is held, changes
-  `main.slots`, `main.ammo` and `main.powers` directly, and calls `main.send()` (a formation of `WAVES`).
+  `main.slots`, `main.ammo` and `main.powers` directly, and calls `main.send()` (a formation of `WAVES`) and `main.call_boss()`.
 - **`pixui.gd`**: the oldschool UI kit for HUD and menu: built-in 5x7 bitmap font (`GLYPHS`, add
   missing characters there) plus a bold proportional 9-px `BIG` font for headings, 7x7 `ICONS`,
   13x13 colour `ICONS13` for the weapons and crates, `crate()`,

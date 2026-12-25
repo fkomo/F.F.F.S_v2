@@ -641,6 +641,16 @@ func send(formation: String) -> void:
 	spawn_t = 0.0
 
 
+## The stage's boss can still be called: waves come and it isn't on its way already.
+func can_call_boss() -> bool:
+	return can_send() and waves_done < WAVES_PER_STAGE
+
+
+## No more waves in this stage: its boss comes once the formation that is there is gone (cheat-wheel).
+func call_boss() -> void:
+	waves_done = WAVES_PER_STAGE
+
+
 ## Lines a formation up above the screen where all of it fits; _spawning launches its ships.
 func _line_up(ships: Array) -> void:
 	wave = ships

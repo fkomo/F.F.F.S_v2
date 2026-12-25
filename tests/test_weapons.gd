@@ -525,6 +525,17 @@ func _process(_d: float) -> bool:
 	assert(main.get_tree().get_nodes_in_group("enemies").all(func(e): return e.is_queued_for_deletion()), "the first is gone")
 	assert(main.wave == main.WAVES["SIEGE"] and main.coming.size() == 4, "all of it and nothing else")
 	assert(main.waves_done == waves0, "none of the stage's waves")
+	# its hub: calls the stage's boss, which waits for the formation that is there
+	cheat._point(cheat.CENTER)
+	assert(cheat.sel_boss and cheat.sel == -1 and cheat.sel_wave == -1 and cheat.sel_power == -1, "the boss button")
+	assert(main.can_call_boss())
+	main.call_boss()
+	assert(main.can_send() and not main.can_call_boss(), "called once")
+	main._spawning(1.0)
+	assert(main.coming.size() == 3 and main._boss_task < 0 and not main.boss_fight, "the rest of the formation first")
+	main.waves_done = waves0
+	cheat._point(cheat.CENTER + Vector2(0, -70))
+	assert(not cheat.sel_boss, "not in the power-ups' ring")
 	main.coming.clear()
 	clear_sky()
 	main.wave = []

@@ -3,11 +3,12 @@ extends CanvasLayer
 ## full ammo; every further click raises its tier, and after tier 3 it starts over at 1.
 ## The inner ring holds the power-ups: a click starts one with its full time, another click ends it.
 ## The outer ring holds the formations (main.WAVES): a click sends one in, in place of the one that is there.
+## The hub is a button that calls the stage's boss: it comes once the formation that is there is gone.
 ## Runs while the tree is paused.
 
 const UI := preload("res://pixui.gd")
 const CENTER := Vector2(480, 270)
-const R_HUB := 48.0  # the power-ups' ring: R_HUB to R_POWER
+const R_HUB := 48.0  # the boss button inside it, the power-ups' ring from it to R_POWER
 const R_POWER := 88.0
 const R_IN := 92.0  # the weapons' ring
 const R_OUT := 200.0
@@ -42,6 +43,7 @@ var main: Node  # the game whose slots it changes
 var sel := -1  # weapon under the cursor, index into main.WEAPONS
 var sel_power := -1  # power-up under the cursor, index into main.POWERS
 var sel_wave := -1  # formation under the cursor, index into main.WAVES
+var sel_boss := false  # the cursor is on the hub
 var _ui: Node2D
 
 
@@ -69,6 +71,9 @@ func _input(event: InputEvent) -> void:
 				pick_power(main.POWERS.keys()[sel_power])
 			elif sel_wave >= 0 and main.can_send():
 				main.send(main.WAVES.keys()[sel_wave])
+				Sfx.play("menu_select")
+			elif sel_boss and main.can_call_boss():
+				main.call_boss()
 				Sfx.play("menu_select")
 	get_viewport().set_input_as_handled()  # Esc too: the pause menu stays shut
 
@@ -103,6 +108,7 @@ func _point(p: Vector2) -> void:
 	sel = weapon_at(p)
 	sel_wave = wave_at(p)
 	sel_power = power_at(p)
+	sel_boss = p.distance_to(CENTER) < R_HUB
 
 
 ## Index of the weapon whose wedge p is in, -1 outside their ring. The first is at the top.
@@ -186,6 +192,11 @@ func _draw_ui() -> void:
 		UI.text_centered(_ui, at.x, at.y - 9, str(i + 1), UI.ORANGE if can else UI.STEEL)
 		UI.text_centered(_ui, at.x, at.y + 2, waves[i], (UI.WHITE if lit else UI.MIST) if can else UI.STEEL)
 	_ui.draw_circle(CENTER, R_HUB, Color(UI.INK, 0.8))  # keeps the text readable over a ship
+	var free: bool = main.can_call_boss()
+	var called: bool = can and not free
+	if sel_boss and free:
+		_ui.draw_circle(CENTER, R_HUB - 3.0, UI.NAVY)
+	_ui.draw_arc(CENTER, R_HUB - 3.0, 0.0, TAU, 48, UI.ORANGE if called or (sel_boss and free) else UI.SLATE, 2.0 if called else 1.0)
 	var powers: Array = main.POWERS.keys()
 	for i in powers.size():
 		var on: bool = main.powers.has(powers[i])
@@ -198,6 +209,9 @@ func _draw_ui() -> void:
 		UI.text_centered(_ui, CENTER.x, CENTER.y + 10, "CLICK: %s" % ("OFF" if main.powers.has(p) else "ON"), UI.MIST)
 	if sel_wave >= 0:
 		UI.text_centered(_ui, CENTER.x, CENTER.y + 2, "CLICK: SEND" if can else "NOT NOW", UI.MIST if can else UI.STEEL)
+	if sel < 0 and sel_power < 0 and sel_wave < 0:
+		UI.text_centered(_ui, CENTER.x, CENTER.y - 4, "BOSS", UI.ORANGE if can else UI.STEEL)
+		UI.text_centered(_ui, CENTER.x, CENTER.y + 10, "CLICK: CALL" if free else "COMING" if called else "NOT NOW", UI.MIST if can else UI.STEEL)
 	UI.big_centered(_ui, CENTER.x, CENTER.y - 24, "CHEATS", UI.YELLOW, 1, UI.ORANGE)
 	if sel >= 0:
 		var w: Dictionary = main.WEAPONS[names[sel]]
