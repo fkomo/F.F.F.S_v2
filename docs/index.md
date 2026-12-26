@@ -28,7 +28,7 @@ Read the documents in the row before starting. After the change, check the same 
 | A weapon, ammo, heat, crates or enemy fire | `weapon-design.md`, `ui-design.md` for the HUD part |
 | Moves, power-ups, repair, scrap | `weapon-design.md` sections 13 to 15, `README.md` |
 | The choice after a boss (`reward.gd`) | `weapon-design.md` section 15, `ui-design.md` section 8, `docs/screens/reward.png`, `README.md` |
-| HUD, menu, fonts, icons or colours (`pixui.gd`, `menu.gd`, `cheat.gd`, `reward.gd`) | `ui-design.md`, `docs/screens/` |
+| HUD, menu, fonts, icons or colours (`pixui.gd`, `icons/`, `tools/gen_icons.py`, `menu.gd`, `cheat.gd`, `reward.gd`) | `ui-design.md`, `docs/screens/` |
 | Controls | `README.md`, `ui-design.md` section 8, `weapon-design.md` sections 4 and 13, `HELP` in `menu.gd` |
 | The player ships (`player.gd`, `player/`) | `README.md`, `weapon-design.md` sections 5, 8 and 13, `enemies/README.md`, `docs/screens/player-ships.png` |
 | The ship file format | `enemies/README.md`, `enemy-design.md` |

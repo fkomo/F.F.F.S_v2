@@ -41,6 +41,7 @@ python tools/gen_boss.py enemies/crescent   # the Crescent boss (without the fol
 python tools/gen_warships.py  # the bosses since: Cyclone, Vertigo, Solstice, Amethyst, Nightfall, Gordian, Phalanx, Zenith (needs NumPy)
 python tools/gen_alternates.py  # the alternate bosses: Trident, Sunder, Thunderhead, Helios, Orrery, Splinter, Black Sun (names as arguments: only those; needs NumPy)
 python tools/gen_story.py     # story portraits, lighthouse and pieces of the bosses -> story/*.png
+python tools/gen_icons.py     # icons of the weapons and power-ups -> icons/icons.png (a file name as argument: also a preview of all, there)
 python tools/gen_sfx.py       # sound effects -> sfx/*.wav (no Pillow needed)
 ```
 
@@ -162,7 +163,7 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `main.slots`, `main.ammo` and `main.powers` directly, and calls `main.send()` (a formation of `WAVES`) and `main.call_boss()` (the stage's boss or its alternate).
 - **`pixui.gd`**: the oldschool UI kit for HUD, menu and story: built-in 5x7 bitmap font (`GLYPHS`, add
   missing characters there) plus a bold proportional 9-px `BIG` font for headings, `speech()` with small letters (`SMALL`), `text_lines()` / `speech_lines()` that break a text into rows, 7x7 `ICONS`,
-  13x13 colour `ICONS13` for the weapons, crates and lives, `crate()`,
+  `pic()` for the 28x28 icons of the weapons and power-ups (`icons/icons.png`, one cell for each name in `PICS`), 13x13 colour `ICONS13` for the crates and lives, `crate()`,
   `shape()` (cut corners / slants on the pixel grid), blade `frame()`s (chamfered, double accent
   outline), tier `insignia()` stars, gauges, key caps; Sweetie 16.
 - **`debris.gd`**: a torn-off piece: falls, shrinks, meets its shadow and crashes (`landed`); or, by the stage's

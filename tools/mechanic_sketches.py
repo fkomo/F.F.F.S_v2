@@ -10,6 +10,7 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFilter
 
+import gen_icons
 from boss_max_sketches import BAND
 from weapon_sketches import (BACK, BLUE, CYAN, GREEN, INK, MIST, ORANGE, PH, PURPLE, PW, RED, REPO, SLATE, SRC, STEEL,
                              WHITE, YELLOW, Scene, Ship, a, big, caption, heading, hexc, icon, off, toward)
@@ -1516,8 +1517,8 @@ def in_the_dark(sc, t):
 REWARD = open(os.path.join(REPO, "reward.gd"), encoding="utf-8").read()
 
 
-def weapon_icon(d, name, p, s):
-    """A weapon's icon out of pixui.gd, centred on p, s times its size."""
+def icon13(d, name, p, s):
+    """A 13 x 13 icon out of pixui.gd, centred on p, s times its size."""
     pal = dict(zip("ktmwyorbcgPvp", (INK, STEEL, MIST, WHITE, YELLOW, ORANGE, RED, BLUE, CYAN, GREEN, PURPLE, hexc("e0b0ff"), hexc("5d275d"))))
     for y, row in enumerate(re.findall(r'"([^"]{13})"', re.search(r'"%s": \[([^]]*)' % name, SRC).group(1))):
         for x, ch in enumerate(row):
@@ -1526,12 +1527,19 @@ def weapon_icon(d, name, p, s):
                 d.rectangle((q[0], q[1], q[0] + s - 1, q[1] + s - 1), fill=pal[ch])
 
 
+def picture(sc, name, p, s):
+    """The icon of a weapon as the cards have it (gen_icons.py), centred on p, s times its size."""
+    im = gen_icons.render(name)
+    im = im.resize((im.width * s, im.height * s), Image.NEAREST)
+    sc.mid.alpha_composite(im, off(p, -im.width // 2, -im.height // 2))
+
+
 def take_or_keep(sc, t):
     boxes = [((85, 75), "gamble", PURPLE, "RANDOM"), ((215, 75), "Flak", PURPLE, "NEW")] if t == 1 else \
         [((85, 75), "Flak", PURPLE, "NEW"), ((215, 75), "Rocket", YELLOW, "YOURS")]
     for (x, y), name, c, label in boxes:
         sc.md.rectangle((x - 38, y - 45, x + 38, y + 45), fill=INK, outline=c, width=2)
-        weapon_icon(sc.md, name, (x, y - 8), 4)
+        picture(sc, name, (x, y - 8), 2)
         big(sc.md, x - big(ImageDraw.Draw(Image.new("RGBA", (1, 1))), 0, 0, label, c) / 2, y + 29, label, c)
     if t == 1:
         arrow(sc, (130, 75), (170, 75), WHITE)
@@ -1612,7 +1620,7 @@ def lives(sc, t):
     row = [(150 + dx, 38) for dx in ((-44, 0, 44) if t == 1 else (-22, 22, 66))]
     for i, q in enumerate(row):
         lost, won = t == 1 and i == 2, t == 2 and i == 2
-        weapon_icon(sc.md, "life", q, 3)
+        icon13(sc.md, "life", q, 3)
         if lost:
             for dx in (-1, 1):
                 sc.fd.line([off(q, -18 * dx, -18), off(q, 18 * dx, 18)], fill=a(WHITE, 255), width=4)
@@ -1628,7 +1636,7 @@ def lives(sc, t):
     for x0, y0, x1, y1, c in ((-22, -24, 22, 24, INK), (-20, -22, 20, 22, hexc("c98f2e")), (-20, -22, 20, -16, RED), (-20, 16, 20, 22, RED),
                               (-15, -14, 15, 14, hexc("10121e"))):
         sc.md.rectangle((*off(box, x0, y0), *off(box, x1, y1)), fill=c)
-    weapon_icon(sc.md, "life", box, 2)
+    icon13(sc.md, "life", box, 2)
     sc.ring(box, 36, RED, 150)
     p = me(sc, (110, 175))
     arrow(sc, off(p.pos, 34, -16), off(box, -34, 24), RED)

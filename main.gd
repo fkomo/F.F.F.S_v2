@@ -120,7 +120,7 @@ const SCRAP_HEAL := 3  # px a piece regrows
 const SCRAP_TIME := 9.0  # s it lasts
 const SCRAP_REACH := 70.0  # px from which it flies to the ship
 const PULL_SPEED := 260.0  # px/s of what is drawn to the ship
-# Timed power-ups. time: s it lasts; the keys are also the names shown and the icons (pixui.gd ICONS13)
+# Timed power-ups. time: s it lasts; the keys are also the names shown and the icons (pixui.gd PICS, ICONS13)
 const POWERS := {
 	"POINTER": {"time": 15.0, "color": Color("ff4d6d")},  # line to where the nose gun hits
 	"INVULNERABLE": {"time": 5.0, "color": Color("ffcd75")},  # no pixel loss, rams hurt more
@@ -3164,7 +3164,7 @@ const KIND := {"Gun": "KINETIC", "Rocket": "EXPLOSIVE", "Laser": "BEAM", "Flamer
 func _hud_weapon(s: Rect2, w: Dictionary, tier: int, y: float) -> Rect2:
 	var well := Rect2(s.position + Vector2(4, 4), Vector2(34, 34))
 	UI.slot(hud, well, true, w.color)
-	UI.icon13(hud, well.position + Vector2(4, 4), w.name, 2)
+	UI.pic(hud, well.position + Vector2(3, 3), w.name)
 	var badge := Rect2(s.end.x - 32, s.position.y + 4, 28, 34)
 	UI.insignia(hud, badge, tier, time)
 	var x := well.end.x + 6

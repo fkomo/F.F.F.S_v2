@@ -303,8 +303,8 @@ into noise.
    20 rounds) and its heat as a bar; every other throttle has a bar
    too. A new kind of throttle needs a check in `_trigger` and a readout in `_readout`.
 3. **HUD**:
-   - a 13 x 13 icon under the weapon's name in `pixui.gd` `ICONS13` (drawn as text;
-     the format is explained above the table), and a type word in `KIND`;
+   - its icon, in `tools/gen_icons.py` and `PICS`, and a 13 x 13 one for its crate in `ICONS13`
+     ([`ui-design.md`](ui-design.md) section 9), and a type word in `KIND`;
    - a name the bold font can spell;
    - what it does at each tier, in a few words, in `ABOUT` in `reward.gd`: the cards after a boss show it;
    - layout and style rules: [`ui-design.md`](ui-design.md) section 9.
@@ -356,7 +356,7 @@ into noise.
 - [ ] Sketch of all three tiers in `docs/weapons/<name>.png`.
 - [ ] Table entry complete: `name`, `slot`, `fire`, its throttle, `crater`, `shield`, `sound`, `color`, plus `rate` / `speed` /
       `energy` or `power`.
-- [ ] Primary or secondary, with a HUD icon, a `KIND` word, a name the bold font can spell and its three texts in `ABOUT` (`reward.gd`).
+- [ ] Primary or secondary, with both icons (HUD and crate), a `KIND` word, a name the bold font can spell and its three texts in `ABOUT` (`reward.gd`).
 - [ ] Damage goes through `_absorb()` or `_soak()`, then `_impact()`: shield, plate and hull feedback all
       show.
 - [ ] Sound generated (added last in `gen_sfx.py`), registered in `sfx.gd`, rate limited if it
@@ -392,7 +392,7 @@ ones run side by side. They come from crates, or from the inner ring of the chea
 | MAGNET | 15 s | crates and scrap fly to the ship from anywhere, except a weapon just swapped out |
 | REFLECTOR | 12 s | the shield throws shots back without draining. With the shield down it does nothing |
 
-A new one needs an entry in `POWERS`, an icon under the same name in `ICONS13`, a check of `_on(name)` where it acts,
+A new one needs an entry in `POWERS`, both its icons under the same name (`PICS` and `ICONS13`, [`ui-design.md`](ui-design.md) section 9), a check of `_on(name)` where it acts,
 and a test.
 
 ## 15. Repair

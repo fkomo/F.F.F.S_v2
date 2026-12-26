@@ -205,7 +205,7 @@ func _card(c: Dictionary, r: Rect2, lit: bool) -> void:
 		well.position.x -= 18
 		UI.insignia(self, Rect2(well.end.x + 8, well.position.y + 18, 28, 34), c.tier, main.time)
 	UI.slot(self, well, on, col)
-	var icon := well.position + Vector2(9, 9)
+	var icon := well.position + Vector2(7, 7)
 	var title := ""
 	var about := ""
 	match c.kind:
@@ -217,7 +217,7 @@ func _card(c: Dictionary, r: Rect2, lit: bool) -> void:
 			var slot: Dictionary = main.slots[c.slot]
 			title = "TIER UP"
 			about = ABOUT[slot.weapon][slot.tier] if on else "NOTHING LEFT TO RAISE"
-			UI.icon13(self, icon, slot.weapon, 4)
+			UI.pic(self, icon, slot.weapon, 2)
 			var badge := Rect2(well.position.x - 36, well.position.y + 18, 28, 34)
 			UI.insignia(self, badge, slot.tier, main.time)
 			if on:
@@ -227,11 +227,11 @@ func _card(c: Dictionary, r: Rect2, lit: bool) -> void:
 			title = "RANDOM WEAPON"
 			about = "SEE WHAT IT IS, THEN TAKE IT OR KEEP YOURS"
 			var others: Array = ABOUT.keys().filter(func(n): return main.slots.all(func(o): return o.weapon != n))
-			UI.icon13(self, icon, others[int(main.time * 9.0) % others.size()] if lit else "gamble", 4)
+			UI.pic(self, icon, others[int(main.time * 9.0) % others.size()] if lit else "gamble", 2)
 		"weapon", "keep":
 			title = c.weapon
 			about = ABOUT[c.weapon][c.tier - 1]
-			UI.icon13(self, icon, c.weapon, 4)
+			UI.pic(self, icon, c.weapon, 2)
 	var y := well.end.y + 6
 	UI.big_centered(self, cx, y + 6, title, UI.WHITE if on else UI.STEEL, 1, UI.MIST if on else UI.SLATE)
 	draw_rect(Rect2(s.position.x + 8, y + 25, s.size.x - 16, 1), Color.BLACK)

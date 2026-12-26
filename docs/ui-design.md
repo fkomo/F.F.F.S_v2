@@ -6,6 +6,7 @@ How the HUD, the pause menu, the choice after a boss and the story screens look,
 | File | What it holds |
 |---|---|
 | `pixui.gd` | the UI kit: colours, fonts, icons, frames, gauges, tier stars. All screens draw only with it |
+| `icons/icons.png` | the icons of the weapons and power-ups, drawn by `tools/gen_icons.py` |
 | `main.gd` | `_draw_hud()` (layout of every HUD frame), `_hud_weapon()` (the weapon block), `KIND`, pickup messages (`toast`) |
 | `menu.gd` | the Esc pause menu: layout, backdrop shader, input |
 | `cheat.gd` | the cheat-wheel (hold Q) |
@@ -22,7 +23,7 @@ have bigger pixels of their own (section 8).
 ## 1. Style rules
 
 1. **Cockpit hardware, not web UI.** Dark glass screens in bright outlined frames. Everything is
-   drawn by hand from `pixui.gd`; no Godot Controls, themes or font files.
+   drawn by hand from `pixui.gd`; no Godot Controls, themes or font files. The only picture file is the sheet of icons.
 2. **Whole pixels only.** Positions are floored and slopes are built from 1-px rows. No
    anti-aliasing, no rotated or fractionally scaled text.
 3. **Upright lettering only.** No slanted text and no slanted boxes behind text. Gauge segments and
@@ -66,13 +67,17 @@ glass (`10121e`).
 | Counter | `lcd()` | bold, 2x by default | as bold | kills; unlit 8s glow behind the digits |
 | Speech | `speech()` | capitals 7 high, small letters 5, tails 2 below; every letter as wide as it is drawn | A-Z a-z 0-9 `. , : ! ? ' " -` and a long dash | what is said in the story, nothing else |
 | Icon | `icon()` | 7 x 7 | `ICONS` | shield, hull, skull, heat |
-| Weapon icon | `icon13()` | 13 x 13 | `ICONS13`, one palette letter per pixel (`PAL13`) | weapons, crates, power-ups and the heart that is a life; has its own colours and dark outline |
+| Weapon icon | `pic()` | 28 x 28 | `PICS`, one cell each on `icons/icons.png` | weapons, power-ups and the question mark of a random weapon, on the HUD, the cards and the cheat-wheel |
+| Crate icon | `icon13()` | 13 x 13 | `ICONS13`, one palette letter per pixel (`PAL13`) | what is in a crate, and the heart that is a life; has its own colours and dark outline |
 
 - A character missing from a font raises no error, it just isn't drawn. Add it to `GLYPHS`, `BIG` or, for speech, `SMALL`.
 - `speech_lines()` breaks speech into as few rows as fit, about as long as each other, so no single word is left on the last
   one. Rows are 12 px apart (`SPEECH_H`). `text_lines()` does the same for small text; its rows are 10 px apart.
-- Scale by whole numbers: 1x in rows, 2x for the kill counter, skull, weapon icons and death title,
+- Scale by whole numbers: 1x in rows, 2x for the kill counter, skull, death title and the weapon icons on the cards,
   3x for PAUSED.
+- **Weapon icons are bold and flat**: one thing that fills its 28 x 28 cell, in clear parts with a dark line round each. A part has at most four
+  tones of one colour (`MATS` in `gen_icons.py`) with hard edges between them, light from the top left; no dithering, no gradients, no detail of one
+  pixel that only shows when it is enlarged. What it is has to be seen at 1x. The icon on the crate is the same thing, drawn again by hand for 13 x 13.
 - Bold text can be two-tone (`col2` colours the lower rows). Big titles also get a black outline.
 - Centre with `text_centered()` / `big_centered()`. Right-align values with `text_width()`, so they
   don't jump when the digit count changes.
@@ -121,7 +126,7 @@ Two bars in a frame (status, boss) are 20 px apart, the first 7 px down, with a 
 An ammo box, a repair crate, a power-up or a life only shows a line of small yellow text in the same place (ROCKET +5).
 
 **Weapon block** (`_hud_weapon`), left to right:
-- a 34 x 34 icon well in the weapon's colour, with the 13 x 13 icon at 2x;
+- a 34 x 34 icon well in the weapon's colour, with the 28 x 28 icon at 1x;
 - the name in bold, and under it a free strip, which the function returns;
 - the 28 x 34 tier badge.
 
@@ -208,7 +213,7 @@ together.
 - **Heading**: OCEAN CLEARED, 2x in yellow over orange, with CHOOSE ONE BEFORE YOU FLY ON under it; then A NEW WEAPON, TAKE IT, OR KEEP YOURS. Under that a
   bar of 20 segments with the seconds left (`LEAVE_WAIT`), orange for the last 6 (`HURRY`) and blinking red.
 - **Cards**: blade frames of 178 x 186, 14 px apart, that drop in one after the other. Each has a colour of its own, and from the top: a 70 x 70 well with
-  the picture, the name in bold with nothing under it, a rule, what you get in one to three short rows, and a button with
+  the picture (a weapon's icon at 2x), the name in bold with nothing under it, a rule, what you get in one to three short rows, and a button with
   one word (`VERBS`).
   - Full repair, green: your ship as it is, with what it lost in blinking green.
   - Tier up, yellow for the primary and cyan for the secondary: the weapon's icon between the badge it has and the one it gets, and what the next tier does (`ABOUT`).
@@ -252,8 +257,9 @@ outline and says COMING, and the HUD's BOSS bar fills when play goes on. Until t
 ## 9. Adding something
 
 **A weapon**
-1. Add its 13 x 13 icon to `ICONS13` under the weapon's name (the format is
-   explained above the table).
+1. Draw its icon (section 3): a function in `tools/gen_icons.py` and an entry in `DRAW`, and the weapon's name in `PICS` in `pixui.gd`. Then run
+   `python tools/gen_icons.py` and reimport. For its crate, add a 13 x 13 one to `ICONS13` (the format is explained above the table).
+   A power-up needs both, too.
 2. Add a type word to `KIND`.
 3. Every throttle in the table already has a readout. A new kind, or another look, needs its own branch
    in `_readout` (a bar and a word) or `_hud_throttle`. It gets the strip only: 134 x 19 px.
@@ -280,6 +286,8 @@ So they don't come back by accident:
 - riveted, glass-with-brackets and armoured frames;
 - several weapons per slot with keys 1 / 2 and the wheel to switch;
 - the word LIVES with a small ship for each; the stage's name and LOOP n under the BOSS bar;
+- weapon icons of 13 x 13 blown up to 2x and 4x (too coarse for the cards); icons shaded finely like the ships, with dithering and glows (muddled at
+  HUD size);
 - crates to fly into for the choice after a boss; the ship itself as the pointer on its cards (it hides what they say).
 
 ## 11. Checklist
