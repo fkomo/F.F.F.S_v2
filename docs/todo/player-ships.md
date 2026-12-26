@@ -10,6 +10,8 @@ RESTART). All seven stay until the three are picked.
 - Three ships, no more.
 - The choice comes at the start of the game, not in the pause menu.
 - No other ship during a run: a new life, the next stage and the next loop all keep it.
+- After GAME OVER the choice comes again, with the last ship already selected.
+- Another STAGE or LOOP picked in the pause menu (for testing) begins a new run with the same ship, without a choice.
 
 ## Open questions
 
@@ -22,13 +24,11 @@ RESTART). All seven stay until the three are picked.
   | Quick | Biplane, Talon | faster, shield recharges sooner | weaker shield | Gun, Arc |
   | Heavy | Jumbo, Shuttle, Seaplane | stronger shield, regrows faster | slower, a bigger target | Flamer, Flak |
 
-- **After GAME OVER**, is there a new choice? Suggested: yes, it is a new game, with the last ship already selected.
-- **Another STAGE or LOOP picked in the pause menu** (for testing) also begins a new run. Suggested: it keeps the ship, without a choice.
 
 ## Steps
 
 - [ ] Fly each of the seven and pick three.
-- [ ] Decide what sets them apart, and settle the other questions above.
+- [ ] Decide what sets them apart, if anything.
 - [ ] Give each ship its own values. Today they are shared: speed and shield are constants in `player.gd` (`MAX_SPEED`, `SHIELD_MAX`, `SHIELD_DELAY`,
   `SHIELD_REGEN`, `HEAL_RATE`), the starting weapons are the defaults of `slots` and `ammo` in `main.gd`. `PLAYER_SHIPS` could hold them next to the path.
   The HUD and the tests read `SHIELD_MAX` too.
@@ -39,7 +39,8 @@ RESTART). All seven stay until the three are picked.
 - [ ] Take out the four ships not picked: their entries in `PLAYER_SHIPS`, their folders and what draws them (`tools/planes.py`, `tools/talon.py`,
   `tools/gen_sprites.py`). If the Classic goes: a new game starts with it (`ship` in `main.gd`), other ships copy the order of its parts
   (`player/player.json`), and it is in all mechanic pictures (`me()` in `tools/mechanic_sketches.py`) and boss sketches (`tools/stage_boss_sketches.py`).
-- [ ] Tests: the choice begins a run with the right ship, values and weapons; a defeat, a new stage and a new loop keep the ship. The one in
+- [ ] Tests: the choice begins a run with the right ship, values and weapons; a defeat, a new stage, a new loop and another STAGE or LOOP from the
+  pause menu keep the ship; GAME OVER brings the choice back with the last ship selected. The one in
   `tests/test_weapons.gd` that steps through SHIP goes.
 - [ ] Play a loop with each ship: is each worth picking, and none clearly the best?
 - [ ] Documents: `README.md`, `game-design.md` (a mechanic with its picture, section 5), `weapon-design.md` section 4, `ui-design.md` section 8,
