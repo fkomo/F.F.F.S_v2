@@ -1527,10 +1527,9 @@ def icon13(d, name, p, s):
                 d.rectangle((q[0], q[1], q[0] + s - 1, q[1] + s - 1), fill=pal[ch])
 
 
-def picture(sc, name, p, s):
-    """The icon of a weapon as the cards have it (gen_icons.py), centred on p, s times its size."""
-    im = gen_icons.render(name)
-    im = im.resize((im.width * s, im.height * s), Image.NEAREST)
+def picture(sc, name, p):
+    """The icon of a weapon as the cards have it (gen_icons.py), centred on p."""
+    im = gen_icons.render(name, gen_icons.SIZES["large"])
     sc.mid.alpha_composite(im, off(p, -im.width // 2, -im.height // 2))
 
 
@@ -1539,7 +1538,7 @@ def take_or_keep(sc, t):
         [((85, 75), "Flak", PURPLE, "NEW"), ((215, 75), "Rocket", YELLOW, "YOURS")]
     for (x, y), name, c, label in boxes:
         sc.md.rectangle((x - 38, y - 45, x + 38, y + 45), fill=INK, outline=c, width=2)
-        picture(sc, name, (x, y - 8), 2)
+        picture(sc, name, (x, y - 9))
         big(sc.md, x - big(ImageDraw.Draw(Image.new("RGBA", (1, 1))), 0, 0, label, c) / 2, y + 29, label, c)
     if t == 1:
         arrow(sc, (130, 75), (170, 75), WHITE)

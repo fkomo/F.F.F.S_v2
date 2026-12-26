@@ -3163,8 +3163,8 @@ const KIND := {"Gun": "KINETIC", "Rocket": "EXPLOSIVE", "Laser": "BEAM", "Flamer
 ## between them at y (relative). Returns the free strip under the name (for ammo readouts).
 func _hud_weapon(s: Rect2, w: Dictionary, tier: int, y: float) -> Rect2:
 	var well := Rect2(s.position + Vector2(4, 4), Vector2(34, 34))
-	UI.slot(hud, well, true, w.color)
-	UI.pic(hud, well.position + Vector2(3, 3), w.name)
+	UI.well(hud, well, w.color)
+	UI.pic(hud, well.get_center(), w.name)
 	var badge := Rect2(s.end.x - 32, s.position.y + 4, 28, 34)
 	UI.insignia(hud, badge, tier, time)
 	var x := well.end.x + 6

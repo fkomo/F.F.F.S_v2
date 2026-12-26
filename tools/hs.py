@@ -1,4 +1,4 @@
-"""Hard-surface pixel sprite renderer (used by tools/gen_ships.py).
+"""Hard-surface pixel sprite renderer (used by the ship generators and tools/gen_icons.py).
 Shapes build a height map in layers (raised plates, engraved grooves, recessed trenches, bolts);
 lighting = normals from the height map + cast shadows + ambient occlusion + specular,
 quantised to hue-shifted ramps with ordered dithering. Emissive materials glow and spill light."""

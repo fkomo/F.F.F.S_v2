@@ -1,7 +1,9 @@
-"""Icons of the weapons and power-ups -> icons/icons.png (reimport it afterwards). With a file name as argument it also draws a preview.
+"""Icons of the weapons and power-ups -> icons/large.png and icons/small.png (reimport them afterwards). With a file name as
+argument it also draws a preview.
 
-Bold flat shapes on a 28 x 28 grid, in the colours of pixui.gd. Light comes from the top left; every part has at most four
-tones (MATS) with hard edges between them and a dark line round it. No dithering, no gradients.
+Each is a piece of hardware seen from above, its muzzle up, out of the same renderer and metals as the ships (hs.py): dark
+steel, little paint, and light only where the thing is live. Drawn once on a field of 60 x 60 units and rendered for each
+size on its own, since a small one needs fewer and thicker parts (a.big says which).
 A new one: a function that lays its parts from back to front, an entry in DRAW, and its name in PICS in pixui.gd.
 """
 import math
@@ -11,291 +13,477 @@ import sys
 
 from PIL import Image
 
+import hs
+
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-N = 28
-INK = "1a1c2c"
-MATS = {  # dark, middle, light, highlight
-    "steel": ["333c57", "566c86", "94b0c2", "f4f4f4"],
-    "dark": ["1f2338", "333c57", "566c86", "94b0c2"],
-    "white": ["566c86", "94b0c2", "f4f4f4", "ffffff"],
-    "red": ["6e2146", "b13e53", "e2574c", "ffb38a"],
-    "orange": ["b13e53", "ef7d57", "ffa95e", "ffcd75"],
-    "yellow": ["ef7d57", "ffcd75", "ffe9a8", "ffffff"],
-    "brass": ["8f4f24", "d08a35", "ffcd75", "fff3c4"],
-    "blue": ["29366f", "3b5dc9", "41a6f6", "73eff7"],
-    "cyan": ["3b5dc9", "41a6f6", "73eff7", "f4f4f4"],
-    "ice": ["41a6f6", "73eff7", "f4f4f4", "ffffff"],
-    "violet": ["5d275d", "8238c9", "b55cff", "e0b0ff"],
-    "pink": ["8238c9", "b55cff", "e0b0ff", "ffffff"],
-    "void": ["0b0c14", "0b0c14", "0b0c14", "0b0c14"],
-}
-
-
-def hexc(s):
-    return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4))
+SIZES = {"large": 64, "small": 30}  # px: the cards after a boss; the HUD and the cheat-wheel
+hs.RAMPS["copper"] = ["#140805", "#34140b", "#5e2814", "#8c4322", "#b9653a", "#dc8f5e", "#f3bf94", "#ffe8d2"]
+hs.RAMPS["void"] = ["#030208"] * 8
+hs.RAMPS["pit"] = ["#05060c", "#080a13", "#0c0f1b", "#111524", "#171c2e", "#1f263b", "#2b344d", "#3d4966"]  # dark glass, the inside of things
+hs.GLOWS["rift"] = ["#2a0a5a", "#6a24c8", "#a04bff", "#d3a6ff", "#f8f0ff"]
+FIRE = ["5a1404", "9a2c06", "d9540e", "f58a1f", "ffbe4d", "ffe79a", "ffffff"]
+ICE = ["0c3c66", "1670a8", "2ab0e8", "73e4ff", "c8f8ff", "ffffff"]
+RED = ["6a0a14", "b81a26", "f0463c", "ff9a80", "fff0e4"]
 
 
 class Art:
-    def __init__(self):
-        self.px = {}  # (x, y) -> (material, tone) or INK
-        self.turn = 0.0
+    """A stack of layers; the parts of one layer grow together, the next one lies on top and throws a shadow on it."""
 
-    # --- shapes: sets of pixels ------------------------------------------------------------------
-    def fill(self, inside):
-        """The pixels whose middle lies in a shape; inside(x, y) is asked in the drawing's own, turned coordinates."""
-        a = math.radians(-self.turn)
-        c, s = math.cos(a), math.sin(a)
-        out = set()
-        for y in range(N):
-            for x in range(N):
-                u, v = x + 0.5 - N / 2, y + 0.5 - N / 2
-                if inside(u * c - v * s + N / 2, u * s + v * c + N / 2):
-                    out.add((x, y))
-        return out
+    def __init__(self, n):
+        self.n, self.k, self.big = n, n / 60.0, n > 45
+        self.im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+        self.c = None
+        self.flush()
 
-    def poly(self, *pts):
-        def inside(x, y):
-            hit = False
-            for i in range(len(pts)):
-                (x0, y0), (x1, y1) = pts[i], pts[i - 1]
-                if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
-                    hit = not hit
-            return hit
-        return self.fill(inside)
+    def flush(self):
+        if self.c:
+            top = self.c.render()
+            t, o = top.load(), self.im.load()
+            for y in range(self.n):
+                for x in range(self.n):
+                    if o[x, y][3] and not t[x, y][3]:
+                        for d, dim in ((1, 0.5), (2, 0.72)):
+                            if x >= d and y >= d and t[x - d, y - d][3]:
+                                r, g, b, al = o[x, y]
+                                o[x, y] = (int(r * dim), int(g * dim), int(b * dim), al)
+                                break
+            self.im.alpha_composite(top)
+        self.c = hs.Canvas(self.n, self.n)
 
-    def sym(self, *left):
-        """A shape mirrored about the middle, from its left half, top to bottom."""
-        return self.poly(*left, *[(N - x, y) for x, y in reversed(left)])
+    # --- parts: h is how high it stands, bevel how wide its edge is, both in units -------------------
+    def poly(self, pts, mat, h=3.0, bevel=2.0, profile="bevel", solid=True):
+        q = [(x * self.k - 0.5, y * self.k - 0.5) for x, y in pts]
+        self.c.add("poly", q, mat, h * max(self.k, 0.7), max(1.0, bevel * self.k), profile, solid=solid)
 
-    def disc(self, x, y, r):
-        return self.fill(lambda u, v: math.hypot(u - x, v - y) < r)
+    def box(self, x0, y0, x1, y1, mat, h=3.0, bevel=2.0, profile="bevel", solid=True):
+        self.poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], mat, h, bevel, profile, solid)
 
-    def ring(self, x, y, r0, r1):
-        return self.fill(lambda u, v: r0 <= math.hypot(u - x, v - y) < r1)
+    def sym(self, left, mat, *a, **k):
+        """Mirrored about the middle, from its left half, top to bottom."""
+        self.poly([*left, *[(60 - x, y) for x, y in reversed(left)]], mat, *a, **k)
 
-    def box(self, x0, y0, x1, y1):
-        return self.fill(lambda u, v: x0 < u < x1 and y0 < v < y1)
+    def sym_at(self, x, right, *a, **k):
+        """The same about x, from offsets."""
+        self.poly([*[(x + u, y) for u, y in right], *[(x - u, y) for u, y in reversed(right)]], *a, **k)
 
-    # --- laying them down ------------------------------------------------------------------------
-    def lay(self, shape, mat, lit=1, dim=1, line=True):
-        """Puts a part on top: lit px of light along its upper left edge, dim px of shade along the lower right, a dark line round it."""
-        if line:
-            for x, y in shape:
-                for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    q = (x + d[0], y + d[1])
-                    if q not in shape and q in self.px:
-                        self.px[q] = INK
-        for x, y in shape:
-            up = min([k for k in range(1, 9) if (x - k, y) not in shape or (x, y - k) not in shape] or [9])
-            dn = min([k for k in range(1, 9) if (x + k, y) not in shape or (x, y + k) not in shape] or [9])
-            self.px[x, y] = (mat, 2 if up <= lit and up <= dn else 0 if dn <= dim else 1)
+    def disc(self, x, y, r, mat, h=3.0, bevel=2.0, profile="bevel", solid=True):
+        self.poly([(x + r * math.cos(i * math.tau / 40), y + r * math.sin(i * math.tau / 40)) for i in range(40)], mat, h, bevel, profile, solid)
 
-    def flat(self, shape, mat, tone=1):
-        for q in shape:
-            if q in self.px:
-                self.px[q] = (mat, tone)
+    def paint(self, x0, y0, x1, y1, mat):
+        """Colour only, on what is there."""
+        self.box(x0, y0, x1, y1, mat, 0, 1, "flat", False)
 
-    def put(self, shape, mat, tone=1):
-        for q in shape:
-            self.px[q] = (mat, tone)
+    def cut(self, x0, y0, x1, y1, depth=1.6):
+        """A groove: at least one pixel wide."""
+        x1, y1 = max(x1, x0 + 1.01 / self.k), max(y1, y0 + 1.01 / self.k)
+        self.box(x0, y0, x1, y1, None, -depth, 1, "flat", False)
 
-    def fire(self, outer, mid, core, mats=("red", "orange", "yellow")):
-        self.lay(outer, mats[0], 0, 0)
-        for shape, mat, tone in ((outer, mats[0], 1), (mid, mats[1], 1), (core, mats[2], 1)):
-            self.put(shape & outer, mat, tone)
+    def lamp(self, x0, y0, x1, y1, glow):
+        self.box(x0, y0, x1, y1, glow, 0, 1, "flat", False)
+
+    def eye(self, x, y, r, glow):
+        self.disc(x, y, r, glow, 0, 1, "flat", False)
+
+    def bolts(self, *at):
+        if self.big:
+            for x, y in at:
+                self.c.bolt(x * self.k - 0.5, y * self.k - 0.5)
+
+    def light(self, f, ramp, lo=0.0):
+        """Fire, beams and sparks over everything so far: f(x, y) is 0 .. 1, from dark to white."""
+        self.flush()
+        o, m = self.im.load(), len(ramp)
+        for y in range(self.n):
+            for x in range(self.n):
+                v = f((x + 0.5) / self.k, (y + 0.5) / self.k)
+                if v > lo:
+                    i = int(round(v * (m - 1) + (hs.BAYER[y % 4][x % 4] / 16 - 0.5) * 0.5))
+                    o[x, y] = hs.hexc(ramp[max(0, min(m - 1, i))]) + (255,)
+
+    def done(self):
+        self.flush()
+        return self.im
+
+
+def around(x, y, turn):
+    """A frame at x, y that looks along turn (degrees, 0 = up): (ahead, to the right) -> point."""
+    c, s = math.cos(math.radians(turn - 90)), math.sin(math.radians(turn - 90))
+    return lambda u, w: (x + u * c - w * s, y + u * s + w * c)
+
+
+def jet(x, y, dx, dy, length, width):
+    """Fire out of a muzzle at x, y."""
+    def f(px, py):
+        u = (px - x) * dx + (py - y) * dy
+        w = abs((px - x) * dy - (py - y) * dx)
+        if u < -0.5 or u > length:
+            return 0.0
+        k = u / length
+        return 1.25 * (1 - k) ** 0.8 * (1 - (w / (width * (0.45 + 1.5 * k) * (1 - k) ** 0.6 + 0.4)) ** 2)
+    return f
 
 
 # --- the weapons ---------------------------------------------------------------------------------
 def gun(a):
-    for x, y in ((5.5, 6), (22.5, 6), (14, 1)):
-        a.lay(a.poly((x - 2.5, y + 8), (x - 2.5, y + 4.5), (x - 1.5, y + 2), (x - 0.4, y), (x + 0.4, y), (x + 1.5, y + 2), (x + 2.5, y + 4.5), (x + 2.5, y + 8)), "orange", 2, 1)
-        a.lay(a.box(x - 3.5, y + 8, x + 3.5, y + 18), "brass", 2, 2)
-        a.lay(a.box(x - 3.5, y + 19, x + 3.5, y + 21), "brass", 1, 1)
-        a.put(a.box(x - 2.5, y + 9, x - 1.5, y + 16), "brass", 3)
+    a.box(43, 30, 50, 34, "gunmetal", 3, 2)  # the belt, up to the breech
+    for i in range(5 if a.big else 3):
+        h = 4.6 if a.big else 7
+        a.box(44, 33.5 + i * h, 56, 33.5 + i * h + h - 1.7, "gold", 3, 2, "dome")
+        a.paint(52, 33.5 + i * h, 56, 33.5 + i * h + h, "copper")
+    a.flush()
+    r = 4 if a.big else 3.2
+    for x in (19, 41, 30):  # its barrels
+        a.box(x - r, 2, x + r, 34, "steel" if x == 30 or not a.big else "gunmetal", 5, r, "dome")
+        if a.big:
+            a.box(x - 1.7, 2, x + 1.7, 4.6, "void", 0, 1, "flat", False)
+            a.flush()
+    for y in (9, 23) if a.big else (12,):
+        a.box(13, y, 47, y + (4.5 if a.big else 6), "steel" if a.big else "gunmetal", 4, 2)
+        a.bolts((16, y + 2), (44, y + 2))
+    a.flush()
+    a.sym([(17, 33), (12, 37), (12, 53), (17, 58)], "gunmetal", 5, 3)
+    a.sym([(20, 37), (18, 39), (18, 46), (20, 48)], "steel", 2.5, 2)
+    if a.big:
+        for y in (39.8, 42, 44.2):
+            a.cut(22, y, 38, y + 0.9)
+        a.bolts((15, 38), (45, 38), (15, 54), (45, 54))
+    a.lamp(23, 51, 37, 53.6, "ember")
+
+
+def missile(a, x, y, r, length):
+    """Nose at x, y; r half as wide as it is thick."""
+    e = y + length
+    for s in (-1, 1):
+        a.poly([(x + s * r * 0.7, e - 17), (x + s * r * 2.45, e - 8), (x + s * r * 2.45, e - 1), (x + s * r * 0.7, e - 3)], "steel", 2, 1.3)
+        a.poly([(x + s * r * 0.7, y + 15), (x + s * r * 1.95, y + 20.5), (x + s * r * 1.95, y + 23), (x + s * r * 0.7, y + 23)], "steel", 2, 1.3)
+    a.box(x - r * 0.7, e - 3, x + r * 0.7, e + 1, "obsidian", 3, 3, "dome")
+    a.flush()
+    nose = [(x - r, y + 11), (x - r * 0.88, y + 7), (x - r * 0.55, y + 3), (x, y), (x + r * 0.55, y + 3), (x + r * 0.88, y + 7), (x + r, y + 11)]
+    a.poly([*nose, (x + r, e - 2), (x - r, e - 2)], "white", 5, r, "dome")
+    a.paint(x - r, y - 1, x + r, y + 6.4, "gunmetal")  # the seeker
+    a.paint(x - r, y + 11, x + r, y + 13.4, "canary")
+    a.paint(x - r, e - 17, x + r, e - 14.6, "crimson")
+    if a.big:
+        for q in (7.6, 25, length - 8):
+            a.cut(x - r, y + q, x + r, y + q + 0.9, 1.2)
+        a.box(x - 0.6, e - 13, x + 0.6, e - 3, "steel", 1.5, 1, "flat", False)  # the fin towards us
+    a.flush()
 
 
 def rocket(a):
-    a.turn = 45
-    a.fire(a.poly((10, 22), (9, 26), (11, 28.6), (12.4, 27.6), (14, 32), (15.6, 27.6), (17, 28.6), (19, 26), (18, 22)),
-           a.poly((11.4, 22), (11, 25.4), (14, 29.4), (17, 25.4), (16.6, 22)), a.poly((12.6, 22), (12.4, 24.4), (14, 27), (15.6, 24.4), (15.4, 22)))
-    for s in (-1, 1):
-        a.lay(a.poly((14 + s * 3, 10), (14 + s * 9.6, 16), (14 + s * 9.6, 23.4), (14 + s * 3, 20)), "red", 1, 1)
-    a.lay(a.box(11, 20, 17, 22.8), "dark", 1, 1)
-    a.lay(a.box(9.6, 4, 18.4, 20.6), "white", 3, 2)
-    a.lay(a.poly((9.6, 5), (10, 2), (11.4, -1), (14, -4), (16.6, -1), (18, 2), (18.4, 5)), "red", 3, 2)
-    a.flat(a.box(9.6, 14.6, 18.4, 17.2), "red", 1)
-    a.lay(a.disc(14, 9.4, 2.6), "blue", 1, 1)
+    r = 4.3 if a.big else 4.6
+    for x in (12.5, 47.5):
+        missile(a, x, 11, r * 0.94, 42)
+        a.light(jet(x, 53.5, 0, 1, 6, 2.2), FIRE, 0.1)
+    missile(a, 30, 1, r * 1.12, 48)
+    a.light(jet(30, 50, 0, 1, 10, 2.9), FIRE, 0.1)
 
 
 def laser(a):
-    a.turn = 45
-    a.lay(a.box(10.6, 2, 17.4, 21), "cyan", 0, 0)
-    a.put(a.box(11.8, 2, 16.2, 21), "ice", 1)
-    a.put(a.box(13, 2, 15, 21), "ice", 3)
-    a.fire(star(a, 14, 2.2, 8, 4.4, (8.8, 6.8)), star(a, 14, 2.2, 8, 3.2, (6.2, 4.8)), a.disc(14, 2.2, 2.9), ("cyan", "ice", "ice"))
-    a.put(a.disc(14, 2.2, 2.9), "ice", 3)
-    a.lay(a.box(8, 18.6, 20, 30), "steel", 2, 2)
-    a.lay(a.box(6.4, 16.6, 21.6, 19.8), "dark", 1, 1)
-    a.lay(a.box(6.4, 25.6, 21.6, 28.4), "dark", 1, 1)
-    a.put(a.box(11.6, 21.4, 16.4, 24), "cyan", 2)
+    a.sym([(13, 47), (9, 51), (9, 58)], "gunmetal", 5, 3)
+    a.lamp(24, 52, 36, 55, "plasma")
+    a.bolts((13, 55), (47, 55))
+    a.flush()
+    a.sym([(17, 32), (13, 36), (12, 49)], "steel", 5, 3)  # a block of cooling fins
+    for i in range(3 if a.big else 2):
+        a.cut(10, 36.4 + i * (4 if a.big else 6), 50, 37.8 + i * (4 if a.big else 6), 3.5)
+    a.flush()
+    a.sym([(25, 30), (23, 33), (23, 47), (25, 49)], "gunmetal", 4, 2)
+    a.flush()
+    for s in (-1, 1):  # the claws that hold the lens
+        a.poly([(30 + s * 6, 34), (30 + s * 15, 34), (30 + s * 16.5, 24), (30 + s * 12.5, 14), (30 + s * 8, 14), (30 + s * 10, 24)], "steel", 4, 2.4)
+    a.lamp(25, 26, 35, 30, "plasma")
+    a.light(lambda x, y: max(1.25 - abs(x - 30) / 4.6 if y < 26 else 0.0, 1.35 - math.hypot((x - 30) * 0.75, (y - 25.5) * 1.5) / 7.5), ICE, 0.16)
 
 
 def flamer(a):
-    outer = a.poly((14.6, 0.4), (17.6, 5), (18.2, 8.6), (20.4, 6.4), (24, 12), (25, 18), (22.4, 24), (18, 27.4), (10, 27.4), (5.4, 24), (3, 18), (4.4, 12), (7, 8.6),
-                   (8, 12), (10.6, 9.6), (12.6, 5))
-    mid = a.poly((14.8, 8), (17, 12.4), (18.6, 14.6), (20.4, 13.4), (21.6, 18), (19.6, 23.4), (16.6, 26.4), (11.4, 26.4), (8, 23.4), (6.6, 18.4), (8.4, 15.4), (10.4, 16.4), (12.6, 13))
-    core = a.poly((14.4, 15.6), (17, 19.4), (17.6, 22.4), (15.6, 25.4), (12.4, 25.4), (10.6, 22.6), (11.6, 19.6))
-    a.fire(outer, mid, core)
-    a.put(a.poly((14, 20), (15.6, 23), (14.6, 25.4), (13.2, 25.4), (12.6, 23)), "yellow", 3)
+    for s in (-1, 1):  # tanks
+        x = 30 + s * 15.5
+        a.box(x - 7.6, 28, x + 7.6, 57, "crimson", 7, 7.5, "dome")
+        a.box(x - 7.6, 33, x + 7.6, 36, "gunmetal", 1, 1, "flat", False)
+        a.box(x - 7.6, 49, x + 7.6, 52, "gunmetal", 1, 1, "flat", False)
+        a.box(x - 2.4, 24.5, x + 2.4, 29, "steel", 3, 2)
+        a.flush()
+        a.poly([(x - 1.6, 24), (x + 1.6, 24), (30 + s * 5, 34), (30 + s * 5, 38)], "copper", 3, 1.6, "dome")  # and their pipes
+    a.flush()
+    a.box(24, 30, 36, 58, "gunmetal", 5, 3)
+    a.lamp(27, 50, 33, 53.4, "ember")
+    a.box(25.6, 38, 34.4, 46, "steel", 2, 2)
+    a.flush()
+    a.sym([(24.4, 22), (22.4, 26), (22.4, 33)], "steel", 5, 4, "dome")
+    a.cut(22.4, 28.4, 37.6, 29.4)
+
+    def fire(x, y):
+        u = (24 - y) / 23.0
+        if not 0 <= u <= 1:
+            return 0.0
+        sway = 1.7 * math.sin(u * 7.5) * u
+        w = 3.6 + 7.2 * math.sin(min(1.0, u * 1.25) * math.pi * 0.62) - 8.6 * max(0.0, u - 0.42) + 1.5 * math.sin(u * 13 + (2.0 if x > 30 else 0.0))
+        return max(0.0, 1.22 - 0.5 * u - (abs(x - 30 - sway) / max(w, 0.5)) ** 1.6 * 0.95)
+    a.light(fire, FIRE, 0.1)
 
 
 def railgun(a):
-    a.lay(a.sym((11, 12), (11, 26)), "violet", 0, 0)
-    a.put(a.sym((12, 14), (12, 26)), "pink", 1)
-    for s in (-1, 1):
-        a.lay(a.poly((14 + s * 5, 3), (14 + s * 8, 1), (14 + s * 9, 3), (14 + s * 9, 27), (14 + s * 5, 27)), "steel", 1, 1)
-        for y in (6, 13, 20):
-            a.lay(a.box(14 + min(s * 4, s * 12), y, 14 + max(s * 4, s * 12), y + 4), "dark", 1, 1)
-            a.put(a.box(14 + min(s * 6, s * 10), y + 1, 14 + max(s * 6, s * 10), y + 3), "violet", 2)
-    a.lay(a.sym((14, 0.4), (11, 6), (11, 14), (12, 16)), "white", 1, 1)
+    a.box(26, 3, 34, 48, "violet", 0, 1, "flat")
+    a.box(26, 3, 34, 48, "void", 0, 1, "flat")
+    a.flush()
+    for s in (-1, 1):  # the rails
+        a.poly([(30 + s * 4, 1), (30 + s * 8, 1), (30 + s * 10.5, 5), (30 + s * 10.5, 48), (30 + s * 4, 48)], "steel", 5, 2.6)
+    a.flush()
+    for y in ((8, 19, 30) if a.big else (7, 21)):  # the coils round them
+        for s in (-1, 1):
+            a.poly([(30 + s * 7.5, y), (30 + s * 17, y), (30 + s * 19, y + 2), (30 + s * 19, y + 5), (30 + s * 17, y + 7), (30 + s * 7.5, y + 7)], "gunmetal", 5, 2.2)
+            a.lamp(30 + min(s * 11, s * 16), y + 2.4, 30 + max(s * 11, s * 16), y + 4.6, "rift")
+    a.flush()
+    a.sym([(17, 40), (12, 44), (12, 54), (16, 58)], "gunmetal", 5, 3)
+    a.sym([(22, 44), (22, 53)], "steel", 2.5, 2)
+    a.lamp(26, 46, 34, 51, "rift")
+    a.bolts((16, 46), (44, 46), (16, 54), (44, 54))
+    beam = ["1c0a40", "4a18a0", "8a3cf0", "bd86ff", "ecd8ff", "ffffff"]
+    a.light(lambda x, y: (1.15 - abs(x - 30) / 4.4) * (0.55 + 0.45 * min(1.0, (42 - y) / 26.0)) if y < 40 and abs(x - 30) < 4 else 0.0, beam, 0.1)
+
+
+def bolt(points, r):
+    def f(x, y):
+        best = 9.0
+        for (x0, y0), (x1, y1) in zip(points, points[1:]):
+            dx, dy = x1 - x0, y1 - y0
+            u = max(0.0, min(1.0, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)))
+            best = min(best, math.hypot(x - x0 - u * dx, y - y0 - u * dy))
+        return 1.15 - best / r
+    return f
 
 
 def arc(a):
-    a.lay(a.poly((17, 0.6), (5, 15.6), (12, 15.6), (8, 27.6), (23.4, 11), (15.4, 11), (22, 0.6)), "ice", 2, 1)
-    a.put(a.poly((17.4, 2), (9, 13.6), (12.4, 13.6)), "ice", 3)
-    for x, y in ((3, 5), (24, 21)):  # sparks
-        a.lay(a.poly((x - 2.6, y), (x, y - 2.6), (x + 2.6, y), (x, y + 2.6)), "cyan", 1, 1)
-
-
-def star(a, x, y, n, r0, r1, off=0.0):
-    pts = []
-    for i in range(n * 2):
-        r = r1 if i % 2 == 0 else r0
-        r = r[(i // 2) % len(r)] if isinstance(r, tuple) else r
-        t = math.pi * i / n - math.pi / 2 + off
-        pts.append((x + r * math.cos(t), y + r * math.sin(t)))
-    return a.poly(*pts)
+    a.sym([(14, 48), (10, 51), (10, 58)], "gunmetal", 5, 3)
+    a.lamp(25, 52.4, 35, 55.2, "plasma")
+    a.flush()
+    for s in (-1, 1):  # the horns
+        a.poly([(30 + s * 2, 48), (30 + s * 12, 48), (30 + s * 23.5, 34), (30 + s * 23.5, 14), (30 + s * 15, 14), (30 + s * 15, 29), (30 + s * 6, 38)], "steel", 5, 3.4)
+    a.flush()
+    a.box(20, 34.5, 40, 49.6, "copper", 5, 4)  # the winding between them
+    for i in range(3 if a.big else 2):
+        a.cut(18, 37.6 + i * (3.8 if a.big else 5.4), 42, 38.6 + i * (3.8 if a.big else 5.4), 3)
+    a.flush()
+    for s in (-1, 1):
+        a.disc(30 + s * 19.4, 12, 8, "steel", 7, 7, "dome")
+    a.light(bolt([(15.5, 12), (20, 16.5), (24, 7), (29, 17), (34, 7.5), (39, 16), (44.5, 12)], 3.0 if a.big else 3.8), ICE, 0.14)
+    if a.big:
+        a.light(bolt([(29, 17), (27, 22), (31, 25), (29, 30)], 1.9), ICE, 0.3)
 
 
 def flak(a):
-    a.fire(star(a, 14, 14, 8, 8.2, (14, 12.4)), star(a, 14, 14, 8, 5.8, (10.4, 8.4)), star(a, 14, 14, 8, 3.4, (6.4, 4.6)))
-    a.put(a.disc(14, 14, 2.1), "yellow", 3)
-    for x, y in ((4, 6), (22.6, 4.6), (24, 22.4), (5.4, 23.4)):
-        a.lay(a.poly((x - 2.6, y + 0.6), (x - 0.4, y - 2.6), (x + 2.6, y - 0.6), (x + 1, y + 2.6)), "steel", 1, 1)
+    for x in (18.5, 41.5):  # two short, fat barrels
+        a.box(x - 6.4, 10, x + 6.4, 42, "steel", 7, 6.4, "dome")
+        for y in (24, 28.4, 32.8) if a.big else (27,):
+            a.cut(x - 7, y, x + 7, y + 1.4, 2.4)
+        a.flush()
+        a.sym_at(x, [(6, 2), (9, 5), (9, 14), (6, 18)], "gunmetal", 6, 4)
+        for y in (6, 11):  # the slots of its brake
+            a.box(x - 6, y, x + 6, y + 2.6, "pit", -3, 1, "flat", False)
+        a.box(x - 1.6, 2, x + 1.6, 18, "gunmetal", 1.5, 1, "flat", False)
+        a.flush()
+    a.sym([(11, 36), (5, 41), (5, 53), (11, 58)], "gunmetal", 6, 3.4)
+    a.bolts((10, 42), (50, 42), (10, 53), (50, 53))
+    a.flush()
+    a.sym([(20, 37), (17, 40), (17, 51), (20, 54)], "steel", 4, 2.6)
+    a.lamp(24, 44, 36, 48, "ember")
 
 
 def gravity(a):
-    def arm(w):
-        def inside(x, y):
-            d, t = math.hypot(x - 14, y - 14), math.atan2(y - 14, x - 14)
-            if not 6 < d < 14:
-                return False
-            u = (t - 0.4 + (d - 6) * 0.27) % math.pi
-            return min(u, math.pi - u) * d < w * (1.0 - ((d - 6) / 8.0) ** 2) * 7.0 + 0.6
-        return a.fill(inside)
-    a.lay(arm(1.0), "violet", 1, 1)
-    a.lay(a.disc(14, 14, 7.6), "violet", 0, 0)
-    a.put(a.disc(14, 14, 7.6), "pink", 1)
-    a.put(a.disc(14, 14, 6.6), "pink", 3)
-    a.put(a.disc(14, 14, 5.4), "void")
+    for k in range(3):
+        f = around(30, 31, k * 120)
+        a.poly([f(29, -8), f(29, 8), f(15, 5), f(15, -5)], "gunmetal", 6, 3.4)
+    a.flush()
+    a.disc(30, 31, 22, "steel", 5, 3.4, "dome")
+    a.disc(30, 31, 16, "void", 0, 1, "flat")
+    a.flush()
+
+    def well(x, y):
+        dx, dy = x - 30, y - 31
+        d, t = math.hypot(dx, dy), math.atan2(dy, dx)
+        if d > 15.6 or d < 5:
+            return 0.0
+        arm = 0.5 + 0.5 * math.cos(2 * t + d * 0.62)
+        return max(1.5 - (d - 5) / 2.6, 0.85 * arm * (1 - (d - 5) / 11.5) + 0.14)
+    a.light(well, ["12062a", "2c0f66", "5a22b8", "9546f0", "cf9bff", "ffffff"], 0.0)
+    for k in range(3):  # what holds it
+        f = around(30, 31, k * 120)
+        a.poly([f(26, -4), f(26, 4), f(12, 1.7), f(12, -1.7)], "steel", 5, 2.4)
+        p, q = f(22.5, -1.6), f(22.5, 1.6)
+        a.eye((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 1.8, "rift")
 
 
 def broadside(a):
-    for y in (9, 20):
+    for y in ((9.5, 25, 40.5) if a.big else (9, 34)):
+        h = 10 if a.big else 14
         for s in (-1, 1):
-            a.fire(*[a.poly((14 + s * 7, y - h), (14 + s * 9, y - h), (14 + s * l, y), (14 + s * 9, y + h), (14 + s * 7, y + h))
-                     for h, l in ((3.6, 14), (2.6, 12.6), (1.4, 11))], ("orange", "yellow", "yellow"))
-            a.put(a.box(14 + min(s * 8, s * 10), y - 1, 14 + max(s * 8, s * 10), y + 1), "yellow", 3)
-            a.lay(a.box(14 + min(s * 3, s * 8), y - 2, 14 + max(s * 3, s * 8), y + 2), "steel", 1, 1)
-    a.lay(a.sym((14, 0.4), (11, 4), (10, 9), (10, 23), (12, 27.6)), "steel", 1, 2)
-    a.lay(a.sym((14, 5), (12, 8), (12, 13)), "blue", 1, 1)
-    a.put(a.box(11, 18, 17, 20), "orange", 1)
-    a.put(a.box(11, 21, 17, 22), "orange", 1)
+            a.box(30 + min(s * 8, s * 25), y + h * 0.16, 30 + max(s * 8, s * 25), y + h * 0.84, "steel", 6, 3.4, "dome")
+            a.flush()
+            a.box(30 + min(s * 21, s * 27), y, 30 + max(s * 21, s * 27), y + h, "gunmetal", 5, 2.4)
+            a.box(30 + min(s * 27, s * 29), y + h * 0.24, 30 + max(s * 27, s * 29), y + h * 0.76, "ember", 0, 1, "flat")
+            a.flush()
+    a.sym([(30, 0.6), (21, 9), (17, 18), (17, 50), (23, 59.4)], "gunmetal", 6, 4)  # the spine they are on
+    a.flush()
+    a.sym([(26.4, 13), (24, 17), (24, 47), (26.4, 51)], "steel", 3, 2.2)
+    for y in ((16, 30.4, 44.4) if a.big else (17, 39)):
+        a.lamp(27, y, 33, y + 3.2, "ember")
 
 
 def tailgun(a):
-    a.turn = 135  # a turret from above, looking back
-    for s in (-1, 1):
-        x = 14 + s * 3.6
-        a.fire(*[a.poly((x - w, 6), (x - w * 1.3, 4 - l * 0.3), (x, 4 - l), (x + w * 1.3, 4 - l * 0.3), (x + w, 6)) for w, l in ((2.9, 6.4), (2, 4.4), (1.2, 2.6))],
-               ("orange", "yellow", "yellow"))
-        a.lay(a.box(x - 1.7, 6, x + 1.7, 18), "steel", 1, 1)
-        a.lay(a.box(x - 2.6, 5, x + 2.6, 8.4), "dark", 1, 1)
-    a.lay(a.poly((8, 14), (20, 14), (23, 17.6), (23, 25), (18, 30), (10, 30), (5, 25), (5, 17.6)), "steel", 2, 2)
-    a.lay(a.box(9.4, 16.4, 18.6, 19.4), "blue", 1, 1)
-    a.lay(a.box(9.4, 22, 18.6, 26.6), "brass", 1, 1)
+    a.sym([(20, 0.6), (15, 5), (2, 11), (2, 20), (17, 25), (20, 30)], "gunmetal", 5, 3.4)  # the end of the hull, with its tail
+    a.box(27.6, 0.6, 32.4, 10, "crimson", 3, 1.8)
+    a.lamp(5, 14.4, 11, 17, "ember")
+    a.lamp(49, 14.4, 55, 17, "ember")
+    a.bolts((17, 9), (43, 9))
+    a.flush()
+    for x in (26, 34):  # it looks back: its barrels point down
+        a.box(x - 3.2, 26, x + 3.2, 53, "steel", 5, 3.2, "dome")
+    a.flush()
+    a.sym([(23, 40), (21, 42), (21, 45), (23, 47)], "gunmetal", 5, 2.4)
+    a.flush()
+    a.disc(30, 23, 14.6, "steel", 5, 3)
+    a.disc(30, 23, 10.4, "pit", -3, 1, "flat")
+    a.disc(30, 23, 9.4, "glass", 6, 9, "dome")
+    a.flush()
+    a.box(28.9, 13, 31.1, 33, "steel", 2, 1)  # the frame of its dome
+    a.box(20, 22, 40, 24.2, "steel", 2, 1)
+    for x in (26, 34):
+        a.light(jet(x, 53, 0, 1, 7, 2.6), FIRE, 0.1)
 
 
 def mines(a):
-    for i in range(8):
-        t = i * math.tau / 8
-        c, s = math.cos(t), math.sin(t)
-        a.lay(a.disc(14 + 11.6 * c, 14 + 11.6 * s, 2.1), "white", 1, 1)
-    a.lay(a.disc(14, 14, 10), "steel", 2, 3)
-    a.put(a.disc(9.6, 9.4, 1.5), "steel", 3)
-    a.lay(a.disc(14, 14, 5.2), "dark", 1, 1)
-    a.lay(a.disc(14, 14, 3.6), "red", 1, 1)
-    a.put(a.box(12, 12, 14, 14), "red", 3)
+    for k in range(8):
+        f = around(30, 30, k * 45)
+        a.poly([f(15, -2.2), f(15, 2.2), f(24, 2.2), f(24, -2.2)], "steel", 3, 2, "dome")
+        a.poly([f(22.6, -3.6), f(22.6, 3.6), f(28.6, 2.2), f(28.6, -2.2)], "crimson", 4, 2.4)
+    a.flush()
+    a.disc(30, 30, 19.6, "gunmetal", 10, 17, "dome")
+    if a.big:
+        for k in range(8):
+            f = around(30, 30, k * 45 + 22.5)
+            p = f(15.6, 0)
+            a.c.groove([tuple(v * a.k - 0.5 for v in f(11, 0)), tuple(v * a.k - 0.5 for v in f(19, 0))], 1.3)
+    a.flush()
+    a.disc(30, 30, 10.4, "steel", 3, 2.2)
+    a.disc(30, 30, 7, "void", 0, 1, "flat")
+    a.light(lambda x, y: 1.35 - math.hypot(x - 29.6, y - 29.6) / 5.0 if math.hypot(x - 30, y - 30) < 5.6 else 0.0, RED, 0.0)
 
 
 def nova(a):
-    ring = a.fill(lambda x, y: 9.6 <= math.hypot(x - 14, y - 14) < 13.9 and abs(x - 14) > 3 and abs(y - 14) > 3)
-    a.lay(ring, "cyan", 1, 1)
-    a.put(a.fill(lambda x, y: 9.6 <= math.hypot(x - 14, y - 14) < 11 and abs(x - 14) > 4 and abs(y - 14) > 4), "blue", 1)
-    a.fire(star(a, 14, 14, 8, 4.6, (13.9, 8.2)), star(a, 14, 14, 8, 3.2, (10, 5.4)), a.disc(14, 14, 2.7), ("cyan", "ice", "ice"))
-    a.put(a.disc(14, 14, 2.7), "ice", 3)
+    n = 8 if a.big else 6
+    a.disc(30, 30, 25.5, "void", 0, 1, "flat")
+    a.light(lambda x, y: 0.95 - math.hypot(x - 30, y - 30) / 38.0 if math.hypot(x - 30, y - 30) < 25.5 else 0.0, ICE, 0.0)
+    for k in range(n):  # plates that let the wave out between them
+        f = around(30, 30, (k + 0.5) * 360 / n)
+        w = math.tan(math.pi / n)
+        g = 1.5 if a.big else 2.2
+        a.poly([f(11, -11 * w + g), f(11, 11 * w - g), f(23, 23 * w - g), f(28.6, 23 * w - g - 4), f(28.6, -23 * w + g + 4), f(23, -23 * w + g)], "gunmetal", 5, 2.6)
+        a.poly([f(16.5, -3), f(16.5, 3), f(24, 4), f(24, -4)], "steel", 2.5, 1.8)
+    a.flush()
+    a.disc(30, 30, 10.6, "steel", 4, 2.6)
+    a.light(lambda x, y: 1.5 - math.hypot(x - 30, y - 30) / 7.4 if math.hypot(x - 30, y - 30) < 7.4 else 0.0, ICE, 0.0)
 
 
 def drones(a):
-    for s in (-1, 1):
-        a.lay(a.box(14 + s * 3.5 - 1.5, 0.6, 14 + s * 3.5 + 1.5, 9), "steel", 1, 1)
-    a.lay(a.poly((8, 5.6), (20, 5.6), (27.4, 16.4), (20, 27.2), (8, 27.2), (0.6, 16.4)), "steel", 2, 2)
-    a.lay(a.disc(14, 16.4, 7), "dark", 1, 1)
-    a.lay(a.disc(14, 16.4, 4.8), "cyan", 1, 1)
-    a.put(a.box(11, 13, 13, 15), "cyan", 3)
-    for x, y in ((8, 8), (20, 8), (24, 16.4), (20, 25), (8, 25), (4, 16.4)):  # the lights on its rim
-        a.put(a.box(x - 1, y - 1, x + 1, y + 1), "cyan", 2)
+    for s in (-1, 1):  # arms and pods
+        a.poly([(30 + s * 8, 21), (30 + s * 22, 17), (30 + s * 22, 26), (30 + s * 8, 30)], "steel", 4, 2.4)
+        a.poly([(30 + s * 8, 33), (30 + s * 22, 29), (30 + s * 22, 35), (30 + s * 8, 41)], "steel", 4, 2.4)
+        a.flush()
+        a.poly([(30 + s * 17, 17), (30 + s * 21, 12), (30 + s * 26, 14), (30 + s * 28.5, 21), (30 + s * 28.5, 34), (30 + s * 24, 42), (30 + s * 18, 38)], "gunmetal", 5, 3)
+        a.lamp(30 + min(s * 21, s * 25), 34, 30 + max(s * 21, s * 25), 37.4, "plasma")
+        a.box(30 + s * 5 - 1.8, 3, 30 + s * 5 + 1.8, 20, "steel", 4, 2, "dome")
+    a.flush()
+    a.sym([(24, 12), (17, 21), (17, 38), (23, 49), (26, 52)], "gunmetal", 6, 4)
+    a.sym([(26, 52), (25, 55)], "obsidian", 3, 2)
+    a.flush()
+    a.disc(30, 29, 9.6, "steel", 4, 2.4)
+    a.disc(30, 29, 6.8, "void", 0, 1, "flat")
+    a.light(lambda x, y: 1.3 - math.hypot(x - 29.2, y - 28.2) / 7.0 if math.hypot(x - 30, y - 29) < 5.8 else 0.0, ICE, 0.0)
+    a.light(jet(30, 54, 0, 1, 6, 3.0), ICE, 0.12)
+    if a.big:
+        for x in (22.6, 37.4):
+            a.box(x - 1, 40, x + 1, 44, "ember", 0, 1, "flat")
 
 
 def gamble(a):
-    a.lay(a.poly((5, 10), (5, 6), (9, 1.6), (19, 1.6), (23, 5.6), (23, 11), (17, 16), (17, 19), (11, 19), (11, 13), (17, 9.4), (17, 7.6), (15.6, 6.6), (12.4, 6.6), (11, 8), (11, 10)), "violet", 2, 1)
-    a.lay(a.box(11, 21.4, 17, 26.6), "violet", 2, 1)
+    """A sealed case: what is in it, nobody knows."""
+    a.sym([(10, 4), (4, 10), (4, 50), (10, 56)], "gunmetal", 6, 3)
+    for x in (13, 47):
+        a.box(x - 3, 4, x + 3, 56, "steel", 3, 2)
+    a.flush()
+    a.sym([(19, 9), (16, 12), (16, 48), (19, 51)], "pit", 3, 2)
+    a.bolts((13, 8), (47, 8), (13, 52), (47, 52), (13, 30), (47, 30))
+    q = [(22, 22), (22, 18.5), (25.5, 15), (34.5, 15), (38, 18.5), (38, 24.5), (30, 30.5), (30, 36)]
+
+    def mark(x, y):
+        d = bolt(q, 1.0)(x, y) - 1.15  # minus the distance to its line
+        return max(1.5 + d / 2.3, 1.5 - max(abs(x - 30), abs(y - 43.4)) / 2.3)
+    a.light(mark, ["2a0a5a", "6a24c8", "a04bff", "c890ff", "f0dcff"], 0.06)
 
 
 # --- the power-ups -------------------------------------------------------------------------------
 def pointer(a):
-    a.lay(a.ring(14, 14, 7.6, 10.6), "red", 1, 1)
-    for p in (a.box(12.5, 1, 15.5, 9), a.box(12.5, 19, 15.5, 27), a.box(1, 12.5, 9, 15.5), a.box(19, 12.5, 27, 15.5)):
-        a.lay(p, "red", 1, 1)
-    a.lay(a.disc(14, 14, 2.6), "white", 1, 1)
+    a.disc(30, 30, 21, "steel", 5, 3, "dome")
+    a.c.erase("ellipse", tuple(v * a.k - 0.5 for v in (15, 15, 45, 45)))
+    for k in range(4):
+        f = around(30, 30, k * 90)
+        a.poly([f(29, -3.4), f(29, 3.4), f(11, 1.8), f(11, -1.8)], "gunmetal", 5, 2.4)
+        a.poly([f(17, -0.9), f(17, 0.9), f(12, 0.9), f(12, -0.9)], "red", 0, 1, "flat", False)
+    a.light(lambda x, y: 1.4 - math.hypot(x - 30, y - 30) / 5.0, RED, 0.15)
 
 
 def invulnerable(a):
-    a.lay(a.sym((14, 0.6), (3, 4), (3, 14), (6, 21), (14, 27.6)), "brass", 2, 2)
-    a.lay(a.sym((14, 6), (8, 8), (8, 14), (10, 18), (14, 22)), "yellow", 1, 1)
+    a.sym([(30, 1), (22, 6), (7, 8), (7, 30), (13, 46), (30, 59)], "steel", 5, 3)
+    a.flush()
+    a.sym([(30, 8), (23, 12), (13, 14), (13, 30), (18, 42), (30, 51)], "gold", 8, 15, "ridge")
+    a.bolts((10, 12), (50, 12), (10, 28), (50, 28))
 
 
 def slow_time(a):
-    a.lay(a.disc(14, 14, 13.5), "blue", 2, 2)
-    a.lay(a.disc(14, 14, 9.8), "white", 0, 1)
-    a.put(a.disc(14, 14, 9), "white", 2)
-    for p in (a.box(13, 6, 15, 15), a.box(13, 13, 20, 15)):
-        a.put(p, "dark", 0)
-    for p in (a.box(13, 21, 15, 23), a.box(5, 13, 7, 15), a.box(21, 13, 23, 15)):
-        a.put(p, "steel", 2)
+    for k in range(4):
+        f = around(30, 30, k * 90 + 45)
+        a.poly([f(28.6, -4), f(28.6, 4), f(20, 4), f(20, -4)], "gunmetal", 4, 2)
+    a.flush()
+    a.disc(30, 30, 25, "steel", 5, 3.4, "dome")
+    a.disc(30, 30, 18.4, "pit", -3, 1, "flat")
+    a.flush()
+
+    def dial(x, y):
+        dx, dy = x - 30, y - 30
+        d = math.hypot(dx, dy)
+        ticks = 0.62 if 14 < d < 17.4 and min(abs(dx), abs(dy)) < 1.5 else 0.0
+        return max(ticks, 1.5 - max(0.0, abs(dx)) / 2.0 if -14 < dy < 1.5 else 0.0, 1.5 - abs(dy) / 2.0 if -1.5 < dx < 10.5 else 0.0)
+    a.light(dial, ICE, 0.35)
 
 
 def magnet(a):
-    legs = a.fill(lambda x, y: (1.6 < x < 26.4 and y < 14 and not 9.6 < x < 18.4 and y > 1) or (y >= 14 and 4.4 <= math.hypot(x - 14, y - 14) < 12.4))
-    a.lay(legs, "violet", 2, 2)
-    a.lay({q for q in legs if q[1] < 7}, "white", 2, 1)
+    def u(r0, r1, top):
+        arcs = [(30 + r1 * math.cos(t), 34 + r1 * math.sin(t)) for t in [math.pi * i / 20 for i in range(21)]]
+        back = [(30 + r0 * math.cos(t), 34 + r0 * math.sin(t)) for t in [math.pi * i / 20 for i in range(20, -1, -1)]]
+        return [(30 + r1, top), *arcs, (30 - r1, top), (30 - r0, top), *back, (30 + r0, top)]
+    a.poly(u(10, 24, 10), "violet", 6, 5, "dome")
+    a.box(4, 10, 21, 18, "steel", 2, 2, "flat", False)
+    a.box(39, 10, 56, 18, "steel", 2, 2, "flat", False)
+    if a.big:
+        a.flush()
+    for y in ((24, 29.4, 34.8) if a.big else (24, 32)):  # its windings
+        for x in (13, 47):
+            a.box(x - 8.4, y, x + 8.4, y + 3.6, "copper", 4, 2, "dome")
+    a.light(bolt([(14, 6), (20, 3), (25, 8), (32, 2.6), (38, 7.6), (46, 5)], 2.2 if a.big else 3), ["2a0a5a", "6a24c8", "a04bff", "d3a6ff", "ffffff"], 0.2)
 
 
 def reflector(a):
-    bow = a.fill(lambda x, y: 13 <= math.hypot(x - 14, y - 30) < 17.6 and y < 25)
-    a.lay(bow, "pink", 2, 1)
-    a.lay(a.poly((1, 3), (4, 0.6), (13, 10), (10.4, 12.6)), "red", 1, 1)
-    a.lay(a.poly((15, 10), (22, 3.4), (19.6, 1), (27.4, 0.6), (27, 8.4), (24.6, 6), (17.6, 12.6)), "yellow", 1, 1)
+    a.box(25, 38, 35, 58, "gunmetal", 5, 2.6)
+    a.flush()
+    dish = [(30 + r * math.cos(t), 74 + r * math.sin(t)) for r, turn in ((40, 1), (31, -1)) for t in [math.pi * (1.25 + 0.5 * (i if turn > 0 else 20 - i) / 20) for i in range(21)]]
+    a.poly(dish, "steel", 5, 2.6)
+    a.flush()
+    dish = [(30 + r * math.cos(t), 74 + r * math.sin(t)) for r, turn in ((39, 1), (35.6, -1)) for t in [math.pi * (1.27 + 0.46 * (i if turn > 0 else 20 - i) / 20) for i in range(21)]]
+    a.poly(dish, "glass", 3, 3, "dome")
+    a.light(bolt([(6, 3), (29, 33)], 3.0), RED, 0.2)
+    a.light(bolt([(31, 33), (54, 3)], 3.0), ICE, 0.2)
+    a.light(lambda x, y: 1.5 - math.hypot(x - 30, y - 34) / 4.6, ICE, 0.3)
 
 
 DRAW = {"Gun": gun, "Rocket": rocket, "Laser": laser, "Flamer": flamer, "Railgun": railgun, "Arc": arc, "Flak": flak, "Gravity": gravity,
@@ -303,42 +491,35 @@ DRAW = {"Gun": gun, "Rocket": rocket, "Laser": laser, "Flamer": flamer, "Railgun
         "POINTER": pointer, "INVULNERABLE": invulnerable, "SLOW TIME": slow_time, "MAGNET": magnet, "REFLECTOR": reflector}
 
 
-def render(name):
-    a = Art()
+def render(name, n):
+    a = Art(n)
     DRAW[name](a)
-    im = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-    o = im.load()
-    for (x, y), v in a.px.items():
-        o[x, y] = hexc(INK if v == INK else MATS[v[0]][v[1]]) + (255,)
-        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):  # the line round the whole
-            if q not in a.px and 0 <= q[0] < N and 0 <= q[1] < N:
-                o[q] = hexc(INK) + (255,)
-    return im
+    return a.done()
 
 
-def sheet():
+def sheet(n):
     """One row of icons, in the order of PICS in pixui.gd."""
     names = re.findall(r'"([^"]+)"', re.search(r"const PICS := \[(.*?)\]", open(os.path.join(REPO, "pixui.gd"), encoding="utf-8").read(), re.S).group(1))
-    im = Image.new("RGBA", (N * len(names), N), (0, 0, 0, 0))
-    for i, n in enumerate(names):
-        im.paste(render(n), (i * N, 0))
+    im = Image.new("RGBA", (n * len(names), n), (0, 0, 0, 0))
+    for i, name in enumerate(names):
+        im.paste(render(name, n), (i * n, 0))
     return im
 
 
 def preview(path):
-    """All icons at 6x, and at the 2x the HUD has on a 1920 x 1080 screen."""
-    cols, w = 7, N * 6 + 8
-    im = Image.new("RGB", (cols * w + 8, -(-len(DRAW) // cols) * (w + N * 2 + 8) + 8), (16, 18, 30))
-    for i, n in enumerate(DRAW):
-        x, y = 8 + i % cols * w, 8 + i // cols * (w + N * 2 + 8)
-        im.paste((40, 44, 66), (x, y, x + N * 6, y + N * 6))
-        for s, oy in ((6, 0), (2, N * 6 + 4)):
-            big = render(n).resize((N * s, N * s), Image.NEAREST)
+    """All icons as big as on a 1920 x 1080 screen, times 1.5: large, and small under it."""
+    cols, w = 7, 64 * 3 + 12
+    im = Image.new("RGB", (cols * w + 12, -(-len(DRAW) // cols) * (w + 30 * 3 + 6) + 12), (12, 14, 24))
+    for i, name in enumerate(DRAW):
+        x, y = 12 + i % cols * w, 12 + i // cols * (w + 30 * 3 + 6)
+        for n, oy in ((64, 0), (30, 64 * 3 + 6)):
+            big = render(name, n).resize((n * 3, n * 3), Image.NEAREST)
             im.paste(big, (x, y + oy), big)
     im.save(path)
 
 
 if __name__ == "__main__":
-    sheet().save(os.path.join(REPO, "icons", "icons.png"), optimize=True)
+    for part, px in SIZES.items():
+        sheet(px).save(os.path.join(REPO, "icons", part + ".png"), optimize=True)
     if len(sys.argv) > 1:
         preview(sys.argv[1])
