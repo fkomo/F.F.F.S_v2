@@ -142,6 +142,7 @@ var _lamps: ImageTexture  # which pixels are lamps (red) and when each is bright
 var _field: Array  # [mask: PackedByteArray, texture, width, height, image], shared by all of one def until damaged
 var _stale := Rect2i()  # sprite px that came or went since the shield was last shaped
 static var _fields := {}
+static var _lock := Mutex.new()  # for _fields and _loaded: ships are built on threads, too (main.gd)
 static var shadow_material: Material  # set for every new shadow (main.gd: the clouds stage), else none
 # What _load and _drop_specks fill in, kept per def: reading a ship pixel by pixel takes ~50 ms
 const LOADED := ["W", "H", "img", "part", "skeleton", "count", "total", "lift", "thrust", "explosive", "armor", "hp",
@@ -164,7 +165,7 @@ var _burn_t := 0.0
 func _init(def_path: String, image: Image = null, flip := false) -> void:
 	flipped = flip
 	var key := def_path + (" flipped" if flip else "")  # the mirrored copy is loaded and kept on its own
-	var known: Dictionary = _loaded.get(key, {}) if image == null else {}
+	var known: Dictionary = _recall(_loaded, key, {}) if image == null else {}
 	if known.is_empty():
 		load_error = _load(def_path) if image == null else _from_image(image)
 		if load_error:
@@ -176,7 +177,7 @@ func _init(def_path: String, image: Image = null, flip := false) -> void:
 		if image == null and def_path.begins_with("res://"):  # these files don't change while the game runs
 			for k in LOADED:
 				known[k] = _copy(get(k))
-			_loaded[key] = known
+			_keep(_loaded, key, known)
 	else:
 		for k in LOADED:
 			set(k, _copy(known[k]))
@@ -198,11 +199,25 @@ func _init(def_path: String, image: Image = null, flip := false) -> void:
 	if image != null:
 		_field = []  # no shield
 	else:
-		if not _fields.has(key):
-			_fields[key] = _build_field(part, W, H)
-		_field = _fields[key]
+		_field = _recall(_fields, key, [])
+		if _field.is_empty():
+			_field = _build_field(part, W, H)
+			_keep(_fields, key, _field)
 	_stale = Rect2i()  # loading drops specks
 	lift_to(self, shadow, altitude)
+
+
+static func _recall(table: Dictionary, key: String, none: Variant) -> Variant:
+	_lock.lock()
+	var v: Variant = table.get(key, none)
+	_lock.unlock()
+	return v
+
+
+static func _keep(table: Dictionary, key: String, v: Variant) -> void:
+	_lock.lock()
+	table[key] = v
+	_lock.unlock()
 
 
 ## Its own copy of a loaded value; numbers are copies anyway.
@@ -429,7 +444,7 @@ func _burn(delta: float) -> void:
 	_burn_t += delta
 	if _burn_t < FIRE_TICK:
 		return
-	_burn_t = 0.0
+	_burn_t = fmod(_burn_t, FIRE_TICK)
 	for i in fire.keys():
 		var x: int = i % W
 		var y: int = i / W
@@ -551,10 +566,10 @@ func _gun_solid(v: Vector2) -> int:
 	return n
 
 
-## Pixel-perfect contact with another body: every pixel of ours that lands on a solid pixel of
-## `o` takes `power` hits, and ours one unless protect_self (the player's shield is up).
+## Pixel-perfect contact with another body: every pixel of `o` that one of ours lands on takes `power` hits, and ours `own`
+## unless protect_self (the player's shield is up).
 ## Returns [overlapping pixel count, their mean global position].
-func collide(o: Node2D, protect_self := false, power := 1) -> Array:
+func collide(o: Node2D, protect_self := false, power := 1, own := 1) -> Array:
 	var xf: Transform2D = o.get_global_transform().affine_inverse() * get_global_transform()
 	var half := Vector2(W, H) / 2.0
 	var ohalf := Vector2(o.W, o.H) / 2.0
@@ -576,7 +591,7 @@ func collide(o: Node2D, protect_self := false, power := 1) -> Array:
 			continue
 		o._damage(int(floor(q.x)), int(floor(q.y)), power)
 		if not protect_self:
-			_damage(i % W, i / W, 1)
+			_damage(i % W, i / W, own)
 		n += 1
 		sum += lp
 	if n > 0:
@@ -648,7 +663,7 @@ func integrity() -> float:
 ## Recomputes structure after damage: tank blasts, severed pieces drop, or the whole thing blows up.
 ## The full-grid flood only runs when a joint broke, after a blast, or when this frame's holes may have
 ## split the ship in two (see _still_whole and _crumbs); ordinary hits and small crumbs skip it.
-## shortcut: the full flood still costs ~30 ms on the 560x250 boss; move to C#/GDExtension if
+## shortcut: the full flood still costs ~14 ms on the Crescent (560x250); move to C#/GDExtension if
 ## bodies grow further or many big ones get cut apart at once.
 func resolve() -> void:
 	var blew := true
@@ -681,20 +696,15 @@ func resolve() -> void:
 		return
 	_seen.fill(0)
 	var pieces := []
-	var best := -1
-	var best_core := 0
+	var left := _alive_px()
 	for i in W * H:
+		if left == 0:
+			break
 		if part[i] == 0 or _seen[i]:
 			continue
-		var piece := _flood(i, holds)
-		var core := 0
-		for j in piece:
-			if part[j] == 1:
-				core += 1
-		if core > best_core:
-			best_core = core
-			best = pieces.size()
-		pieces.append(piece)
+		pieces.append(_flood(i, holds))
+		left -= pieces[-1].size()
+	var best := _with_core(pieces)
 
 	var burst := dying and float(count[0]) / total[0] > critical[0]  # killed by a critical part: the cargo goes with it
 	for k in pieces.size():
@@ -710,6 +720,35 @@ func resolve() -> void:
 		queue_free()
 	else:
 		_shed()
+
+
+## Which of the pieces is the ship: the one with most of the core, -1 without any. The biggest one's share is what
+## the others leave of it.
+func _with_core(pieces: Array) -> int:
+	var biggest := 0
+	for k in pieces.size():
+		if pieces[k].size() > pieces[biggest].size():
+			biggest = k
+	var best := -1
+	var most := 0
+	var rest := count[0]
+	for k in pieces.size():
+		if k != biggest:
+			var core := 0
+			for j in pieces[k]:
+				core += int(part[j] == 1)
+			rest -= core
+			if core > most:
+				most = core
+				best = k
+	return biggest if rest > 0 and rest >= most else best
+
+
+func _alive_px() -> int:
+	var n := 0
+	for c in count:
+		n += c
+	return n
 
 
 ## Whole parts may have gone with a piece that came off: such a tank can't blow any more, and without a critical
@@ -768,10 +807,7 @@ func _still_whole(holds: Array) -> bool:
 ## sooner is a crumb cut loose and drops; the first that goes on is the ship, and any other must run into
 ## it within DETOUR px. false = the ship itself may be in two: do the full flood.
 func _crumbs(box: Rect2i, holds: Array) -> bool:
-	var alive := 0
-	for c in count:
-		alive += c
-	if alive < CRUMB * 4:  # too small a ship to tell crumb from hull
+	if _alive_px() < CRUMB * 4:  # too small a ship to tell crumb from hull
 		return false
 	_seen.fill(0)
 	var loose := []
@@ -818,8 +854,7 @@ func _flood_some(start: int, holds: Array, limit: int) -> Array:
 			var n := ny * W + nx
 			if part[n] == 0 or _seen[n] == 1:
 				continue
-			var q := part[n] - 1
-			if q != p and not ((skeleton[q] == p and holds[q]) or (skeleton[p] == q and holds[p])):
+			if not _joined(p, part[n] - 1, holds):
 				continue
 			if _seen[n] == 2:
 				kind = 2
@@ -849,63 +884,64 @@ func _reconnects(box: Rect2i, holds: Array) -> bool:
 				edge.append(ny * W + nx)
 	if edge.size() < 2:
 		return true
-	var seen := PackedByteArray()
-	seen.resize(box.get_area())
-	var bw := box.size.x
-	var q := PackedInt32Array([edge[0]])
-	seen[(edge[0] / W - box.position.y) * bw + edge[0] % W - box.position.x] = 1
-	var k := 0
-	while k < q.size():
-		var i := q[k]
-		k += 1
-		var p := part[i] - 1
-		var x := i % W
-		var y := i / W
-		for o in N4:
-			var nx: int = x + o.x
-			var ny: int = y + o.y
-			if not box.has_point(Vector2i(nx, ny)):
-				continue
-			var n := ny * W + nx
-			var s := (ny - box.position.y) * bw + nx - box.position.x
-			if seen[s] or part[n] == 0:
-				continue
-			var r := part[n] - 1
-			if r != p and not ((skeleton[r] == p and holds[r]) or (skeleton[p] == r and holds[p])):
-				continue
-			seen[s] = 1
-			q.append(n)
+	_seen.fill(0)
+	_flood(edge[0], holds, box)
 	for i in edge:
-		if not seen[(i / W - box.position.y) * bw + i % W - box.position.x]:
+		if not _seen[i]:
 			return false
 	return true
 
 
-## Connected pixels from start; crossing between parts only along intact skeleton joints.
-func _flood(start: int, holds: Array) -> PackedInt32Array:
-	var out := PackedInt32Array([start])
+## Connected pixels from start (inside box, if there is one); crossing between parts only along intact skeleton
+## joints. Goes by runs, the px of one part side by side in a row: px by px the biggest hulls take 35 ms.
+func _flood(start: int, holds: Array, box := Rect2i()) -> PackedInt32Array:
+	if not box.has_area():
+		box = Rect2i(0, 0, W, H)
+	var out := PackedInt32Array()
+	var todo := PackedInt32Array([start])  # a px of every run found
 	_seen[start] = 1
-	var k := 0
-	while k < out.size():
-		var i := out[k]
-		k += 1
-		var p := part[i] - 1
-		var x := i % W
+	while todo:
+		var i := todo[-1]
+		todo.remove_at(todo.size() - 1)
+		var p := part[i]
 		var y := i / W
-		for o in N4:
-			var nx: int = x + o.x
-			var ny: int = y + o.y
-			if nx < 0 or ny < 0 or nx >= W or ny >= H:
-				continue
-			var n := ny * W + nx
-			if _seen[n] or part[n] == 0:
-				continue
-			var q := part[n] - 1
-			if q != p and not ((skeleton[q] == p and holds[q]) or (skeleton[p] == q and holds[p])):
-				continue
-			_seen[n] = 1
-			out.append(n)
+		var left := y * W + box.position.x
+		var right := left + box.size.x - 1
+		var a := i
+		while a > left and part[a - 1] == p and not _seen[a - 1]:
+			a -= 1
+			_seen[a] = 1
+		var b := i
+		while b < right and part[b + 1] == p and not _seen[b + 1]:
+			b += 1
+			_seen[b] = 1
+		for j in range(a, b + 1):
+			out.append(j)
+		var beside: Array[Vector2i] = []  # what the run touches, from px x up to y: its ends, the rows over and under it
+		if a > left:
+			beside.append(Vector2i(a - 1, a))
+		if b < right:
+			beside.append(Vector2i(b + 1, b + 2))
+		if y > box.position.y:
+			beside.append(Vector2i(a - W, b + 1 - W))
+		if y < box.end.y - 1:
+			beside.append(Vector2i(a + W, b + 1 + W))
+		for r in beside:
+			var last := 0
+			for j in range(r.x, r.y):
+				var q := part[j]
+				if q == last:  # the same run
+					continue
+				last = q
+				if q != 0 and not _seen[j] and _joined(p - 1, q - 1, holds):
+					_seen[j] = 1
+					todo.append(j)
 	return out
+
+
+## Pixels of parts p and q hold on to each other: the same part, or a joint that holds.
+func _joined(p: int, q: int, holds: Array) -> bool:
+	return p == q or (skeleton[q] == p and holds[q]) or (skeleton[p] == q and holds[p])
 
 
 ## A piece that came off with an intact container in it turns into that container's load: emits
@@ -1372,7 +1408,7 @@ func _image(dir: String, file: String) -> Image:
 		return null
 	var i: Image
 	if ResourceLoader.exists(path):
-		i = load(path).get_image()
+		i = load(path).get_image().duplicate()  # another thread that reads it now gets the very same image, and both paint in theirs
 	elif FileAccess.file_exists(path):  # not imported (e.g. written to user:// by a test): read the file
 		i = Image.load_from_file(path)
 	if i == null:

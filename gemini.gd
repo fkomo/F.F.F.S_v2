@@ -120,14 +120,14 @@ func _course(delta: float, f: Vector3) -> Vector2:
 func _widow(delta: float, f: Vector3, view: Vector2) -> Vector2:
 	_alone += delta
 	if not mark.is_finite():
-		return velocity.lerp(Vector2.ZERO, 0.05)
+		return velocity.lerp(Vector2.ZERO, eased(0.05, delta))
 	if _holds() and _alone > DAZED:
 		var from := _end()
 		wire = PackedVector2Array([from, from + Vector2.DOWN.rotated(sin(_t * 4.0) * 1.3) * WHIP])
 		live = true
 		charge = 1.0
 	var goal := (mark + Vector2(sin(_t * 1.7) * 150.0, -130.0 + sin(_t * 1.1) * 50.0)).clamp(Vector2(40, 60), view - Vector2(40, 60))
-	return velocity.lerp(((goal - position) * 2.5).limit_length(FAST * (0.4 + 0.6 * f.y)), 0.06)
+	return velocity.lerp(((goal - position) * 2.5).limit_length(FAST * (0.4 + 0.6 * f.y)), eased(0.06, delta))
 
 
 func charge_points() -> PackedVector2Array:

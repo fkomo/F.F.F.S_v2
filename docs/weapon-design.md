@@ -30,14 +30,14 @@ One dictionary per weapon:
 | `name` | same as its key in `WEAPONS`; HUD label (bold font: capitals, digits, `- . : ! < >` only) and key into `KIND` and the HUD icons |
 | `slot` | `PRIMARY` or `SECONDARY`: the slot it goes in when picked up |
 | `fire` | the method in `main.gd` that fires it, called with (weapon, delta): `_fire` for projectiles, `_fire_laser` for the beam |
-| `rate` | trigger pulls per second (leave out for a beam: it fires every frame) |
+| `rate` | trigger pulls per second, the same at every frame rate (leave out for a beam: it fires every frame) |
 | `ammo`, `ammo_max` | optional throttle: rounds at the start and the most you can carry; one per pull |
 | `heat_time` | optional throttle: seconds of continuous fire until it overheats |
 | `cost`, `regen` | optional, with `ammo`: rounds per pull (default 1); rounds per second that come back while it isn't firing |
 | `charge`, `full` | optional throttle: seconds to hold. Letting go fires it: from half charge one weaker shot, at full charge with the overrides in `full` |
-| `range`, `fuse` | optional: px a shot flies, and px from an enemy's shield or hull; at either, or on contact, it goes off (`_go_off`) |
+| `range`, `fuse` | optional: px a shot flies, and px from an enemy's shield or hull or from an asteroid; at either, or on contact, it goes off (`_go_off`) |
 | `burst`, `burst_life`, `cluster` | Flak: fragments, how long they fly, and shells it splits into first |
-| `end_blast` | Flak and Gravity: radius of the crater blown into every ship next to the burst or the closing well (`_blast_near`) |
+| `end_blast` | Flak, Gravity and Mines: radius of the crater blown into every ship and asteroid next to the burst, the closing well or the mine (`_blast_near`) |
 | `well`, `reach`, `pull`, `mirror` | Gravity: seconds a well lasts, px it reaches, px/s it drags at its centre, px in which it swallows enemy shots |
 | `flame`, `flame_r`, `flame_spread` | Flamer: seconds the hull burns, radius set alight, and chance per 0.1 s that a burning pixel lights a neighbour |
 | `plate_cost`, `wake` | Railgun: energy a plate pixel costs instead of stopping the slug, and px to either side its trail tears |
@@ -108,26 +108,26 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 - **Flamer**: sets the hull burning. Each burning pixel goes when its time is up, so damage comes late
   but reaches tanks and joints. Plates don't burn, and its range is limited. It needs air: in space (`fire`
   false in the stage's rules) it won't light, and no crate brings one there (`_burns` in `main.gd`).
-- **Flak**: a shell that bursts 16 px from a ship, on contact, or after 300 px. The burst blows a crater into
-  every ship within 30 px (`BLAST_REACH`), then its fragments hole whatever is around. Best in the middle of
+- **Flak**: a shell that bursts 16 px from a ship or an asteroid, on contact, or after 300 px. The burst blows a crater into
+  each of them within 30 px (`BLAST_REACH`), then its fragments hole whatever is around. Best in the middle of
   a group. Your own ship is safe from it.
 - **Railgun**: hold to charge, let go to fire. The slug goes through every ship in line and through
   plates. Any shield stops it.
 - **Arc**: aims itself at the nearest ship within 260 px, and higher tiers jump on up to 120 px
   from hull to hull (`ARC_HOP`). It drains shields fast and
   silences the guns of a ship without a shield for 1 s, while it burns small holes into the hull (`power` px a second, each
-  with its crater).
-- **Gravity**: an orb that opens a well near a ship or after 200 px. Ships in it are dragged together and
+  with its crater). With no ship in reach it strikes the nearest asteroid, and an asteroid between you and the ship takes the bolt.
+- **Gravity**: an orb that opens a well near a ship or an asteroid or after 200 px. What is in it is dragged together, ships
   grind each other down, then a small blast finishes it.
 - **Broadside**: a stream of heavy shells from both flanks: fly between two ships. Plates stop it.
 - **Tailgun**: for ships that slipped past; engines and tanks sit on the side it hits. With no ship in its arc
   a turret fires straight back. Plates stop it.
 - **Mines**: blow up what follows you. They hang in the air where they were dropped, never hurt you, and stay
-  until a ship comes near. A shield eats the blast. A limpet whose ship goes down comes loose and looks for
-  another (`_move_mines`).
-- **Nova**: for when you are surrounded. Strips a few pixels off the side of every ship in reach, bit by bit as its ring
+  until a ship or an asteroid comes near. A shield eats the blast. A limpet only goes for ships; one whose ship goes down
+  comes loose and looks for another (`_move_mines`).
+- **Nova**: for when you are surrounded. Strips a few pixels off the side of every ship and asteroid in reach, bit by bit as its ring
   passes over it (`_meet`, `_strip`), or drains its shield. The boss isn't thrown.
-- **Drones**: weak guns, but they shoot in any direction without you. Two enemy shots kill one; below tier 2 the
+- **Drones**: weak guns, but they shoot at ships in any direction without you. Two enemy shots kill one; below tier 2 the
   shots go on. Swapped out they disappear, and a fresh pickup or a new tier comes with all of them
   (`_move_drones`). Below tier 3 the trigger does nothing.
 
@@ -137,7 +137,8 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
   (1-3) and `cooldown`. What each tier does is in section 3.
 - The game starts with Gun and Rocket, both at tier 1. Other weapons and tiers come from crates (below),
   or from the cheat-wheel (hold Q, `cheat.gd`), which gives any weapon at any tier with full ammo.
-- **Primary** is LMB, **secondary** RMB. Each slot has its own cooldown (`1 / rate`), so both fire together.
+- **Primary** is LMB, **secondary** RMB. Each slot has its own cooldown (`1 / rate`), so both fire together. The part of a frame
+  that is left over when a shot goes off counts for the next one, or the frame rate would set the pace.
 - `_trigger()` runs every frame a slot's button is held. It checks the throttles the weapon has in the
   table (cooldown, ammo, heat), charges for the shot and calls the weapon's `fire` method.
 - **Rocket, Flak, Gravity, Mines and Nova** use ammo:
@@ -149,6 +150,8 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 - **Laser heat**: 2.5 s of beam overheats it (`heat_time`; 1.67 s at tier 2). It cools at 0.6 /s while off
   (`COOL_RATE`). Once overheated it won't fire again until it has **fully** cooled. The Arc uses
   the same heat and overheats after 3 s, and so do the Tailgun and the Broadside, whose shots each add their share.
+  Another secondary starts cool (`_fresh`).
+- **Charge** (Railgun): lost when the boss falls or a scene begins with the button held. Letting go then fires nothing.
 - **Rebuild** (Drones): a lost drone is replaced after 6 s, one at a time.
 
 **Crates** (`_on_enemy_destroyed`, `_crate`, `_open` in `main.gd`). Each kill rolls once, also a ship that was shot down and
@@ -208,7 +211,8 @@ At each 1 px step a player shot checks:
    - The shot loses 1 energy and continues if it has any left.
 
 An **asteroid** (space, [`enemy-design.md`](enemy-design.md) section 13) is met like a hull with no shield: every
-weapon chips it, the beams and the pointer stop on it, and it takes 2 hits per pixel. It is cover for both sides.
+weapon chips it, the beams and the pointer stop on it, and it takes 2 hits per pixel. It is cover for both sides. What aims
+itself (homing rockets, limpets, turrets, drones) looks for ships only; the Arc takes an asteroid if there is no ship.
 
 Then, when the enemy updates:
 - explosive parts that were hit blow (see `enemy-design.md` section 5);
@@ -229,11 +233,12 @@ Then, when the enemy updates:
   - all of that is free extra damage. **Hitting tanks in a crowd is the highest-value play.**
 - **Pulled ships** (`_pull`, `_crashes_between`): ships dragged by a gravity well or thrown by a Nova ram each other, and
   overlapping pixels grind away on both. If one has its shield up, only the other loses pixels; if both
-  do, both shields drain 40 /s. The boss is too heavy to be moved.
+  do, both shields drain 40 /s. The boss is too heavy to be moved. A well drags asteroids too.
 - **Fire** (`destructible.ignite`, `_burn`): burning pixels flicker in the sprite and go when their time is
   up, like any other hole, so fire cuts joints and sets off tanks. At most 600 px burn per ship.
 - **Ramming**: overlapping pixels grind away on both ships. With the player's shield up, only the
   enemy loses pixels and the shield drains 0.4 per pixel ground away.
+- All that touches takes its hits 60 times a second (`TOUCH`, `main._touch`), at every frame rate.
 
 ## 8. Enemy fire
 
@@ -249,6 +254,7 @@ Then, when the enemy updates:
 
 Some ships attack in other ways ([`enemy-design.md`](enemy-design.md) section 14): the Urchin flings its spines, the Maw burns a beam
 (`BEAM`), the Hive sends out wasps, which fire like the rest, the Lancer charges, and the Gemini sweep a wire (`WIRE`) that cuts enemies too.
+Beams, wires and the light of the Solstice and the Black Sun hum with a sound of their own (`beam` in `sfx.gd`), so you hear them beside your Laser.
 Two ships turn the player's own shots: the Lodestone bends them and the Facet's mirrors throw them back.
 
 In later loops of a run ([`game-design.md`](game-design.md) section 4) shots fly faster, guns reload faster, and some guns are swapped for a fan, a repeater, a
@@ -377,7 +383,7 @@ how to bring them back is in [`todo/moves.md`](todo/moves.md). What they do when
 | Ram boost | E | 900 px/s straight ahead, 0.6 s with a full shield, less with less | the whole shield; needs 40 |
 
 - Lost engines make a dash shorter. A lost wing weakens it toward that side.
-- In a ram boost each enemy pixel the ship touches takes 3 hits (`RAM_POWER`) a frame and your hull loses none to the
+- In a ram boost each enemy pixel the ship touches takes 3 hits (`RAM_POWER`) every 60th of a second and your hull loses none to the
   contact. Shots still hurt, and the shield is at 0.
 - After flying past the cursor, the cursor comes along; otherwise the ship would fly straight back.
 

@@ -134,7 +134,7 @@ func _turn(delta: float) -> void:
 
 func _course(delta: float, f: Vector3) -> Vector2:
 	if _loading > LOAD - AIM:
-		return velocity.lerp(Vector2.ZERO, 0.1)
+		return velocity.lerp(Vector2.ZERO, eased(0.1, delta))
 	return super(delta, f)
 
 

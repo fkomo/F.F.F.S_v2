@@ -16,13 +16,14 @@ var _spines := []  # per gun: {p: part, px: its pixels from the root out, wait: 
 func _init(def_path: String, flip := false) -> void:
 	super(def_path, flip)
 	fire_interval = Vector2(2.0, 3.2)
+	var px := {}  # part + 1 -> the pixels of that spine
 	for g in guns:
-		_spines.append({"p": _part_at(int(g.x), int(g.y)), "px": [], "wait": 0.0, "grown": -1})
+		var p := _part_at(int(g.x), int(g.y))
+		_spines.append({"p": p, "px": px.get_or_add(p + 1, []), "wait": 0.0, "grown": -1})
 	var mid := Vector2(W, H) / 2.0
 	for i in W * H:
-		for s in _spines:
-			if part[i] == s.p + 1:
-				s.px.append(i)
+		if px.has(part[i]):
+			px[part[i]].append(i)
 	for s in _spines:
 		s.px.sort_custom(func(a, b): return Vector2(a % W, a / W).distance_squared_to(mid) < Vector2(b % W, b / W).distance_squared_to(mid))
 

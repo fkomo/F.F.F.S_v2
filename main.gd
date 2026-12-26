@@ -147,7 +147,7 @@ const MOVES := false  # the keys for the side-dash and the ram boost: off for no
 # Throttles, any mix (see _trigger): rate; ammo / ammo_max: rounds at the start and at most, one per
 # pull (or `cost`), regen: rounds/s that come back while it isn't firing; heat_time: s of continuous fire
 # until it overheats; charge: s to hold before letting go fires it (_release)
-# range: px a shot flies, fuse: px from an enemy's shield or hull; at either, or on contact, it goes off (_go_off): burst / cluster
+# range: px a shot flies, fuse: px from an enemy's shield or hull, or an asteroid; at either, or on contact, it goes off (_go_off): burst / cluster
 # (Flak) or well (Gravity); end_blast: crater it blows into ships next to it (_blast_near)
 # Beam: power, width (drawn), split / reach (see _fire_laser)
 # from: where it leaves the ship: "sides" (wing guns), "tail" or "hull" (needs no gun); default the guns
@@ -231,8 +231,10 @@ var level := ""  # the stage being played
 var rules: Dictionary  # its rules, Stages.rules(level)
 var scroll := 0.0  # px the background has moved down since the stage began
 var story: CanvasLayer  # the scenes between the stages (story.gd); no fighting while one plays
+var menu: CanvasLayer  # the pause menu (menu.gd)
 var cleared := false  # the stage's boss is down: its reward, then the ship flies off
 var _cleared_t := 0.0
+var _touch_t := 0.0  # s since what touches took its last hit
 var reward: Node2D  # what there is to choose from then (reward.gd)
 var _seed := 0.0  # of the backgrounds
 var _cloud_shadow: ShaderMaterial  # shadows on the cloud tops, in the clouds stage
@@ -265,6 +267,9 @@ var alternate := false  # the stage's other boss comes (`alt` in stages.gd), onl
 var _boss_thread: Thread  # builds the next boss, null when none is on its way
 var _boss_next: Node2D
 var _boss_limbs := []  # the bodies that belong to it
+static var _read := false  # every ship of the formations has been read from its files; static: that lasts until the game is quit
+var _reader: Thread  # reads them during the title or the first scene: else the first of each kind stops the game for 30 to 70 ms
+var _leaving := false  # it has to stop, this scene goes
 var hud: Node2D  # on its own CanvasLayer: screen shake doesn't move it
 var bullets := []  # player shots, each: {pos, vel, energy, w}
 var enemy_bullets := []  # each: {pos, vel, energy}
@@ -317,6 +322,7 @@ const SMOKE_TIME := 7.0  # s a big wreck keeps smoking
 const ARC_HOP := 120.0  # px a bolt jumps from hull to hull
 const PULLING := 0.9  # Enemy.pulled above this: being dragged right now
 const SHIELD_GRIND := 40.0  # drain per s on two shielded ships pressed together
+const TOUCH := 1.0 / 60  # s between two hits on the pixels of what touches: as much is ground away at every frame rate
 const BLAST_REACH := 30.0  # px from a flak burst or a closing well to hull its blast still reaches
 const STRING_GAP := 0.15  # s between the mines of a string
 const MAGNET_SPEED := 170.0  # px/s of a mine drawn to a hull
@@ -338,6 +344,8 @@ var shrapnel := []  # tank fragments in the air: {pos, vel, t, life, color, size
 const AIR_SPEED := 70.0  # px/s the air streams down the screen past flying ships (smoke trails), x the stage's `air`
 const MAX_PARTICLES := 1200
 const MAX_FLAMES := 700
+const SPECK := 4.0  # px across: smaller debris leaves no trace where it lands
+const MAX_DEBRIS := 400  # with that many pieces about, the specks that come off just vanish
 const JET := 900.0  # flames per s out of the flamer
 const RAIL_TIME := 0.5  # s a railgun discharge hangs in the air
 const WELL_LOOK := 0.36  # a well's drawn radius, as a share of its reach
@@ -401,7 +409,7 @@ func _ready() -> void:
 	cam = Camera2D.new()
 	cam.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(cam)
-	var menu := preload("res://menu.gd").new()
+	menu = preload("res://menu.gd").new()
 	menu.main = self
 	add_child(menu)
 	var cheat := preload("res://cheat.gd").new()
@@ -419,6 +427,9 @@ func _ready() -> void:
 	_fit()
 	_enter(stage)
 	story.begin(stage, loop)
+	if not _read and DisplayServer.get_name() != "headless":
+		_reader = Thread.new()
+		_reader.start(_read_ships)
 
 
 ## Fits the play field to the window: the largest whole pixel scale that fits 960x540, and the field
@@ -497,6 +508,7 @@ func _keep() -> void:
 
 func _on_player_destroyed(_pos: Vector2) -> void:
 	lives -= 1
+	reward.close()
 	Sfx.play("game_over")
 
 
@@ -571,7 +583,11 @@ func _process(delta: float) -> void:
 				_spark(player.position + _rnd(14.0), -player.dash_vel * 0.15, 0.25, UI.YELLOW if player.ramming else UI.CYAN, 1.0, 1.0)
 		player.target = reward.steer(get_global_mouse_position())
 		for i in slots.size():
-			if Input.is_mouse_button_pressed(TRIGGERS[i]) and _fighting():
+			var pressed := Input.is_mouse_button_pressed(TRIGGERS[i])
+			if not _fighting():  # a charge is lost: letting go would fire it as the boss falls or a scene begins
+				slots[i].charge = 0.0
+				slots[i].held = pressed
+			elif pressed:
 				_trigger(slots[i], delta)
 			else:
 				_release(slots[i])
@@ -598,11 +614,9 @@ func _process(delta: float) -> void:
 	_move_bombs(delta * Enemy.slow)
 	_move_glare(delta * Enemy.slow)
 	_lure(delta)
-	_rams()
-	_crashes_between(delta)
-	_move_rocks(delta)
+	_touch(delta)
 	_hunt(delta)
-	_separate()
+	_separate(delta)
 	_update_pickups(delta)
 	_move_scrap(delta)
 	reward.update(delta)
@@ -632,7 +646,7 @@ func _spawning(delta: float) -> void:
 	if boss_fight:
 		if is_instance_valid(boss):
 			return
-		boss_fight = false  # a freed node doesn't compare equal to null, hence the flag
+		boss_fight = false
 		boss = null
 		cleared = true
 		_cleared_t = 0.0
@@ -687,10 +701,7 @@ func _spawning(delta: float) -> void:
 func _drop_boss() -> void:
 	if _boss_thread == null:
 		return
-	while _boss_thread.is_alive():  # just waiting would hang: it gets its pictures from the main thread
-		RenderingServer.force_sync()
-		OS.delay_msec(1)
-	_boss_thread.wait_to_finish()
+	_join(_boss_thread)
 	_boss_thread = null
 	for b in [_boss_next] + _boss_limbs:
 		b.free()
@@ -698,8 +709,33 @@ func _drop_boss() -> void:
 	_boss_limbs = []
 
 
+## Waits for a thread that builds ships. Just waiting would hang: it gets their pictures from the main thread.
+func _join(t: Thread) -> void:
+	while t.is_alive():
+		RenderingServer.force_sync()
+		OS.delay_msec(1)
+	t.wait_to_finish()
+
+
+## Builds every ship of the formations once, with its parts, and throws it away: destructible.gd keeps what it has read.
+func _read_ships() -> void:
+	for path in ENEMY_TYPES + [WASP, Enemy.MISSILE]:
+		if _leaving:
+			return
+		var e: Node2D = _mind(path).new(path)
+		var built: Array = e.limbs() + [e]
+		if e.mirrors:
+			built.append(_mind(path).new(path, true))
+		for b in built:
+			b.free()
+	_read = true
+
+
 func _exit_tree() -> void:
+	_leaving = true
 	_drop_boss()
+	if _reader != null:
+		_join(_reader)
 
 
 ## The boss is down: once its reward is picked (or after LEAVE_WAIT s) the ship flies off the top of the screen, and a scene
@@ -910,7 +946,7 @@ func _trigger(slot: Dictionary, delta: float) -> bool:
 		slot.charge = minf(1.0, slot.get("charge", 0.0) + delta / w.charge)
 		return false
 	if w.has("rate"):
-		slot.cooldown = 1.0 / w.rate
+		slot.cooldown = 1.0 / w.rate + maxf(slot.cooldown, -delta)  # what is left over of this frame counts, or the frame rate would set the pace
 	if w.has("ammo_max"):
 		ammo[w.name] -= w.get("cost", 1)
 	if w.has("heat_time"):
@@ -1019,8 +1055,8 @@ func _fire_mines(w: Dictionary, _delta := 0.0) -> void:
 	strings.append({"left": w.get("string", 1), "t": 0.0, "w": w})
 
 
-## Drops strings of mines along the ship's path. An armed mine goes off near a ship; a magnetic one flies to
-## it and latches on instead, and when one on a hull goes off, so do all the others there.
+## Drops strings of mines along the ship's path. An armed mine goes off near a ship or an asteroid; a magnetic one flies to
+## a ship and latches on instead, and when one on a hull goes off, so do all the others there.
 func _move_mines(delta: float) -> void:
 	for s in strings:
 		s.t -= delta
@@ -1036,6 +1072,7 @@ func _move_mines(delta: float) -> void:
 		_weapon_sound(s.w, tail[0])
 	strings = strings.filter(func(s): return s.left > 0)
 	var enemies := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
+	var rocks := get_tree().get_nodes_in_group("rocks")
 	var due := []  # ships whose mines go off now
 	var gone := []
 	for m in mines:
@@ -1052,7 +1089,7 @@ func _move_mines(delta: float) -> void:
 		if m.t > 0.0:
 			continue
 		if not w.has("magnet"):
-			if _near_enemy(enemies, m.pos, w.fuse):
+			if _near_enemy(enemies, m.pos, w.fuse) or _near_enemy(rocks, m.pos, w.fuse):
 				gone.append(m)
 			continue
 		var prey := _targets(m.pos, Vector2.UP, PI, w.magnet)
@@ -1088,7 +1125,7 @@ func _nova_r(g: Dictionary) -> float:
 	return minf(g.w.reach, g.t * NOVA_SPEED)
 
 
-## Rings strip each ship they reach once, as they pass over it. With `throw` they push it outward for a while, so it
+## Rings strip each ship and asteroid they reach once, as they pass over it. With `throw` they push it outward for a while, so it
 ## rams others; with `reflect` they turn enemy shots back.
 func _move_novas(delta: float) -> void:
 	for g in novas:
@@ -1096,7 +1133,7 @@ func _move_novas(delta: float) -> void:
 		g.t += delta
 		var r := _nova_r(g)
 		if growing:
-			for e in _in_reach(get_tree().get_nodes_in_group("enemies"), g.pos, r):
+			for e in _in_reach(_shootable(), g.pos, r):
 				if not e.intangible and not g.met.has(e) and g.pos.distance_to(_edge(e, g.pos)) <= r:
 					_meet(g, e)
 			_strip(g, r)
@@ -1207,7 +1244,7 @@ func _move_drones(delta: float) -> void:
 		var near: Array = [d.prey] if d.prey != null else _targets(d.pos, Vector2.UP, PI, w.reach)
 		d.dir = Vector2.UP.rotated(player.rotation) if near.is_empty() else d.pos.direction_to(near[0].position)
 		if d.cool <= 0.0 and not near.is_empty():
-			d.cool = 1.0 / w.rate
+			d.cool = 1.0 / w.rate + maxf(d.cool, -delta)
 			bullets.append({"pos": d.pos + d.dir * 7.0, "vel": d.dir * w.speed, "energy": w.energy, "w": w, "gone": 0.0})
 			_muzzle(d.pos + d.dir * 9.0, d.dir, w.color, 5.0)
 			_weapon_sound(w, d.pos)
@@ -1252,7 +1289,8 @@ func _home(b: Dictionary, enemies: Array, delta: float) -> void:
 func _on_enemy_destroyed(pos: Vector2) -> void:
 	kills += 1
 	if boss_fight:
-		_offer()
+		if _alive():  # else they went down together
+			_offer()
 		return
 	var roll := randf()
 	if roll < AMMO_DROP:
@@ -1388,8 +1426,16 @@ func _swap(slot: Dictionary, c: Dictionary) -> void:
 		ammo[c.weapon] = c.rounds
 	slot.weapon = c.weapon
 	slot.tier = c.tier
-	slot.charge = 0.0
+	_fresh(slot)
 	toast = {"text": "%s DROPPED" % old, "t": TOAST_TIME, "weapon": slot.weapon, "tier": slot.tier}
+
+
+## The weapon just put into a slot starts without what the one before it left: its charge, and its heat.
+func _fresh(slot: Dictionary) -> void:
+	slot.charge = 0.0
+	if WEAPONS[slot.weapon].slot == SECONDARY:  # only those heat up
+		heat = 0.0
+		overheated = false
 
 
 func _crate_color(c: Dictionary) -> Color:
@@ -1673,17 +1719,17 @@ func _go_off(b: Dictionary) -> void:
 		_implode(b.pos, w.color)
 
 
-## Blows an `end_blast` crater into the near side of every ship within BLAST_REACH, or drains its shield.
+## Blows an `end_blast` crater into the near side of every ship and asteroid within BLAST_REACH, or drains its shield.
 func _blast_near(p: Vector2, w: Dictionary) -> void:
 	var piles := {}  # kin -> the nearest of the bodies that lie on top of each other
 	var struck := []  # [ship, where]
-	for e in get_tree().get_nodes_in_group("enemies"):
+	for e in _shootable():
 		if e.intangible:
 			continue
 		var q := _edge(e, p)
 		if q.distance_to(p) > BLAST_REACH:
 			continue
-		if not e.stacked:
+		if e is Rock or not e.stacked:
 			struck.append([e, q])
 		elif not piles.has(e.kin) or q.distance_to(p) < piles[e.kin][1].distance_to(p):
 			piles[e.kin] = [e, q]
@@ -1707,11 +1753,26 @@ func _edge(e: Node2D, p: Vector2) -> Vector2:
 	return e.position
 
 
-## Arc: lightning to the nearest ship in reach of the nose gun, then `jumps` times on to the nearest
-## ship (or, with `debris`, falling wreckage) within ARC_HOP of that one's hull, 70 % as strong each
-## time. Drains shields fast; on bare hull it burns small holes and silences the guns.
+## The nearest of the nodes whose hull (of wreckage the middle) is less than reach px from p, and where: [node, point], [] if none is.
+func _nearest(nodes: Array, p: Vector2, reach: float) -> Array:
+	var best := []
+	for e in nodes:
+		var wreck: bool = e is Debris
+		if p.distance_to(e.position) - (0.0 if wreck else maxf(e.W, e.H) * 0.75) > reach:
+			continue
+		var q: Vector2 = e.position if wreck else _edge(e, p)
+		if p.distance_to(q) < reach:
+			reach = p.distance_to(q)
+			best = [e, q]
+	return best
+
+
+## Arc: lightning to the nearest ship in reach of the nose gun (with none there, to an asteroid), then `jumps` times on to the
+## nearest ship (or, with `debris`, falling wreckage) within ARC_HOP of that one's hull, 70 % as strong each
+## time. An asteroid in its way takes the bolt. Drains shields fast; on bare hull it burns small holes and silences the guns.
 func _fire_arc(w: Dictionary, delta: float) -> void:
 	var nodes := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
+	var rocks := get_tree().get_nodes_in_group("rocks")
 	var from: Vector2 = player.gun_positions()[0]
 	var shown := from
 	_weapon_sound(w, from)
@@ -1720,23 +1781,21 @@ func _fire_arc(w: Dictionary, delta: float) -> void:
 	for j in 1 + w.get("jumps", 0):
 		if j == 1 and w.has("debris"):
 			nodes += get_tree().get_nodes_in_group("debris")
-		var best: Node2D = null
-		var at := Vector2.ZERO
-		var best_d := reach
-		for e in nodes:
-			var wreck: bool = e is Debris
-			if from.distance_to(e.position) - (0.0 if wreck else maxf(e.W, e.H) * 0.75) > best_d:
-				continue
-			var q: Vector2 = e.position if wreck else _edge(e, from)
-			if from.distance_to(q) < best_d:
-				best_d = from.distance_to(q)
-				best = e
-				at = q
-		if best == null:
+		var found := _nearest(nodes, from, reach)
+		if found.is_empty() and j == 0:
+			found = _nearest(rocks, from, reach)
+		if found.is_empty():
 			break
+		var best: Node2D = found[0]
+		var at: Vector2 = found[1]
+		var way := _beam_end(from, from.direction_to(at), from.distance_to(at), rocks)
+		if way[1] != null:
+			best = way[1]
+			at = way[0]
 		arcs.append([shown, at])
 		shown = at  # drawn from strike to strike
 		nodes.erase(best)
+		rocks.erase(best)
 		from = best.position
 		reach = ARC_HOP
 		if best is Debris:
@@ -1745,7 +1804,8 @@ func _fire_arc(w: Dictionary, delta: float) -> void:
 		if _soak(best, at, w.shield * k * delta):
 			Sfx.play("shield", at, -6.0)
 		else:
-			best.stun = w.stun
+			if not best is Rock:
+				best.stun = w.stun
 			for i in int(w.power * k * delta + randf()):  # on average that many px
 				_impact([best], _edge(best, at + _rnd(14.0)), w, (at - player.position).normalized())
 		if randf() < 0.5:
@@ -1756,22 +1816,25 @@ func _fire_arc(w: Dictionary, delta: float) -> void:
 		arcs.append([from, from + Vector2.UP.rotated(a) * randf_range(15.0, 35.0)])
 
 
-## Drags a ship toward a point. The boss is too heavy.
+## Drags a ship or an asteroid toward a point. The boss is too heavy.
 func _pull(e: Node2D, to: Vector2, speed: float, delta: float) -> void:
-	if is_nan(e.hover_y) and not e.led:
-		e.position += (to - e.position).limit_length(speed * delta)
+	if not e is Rock:
+		if e.led or not is_nan(e.hover_y):
+			return
 		e.pulled = 1.0
+	e.position += (to - e.position).limit_length(speed * delta)
 
 
-## Gravity wells pull ships and debris in and end in a small blast. A mirror also swallows enemy shots and
+## Gravity wells pull ships, asteroids and debris in and end in a small blast. A mirror also swallows enemy shots and
 ## throws them back when it ends.
 func _move_wells(delta: float) -> void:
 	var enemies := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
+	var rocks := get_tree().get_nodes_in_group("rocks")
 	for g in wells:
 		var w: Dictionary = g.w
 		g.t -= delta
 		_weapon_sound(w, g.pos)
-		for e in enemies:
+		for e in enemies + rocks:
 			var d: float = e.position.distance_to(g.pos)
 			if d < w.reach:
 				_pull(e, g.pos, w.pull * (1.0 - 0.6 * d / w.reach), delta)
@@ -1798,31 +1861,46 @@ func _move_wells(delta: float) -> void:
 	wells = wells.filter(func(g): return g.t > 0.0)
 
 
+## Everything solid that touches grinds away. hits: how many each pixel that touches takes.
+func _touch(delta: float) -> void:
+	_touch_t = minf(_touch_t + delta, 4.0 * TOUCH)  # not all of a long hitch at once
+	var hits := int(_touch_t / TOUCH + 0.01)
+	if hits > 0:
+		_touch_t -= hits * TOUCH
+		_rams(hits)
+		_crashes_between(hits)
+		_move_rocks(hits)
+
+
+## Whether two bodies are near enough for their pixels to touch, however long and turned they are.
+static func _near(a: Node2D, b: Node2D) -> bool:
+	return a.position.distance_to(b.position) < (maxf(a.W, a.H) + maxf(b.W, b.H)) * 0.71
+
+
 ## Ships being pulled ram each other: overlapping hull grinds away on both. A shield that is up takes it
 ## for its ship instead.
-func _crashes_between(delta: float) -> void:
+func _crashes_between(hits: int) -> void:
 	var es := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
 	for i in es.size():
 		for j in range(i + 1, es.size()):
 			var a: Node2D = es[i]
 			var b: Node2D = es[j]
-			var d := a.position.distance_to(b.position)
-			if maxf(a.pulled, b.pulled) < PULLING or (a.kin != 0 and a.kin == b.kin) or d > (a.W + b.W) * 0.71 \
+			if maxf(a.pulled, b.pulled) < PULLING or (a.kin != 0 and a.kin == b.kin) or not _near(a, b) \
 					or a.is_queued_for_deletion() or b.is_queued_for_deletion():
 				continue
 			if a.shield > 0.0 and b.shield > 0.0:
-				if d < (a.W + b.W) * 0.45:
-					a.shield_hit((a.position + b.position) / 2.0, SHIELD_GRIND * delta)
-					b.shield_hit((a.position + b.position) / 2.0, SHIELD_GRIND * delta)
+				if a.position.distance_to(b.position) < (a.W + b.W) * 0.45:
+					a.shield_hit((a.position + b.position) / 2.0, SHIELD_GRIND * hits * TOUCH)
+					b.shield_hit((a.position + b.position) / 2.0, SHIELD_GRIND * hits * TOUCH)
 				continue
 			if b.shield > 0.0:  # a is the one that may be protected
 				var t := a
 				a = b
 				b = t
-			var r: Array = a.collide(b, a.shield > 0.0)
+			var r: Array = a.collide(b, a.shield > 0.0, hits, hits)
 			if r[0] > 0:
 				if a.shield > 0.0:
-					a.shield_hit(r[1], Player.SHIELD_RAM * r[0])
+					a.shield_hit(r[1], Player.SHIELD_RAM * r[0] * hits)
 				_hit_fx(r[1], Vector2.UP, Color("ffcd75"), Color.TRANSPARENT, 4)
 				Sfx.play("hit", r[1], 4.0)
 
@@ -1916,7 +1994,7 @@ func _on_rock_piece(img: Image, pos: Vector2, vel: Vector2, rot: float) -> void:
 
 ## Asteroids against ships: where they touch both lose pixels (the player's shield takes it for the
 ## ship while up), and the rock is nudged away. Enemies don't steer around them.
-func _move_rocks(delta: float) -> void:
+func _move_rocks(hits: int) -> void:
 	var ships := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible and not e.is_queued_for_deletion())
 	if _alive() and not player.away:
 		ships.append(player)
@@ -1924,21 +2002,21 @@ func _move_rocks(delta: float) -> void:
 		if r.is_queued_for_deletion():
 			continue
 		for b in ships:
-			if r.position.distance_to(b.position) > (r.W + maxf(b.W, b.H)) * 0.71:
+			if not _near(r, b):
 				continue
-			var got: Array = [player.ram(r), Vector2.ZERO] if b == player else r.collide(b)
+			var got: Array = [player.ram(r, hits), Vector2.ZERO] if b == player else r.collide(b, false, hits, hits)
 			if got[0] > 0:
 				var at: Vector2 = b.position.lerp(r.position, 0.5)
-				r.velocity += b.position.direction_to(r.position) * minf(got[0], 20) * 40.0 * delta
+				r.velocity += b.position.direction_to(r.position) * minf(got[0], 20) * 40.0 * hits * TOUCH
 				if randf() < 0.3:
 					_hit_fx(at, r.position.direction_to(b.position), Color("ffcd75"), r.color_at(r.to_local(at)), 2)
 				if randf() < 0.1:
 					Sfx.play("hit", at, -2.0)
 
 
-## Enemies push each other apart so they never overlap (falling wrecks don't count).
-func _separate() -> void:
-	var es := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible)
+## Enemies push each other apart so they never overlap (falling wrecks and what flies over the others, like a missile, don't count).
+func _separate(delta: float) -> void:
+	var es := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.intangible and not e.aloft)
 	for i in es.size():
 		for j in range(i + 1, es.size()):
 			var a: Node2D = es[i]
@@ -1954,7 +2032,7 @@ func _separate() -> void:
 			if l < min_d:
 				var push := (d / l if l > 0.01 else Vector2.RIGHT) * (min_d - l) * 0.5
 				if dragged > 0.0:  # just let go: drift apart instead of jumping
-					push = push.limit_length(2.0)
+					push = push.limit_length(120.0 * delta)
 				if a.led or b.led:  # a limb stays where its ship puts it, so the other one gives way alone
 					push *= 2.0
 				if not a.led:
@@ -1964,13 +2042,12 @@ func _separate() -> void:
 
 
 ## Player vs enemy planes: overlapping pixels grind away (see player.ram). Falling planes are below us.
-func _rams() -> void:
+func _rams(hits: int) -> void:
 	if not _alive():
 		return
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if not e.intangible and not e.aloft and not e.is_queued_for_deletion() \
-				and e.position.distance_to(player.position) < (e.W + player.W) * 0.71:
-			player.ram(e)
+		if not e.intangible and not e.aloft and not e.is_queued_for_deletion() and _near(e, player):
+			player.ram(e, hits)
 
 
 ## A shot from an enemy gun: along dir (straight ahead of a ship that faces the player), or with dir zero aimed
@@ -2121,7 +2198,7 @@ func _add_body(b: Node2D) -> void:
 
 ## A tank fragment (see destructible._fracture): debris that may first fly clear through the air.
 func _on_fragment(img: Image, pos: Vector2, vel: Vector2, rot: float, air: float, src: int) -> void:
-	var d := _on_debris(img, pos, vel, rot)
+	var d := _add_debris(img, pos, vel, rot)
 	d.air = air
 	if air > 0.0:
 		flying.append({"d": d, "src": src, "prev": pos})
@@ -2129,7 +2206,7 @@ func _on_fragment(img: Image, pos: Vector2, vel: Vector2, rot: float, air: float
 
 ## An Urchin's spine: a piece of it that flies on straight, tip first, and holes any ship but its own.
 func _on_flung(img: Image, pos: Vector2, vel: Vector2, rot: float, src: int) -> void:
-	var d := _on_debris(img, pos, vel, rot)
+	var d := _add_debris(img, pos, vel, rot)
 	d.air = SPINE_AIR
 	d.glide = true
 	flying.append({"d": d, "src": src, "prev": pos, "spine": true})
@@ -2160,14 +2237,17 @@ func _move_beams(delta: float) -> void:
 func _move_beam(b: Dictionary, delta: float) -> void:
 	var hits := 0
 	if b.on:
-		loops["laser"] = [time + 0.15, b.from]
+		loops["beam"] = [time + 0.15, b.from]
 		b.burn = b.get("burn", 0.0) + BEAM.power * b.get("power", 1.0) * delta
 		hits = int(b.burn)
 		b.burn -= hits
 	var drained := false
+	var things := get_tree().get_nodes_in_group("rocks")
+	if _alive() and not player.away:
+		things.append(player)
 	for i in BEAM_SIDES.size() if b.on else 1:
 		var p: Vector2 = b.from + b.dir.orthogonal() * BEAM_SIDES[i]
-		var on := _beam_end(p, b.dir, b.get("len", VIEW.length()))
+		var on := _beam_end(p, b.dir, b.get("len", VIEW.length()), things)
 		if i == 0:
 			b.end = on[0]
 		if not b.on or on[1] == null:
@@ -2198,7 +2278,7 @@ func _move_glare(delta: float) -> void:
 			lit += 0.25 * float(in_glare(e.glare, player.position + o))
 		if lit == 0.0:
 			continue
-		loops["laser"] = [time + 0.15, player.position]
+		loops["beam"] = [time + 0.15, player.position]
 		if player.invulnerable or _on("REFLECTOR") and player.shield > 0.0:
 			continue
 		if player.shield > 0.0:
@@ -2302,7 +2382,7 @@ func _move_wires(delta: float) -> void:
 			continue
 		var a: Vector2 = e.wire[0]
 		var b: Vector2 = e.wire[1]
-		loops["laser"] = [time + 0.15, (a + b) / 2.0]
+		loops["beam"] = [time + 0.15, (a + b) / 2.0]
 		var burn: float = e.get_meta("burn", 0.0) + WIRE.power * delta
 		e.set_meta("burn", fmod(burn, 1.0))
 		for t in _bystanders(_shootable()):
@@ -2332,11 +2412,8 @@ func _move_wires(delta: float) -> void:
 						Sfx.play("hit_player", q)
 
 
-## Follows a beam from p for up to `far` px. Returns [where it ends, what it meets: the player, an asteroid or null].
-func _beam_end(p: Vector2, dir: Vector2, far: float) -> Array:
-	var things := get_tree().get_nodes_in_group("rocks")
-	if _alive() and not player.away:
-		things.append(player)
+## Follows a beam from p for up to `far` px. Returns [where it ends, which of the things it meets first or null].
+func _beam_end(p: Vector2, dir: Vector2, far: float, things: Array) -> Array:
 	var met: Node2D = null
 	for t in things:  # only the stretch of the beam that passes a thing is followed px by px
 		var to: Vector2 = t.position - p
@@ -2367,9 +2444,10 @@ func _move_flying() -> void:
 			d.pace = Enemy.slow
 		var path: Vector2 = d.position - f.prev
 		var steps := maxi(1, ceili(path.length()))
+		var near := _in_reach(bodies, d.position, steps)
 		for s in steps:
 			var q: Vector2 = f.prev + path * float(s + 1) / steps
-			for b in bodies:
+			for b in near:
 				if b.get_instance_id() == f.src or b.is_queued_for_deletion():
 					continue
 				var hit := false
@@ -2391,7 +2469,12 @@ func _move_flying() -> void:
 	flying = flying.filter(func(f): return not f.get("done", false))
 
 
-func _on_debris(img: Image, pos: Vector2, vel: Vector2, rot: float) -> Node2D:
+func _on_debris(img: Image, pos: Vector2, vel: Vector2, rot: float) -> void:
+	if get_tree().get_node_count_in_group("debris") < MAX_DEBRIS or img.get_used_rect().get_area() >= SPECK * SPECK:
+		_add_debris(img, pos, vel, rot)
+
+
+func _add_debris(img: Image, pos: Vector2, vel: Vector2, rot: float) -> Node2D:
 	var d := Debris.new()
 	d.texture = ImageTexture.create_from_image(img)
 	d.position = pos
@@ -2402,7 +2485,7 @@ func _on_debris(img: Image, pos: Vector2, vel: Vector2, rot: float) -> Node2D:
 	d.size = sqrt(img.get_used_rect().get_area())
 	d.add_to_group("debris")
 	d.landed.connect(func(p: Vector2, size: float):
-		if size >= 4.0 or rules.splash_all:  # specks vanish without a trace, but on the sea everything splashes
+		if size >= SPECK or rules.splash_all:  # specks vanish without a trace, but on the sea everything splashes
 			_on_crash(p, clampf(size / 60.0, 0.04 if rules.splash_all else 0.12, 0.7), d.texture, d.rotation, d.scale.x))
 	add_child(d)
 	return d
@@ -2524,9 +2607,10 @@ func _move_shrapnel(delta: float) -> void:
 		f.vel *= maxf(0.0, 1.0 - 1.0 * delta)
 		var steps := maxi(1, ceili(f.vel.length() * delta))
 		var step: Vector2 = f.vel * delta / steps
+		var near := _in_reach(bodies, f.pos, steps)
 		for s in steps:
 			f.pos += step
-			for b in bodies:
+			for b in near:
 				if b.get_instance_id() == f.src or b.is_queued_for_deletion():
 					continue
 				if b.shield_covers(f.pos):

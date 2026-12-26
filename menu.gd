@@ -8,6 +8,7 @@ extends CanvasLayer
 ## Ship: Left/Right, the wheel, Enter or a click switches; the new one flies after a restart.
 ## Stage and loop (for testing): picked the same way; closing the menu on new ones begins a new run there.
 ## Restart: the stage again; it takes a life and says so.
+## It opens by itself when the window loses the focus.
 ## Runs while the tree is paused.
 
 const UI := preload("res://pixui.gd")
@@ -32,6 +33,7 @@ const LOOP_ROW := 5
 const RESTART_ROW := 6
 const VOL_STEPS := 10
 const LOOPS := 9  # to pick from
+const DEAF := 0.2  # s after the window got the focus back in which a click doesn't count: it was only meant to bring it back
 # key caps + what they do; "|" separates caps in one row
 const HELP := [["MOUSE", "FLY"], ["LMB", "PRIMARY"], ["RMB", "SECONDARY"],
 	["ESC", "RESUME"], ["Q", "HOLD: CHEATS"]]
@@ -46,6 +48,7 @@ var _back: ColorRect
 var _ui: Node2D
 var _pic: Texture2D  # of the ship picked; kept, or it is gone before it is drawn
 var _t := 0.0
+var _back_t := INF  # s since the window got the focus back
 
 
 func _ready() -> void:
@@ -65,7 +68,16 @@ func _ready() -> void:
 	visible = false
 
 
+## Without the focus nobody flies the ship.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not visible:
+		open()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_back_t = 0.0
+
+
 func _process(delta: float) -> void:
+	_back_t += delta
 	if visible:
 		_t += delta
 		main._fit()  # the game is paused, and SCREEN resizes the window
@@ -145,7 +157,7 @@ func _draw_ship() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):  # Esc
 		close() if visible else open()
-	elif not visible:
+	elif not visible or event is InputEventMouseButton and _back_t < DEAF:
 		return
 	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
 		sel = posmod(sel + (1 if event.is_action_pressed("ui_down") else -1), ITEMS.size())

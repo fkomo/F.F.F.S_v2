@@ -22,6 +22,7 @@ const HOLDS := 0.76  # ... and with less than this it comes loose
 const CUTS := 5
 const DOWN_TIME := 5.0  # s
 const SHIELD_FED := 260.0
+const FEED := 110.0  # of it the light restores per s, without a pause
 const NET_EVERY := 13.0
 const AIM_TIME := 1.7
 const BURN_TIME := 3.2
@@ -46,8 +47,6 @@ func _init(def_path: String, flip := false) -> void:
 	room = 105.0
 	shield_max = SHIELD_FED
 	shield = SHIELD_FED
-	shield_regen = 110.0
-	shield_delay = 0.0  # it is fed all the time
 	for i in KNOT.size():
 		_turns.append(_long)
 		_long += KNOT[i].distance_to(KNOT[(i + 1) % KNOT.size()])
@@ -133,15 +132,18 @@ func _apart(a: float, b: float) -> float:
 
 
 func _act(delta: float) -> void:
-	shield_max = SHIELD_FED
-	shield = minf(shield, shield_max)
 	_check_band(delta)
 	_drive(delta)
 	_down -= delta
-	if _down > 0.0 or cut.size() >= CUTS:
+	var out := _down > 0.0 or cut.size() >= CUTS  # the light
+	shield_max = SHIELD_FED
+	shield_delay = 0.0
+	shield_regen = 0.0 if out else FEED  # not a bit of it comes back meanwhile: it would swallow a shot every frame
+	if out:
 		shield = 0.0
 	elif stun <= 0.0 and _down + delta > 0.0:
 		shield = SHIELD_FED * 0.6
+	shield = minf(shield, shield_max)
 	_open_corners(delta)
 
 
@@ -229,7 +231,7 @@ func _open_corners(delta: float) -> void:
 
 func _course(delta: float, f: Vector3) -> Vector2:
 	if _net <= 0.0:  # the net sweeps slowly along with it
-		return velocity.lerp(Vector2(22.0 * (1.0 if mid().x < view().x / 2.0 else -1.0), 0.0), 0.05)
+		return velocity.lerp(Vector2(22.0 * (1.0 if mid().x < view().x / 2.0 else -1.0), 0.0), eased(0.05, delta))
 	return super(delta, f)
 
 

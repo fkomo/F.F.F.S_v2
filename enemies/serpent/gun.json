@@ -18,12 +18,12 @@
 		},
 		{
 			"name": "fin_l",
-			"parent": "hull",
+			"parent": "scale_l",
 			"color": "#00ff4a"
 		},
 		{
 			"name": "fin_r",
-			"parent": "hull",
+			"parent": "scale_r",
 			"color": "#b44cff"
 		},
 		{

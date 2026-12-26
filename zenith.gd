@@ -398,7 +398,7 @@ func _heart(delta: float) -> void:
 	var worn := 1.0 - integrity()
 	_spiral_t -= delta * (1.0 + 0.5 * worn)
 	if _spiral_t <= 0.0 and _phase_t > BACK.y:
-		_spiral_t = SPIRAL
+		_spiral_t = SPIRAL + maxf(_spiral_t, -delta)
 		for g in gun_positions():
 			spat.emit(g, mid().direction_to(g))
 		Sfx.play("enemy_shot", position)
@@ -418,17 +418,17 @@ func _turn(delta: float) -> void:
 		rotation += SPIN * _way * delta * smoothstep(0.0, BACK.y, _phase_t)
 
 
-func _course(_delta: float, _f: Vector3) -> Vector2:
+func _course(delta: float, _f: Vector3) -> Vector2:
 	match phase:
 		HEART:
 			var goal := Vector2(view().x / 2.0 + sin(_t * 0.5) * HEART_ROOM, HEART_Y + sin(_t * 0.8) * 26.0)
-			return velocity.lerp((goal - mid()).limit_length(HEART_SPEED), 0.06)
+			return velocity.lerp((goal - mid()).limit_length(HEART_SPEED), eased(0.06, delta))
 		DROPPING: return Vector2(0, 230.0)
 	var to := Vector2(view().x / 2.0, RISE + (sin(_t * 0.5) * bob if phase != COMING else 0.0))
 	return (to - mid()).limit_length(COME)
 
 
-func _place(_delta: float) -> void:
+func _place(delta: float) -> void:
 	if phase >= DROPPING:
 		return
 	var sway := sin(_t * 0.45) * TILT
@@ -449,7 +449,7 @@ func _place(_delta: float) -> void:
 			l.silent = not acting or s.kind != "triple"
 			if s.kind == "triple" and mark.is_finite():
 				var to := clampf(wrapf(_spot(at[0], a + deg_to_rad(at[1])).angle_to_point(mark) - PI / 2.0 - l.rotation, -PI, PI), -0.7, 0.7) if acting else 0.0
-				var lean: float = move_toward(l.get_meta("lean", 0.0), to, 0.02)
+				var lean: float = move_toward(l.get_meta("lean", 0.0), to, 1.2 * delta)
 				l.set_meta("lean", lean)
 				l.hold(_spot(at[0], a + deg_to_rad(at[1])), l.rotation + lean)
 				l.intangible = not awake

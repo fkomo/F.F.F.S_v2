@@ -18,10 +18,10 @@ func _init(def_path: String, flip := false, image: Image = null) -> void:
 	_fire_t = 1.2
 
 
-func _course(_delta: float, f: Vector3) -> Vector2:
+func _course(delta: float, f: Vector3) -> Vector2:
 	if not mark.is_finite():
 		return Vector2(0, FAST)
 	var view := get_viewport_rect().size if is_inside_tree() else Vector2(960, 540)
 	var goal := mark + Vector2(sin(_t * 1.3 + _way) * 170.0, -170.0 + sin(_t * 2.1 + _way) * 50.0)
 	goal = goal.clamp(Vector2(20, 30), view - Vector2(20, 120))
-	return velocity.lerp(((goal - position) * 2.5).limit_length(FAST * (0.4 + 0.6 * f.y)), 0.08)
+	return velocity.lerp(((goal - position) * 2.5).limit_length(FAST * (0.4 + 0.6 * f.y)), eased(0.08, delta))

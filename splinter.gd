@@ -88,7 +88,7 @@ func _act(delta: float) -> void:
 		elif stun <= 0.0 and position.y > HOVER * 0.6:
 			_star(delta)
 	else:
-		_spear()
+		_spear(delta)
 	for i in 14:
 		if up(blades[i]):
 			_guide(i, delta)
@@ -180,11 +180,11 @@ func _to(p: int) -> void:
 	led = p == PLUNGE or p == RETURNING  # that takes it off the screen and back
 
 
-func _spear() -> void:
+func _spear(delta: float) -> void:
 	lane = PackedVector2Array()
 	lane_w = 46.0
 	var folds := phase == FOLDED or phase == PLUNGE
-	_fold = clampf(_phase_t / GATHER, 0.0, 1.0) if phase == FOLDED else 1.0 if folds else maxf(0.0, _fold - 0.03)
+	_fold = clampf(_phase_t / GATHER, 0.0, 1.0) if phase == FOLDED else 1.0 if folds else maxf(0.0, _fold - 1.8 * delta)
 	if folds and position.y < view().y:
 		var ahead := Vector2.DOWN.rotated(rotation)
 		if _phase_t > 0.3 or phase == PLUNGE:
@@ -231,8 +231,8 @@ func _turn(delta: float) -> void:
 
 func _course(delta: float, f: Vector3) -> Vector2:
 	match phase:
-		FOLDED: return velocity.lerp(Vector2.ZERO, 0.12)
-		PLUNGE: return velocity.lerp(Vector2.DOWN.rotated(rotation) * DIVE, 0.1)
+		FOLDED: return velocity.lerp(Vector2.ZERO, eased(0.12, delta))
+		PLUNGE: return velocity.lerp(Vector2.DOWN.rotated(rotation) * DIVE, eased(0.1, delta))
 		RETURNING: return Vector2(0, 190)
 	return super(delta, f)
 

@@ -104,9 +104,9 @@ func _turn(delta: float) -> void:
 	rotation = rotate_toward(rotation, 0.0, delta)  # a shockwave may have turned it
 
 
-func _course(_delta: float, _f: Vector3) -> Vector2:
+func _course(delta: float, _f: Vector3) -> Vector2:
 	if still:
-		return velocity.lerp(Vector2.ZERO, 0.08)
+		return velocity.lerp(Vector2.ZERO, eased(0.08, delta))
 	var goal := Vector2(view().x / 2.0 + sin(_t * 0.25) * room, hover_y + sin(_t * 0.4) * bob)
 	return (goal - mid()).limit_length(speed)
 

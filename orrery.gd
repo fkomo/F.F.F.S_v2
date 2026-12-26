@@ -1,7 +1,7 @@
 extends "res://boss.gd"
 ## The Orrery, the alternate boss of space: a station in two rings that turn against each other, so shots reach its heart only where their
 ## gaps line up. It catches asteroids (rock.gd) in an orbit, and its moons fling them at you, down a marked lane. A piece of a ring shot off drifts on as
-## a rock, for cover. Without moons it lets go of what it caught; without rings the heart throws spirals. It goes down with its eye.
+## a rock, for cover. Without moons, or as it goes down, it lets go of what it caught; without rings the heart throws spirals. It goes down with its eye.
 
 const DIR := "res://enemies/orrery/"
 const HOVER := 178.0
@@ -26,8 +26,9 @@ class Piece extends "res://battery.gd":
 			super(z)
 			return
 		var box := img.get_used_rect()
-		var at := to_global(Vector2(box.get_center()) - Vector2(W, H) / 2.0)
-		host.adrift.emit(img.get_region(box), at, host.mid().direction_to(at) * 22.0 + Vector2(0, 14), rotation)
+		if box.has_area():  # else nothing is left of it
+			var at := to_global(Vector2(box.get_center()) - Vector2(W, H) / 2.0)
+			host.adrift.emit(img.get_region(box), at, host.mid().direction_to(at) * 22.0 + Vector2(0, 14), rotation)
 		queue_free()
 
 
@@ -122,10 +123,7 @@ func _hold_rocks(delta: float) -> void:
 		if not is_instance_valid(r) or r.is_queued_for_deletion():
 			caught.erase(r)
 	if strong.is_empty():
-		for r in caught:
-			r.velocity = mid().direction_to(r.position).orthogonal() * 60.0
-		caught.clear()
-		_let_be()
+		_let_go()
 		return
 	for r in get_tree().get_nodes_in_group("rocks"):
 		if caught.has(r) or r.has_meta("flung") or r.W > 90 or r.is_queued_for_deletion() or caught.size() >= HOLDS:
@@ -170,6 +168,15 @@ func _hold_rocks(delta: float) -> void:
 		_let_be()
 
 
+## The rocks it holds drift off, each the way it was going round.
+func _let_go() -> void:
+	for r in caught:
+		if is_instance_valid(r):
+			r.velocity = Vector2.from_angle(caught[r] + PI / 2.0) * 60.0
+	caught.clear()
+	_let_be()
+
+
 func _let_be() -> void:
 	if _next != null:
 		_fling_t = FLING_EVERY
@@ -180,7 +187,7 @@ func _let_be() -> void:
 
 func _go_down(z := 0.0) -> void:
 	super(z)
-	lane = PackedVector2Array()
+	_let_go()
 
 
 func charge_points() -> PackedVector2Array:

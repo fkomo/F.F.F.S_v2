@@ -140,13 +140,19 @@ func _process(_d: float) -> bool:
 	var burnt := []
 	for tier in [1, 2, 3]:
 		var lw: Dictionary = main._tiered(main.WEAPONS.Laser, tier)
-		var pl = plane_at(180)
-		var full := pixels(pl)
+		var pl: Node
+		var full := 0
+		burnt.append(0)
 		main.player.position = Vector2(162, 440)  # under the left wing
-		main._laser_acc = 0.0
-		for k in 2:  # few enough not to burn right through the wing
-			main._fire_laser(lw, 1.0 / 60)
-		burnt.append(full - pixels(pl))
+		for n in 4:  # one alone says little: chance is part of it
+			if n > 0:
+				pl.free()
+			pl = plane_at(180)
+			full = pixels(pl)
+			main._laser_acc = 0.0
+			for k in 2:  # few enough not to burn right through the wing
+				main._fire_laser(lw, 1.0 / 60)
+			burnt[-1] += full - pixels(pl)
 		assert(main.laser_cuts.size() == (3 if tier == 3 else 0), "only the prism splits")
 		for q in main.laser_cuts:
 			assert(q.distance_to(main.laser_end) <= lw.reach + 1.0, "cutters are short")
@@ -256,8 +262,11 @@ func _process(_d: float) -> bool:
 	var wc: Dictionary = main._crate("weapon", here)
 	wc.weapon = "Laser"
 	main.pickups = [wc]
+	main.heat = 1.0  # what the one before it left
+	main.overheated = true
 	main._update_pickups(0.0)
 	assert(rack.weapon == "Laser" and rack.tier == 1 and not main.ammo.has("Rocket"), "laser at tier 1")
+	assert(main.heat == 0.0 and not main.overheated, "a new secondary starts cool")
 	assert(main.pickups.size() == 1 and main.pickups[0].weapon == "Rocket", "rocket dropped")
 	main.pickups.append(main._crate("ammo", here))
 	main._update_pickups(0.0)
@@ -300,8 +309,24 @@ func _process(_d: float) -> bool:
 		e2.free()
 	var a = main.spawn_enemy(main.ENEMY_TYPES[0], Vector2(300, 200))
 	var b = main.spawn_enemy(main.ENEMY_TYPES[1], Vector2(310, 205))
-	main._separate()
+	main._separate(1.0 / 60)
 	assert(a.position.distance_to(b.position) >= (a.W + b.W) * 0.5 * main.ENEMY_GAP - 0.01, "pushed apart")
+	b.position = a.position + Vector2(10, 5)
+	b.aloft = true  # a missile
+	main._separate(1.0 / 60)
+	assert(b.position == a.position + Vector2(10, 5), "but not what flies over the others")
+	b.free()
+	a.free()
+	# however long a body is, it touches: here its far end
+	a = main._add_enemy(load("res://enemy.gd").new("res://enemies/amethyst/great.json"), Vector2(480, 180))
+	a.shield = 0.0
+	main.player.position = Vector2(480, 180 + a.H / 2.0 + 14.0)
+	main.player.invulnerable = false
+	var whole_a := pixels(a)
+	main._rams(3)  # a boss is tough
+	assert(a.H > a.W * 2 and pixels(a) < whole_a, "a ram at the tip")
+	a.free()
+	main.player.position = here
 
 	# crashes: water splashes (no fire), sand raises dust, other ground burns
 	var found := {}
@@ -349,6 +374,21 @@ func _process(_d: float) -> bool:
 	for ch in main.UI.BIG:  # bold font: 9 rows of one width each
 		var g: Array = main.UI.BIG[ch]
 		assert(g.size() == main.UI.BH and g.all(func(r): return r.length() == g[0].length()), ch)
+
+	# they are drawn as rectangles: every pixel in one of them, and none reaches into rows of another colour
+	for rows in main.UI.BIG.values() + main.UI.ICONS13.values():
+		var letters := {}
+		for ch in "".join(rows):
+			letters[ch] = letters.get(ch, 0) + 1
+		for ch in letters:
+			var area := 0
+			for r in main.UI._rects(rows, ch, [1, 5]):
+				area += int(r[0].get_area())
+				for y in range(r[0].position.y, r[0].end.y):
+					assert(int(y >= 1) + int(y >= 5) == r[1], "in its own rows")
+					for x in range(r[0].position.x, r[0].end.x):
+						assert(rows[y][x] == ch, "a pixel of it")
+			assert(area == letters[ch], "all of them, once: %s" % [rows])
 
 	# crater outlines are lumpy, not circles
 	var pit: PackedVector2Array = main.scars[0].pit if main.scars.size() > 0 else main._blob(14, 0.7, 1.3, true)
@@ -486,6 +526,7 @@ func _process(_d: float) -> bool:
 	for n in sfx.NAMES:
 		assert(sfx.streams[n] is AudioStreamWAV, n)
 	assert(sfx.streams["laser"].loop_mode == AudioStreamWAV.LOOP_FORWARD, "laser hum loops")
+	assert(sfx.LOOPS.has("beam") and sfx.streams["beam"] == sfx.streams["laser"], "what the enemies burn with hums on its own")
 	# cheat-wheel: picks any weapon for its slot with full ammo, further clicks cycle its tier
 	var cheat = main.get_children().filter(func(ch): return ch.has_method("weapon_at"))[0]
 	var slots0: Array = main.slots.duplicate(true)
@@ -500,6 +541,13 @@ func _process(_d: float) -> bool:
 			assert(got.weapon == wn and got.tier == want, "%s at tier %d" % [wn, want])
 		assert(main.ammo.get(wn, 0) == main.WEAPONS[wn].get("ammo_max", 0), "full ammo")
 	assert(main.ammo.keys().all(func(n): return main.slots.any(func(sl): return sl.weapon == n)), "ammo only for carried weapons")
+	for wn in ["Arc", "Gun"]:
+		main.heat = 1.0
+		main.overheated = true
+		cheat.pick(wn)
+		assert(main.overheated == (wn == "Gun") and main.heat == float(wn == "Gun"), "another secondary starts cool, a primary leaves the heat alone")
+	main.heat = 0.0
+	main.overheated = false
 	main.slots.assign(slots0)
 	main.ammo = ammo0
 	var inner: Vector2 = cheat.CENTER + Vector2(0, -70)
@@ -566,6 +614,39 @@ func _process(_d: float) -> bool:
 	main.squad = {}
 	main.story.steps.assign(intro)
 
+	# the window as it starts: in the middle of what the taskbar leaves free, or, if it doesn't fit there, of the whole screen,
+	# or the field would lose its double size; a smaller screen gives it all that is free
+	assert(sfx.WINDOW == Vector2i(ProjectSettings.get_setting("display/window/size/window_width_override"),
+		ProjectSettings.get_setting("display/window/size/window_height_override")), "the size it starts with")
+	for c in [[Rect2i(0, 0, 2560, 1440), Rect2i(0, 0, 2560, 1392), Rect2i(320, 156, 1920, 1080)],
+			[Rect2i(0, 0, 1920, 1080), Rect2i(0, 0, 1920, 1032), Rect2i(0, 0, 1920, 1080)],
+			[Rect2i(2560, 100, 1920, 1080), Rect2i(2560, 140, 1920, 1040), Rect2i(2560, 100, 1920, 1080)],
+			[Rect2i(0, 0, 1366, 768), Rect2i(0, 0, 1366, 720), Rect2i(0, 0, 1366, 720)]]:
+		assert(sfx.window_rect(c[0], c[1]) == c[2], "on %s: %s" % [c[0], sfx.window_rect(c[0], c[1])])
+	# another window gets the focus: the pause menu opens, over the wheel too. The click that brings the game back only does that
+	var pause = main.menu
+	var press := func(p: Vector2) -> void:
+		var at_p: Vector2 = root.get_final_transform() * p
+		for ev in [InputEventMouseMotion.new(), InputEventMouseButton.new(), InputEventMouseButton.new()]:
+			ev.position = at_p
+			ev.global_position = at_p
+			if ev is InputEventMouseButton:
+				ev.button_index = MOUSE_BUTTON_LEFT
+				ev.pressed = not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+			Input.parse_input_event(ev)
+			Input.flush_buffered_events()
+	cheat.open()
+	pause.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	cheat.close()  # Q is no longer held
+	assert(pause.visible and not cheat.visible and paused, "paused, whatever was open")
+	pause.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	var resume: Vector2 = pause._ui.position + pause._item_rect(0).get_center()
+	press.call(resume)
+	assert(pause.visible and paused, "the click that brings it back")
+	pause._process(pause.DEAF + 0.01)
+	press.call(resume)
+	assert(not pause.visible and not paused, "the next one counts")
+
 	# volume: menu row steps it in tenths and drives the master bus; 0 mutes
 	var vol0: float = sfx.volume
 	var menu = main.get_children().filter(func(ch): return ch.has_method("_step_volume"))[0]
@@ -588,6 +669,8 @@ func _process(_d: float) -> bool:
 	_field()
 	_mechanics()
 	_rear_weapons()
+	_read_ahead()
+	_frame_rates()
 	_stages()
 	_story()
 	_loops()
@@ -844,7 +927,7 @@ func _mechanics() -> void:
 			main.spawn_enemy(path, Vector2(480 + s[1], 250 + s[2]))
 		var ships: Array = main.get_tree().get_nodes_in_group("enemies")
 		var places: Array = ships.map(func(x): return x.position)
-		main._separate()
+		main._separate(1.0 / 60)
 		assert(ships.map(func(x): return x.position) == places, "nobody is pushed")
 	for t in main.ENEMY_TYPES:
 		assert(used.has(t), t)
@@ -956,6 +1039,10 @@ func _mechanics() -> void:
 		for k in 60 * 3:
 			e._shield_tick(1.0 / 60)
 		assert(e.shield > 0.0, way + ": back once it is left alone")
+		e._go_down()
+		for k in 60 * 3:
+			e._shield_tick(1.0 / 60)
+		assert(e.shield == 0.0, "but a wreck gets none")
 		e.free()
 	ships_with_ways()
 	more_ways()
@@ -1066,7 +1153,7 @@ func ships_with_ways() -> void:
 	m.jaws[0].shield_hit(m.jaws[0].position, 10.0)
 	assert(is_equal_approx(m.shield, m.shield_max - 10.0), "one shield")
 	var at: Vector2 = m.position
-	main._separate()
+	main._separate(1.0 / 60)
 	assert(m.position == at, "jaws don't push it")
 	m._tick(1.0 / 60)
 	assert(m.veiled and m.beam.is_empty(), "shut")
@@ -1155,6 +1242,21 @@ func ships_with_ways() -> void:
 			tick_all(0.2)
 			assert(links.all(func(l): return l.falling), "without the head all of it falls")
 		clear_sky()
+
+	# its easy link hit where the fuel is: that one blows up and goes down in the same frame, the rear dives all the same
+	var head = main.spawn_enemy("res://enemies/serpent/serpent.json", Vector2(480, 200))
+	var row: Array = main.get_tree().get_nodes_in_group("enemies").filter(func(x): return x.led)
+	row.sort_custom(func(a, b): return a.process_priority < b.process_priority)
+	ship.position = Vector2(480, 440)
+	for x in [head] + row:
+		x._process(1.0 / 60)
+	var fuel: int = range(row[2].skeleton.size()).filter(func(p): return row[2].explosive[p] > 0)[0]
+	row[2].hit(row[2].centroid[fuel] + Vector2(0.5, 0.5) - Vector2(row[2].W, row[2].H) / 2.0)
+	for x in [head] + row:
+		x._process(1.0 / 60)
+	assert(row[2].is_queued_for_deletion() and not head.falling and not row[1].falling, "blown up, the front flies on")
+	assert(row[3].diving and row[5].cut and not row[5].falling, "the rear dives")
+	clear_sky()
 
 	# lights: a ship's lamps go out as it goes down
 	var pl := plane_at(300)
@@ -1291,7 +1393,7 @@ func more_ways() -> void:
 	var g0: int = pixels(g) + pixels(t)
 	main._move_wires(0.05)
 	assert(pixels(prey) == prey0 and prey.shield == 0.0, "the shield takes it")
-	for k in 20:
+	for k in 40:
 		main._move_wires(1.0 / 60)
 	assert(pixels(prey) < prey0 - 12 and pixels(g) + pixels(t) == g0, "cuts, but not itself")
 	prey.free()
@@ -1355,8 +1457,8 @@ func run(s: float) -> void:
 		main._move_wells(1.0 / 60)
 		main._move_mines(1.0 / 60)
 		main._move_novas(1.0 / 60)
-		main._crashes_between(1.0 / 60)
-		main._separate()
+		main._crashes_between(1)
+		main._separate(1.0 / 60)
 
 
 func tier(w: String, t: int) -> Dictionary:
@@ -1424,6 +1526,15 @@ func _arsenal() -> void:
 		main._trigger(rail, 5.0)
 		main._release(rail)
 		assert(main.bullets.size() == (3 if t == 3 else 1) and main.bullets[0].energy == 200, "full charge")
+	main.bullets.clear()
+	var second: Dictionary = main.slots[main.SECONDARY]
+	var had := second.duplicate()
+	second.merge({"weapon": "Railgun", "tier": 1, "charge": 1.0}, true)
+	main.cleared = true  # the boss falls with the button held
+	main._process(0.0)
+	assert(main.bullets.is_empty() and second.charge == 0.0, "no fight: letting go fires nothing")
+	main.cleared = false
+	second.merge(had, true)
 	var lost := []
 	for t in [1, 2]:
 		clear_sky()
@@ -1487,17 +1598,17 @@ func _arsenal() -> void:
 	for k in 90:
 		main._pull(a, Vector2(480, 150), 110.0, 1.0 / 60)
 		main._pull(b, Vector2(480, 150), 110.0, 1.0 / 60)
-		main._crashes_between(1.0 / 60)
-		main._separate()
+		main._crashes_between(1)
+		main._separate(1.0 / 60)
 	assert(pixels(a) < full and pixels(b) < full, "both ground down")
 	a.shield = 40.0
 	b.shield = 40.0
-	main._crashes_between(0.1)
+	main._crashes_between(6)
 	assert(a.shield < 40.0 and b.shield < 40.0, "shields take it first")
 	var gap: float = a.position.distance_to(b.position)
 	a.pulled = 0.5
 	b.pulled = 0.5
-	main._separate()
+	main._separate(1.0 / 60)
 	assert(a.position.distance_to(b.position) - gap <= 4.01, "let go: they drift apart, no jump")
 	a.hover_y = 150.0
 	var still: Vector2 = a.position
@@ -1875,6 +1986,100 @@ func _field() -> void:
 	clear_sky()
 
 
+## Every ship of the formations is read while the sky is still empty: after that none has to be read in the middle of a fight.
+func _read_ahead() -> void:
+	clear_sky()
+	var Body: Object = load("res://destructible.gd")
+	Body._loaded.clear()
+	main._read_ships()
+	var known: int = Body._loaded.size()
+	assert(known > main.ENEMY_TYPES.size(), "with what comes along with them")
+	for k in 5:  # some come in two mirrored forms
+		for path in main.ENEMY_TYPES:
+			main.spawn_enemy(path, Vector2(480, 200))
+			clear_sky()
+	assert(Body._loaded.size() == known, "nothing left to read")
+
+
+## The same at any frame rate: how fast weapons fire, what a touch grinds away, how ships glide.
+func _frame_rates() -> void:
+	clear_sky()
+	var ammo0: Dictionary = main.ammo.duplicate()
+	for wn in main.WEAPONS:
+		var w := tier(wn, 1)
+		if not w.has("rate") or w.has("tap"):
+			continue
+		for fps in [30, 60, 100, 144]:
+			var slot := {"weapon": wn, "tier": 1, "cooldown": 0.0}
+			var shots := 0
+			for k in fps * 5:
+				main.ammo[wn] = w.get("ammo_max", 0)
+				main.heat = 0.0
+				main.overheated = false
+				slot.cooldown -= 1.0 / fps
+				shots += int(main._trigger(slot, 1.0 / fps))
+			main.bullets.clear()
+			assert(absf(shots / 5.0 - w.rate) < 0.3, "%s at %d fps: %.1f shots a second" % [wn, fps, shots / 5.0])
+	main.ammo = ammo0
+	main.heat = 0.0
+	main.overheated = false
+
+	# a refit's salvo, and the drones
+	var e = plane_at(480)
+	var sec: Dictionary = main.slots[main.SECONDARY]
+	var old := sec.duplicate()
+	sec.merge({"weapon": "Drones", "tier": 1}, true)
+	main.player.position = Vector2(480, 300)
+	var salvo := []
+	var volley := []
+	for fps in [30, 144]:
+		e._rounds = 6
+		e._round_t = 0.0
+		var k := 0
+		while e._rounds > 0:
+			k += 1
+			e._repeat(1.0 / fps)
+		salvo.append(float(k) / fps)
+		main.drones.clear()
+		main.drone_tier = 0  # a new one, not in 6 s
+		main._move_drones(0.001)
+		main.bullets.clear()
+		for i in fps * 3:
+			main._move_drones(1.0 / fps)
+		volley.append(main.bullets.size())
+	assert(absf(salvo[0] - salvo[1]) < 0.04, "six rounds in %s s" % [salvo])
+	assert(volley[0] > 5 and absi(volley[0] - volley[1]) <= 1, "a drone's shots in 3 s: %s" % [volley])
+	sec.merge(old, true)
+	clear_sky()
+
+	# two hulls pressed together: as many hits a second, on pixels that hold out here to be counted
+	var worn := []
+	var hp0: PackedByteArray = main.player.hp.duplicate()
+	for fps in [30, 60, 144]:
+		e = plane_at(480)
+		e.hp.fill(250)
+		main.player.position = e.position + Vector2(0, 30)
+		main.player.shield = 0.0
+		main.player.hp.fill(250)
+		main._touch_t = 0.0
+		for k in fps:
+			main._touch(1.0 / fps)
+		worn.append(Array(e.hp).reduce(func(a, b): return a - b, 250 * e.hp.size()))
+		e.free()
+	assert(worn[1] > 60 * 100 and worn.all(func(n): return absf(n - worn[1]) < worn[1] * 0.04), "hits in a second: %s" % [worn])
+	main._touch_t = 0.0
+	main._touch(5.0)
+	assert(main._touch_t < main.TOUCH, "a long hitch counts for little")
+	main.player.hp = hp0
+	main.player.shield = main.player.SHIELD_MAX
+
+	# part of the way a frame: two short frames take a ship as far as a long one
+	var E := load("res://enemy.gd")
+	assert(is_equal_approx(E.eased(0.05, 1.0 / 60), 0.05), "at 60 as it is written")
+	assert(is_equal_approx(1.0 - pow(1.0 - E.eased(0.05, 1.0 / 120), 2.0), 0.05), "half of it at 120")
+	clear_sky()
+
+
 ## Stages: each one's background, ground and rules; asteroids; the way from one stage to the next.
 func _stages() -> void:
 	clear_sky()
@@ -1908,15 +2113,34 @@ func _stages() -> void:
 	main._enter("SPACE")
 	var img := Image.create(6, 6, false, Image.FORMAT_RGBA8)
 	img.fill(Color.GRAY)
-	var d = main._on_debris(img, Vector2(480, 300), Vector2(100, 0), 0.0)
+	var d = main._add_debris(img, Vector2(480, 300), Vector2(100, 0), 0.0)
 	for k in 60:
 		d._process(1.0 / 60)
 	assert(d.fallen() < 1.0 and d.position.x > 570.0 and not d.is_queued_for_deletion(), "space: no fall, no drag")
 	for k in 600:
 		d._process(1.0 / 60)
 	assert(d.is_queued_for_deletion(), "gone once off the screen")
+	var normal := root.content_scale_size
+	root.content_scale_size = Vector2i(1400, 540)  # a wider window shows more of the field
+	d = main._add_debris(img, Vector2(1300, 300), Vector2(10, 0), 0.0)
+	d._process(1.0 / 60)
+	assert(not d.is_queued_for_deletion(), "still on it")
+	root.content_scale_size = normal
+	d._process(1.0 / 60)
+	assert(d.is_queued_for_deletion(), "off it")
+	# very many of them: from then on specks just vanish
+	clear_sky()
+	var speck := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+	speck.fill(Color.GRAY)
+	for i in main.MAX_DEBRIS + 9:
+		main._on_debris(speck, Vector2(480, 300), Vector2.ZERO, 0.0)
+	var pieces := func() -> int: return main.get_tree().get_node_count_in_group("debris")
+	assert(pieces.call() == main.MAX_DEBRIS, "so many and no more")
+	main._on_debris(img, Vector2(480, 300), Vector2.ZERO, 0.0)
+	assert(pieces.call() == main.MAX_DEBRIS + 1, "a real piece always drifts off")
+	clear_sky()
 	main._enter("EDGE OF SPACE")
-	d = main._on_debris(img, Vector2(480, 300), Vector2.ZERO, 0.0)
+	d = main._add_debris(img, Vector2(480, 300), Vector2.ZERO, 0.0)
 	for k in 60:
 		d._process(1.0 / 60)
 	assert(d.modulate.b < 0.9, "burning up: orange")
@@ -1965,9 +2189,36 @@ func _stages() -> void:
 	var ship_px := pixels(main.player)
 	main.player.shield = 0.0
 	for k in 30:
-		main._move_rocks(1.0 / 60)
+		main._move_rocks(1)
 	assert(pixels(main.player) < ship_px and big.velocity != Vector2.ZERO, "a rock on the ship grinds it, and is nudged off")
 	mend(main.player)
+	# bolt, well, mine and ring bite into them like shots and blasts do
+	for wn in ["Arc", "Gravity", "Mines", "Nova", "Flak"]:
+		for r in main.get_tree().get_nodes_in_group("rocks"):
+			r.free()
+		clear_sky()
+		main.player.position = Vector2(480, 300)
+		rock = main.add_rock(main.Rock.image(24.0), Vector2(480, 362 if wn == "Mines" else 210))  # the mine drops at 330
+		whole = pixels(rock)
+		main.call(main.WEAPONS[wn].fire, tier(wn, 1), 0.1)
+		run(4.0)
+		assert(rock.is_queued_for_deletion() or pixels(rock) < whole, wn + " takes pixels off an asteroid")
+		assert(wn != "Gravity" or rock.position.y != 210.0, "and a well moves it")
+	# the bolt looks for a ship first, and an asteroid in its way takes it
+	for between in [false, true]:
+		for r in main.get_tree().get_nodes_in_group("rocks"):
+			r.free()
+		clear_sky()
+		main.player.position = Vector2(480, 300)
+		var prey = plane_at(480)
+		rock = main.add_rock(main.Rock.image(12.0), Vector2(480, 235) if between else Vector2(560, 290))
+		whole = pixels(rock)
+		var hull := pixels(prey)
+		main._fire_arc(tier("Arc", 1), 0.2)
+		assert((pixels(rock) < whole) == between and (pixels(prey) < hull) == not between and (prey.stun > 0.0) == not between, "rock in between: %s" % between)
+	for r in main.get_tree().get_nodes_in_group("rocks"):
+		r.free()
+	clear_sky()
 
 	# a stage won: the reward, then off the top, a scene of the story and the next stage. The ship stays as it is: what it
 	# lost stays lost, only the repair it took goes on
@@ -2147,14 +2398,21 @@ func _lives() -> void:
 	main.story.told = "CLOUDS 2"
 	main.slots[1].merge({"weapon": "Laser", "tier": 1}, true)  # found in the stage, and lost with the ship
 	main.ammo.erase("Flak")
-	main.kills = 41
 	assert(menu._value(menu.RESTART_ROW) == "-1 LIFE", "RESTART in the menu is a defeat too, and says so")
+	main._offer()  # the boss is down, but what it had fired still flies
+	assert(not main.reward.cards.is_empty())
 	for i in 60:
 		main.player.blast(Vector2(randf_range(-20, 20), randf_range(-30, 30)), 12)
 	for i in 3:
 		main.player.resolve()
 	assert(not main._alive() and main.lives == main.LIVES - 1, "one gone, however often it blows up")
+	assert(main.reward.cards.is_empty(), "nothing to choose for a wreck")
+	main.boss_fight = true
+	main._on_enemy_destroyed(Vector2(100, 100))
+	main.boss_fight = false
+	assert(main.reward.cards.is_empty(), "nor if the boss goes down after it")
 	assert(menu._value(menu.RESTART_ROW) == "", "paid already")
+	main.kills = 41
 	main._hand_over()
 	var next = load("res://main.tscn").instantiate()
 	main.get_tree().root.add_child(next)
@@ -2414,8 +2672,10 @@ func _bombs_and_beams() -> void:
 	main.powers.clear()
 	var e: Node2D = main.spawn_enemy("res://enemies/kite/kite.json", Vector2(480, 60))
 	e.beams = [{"from": Vector2(480, 100), "dir": Vector2.DOWN, "on": true}, {"from": Vector2(100, 100), "dir": Vector2.DOWN, "on": true, "len": 90.0}]
+	main.loops.clear()
 	main._move_beams(0.1)
 	assert(p.shield < p.shield_max and e.beams[0].end.y < 400.0, "the first burns the player's shield")
+	assert(main.loops.keys() == ["beam"], "with a hum of its own, not the Laser's")
 	assert(is_equal_approx(e.beams[1].end.y, 190.0), "the second only reaches as far as it is long")
 	e.free()
 	p.shield = p.shield_max
@@ -2548,11 +2808,19 @@ func _amethyst(b: Node2D) -> void:
 	assert(b.lost == 1 and b.stones[2].fed_now() == false, "the next one lies bare")
 	assert(b.stones[2].shield_regen == 0.0, "its shield doesn't come back")
 	b._star_t = 0.0
-	for k in 400:
+	var stunned := false
+	var furthest := 0.0
+	for k in 500:
 		if b.phase == b.STAR:
 			break
+		if b.phase == b.FLYING and b._phase_t > b.FLY_TIME * 0.3 and not stunned:
+			stunned = true
+			b.stun = b.FLY_TIME
+		var from: Vector2 = b.stones[0].position
 		_boss_step(b)
+		furthest = maxf(furthest, b.stones[0].position.distance_to(from))
 	assert(b.phase == b.STAR and b.stones[0].aloft, "the star closes, over the player's head")
+	assert(stunned and furthest < 20.0, "after a stun they go on from where they hang: %.0f px in a frame" % furthest)
 	_boss_step(b)
 	assert(b.beams.size() == 7 and b.beams.all(func(l): return l.on and l.has("len")))
 	_steps(b, b.STAR_TIME * 0.8)
@@ -2566,6 +2834,11 @@ func _amethyst(b: Node2D) -> void:
 				b._clear(int(b.pivot.x + at.x) + x, int(b.pivot.y + at.y) + y)
 	_steps(b, 0.1)
 	assert(not is_instance_valid(b.stones[2]) or b.stones[2].falling, "without its mount a stone falls")
+	var fed: Node2D = b.stones.filter(func(s): return b.up(s) and s.fed_now())[0]
+	fed._go_down()
+	fed._since_hit = 99.0
+	_steps(b, 0.5)
+	assert(b.up(fed.feeder) and fed.shield == 0.0, "one that falls gets no shield back")
 	b.still = true  # it holds its place while they fly out for the star
 	for s in b.stones:
 		if b.up(s):
@@ -2667,6 +2940,14 @@ func _gordian(b: Node2D) -> void:
 	b.shield = b.SHIELD_FED
 	_steps(b, 0.1)
 	assert(b.shield > 0.0 and b.band[3].shield == 0.0 and not b.band[3].shield_hit(b.band[3].position), "only the core has a shield")
+	b.shield_max = main.BOSS_SHIELD  # what every boss is given as it arrives
+	b.shield_regen = main.BOSS_SHIELD_REGEN
+	b.shield_delay = 2.0
+	b.shield = 20.0
+	for k in 60:
+		b._since_hit = 0.0  # under fire
+		_boss_step(b)
+	assert(b.shield_max == b.SHIELD_FED and b.shield > 20.0 + b.FEED * 0.9, "the light feeds it all the time")
 	var was: float = b._s[0]
 	_steps(b, 1.0)
 	assert(b._apart(b._s[0], was) > 50.0, "the cars race")
@@ -2677,8 +2958,9 @@ func _gordian(b: Node2D) -> void:
 	b.band[5]._go_down()
 	b.band[5].falling = true
 	_steps(b, 0.1)
-	assert(b.cut.size() == 1 and b.shield == 0.0, "cut: the shield is down")
+	assert(b.cut.size() == 1 and b.shield == 0.0 and b.shield_regen == 0.0, "cut: the shield is down")
 	_steps(b, 2.0)
+	assert(b.shield == 0.0, "and stays so for a while")
 	assert(not b.up(gun_car), "a car runs off the end")
 	_steps(b, b.DOWN_TIME)
 	assert(b.shield > 0.0, "the light has found another way")
@@ -3121,6 +3403,19 @@ func _orrery(b: Node2D) -> void:
 	assert(b.moons().is_empty() and b.caught.is_empty(), "no moons: it lets go")
 	for q in main.get_tree().get_nodes_in_group("rocks"):
 		q.free()
+
+	# a piece of a ring that is shot away whole leaves nothing behind; and the end of the ship frees the rocks it holds
+	clear_sky()
+	b = _bring("orrery")
+	r = main.add_rock(main.Rock.image(16.0), b.mid() + Vector2(0, b.ORBIT))
+	_steps(b, 0.1)
+	assert(b.caught.has(r) and r.velocity == Vector2.ZERO)
+	b.outer[0].img.fill(Color.TRANSPARENT)
+	b.outer[0]._go_down()
+	assert(main.get_tree().get_node_count_in_group("rocks") == 1, "no rock out of nothing")
+	b._go_down()
+	assert(b.caught.is_empty() and is_equal_approx(r.velocity.length(), 60.0), "they drift on")
+	r.free()
 
 
 ## The alternate boss of the alien descent: blades thrown and called back, the spear.

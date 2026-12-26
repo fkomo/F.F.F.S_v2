@@ -197,7 +197,9 @@ Design rules:
     parent runs through a plate tears off at once.
     - `plate()` in `tools/gen_ships.py` keeps 3 px clear of other parts and absorbs host scraps
       it cuts off. Its arguments: shape, `armor` and `margin`; the host part is picked for you.
-    - The test suite checks that an intact ship drops nothing.
+    - A plate over the whole side of its host leaves nothing there to hold on to. Hang what lies outside it on the plate, as
+      the fins of the Serpent's gun links.
+    - The test suite checks that no ship file, limbs included, drops anything while it is intact.
   - Current plates:
 
     | Enemy | Plate |
@@ -243,7 +245,7 @@ Design rules:
     well, be it a round, a blast or a flame (`_struck`). What hits a limb holds off the shield that limb has: its host's, or its own.
   - It always fits the hull that is left: every hole, torn-off part or regrown pixel changes it too. Only the damaged spot
     is redone (`_reshape_field`, `destructible.gd`); while the shield is down the changes add up until just before it returns.
-  - It collapses when the ship stalls.
+  - It collapses when the ship stalls, and a wreck gets none back.
   - The Wraith and the Facet have none (section 14), so a Lantern can't feed them.
   - In later loops of a run it holds more ([`game-design.md`](game-design.md) section 4): every hit drains that much less off it
     (`enemy.shield_hit`; `shield_left()` is what it can still soak).
@@ -377,7 +379,7 @@ All but the Cyclone and the Crescent are a **`boss.gd`** with **`battery.gd`** l
   patterns: `spit()` fires them straight away from a point.
 - A battery **comes loose** and drops whole once less than `holds` of its pixels are left: a big body can't be shot away pixel by pixel in the time a fight has.
 - A battery with a `feeder` has a shield of its own as long as that body is up: 110 strong, back after 1.2 s without a hit (`GUARD`).
-- Bodies that are `aloft` fly over the player: shots hit them, but the two don't touch.
+- Bodies that are `aloft` fly over the player and the other ships: shots hit them, but they touch and push nobody.
 - A `bare` battery has no part in the shield of its host; a `dark` one has its lamps out.
 - Every second battery lost leaves an **ammo crate**. No tank of theirs brings them down (`out_of_fuel`).
 - A heart (`boss.Core`) shot in two stays where it is until too little of it is left.
@@ -445,6 +447,7 @@ take 3 hits per pixel, floors and side towers 2.
   shot away and it falls whole. An arm of the spine falls once its armoured inner end is cut. Each loss makes the rest 10 % faster.
 - **The star** (every 21 s, with at least four stones left): the stones fly over your head and close a star of light round where you were. It
   turns and shrinks from 215 to 165 px. Its lines show for 2 s before they burn, the turrets wait, and after 1.6 s the lines go out one after another.
+  An Arc stun holds the stones where they are, and they go on from there.
 - **The great one alone** burns for 5 s at a time and swings after you at 0.33 rad/s, at most 0.6 rad. The ship goes down with it, or with its hub.
 - **Measured** (scripted): about 65 s with the gun, invulnerable and aiming almost perfectly; a simple dodging one survived the 60 to 80 s it was given.
 
@@ -472,7 +475,8 @@ turrets; a silo or a turret is seen, and can be hit, only while it is open.
 pieces of the band, one round each place where it crosses itself (even ones bridges, odd ones tunnels), and twelve gun cars.
 
 - **The cars** race round at 78 px/s and fire aimed rounds from wherever they are; in a tunnel they are silent. They turn back when they meet.
-- **Light feeds the core's shield** (260, back at 110 per s without a pause), so nothing gets through to it. Only the core has it.
+- **Light feeds the core's shield** (260, back at 110 per s without a pause, also under fire: `SHIELD_FED`, `FEED`), so the gun gets nothing through to it.
+  Only the core has it.
 - **A cut**: a piece with less than 90 % left has a gap. Its light goes out, the shield is down for 5 s (`DOWN_TIME`), and cars that come along in that time run
   off the end; later they turn back in front of it. Then the light has found another way and the shield is back, but **after five cuts** (`CUTS`) it stays down.
 - **What falls**: a piece comes loose at 76 %, and whatever no longer hangs together with the core falls too. The two pieces at the nose
@@ -481,7 +485,8 @@ pieces of the band, one round each place where it crosses itself (even ones brid
   has room for the ship and at least 20 px more. A cut piece has no beam.
 - It goes down with 70 % of its core gone. The boss bar falls with each cut, and with the core.
 - **Structure checks** (`resolve`) run per piece, so none costs more than for a common ship; one body for the whole knot would have been 240 000 px to search.
-- **Measured** (scripted): about 80 to 100 s, for the gun and for gun and rockets; a simple dodging player stayed alive in all runs.
+- **Measured** (scripted): 65 to 90 s with the gun, cutting the band and firing at the core whenever it is bare. Aimed only at the core, the gun gets nowhere:
+  still up after 120 s. Rockets at its nose are much faster: 20 of them bring it down, or nearly, within 20 s. A simple dodging player stayed alive in all runs.
 
 ### Phalanx
 
@@ -536,8 +541,8 @@ of three decks and a piece of the city each, 30 weapons, eight power cells, and 
   where the player is. A turret shot away leaves a gap in them. It goes down with 12 % of its ring or 20 % of its eye gone.
 - The boss bar is 60 % disc (the four sides furthest gone) and 40 % heart.
 - **Sides out of sight sleep**: hidden, `intangible`, no `_process`. Without a screen, a frame costs about 4 to 12 ms.
-- **Measured** (scripted): 316 s with the gun and 328 s with gun and rockets, invulnerable; a simple dodging player with both won in 251 s, one with only the
-  gun was still alive at the heart after 200 s.
+- **Measured** (scripted): 120 to 130 s, with the gun and with gun and 20 rockets, invulnerable and always under the nearest open weapon; a simple dodging player
+  with both won in 251 s, one with only the gun was still alive at the heart after 200 s.
 
 ### The alternate bosses
 
@@ -570,7 +575,8 @@ reward as the others. The times are scripted, gun only, invulnerable, aimed at t
 - *The rings* turn against each other, 12 % faster for each piece lost: shots reach the heart where the gaps line up.
 - *Asteroids*: more come than usual (`rocks_wanted`). Up to six are caught in an orbit of 200 px, and every 2.8 s a moon flings one down a lane shown for 1.1 s.
   They can be shot, and big ones are left alone.
-- *A piece shot off* doesn't fall: it drifts on as an asteroid (`adrift`), as cover. With no moon left it lets go of the rocks; with no ring the heart throws spirals.
+- *A piece shot off* doesn't fall: it drifts on as an asteroid (`adrift`), as cover. With no moon left, or when it goes down, it lets go of the rocks, and they
+  drift on the way they went round. With no ring the heart throws spirals.
 
 **Splinter** (`splinter.gd`, alien descent, 50 to 60 s). Fifteen bodies: the eye behind three plates, fourteen blades.
 - *Three blades* at a time turn to you and to either side of you, show their lanes for 1.2 s, fly down them, hang there for 0.9 s and come back. Until then that side is open. One shot down on its way
@@ -632,12 +638,12 @@ The first boss, now the alternate one of the alien wastes (`CRESCENT` in `stages
 - **Width:** keep it under the screen width minus some room to sweep (960 px screen). Big ships
   bank less (`enemy.gd` scales the bank by 120 / width).
 - **Thin connections** (girders, struts) are great weak points, but each one cut through costs
-  a full structure check. It takes ~20 ms on the Crescent, because ordinary hits take a fast path
+  a full structure check, ~14 ms on the Crescent. Ordinary hits take a fast path
   (`destructible._still_whole`).
 - **Armor rings:** a plate that surrounds a part cuts it off from its parent (parts connect only
   along skeleton joints). Parent the enclosed part to the plate, as the cockpit is to its frame.
 - **Loose pixels:** nothing may touch the ship only by a corner. `gen_boss.py` shaves 1-px
-  slivers, and the damage test checks the boss too.
+  slivers, and the damage test checks the ship files of all bosses and their limbs too.
 - **Shield outline:** redoing more than 3000 px of it at once (`BIG_STALE`) runs on a worker thread, and the old outline
   stays for the few frames that takes. A single hole costs under 1 ms, also on the boss.
 
@@ -689,7 +695,8 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
   `main._spawn_rocks`), one during the boss (more for the Orrery); a new one comes from above every 2 to 6 s while there is room. A rock is a
   pixel body made from a generated image (`Rock.image`), one part, 2 hits per pixel (`TOUGH`), drifting at a constant
   speed and turning slowly.
-  - Shots from both sides stop on it and chip it (`main._shootable`), so it is cover until it is shot away.
+  - Shots from both sides stop on it and chip it (`main._shootable`), so it is cover until it is shot away. What the player's other weapons
+    do to it: [`weapon-design.md`](weapon-design.md) sections 3 and 6.
   - Where it touches a ship, enemy or player, both lose pixels (`collide`; the player's `ram`, so a raised shield takes
     it), and the rock is nudged off. Enemies don't steer around rocks.
   - Pieces shot off are rocks of their own if they have `MIN_PX` (90) pixels, else small debris. Below `SPLIT` (55 %)
@@ -699,7 +706,7 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
 - Wasps and cells of a Colony count as part of the wave: it is not over while one flies. Jaws and links are gone with their ship.
 - **Design rules**
   - Every ship in `ENEMY_TYPES` is in at least one wave; the tests check it.
-  - Ships need 0.9 x the sum of their half widths between them (`ENEMY_GAP`), or they push each other apart.
+  - Ships need 0.9 x the sum of their half widths between them (`ENEMY_GAP`), or they push each other apart. Missiles push nobody.
   - Keep the ships a Lantern should feed within 150 px of it, and the whole wave under 130 px deep.
 
 ## 14. Ships with ways of their own
@@ -735,7 +742,7 @@ Most enemies are a plain `enemy.gd`. These have a script each (`MINDS` in `main.
 - The head flies the way it points, at 130 px/s, winding to and fro round its place in the formation. Each link stays 35 px behind the one ahead.
 - They share one shield of 80 (`CHAIN_SHIELD`), so any hit drains it.
 - A link that is shot out splits it: the front flies on, the rest loses the shield and dives at the player like a kamikaze, once, led by its first
-  link. The tank link is the easy place. If the link right behind the head goes, the rest just falls.
+  link. The tank link is the easy place: one hit on its tank blows it up.
 - Without its head all of it falls. Only the head is a kill.
 
 **Lancer** (`lancer.gd`): no guns, a drill in front of three engines and a fuel tank.

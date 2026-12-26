@@ -744,6 +744,8 @@ def serpent():
             c.assign("rect", (22, 26, 33, 41), t)
             plate(c, "scale", "poly", [(18, 11), (12, 20), (13, 36), (18, 42), (18, 36), (16, 32), (16, 20), (21, 14), (21, 11)],
                 mirror=True, margin=1)
+            for fin, side in zip(fins, "lr"):  # these cover the whole flank: the fins hang on them, not on the hull
+                c.parts[fin - 1]["parent"] = "scale_" + side
         elif kind == "tank":
             t = c.part("cell", parent="hull", explosive=12)
             c.add("ellipse", box(m, 27, 9, 11), "obsidian", -2, 1, "flat", solid=False)

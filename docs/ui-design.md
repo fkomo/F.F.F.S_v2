@@ -178,6 +178,8 @@ together.
 - **Esc** opens it and pauses the game. The mouse is kept inside the window while playing and can only
   leave it while this menu is open. The frozen game shows through as a 4 x 4 px mosaic, darkened,
   tinted navy and scanlined.
+- It opens by itself when another window gets the focus, whatever is on the screen, the wheel and the story too. The click that brings the game
+  back to the front does nothing else (`DEAF`, 0.2 s).
 - One 334 x 345 frame in blue: PAUSED, eight buttons (192 x 19, 24 px apart), then the controls.
 - The selected button is lit blue with white text and two nudging yellow cursors, so the selection
   doesn't rely on colour alone.
@@ -187,7 +189,8 @@ together.
   or a click. The field's size, and so where everything is, changes with it, so it only takes effect by a restart: the
   line under PAUSED says NEW SCREEN: RESUME RESTARTS, and leaving the menu then restarts the stage in the new mode, without costing a life. It is saved
   for the next run; the game starts in a 1920 x 1080 window (not resizable), and leaving full screen goes back to it,
-  centred.
+  centred. Where the taskbar leaves too little room it goes over the whole screen, taskbar and all: a slightly smaller one would show the field at
+  half the size (`Sfx.window_rect`). On a smaller screen the very first start is in full screen, and WINDOW takes the room there is.
 - SHIP shows the chosen player ship and switches it with Left / Right, the wheel, Enter or a click. The line under PAUSED
   says NEW SHIP AFTER RESTART while it isn't the one flying. While the row is selected, a cyan frame to the right of the box shows that ship at 2x.
 - STAGE works the same way through the stages in their order (`Stages.ORDER`), and LOOP through the loops of a run (1 to 9, `LOOPS`),
@@ -215,7 +218,7 @@ together.
   - Random weapon, purple: a question mark, and while it is lit the icons of what it may be, one after the other.
   - Take and keep: each weapon's icon and badge, and what it does at that tier.
 - **States**: the card under the pointer rises 4 px, glows, gets yellow brackets and lights its button with an LMB key. One with nothing to gain is grey
-  with no button, and says why. The one taken flashes for 0.4 s, then the band closes.
+  with no button, and says why. The one taken flashes for 0.4 s, then the band closes. A defeat closes it too, and a wreck is offered nothing.
 - **Input**: point and click, nothing else. The pointer is drawn (`POINTER`), since the ship would cover what it points at: it waits below the band and follows only
   sideways (`steer`). A click in the first 0.6 s (`DEAF`) was still meant to fire and does nothing.
 
@@ -223,8 +226,8 @@ together.
 icon, name and three tier pips. Primaries are yellow, secondaries cyan; carried ones have a coloured outline.
 An inner ring holds the power-ups of `POWERS`, icons only: a click starts one with its full time, another ends it, and
 a running one has an outline in its colour. The wedge under the cursor is lit, and the hub says what a click does (and
-names the power-up). Letting go of Q, or the window losing
-focus, resumes. New weapons, power-ups and formations appear on their own. Esc does nothing while it is open.
+names the power-up). Letting go of Q resumes; when the window loses the focus, the pause menu opens in its place.
+New weapons, power-ups and formations appear on their own. Esc does nothing while it is open.
 The outer ring holds the formations of `WAVES` by number (their place in `WAVES`, from 1) and short name (at most 9 letters, or they leave their wedge): a click sends one in
 (`main.send()`, `enemy-design.md` section 13), a tooltip at the cursor lists its ships and what each does (`ABOUT`), and the one on screen has an orange outline. While the boss is there
 or the stage is won, the ring is grey, the hub says NOT NOW and a click does nothing. While a story scene plays Q does nothing.

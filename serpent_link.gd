@@ -32,7 +32,7 @@ func _fly(delta: float) -> void:
 	if out_of_fuel():
 		_go_down()
 		return
-	if not is_instance_valid(ahead) or ahead.is_queued_for_deletion() and not ahead.falling:
+	if not is_instance_valid(ahead) or ahead.is_queued_for_deletion():  # shot out, maybe by its own tank
 		_cut_off()
 		if _first or not is_instance_valid(quarry) or quarry.is_queued_for_deletion():
 			_go_down()

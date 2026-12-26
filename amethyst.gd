@@ -97,7 +97,8 @@ func _act(delta: float) -> void:
 		if up(s) and not _mounted(s):
 			s._go_down()
 	var there := stones.filter(up)
-	_phase_t += delta * (minf(fury(), 1.5) if phase == SALVO else 1.0)
+	if stun <= 0.0 or phase in [SALVO, ALONE]:  # the star waits out a stun, or its stones would jump
+		_phase_t += delta * (minf(fury(), 1.5) if phase == SALVO else 1.0)
 	_star_t -= delta
 	if there.is_empty() and phase != ALONE:
 		phase = ALONE

@@ -162,15 +162,15 @@ func _heal(delta: float) -> void:
 
 ## Contact with an enemy plane: pixels grind away where the hulls overlap. With the shield up only
 ## the enemy loses pixels and the shield drains instead; in a charge or while invulnerable nothing of ours is
-## lost at all and the enemy is ground harder. Returns the overlapping pixel count.
-func ram(e: Node2D) -> int:
+## lost at all and the enemy is ground harder. hits: how many pixels that touch take. Returns the overlapping pixel count.
+func ram(e: Node2D, hits := 1) -> int:
 	var free := ramming or invulnerable
 	var shielded := shield > 0.0
-	var r := collide(e, shielded or free, RAM_POWER if free else 1)
+	var r := collide(e, shielded or free, (RAM_POWER if free else 1) * hits, hits)
 	if r[0] > 0:
 		_since_hit = 0.0
 		if shielded and not free:
-			shield_hit(r[1], SHIELD_RAM * r[0])
+			shield_hit(r[1], SHIELD_RAM * r[0] * hits)
 	return r[0]
 
 

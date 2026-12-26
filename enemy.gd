@@ -81,7 +81,7 @@ static var mark := Vector2.INF  # where the player is, for the ships that face i
 static var quarry: Node2D  # the player's ship, for what dives at it without having been given a prey
 var minor := false  # part of another enemy, or launched by one: no kill, no crate, no scrap
 var led := false  # moved by another body (limb.gd): nothing pushes, drags or links to it
-var aloft := false  # flies over the player: shots reach it, but the two don't touch (main._rams)
+var aloft := false  # flies over the player and the others: shots reach it, but it touches (main._rams) and pushes (_separate) no one
 var above := false  # a limb drawn over its ship, not under it
 var stacked := false  # lies over or under others of its kin: a blast beside them reaches only the nearest one
 var kin := 0  # bodies with the same number belong together and don't touch each other; 0 = on its own
@@ -227,6 +227,13 @@ func shield_hit(p: Vector2, cost := -1.0) -> bool:
 
 func shield_left() -> float:
 	return shield * Loops.now.shield
+
+
+## A wreck gets no shield back.
+func _shield_tick(delta: float) -> void:
+	super(delta)
+	if falling:
+		shield = 0.0
 
 
 ## 0 .. 1: how far its fall has gone.
@@ -388,6 +395,11 @@ func _fire(delta: float) -> void:
 		_volley(front.rotated(rotation) if faces else Vector2.ZERO)
 
 
+## How much of the way to its goal something goes in delta s if it goes the share k of it in a 60th of a second.
+static func eased(k: float, delta: float) -> float:
+	return 1.0 - pow(1.0 - k, delta * 60.0)
+
+
 ## Every working gun from number `first` on fires along `ahead` (zero: at the player), the refitted one in its own way.
 func _volley(ahead: Vector2, first := 0) -> void:
 	for g in range(first, guns.size()):
@@ -426,7 +438,7 @@ func _repeat(delta: float) -> void:
 	_round_t -= delta
 	if _round_t > 0.0:
 		return
-	_round_t = ROUND_GAP
+	_round_t = ROUND_GAP + maxf(_round_t, -delta)
 	_rounds -= 1
 	var at := gun_at(refit_gun)
 	if at.is_finite() and stun <= 0.0:

@@ -199,7 +199,7 @@ func _eye_fire(delta: float) -> void:
 	eye_charge = clampf(1.0 - (glow - _phase_t) / EYE_GLOW, 0.0, 1.0) if _phase_t < glow else 0.0
 	if _phase_t < glow or _shot_t > 0.0 or stun > 0.0 or position.y <= 0.0:
 		return
-	_shot_t = EYE_RATE
+	_shot_t = EYE_RATE + maxf(_shot_t, -delta)
 	for i in 3:
 		var dir := Vector2.from_angle(turns.x * 1.5 + TAU * i / 3.0)
 		spat.emit(position + dir * 34.0, dir)
@@ -231,13 +231,13 @@ func _throw_tick(delta: float) -> void:
 
 
 ## Sweeps across, and stands still while it is open. Without all of its front blades it lurches about as it turns.
-func _course(_delta: float, _f: Vector3) -> Vector2:
+func _course(delta: float, _f: Vector3) -> Vector2:
 	var view := get_viewport_rect().size if is_inside_tree() else Vector2(960, 540)
 	var tx := view.x / 2.0 + sin(_t * 0.25) * maxf(0.0, view.x / 2.0 - SPAN - 20.0)
 	var away := front_blades.any(func(b): return _up(b) and b.state != Blade.HELD)
 	var goal := Vector2(tx, hover_y + sin(_t * 0.4) * 15.0 - (RISE if away else 0.0))
 	if phase == OPEN:
-		return velocity.lerp(Vector2.ZERO, 0.1)
+		return velocity.lerp(Vector2.ZERO, eased(0.1, delta))
 	velocity = (goal - position).limit_length(speed)
 	for i in 3 if phase == TURNING else 0:
 		if not _long(front_blades[i]):

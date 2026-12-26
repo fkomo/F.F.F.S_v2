@@ -70,7 +70,12 @@ const SMALL := {
 	"'": ["#", "#"], "\"": ["#.#", "#.#"], "-": ["", "", "", "", "###"], "~": ["", "", "", "", "#######"],
 }
 const SPEECH_H := 12  # px from line to line
-static var _cut := {}  # letter -> [its width, its runs as Rect2], of speech()
+
+# Letters and icons as rectangles (_rects), cut the first time they are drawn: px by px they take most of the time of a HUD
+static var _cut := {}  # letter of speech() -> [its width, its rectangles]
+static var _cut_bits := {}  # letter of text() or name of an icon -> its rectangles
+static var _cut_big := {}  # letter of big() -> the same
+static var _cut13 := {}  # name of an icon13 -> [its rectangles of one colour, that colour's letter], ...
 
 
 # 7x7 icons, same bit layout as the glyphs
@@ -165,38 +170,43 @@ static func _letter(ch: String) -> Array:
 					left = mini(left, r.find("#"))
 					right = maxi(right, r.rfind("#"))
 			rows = rows.map(func(r): return r.substr(left, right - left + 1))
-		var runs := []
 		var w := 0
-		for y in rows.size():
-			var row: String = rows[y] + "."
-			w = maxi(w, row.length() - 1)
-			var from := -1
-			for i in row.length():
-				if row[i] == "#" and from < 0:
-					from = i
-				elif row[i] != "#" and from >= 0:
-					runs.append(Rect2(from, y, i - from, 1))
-					from = -1
-		_cut[ch] = [w, runs]
+		for row in rows:
+			w = maxi(w, row.length())
+		_cut[ch] = [w, _rects(rows, "#").map(func(r): return r[0])]
 	return _cut[ch]
 
 
+## The px marked `on` in rows of text as rectangles, as few as that takes: [Rect2, band]. A band is some rows with a colour
+## of their own (cuts: where the next ones begin), and no rectangle reaches from one into another.
+static func _rects(rows: Array, on: String, cuts := []) -> Array:
+	var out := []
+	for y in rows.size():
+		var row: String = rows[y] + " "  # one past the end closes the last run
+		var band := cuts.filter(func(c): return y >= c).size()
+		var from := -1
+		for x in row.length():
+			if row[x] == on and from < 0:
+				from = x
+			elif row[x] != on and from >= 0:
+				var over := out.filter(func(r): return r[1] == band and r[0].end.y == y and r[0].position.x == from and r[0].size.x == x - from)
+				if over:
+					over[0][0].size.y += 1.0
+				else:
+					out.append([Rect2(from, y, x - from, 1), band])
+				from = -1
+	return out
+
+
 static func _bits(ci: CanvasItem, pos: Vector2, t: String, col: Color, col2: Color, s: int, icon := false) -> void:
-	var x := pos.x
-	for ch in ([t] if icon else Array(t.to_upper().split(""))):
-		var g: String = ICONS.get(ch, "") if icon else GLYPHS.get(ch, "")
-		var w := 7 if icon else GW
-		for row in (g.length() / w):
-			var c := col2 if col2.a > 0 and row >= 4 else col
-			var run := -1
-			for i in w + 1:  # one past the end closes the last run
-				var on := i < w and g[row * w + i] == "1"
-				if on and run < 0:
-					run = i
-				elif not on and run >= 0:
-					ci.draw_rect(Rect2(x + run * s, pos.y + row * s, (i - run) * s, s), c)
-					run = -1
-		x += (w + 1) * s
+	var w := 7 if icon else GW
+	for ch in ([t] if icon else t.to_upper()):
+		if not _cut_bits.has(ch):
+			var g: String = ICONS.get(ch, "") if icon else GLYPHS.get(ch, "")
+			_cut_bits[ch] = _rects(range(g.length() / w).map(func(y): return g.substr(y * w, w)), "1", [4])
+		for r in _cut_bits[ch]:
+			ci.draw_rect(Rect2(pos + r[0].position * s, r[0].size * s), col2 if col2.a > 0 and r[1] == 1 else col)
+		pos.x += (w + 1) * s
 
 
 ## 7x7 icon from ICONS, with drop shadow.
@@ -287,12 +297,15 @@ const ICONS13 := {
 
 static func icon13(ci: CanvasItem, pos: Vector2, name: String, s := 1, col := WHITE) -> void:
 	pos = pos.floor()
-	for y in 13:
-		for x in 13:
-			var ch: String = ICONS13[name][y][x]
-			if ch != ".":
-				var c: Color = col if ch == "X" else (col.darkened(0.5) if ch == "x" else PAL13[ch])
-				ci.draw_rect(Rect2(pos + Vector2(x, y) * s, Vector2(s, s)), c)
+	if not _cut13.has(name):
+		_cut13[name] = []
+		for ch in PAL13.keys() + ["X", "x"]:
+			_cut13[name].append([_rects(ICONS13[name], ch), ch])
+	for part in _cut13[name]:
+		var ch: String = part[1]
+		var c: Color = col if ch == "X" else (col.darkened(0.5) if ch == "x" else PAL13[ch])
+		for r in part[0]:
+			ci.draw_rect(Rect2(pos + r[0].position * s, r[0].size * s), c)
 
 
 # What a crate is made of, if not steel: [body, edges]
@@ -400,22 +413,14 @@ static func big_centered(ci: CanvasItem, cx: float, y: float, t: String, col: Co
 
 
 static func _big(ci: CanvasItem, pos: Vector2, t: String, col: Color, top: Color, low: Color, s: int) -> void:
-	var x := pos.x
+	var bands := [top, col, low]
 	for ch in t.to_upper():
 		var g: Array = BIG.get(ch, BIG[" "])
-		var w: int = g[0].length()
-		for row in BH:
-			var c := top if row == 0 else (low if row >= 5 else col)
-			var line: String = g[row]
-			var run := -1
-			for i in w + 1:
-				var on := i < w and line[i] == "#"
-				if on and run < 0:
-					run = i
-				elif not on and run >= 0:
-					ci.draw_rect(Rect2(x + run * s, pos.y + row * s, (i - run) * s, s), c)
-					run = -1
-		x += (w + 1) * s
+		if not _cut_big.has(ch):
+			_cut_big[ch] = _rects(g, "#", [1, 5])
+		for r in _cut_big[ch]:
+			ci.draw_rect(Rect2(pos + r[0].position * s, r[0].size * s), bands[r[1]])
+		pos.x += (g[0].length() + 1) * s
 
 
 # --- shapes: rows of pixels, so chamfers and slants stay on the pixel grid -----------------------
@@ -426,12 +431,16 @@ static func shape(ci: CanvasItem, r: Rect2, col: Color, c := [0, 0, 0, 0], shear
 	r = Rect2(r.position.floor(), r.size.floor())
 	var h := int(r.size.y)
 	var by: float = r.end.y - 1 if is_nan(base_y) else base_y
-	for y in h:
+	var low: int = h - maxi(c[2], c[3])  # from here on the lower corners are cut
+	var y := 0
+	while y < h:
 		var l: int = maxi(0, maxi(c[0] - y, c[3] - (h - 1 - y)))
 		var rr: int = maxi(0, maxi(c[1] - y, c[2] - (h - 1 - y)))
 		var w := int(r.size.x) - l - rr
+		var rows := low - y if shear == 0.0 and y >= maxi(c[0], c[1]) and y < low else 1  # all as wide as this one: one rectangle
 		if w > 0:
-			ci.draw_rect(Rect2(r.position.x + l + floorf((by - r.position.y - y) * shear), r.position.y + y, w, 1), col)
+			ci.draw_rect(Rect2(r.position.x + l + floorf((by - r.position.y - y) * shear), r.position.y + y, w, rows), col)
+		y += rows
 
 
 ## Bevelled plate: black outline, light top-left edge, dark bottom-right edge, fill.

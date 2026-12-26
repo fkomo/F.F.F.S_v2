@@ -149,6 +149,11 @@ func _check() -> void:
 	n = p.ram(e)
 	assert(n > 0 and Array(p.count).reduce(func(a, c): return a + c, 0) == px0 - n, "our pixels lost on contact")
 	assert(p.ram(e) == 0, "overlap already ground away")
+	# several hits at once, as at a low frame rate, cost the shield as much as one by one
+	p.shield = p.SHIELD_MAX
+	e.position += Vector2(0, 8)
+	n = p.ram(e, 3)
+	assert(n > 0 and is_equal_approx(p.shield, p.SHIELD_MAX - p.SHIELD_RAM * n * 3), "three times the drain")
 	e.free()
 	_moves()
 

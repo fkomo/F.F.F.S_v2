@@ -83,7 +83,7 @@ you are now (leave the marked circle), cyan a missile. Shoot that gun off, and t
 | Mouse | fly: the ship follows the cursor, which stays inside the window until you pause |
 | Left mouse button | fire the primary weapon |
 | Right mouse button | fire the secondary weapon |
-| Esc | pause menu: resume, volume, screen (window or full screen), ship, stage, loop, restart, exit |
+| Esc | pause menu: resume, volume, screen (window or full screen), ship, stage, loop, restart, exit. It also opens when you switch to another window |
 | click | in a story scene: the next line; after a boss: the reward you point at |
 | Q (hold) | cheat-wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off. The outer ring sends in the numbered enemy formation you click, in place of the one on screen; point at one to see what is in it. The two buttons in the middle call a boss: above the stage's own, below its alternate one, which you meet no other way. It comes once the wave on screen is gone |
 
@@ -96,8 +96,8 @@ flies after a restart.
 
 RESTART begins the stage again, but costs a life like a defeat. Under STAGE and LOOP you pick which stage to play, and in which loop; a new
 run, with three lives and the weapons of the start, begins there when you leave the menu. SCREEN switches between a 1920 x 1080 window and full screen; the stage
-begins again when you leave the menu, which costs no life, and the game remembers the choice. On a wide, ultrawide or tall screen the battlefield
-simply grows to fill it, with no black bars.
+begins again when you leave the menu, which costs no life, and the game remembers the choice. On a screen too small for that window the game starts in
+full screen. On a wide, ultrawide or tall screen the battlefield simply grows to fill it, with no black bars.
 
 ## Core mechanics
 

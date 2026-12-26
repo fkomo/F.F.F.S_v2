@@ -23,6 +23,17 @@ func boss_bodies() -> Array:
 	return all
 
 
+## Every ship there is, those that only come along with another and the player's too.
+func all_ships() -> Array:
+	var all := []
+	for top in ["res://enemies", "res://player"]:
+		for d in DirAccess.get_directories_at(top):
+			for f in DirAccess.get_files_at(top.path_join(d)):
+				if f.ends_with(".json"):
+					all.append("%s/%s/%s" % [top, d, f])
+	return all
+
+
 func make(path := PLANE) -> Node:
 	var e := Enemy.new(path)
 	root.add_child(e)
@@ -43,6 +54,26 @@ func around(e: Node, k: int) -> Array:
 				if j >= 0 and j < e.part.size() and e.part[j] not in [0, k + 1]:
 					rim[j] = true
 	return rim.keys()
+
+
+## What hangs on pixel `start` inside box, found by going from each pixel to the four beside it.
+func reached(e: Node, start: int, holds: Array, box: Rect2i) -> Array:
+	var seen := {start: true}
+	var todo := [start]
+	while todo:
+		var i: int = todo.pop_back()
+		for o in e.N4:
+			var j: int = i + o.x + o.y * e.W
+			if seen.has(j) or not box.has_point(Vector2i(i % e.W, i / e.W) + o) or e.part[j] == 0:
+				continue
+			var p: int = e.part[i] - 1
+			var q: int = e.part[j] - 1
+			if p == q or e.skeleton[q] == p and holds[q] or e.skeleton[p] == q and holds[p]:
+				seen[j] = true
+				todo.append(j)
+	var all := seen.keys()
+	all.sort()
+	return all
 
 
 ## Fits the shield to the hull; a big change takes a worker thread a few frames.
@@ -166,6 +197,46 @@ func _initialize() -> void:
 			u.hit(local)
 		assert(u.part[pi] == 0, path + ": plate pixel gone after %d hits" % hits)
 		u.free()
+
+	# all of a ship hangs together, or the first hit would shake bits off it that nobody shot at
+	assert(all_ships().size() > 150, "found them")
+	for path in all_ships():
+		var u := make(path)
+		var px: PackedInt32Array = u.count.duplicate()
+		u.dirty = true
+		u.resolve()
+		assert(u.load_error == "" and u.count == px, "%s: loose pixels, parts %s of %s are left" % [path, u.count, px])
+		u.free()
+
+	# what comes off is found by runs of pixels: with holes, broken joints or only a part of the ship to look at, that has to
+	# find the same as going from pixel to pixel
+	seed(29)
+	var cut_off := 0
+	for path in [PLANE, "res://enemies/serpent/gun.json", "res://enemies/vertigo/side.json", "res://enemies/gordian/band_7.json"]:
+		for k in 3:
+			var u := make(path)
+			for h in 8:
+				var at := Vector2i(randi() % u.W, randi() % u.H)
+				for n in 60:
+					u._clear(at.x + randi_range(-7, 7), at.y + randi_range(-7, 7))
+			var holds := range(u.skeleton.size()).map(func(_p): return randf() < 0.7)
+			for box in [Rect2i(0, 0, u.W, u.H), Rect2i(u.W / 4, u.H / 4, u.W / 2, u.H / 2)]:
+				var inside := range(u.W * u.H).filter(func(i): return u.part[i] != 0 and box.has_point(Vector2i(i % u.W, i / u.W)))
+				for start in [inside[0], inside[inside.size() / 2], inside[-1]]:
+					u._seen.fill(0)
+					var got := Array(u._flood(start, holds, box))
+					got.sort()
+					assert(got == reached(u, start, holds, box), "%s, piece at %d" % [path, start])
+					cut_off += int(got.size() < inside.size())
+			u.free()
+	assert(cut_off > 20, "most were in pieces: %d" % cut_off)
+
+	# each ship paints in a copy of its own of the picture: two threads that read the same file are given the very same one
+	var sheet := "res://enemies/plane/sprite.png"
+	var held := load(sheet)
+	e = make()
+	assert(held != null and not is_same(e._image("", sheet), e._image("", sheet)), "a copy each")
+	e.free()
 
 	# too much armor is refused: a ship must stay killable
 	var plane_parts: Array = JSON.parse_string(FileAccess.get_file_as_string(PLANE)).parts

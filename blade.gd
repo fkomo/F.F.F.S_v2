@@ -111,7 +111,7 @@ func _spiral(delta: float) -> void:
 	_shot_t -= delta
 	if _burst_t > BURST.x or _shot_t > 0.0 or stun > 0.0 or not host.spinning():
 		return
-	_shot_t = RATE
+	_shot_t = RATE + maxf(_shot_t, -delta)
 	for q in _muzzles(AIMED, AIMED + 1):
 		spat.emit(q, host.position.direction_to(q))
 

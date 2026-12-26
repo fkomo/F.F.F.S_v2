@@ -27,8 +27,8 @@ godot --headless --path . -s res://tests/test_player.gd
 godot --headless --editor --quit-after 300 --path .
 ```
 
-`ERROR: user://bad.json: part "w" needs a parent that exists` in the damage test is an intentional
-bad-input case. Messages about leaked objects or Vulkan can be ignored.
+Two errors in the damage test are bad input on purpose: `user://bad.json: part "w" needs a parent that exists` and
+`user://armored.json: 72% of the ship is armored, max 35%`. Messages about leaked objects or Vulkan can be ignored.
 
 Generators (they overwrite their output; reimport afterwards):
 
@@ -66,8 +66,8 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   (`skeleton[p]` = parent part, part 0 = core) and per-part `lift`, `thrust`, `explosive`,
   `critical`, `count`/`total`. Damage marks `dirty`; `resolve()` (next `_process`) blows explosive
   parts, decides death via `integrity()` (core below 45% or any `critical` part below its fraction),
-  then flood-fills from the core across intact joints (a joint breaks below 30% of its pixels) and
-  emits severed pieces as `debris` (a tank or a critical part that went with one whole is lost: `_shed`). `flight()` returns (lift ratio, thrust ratio, turn). Guns stop
+  then flood-fills across intact joints (`_flood`; a joint breaks below 30% of its pixels), keeps the piece with most of the core (`_with_core`) and
+  emits the others as `debris` (a tank or a critical part that went with one whole is lost: `_shed`). `flight()` returns (lift ratio, thrust ratio, turn). Guns stop
   when over half of the 3x3 around the muzzle is gone; so does the optional `tail` muzzle (`tail_position()`). `altitude` (1 flying, 0 ground) sets apparent
   size and the ground shadow's offset (`lift_to`, also used by `debris.gd`). Def keys `hull` (hits
   per plain pixel) and `armor` make pixels tougher. Shields live here too: a hull-shaped forcefield
@@ -81,23 +81,25 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   plates: parts with `armor` (hits per pixel, `hp`), restyled at load (`_style_plates`), capped at
   `MAX_ARMOR`; `hit()` sets `last_armored` so `main._impact` plays a ricochet. All pixel damage goes
   through `_damage()`. `regrow()` brings lost pixels back (`part0` is the undamaged ship; `grafted` parts hold until
-  their joint is strong enough). What `_load` reads is kept per def (`_loaded`), so only the first ship of a type is slow.
+  their joint is strong enough). What `_load` reads is kept per def (`_loaded`), so only the first ship of a type is slow. Ships are built on threads too,
+  so these tables are only used through `_recall` / `_keep` (a lock), and `_image` returns a copy: two threads that load one picture get the same `Image`.
   `_init(def_path, null, true)` loads the def x-mirrored (`flipped`; kept in `_loaded` under its own key).
   `_init(def_path, image)` with an image builds a body from it instead (`_from_image`: one core part, nothing loose kept;
   the asteroids). Shadows follow the stage's rules (`Stages.now`: offset, darkness, tint, how far a fall shrinks), and
   `shadow_material` (static) is put on every new shadow (the cloud-top shadows). A container (`cargo`) that comes off intact is emitted as `unloaded` instead of debris (`_unload`). `collide()` is pixel-exact overlap between two bodies. `_find_lamps()` marks the pixels in a glow colour once per def, and a child sprite (`lights`, `lights.gdshader`) pulses them, scaled by
   `lamp_power`. Subclasses implement
-  `_tick(delta)`. The flood fill scans the whole grid, but only when a joint broke, after a blast,
+  `_tick(delta)`. The flood fill goes over the whole ship, in runs of pixels side by side, but only when a joint broke, after a blast,
   or when the pixels around a cluster of fresh holes can't reach each other nearby (`_still_whole`;
-  small loose crumbs drop without it, `_crumbs`). Ordinary hits skip it. On the boss it costs ~30 ms,
-  the main perf risk (marked `shortcut:`). Of the shield outline only the box around fresh damage is
+  small loose crumbs drop without it, `_crumbs`). Ordinary hits skip it. It costs ~14 ms on the Crescent, the biggest body, and ~5 on the big ones of the other bosses:
+  still a perf risk (marked `shortcut:`). Of the shield outline only the box around fresh damage is
   redone, on a worker thread if that is big, and not while the shield is down. `ignite()` / `_burn()` burn hull pixels, at most `FIRE_MAX` per
   body.
 - **`enemy.gd`** flies down using `flight()`, banks toward lost lift, stalls/falls below 60% lift
   (becomes `intangible`, then crashes), and emits `shoot` from surviving guns. With `hover_y` set
   (the boss) it comes down to that height and sweeps side to side instead of flying past. It also
   goes down once every fuel tank it carried has blown (`out_of_fuel()`), and is a kill also when it leaves the screen on the way; `health()` feeds the boss
-  bar. `_struck()`: a hit on its hull holds its shield off. `_turn` points it: a ship with `spin` spins (`turn_rate`, now
+  bar. `_struck()`: a hit on its hull holds its shield off. `eased(k, delta)` is for whatever glides to its place: the share k of the way in a 60th of a
+  second, at every frame rate and in SLOW TIME. `_turn` points it: a ship with `spin` spins (`turn_rate`, now
   one way, now the other), one with `faces` turns its `front` toward `mark` (static, where main says the player is) and
   fires along it (`shoot` carries the direction; zero means aimed at the player), the rest bank. With `prey` set it dives instead of stalling
   (`_dive`). How it goes down follows the stage's `falls` (`fallen()` is how far along). `slow` (static) is the speed of time for all enemies. A wave's ship has `squad` (the formation, shared) and `slot` (its place in it) and flies there; `run` / `run_to` send it on an attack run, and it is never removed for leaving the screen while it flies. A shield bearer feeds the shields of its neighbours (`links`, `fed`, `_link_tick`).
@@ -128,16 +130,20 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `novas` (each eats into the ships it has met as its ring goes on: `_meet`, `_strip`), `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
   shields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair, a life; `_offer`: the three after a boss, `_offer_swap`: take the new weapon or keep the old, both shown by `reward.gd`;
-  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom as it was; `level` is the one played, `stage` and `loop` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the scene that leads to the next stage; `_fighting()` is false while a scene plays or the ship leaves), lives (`lives`; `_keep` notes what a restart begins with: `due`, the stage and loop, and `begun`, the weapons and ammo; `restart()` hands them, the lives and the kills over to the next game in `again` (static), or, without lives left, sets everything back to the very start: `_hand_over`; `picked()` is true while the menu has another stage or loop chosen, which makes it a new run), loops (`Loops.now`, set by `_enter`; `_refit`, `_escorts`), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss, or its `alternate`: `_spawning`, `_next_wave`, `_launch`; the boss is built on a `Thread`, which `_drop_boss` collects when the game goes before it comes (not in a `WorkerThreadPool` task: each `load()` in one leaves a second loading task behind that runs later, and quitting in that moment hangs or crashes); `_add_limbs` adds a ship's other bodies; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`), Gemini's wires (`_move_wires`), the Lodestone's pull (`_bend`, `_lure`), mirrors (`_glance`, `_bystanders`) + enemy
-  separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
+  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom as it was; `level` is the one played, `stage` and `loop` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the scene that leads to the next stage; `_fighting()` is false while a scene plays or the ship leaves), lives (`lives`; `_keep` notes what a restart begins with: `due`, the stage and loop, and `begun`, the weapons and ammo; `restart()` hands them, the lives and the kills over to the next game in `again` (static), or, without lives left, sets everything back to the very start: `_hand_over`; `picked()` is true while the menu has another stage or loop chosen, which makes it a new run), loops (`Loops.now`, set by `_enter`; `_refit`, `_escorts`), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss, or its `alternate`: `_spawning`, `_next_wave`, `_launch`; the boss is built on a `Thread`, which `_drop_boss` collects when the game goes before it comes (not in a `WorkerThreadPool` task: each `load()` in one leaves a second loading task behind that runs later, and quitting in that moment hangs or crashes; and wait for such a thread only with `_join`, as it gets its pictures from the main thread); another one, `_reader`, builds every ship of the formations once during the title or the first scene (`_read_ships`), or the first of each kind would stop the game for 30 to 70 ms; `_add_limbs` adds a ship's other bodies; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`), Gemini's wires (`_move_wires`), the Lodestone's pull (`_bend`, `_lure`), mirrors (`_glance`, `_bystanders`) + enemy
+  separation, what grinds where it touches (`_touch`: `_rams`, `_crashes_between`, `_move_rocks`), particles/explosions on an additive `fx` layer, debris
+  (`_add_debris`; from `MAX_DEBRIS` pieces on `_on_debris` drops the specks), terrain, and the HUD drawn on
   its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,
   `_fire_laser`, `_impact`, `_separate`, `_update_pickups`...).
+  - **Nothing may depend on the frame rate.** What comes so many times a second keeps what is left over of a frame (`_trigger`: the new cooldown starts
+    from the old one, not from 0), what touches takes its hits every 60th of a second (`TOUCH`), what glides goes by `Enemy.eased`.
 - **`sfx.gd`** (autoload `Sfx`): `play(name, pos, db, pitch_var, pitch)` from a pool of AudioStreamPlayer2D (pans by
-  position), per-sound `GAP` rate limits, `loop()` for the weapons in `LOOPS` that hum on. Runs while paused.
+  position), per-sound `GAP` rate limits, `loop()` for the sounds in `LOOPS` that hum on: weapons, and `beam` for what the enemies burn with (the Laser's sound, a
+  little lower). Runs while paused.
   `set_volume()` drives the Master bus and saves to `user://settings.cfg`; the pause menu has a
-  VOLUME row for it. The same file keeps the SCREEN choice (`set_fullscreen()`). Weapons name their sound in `WEAPONS` (`sound`). New sounds: add to
+  VOLUME row for it. The same file keeps the SCREEN choice (`set_fullscreen()`); `window_rect()` says where the window goes. Weapons name their sound in `WEAPONS` (`sound`). New sounds: add to
   `tools/gen_sfx.py` and `NAMES`.
-- **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree;
+- **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree, also when the window loses the focus (`_notification`);
   drawn by hand (no Controls) over a mosaic + scanline backdrop shader. Its SHIP row shows the ship picked beside the box (`_draw_ship`). Its STAGE and LOOP rows set `main.stage` and `main.loop`; RESTART takes a life
   (`_give_up`). Every restart goes through `main.restart()`.
 - **`reward.gd`**: the choice after a boss, a Node2D over the `fx` layer. `open()` shows crates (dictionaries from `main._crate`) as cards, `click()` hands the one
@@ -164,7 +170,8 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   missing characters there) plus a bold proportional 9-px `BIG` font for headings, `speech()` with small letters (`SMALL`), `text_lines()` / `speech_lines()` that break a text into rows, 7x7 `ICONS`,
   13x13 colour `ICONS13` for the weapons, crates and lives, `crate()`,
   `shape()` (cut corners / slants on the pixel grid), blade `frame()`s (chamfered, double accent
-  outline), tier `insignia()` stars, gauges, key caps; Sweetie 16.
+  outline), tier `insignia()` stars, gauges, key caps; Sweetie 16. Letters and icons are drawn as a few rectangles, worked out once (`_rects`); px by px they
+  took four times as long.
 - **`debris.gd`**: a torn-off piece: falls, shrinks, meets its shadow and crashes (`landed`); or, by the stage's
   `falls`, burns up on the way or drifts off without falling.
 - **`stages/stages.gd`**: the stages: `ORDER`, and for each its rules on top of `BASE` (`rules()`; `after()` gives the
@@ -195,7 +202,8 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `content_scale_size` a window resize fires no `size_changed`. Everything placed on screen goes by `VIEW`;
   the pause menu, cheat-wheel and story lines are laid out for 960x540 and shifted to the middle. Full screen is the borderless kind
   (`WINDOW_MODE_FULLSCREEN`), picked in the pause menu and applied by a restart (`Sfx.set_fullscreen`, which saves it);
-  the window can't be resized, so the field only changes size then. Enemies fly down: sprite "front" is the bottom of the image.
+  the window can't be resized, so the field only changes size then. It is 1920x1080 wherever the screen has room for that: a few px less, and the scale
+  drops from 2x to 1x. Enemies fly down: sprite "front" is the bottom of the image.
 - `main.tscn` is only the root node with `main.gd`; everything else is built in code.
 
 ## 4. Ships and art
@@ -246,4 +254,8 @@ and rules, falling debris, asteroids, the way to the next stage and the STAGE ro
 shown (pictures, speakers, letters, lengths), that lines wait and only clicks go on, and the way from the last stage to the first; `_loops()` what a
 loop changes, every refit, and the LOOP row; `_lives()` what a defeat, RESTART and the last life do, what the next game takes over, the golden crate, and
 that a game takes a boss along that is still being built.
-The choice after a boss is tested by driving `main.reward` (`update()`, `click()`). `test_player.gd` runs through every ship in `PLAYER_SHIPS`.
+The choice after a boss is tested by driving `main.reward` (`update()`, `click()`). `_frame_rates()` runs what fires, grinds and glides at 30 to 144 fps, `_read_ahead()`
+checks that no ship is left to be read in a fight. `test_damage.gd` takes every ship file there is, limbs and the player's too, and compares the flood fill with a plain
+one, pixel by pixel. `test_player.gd` runs through every ship in `PLAYER_SHIPS`.
+
+Chance is part of most damage, and the suites don't repeat exactly, as threads take part: let such a test add up enough hits, instead of asking for a result that is only likely.

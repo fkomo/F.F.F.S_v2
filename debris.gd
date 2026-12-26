@@ -60,7 +60,7 @@ func _process(delta: float) -> void:
 		rotation += spin * delta
 		if _shadow:
 			_shadow.visible = false
-		if not Rect2(-60, -60, 1080, 660).has_point(position):
+		if not get_viewport_rect().grow(60.0).has_point(position):
 			queue_free()
 		return
 	var k := (_t - air) / _fall

@@ -102,6 +102,8 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
+	if main.menu.visible:  # it opened over the wheel as the window lost the focus
+		return
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN
 
@@ -149,7 +151,7 @@ func pick(weapon: String) -> void:
 		main.ammo.erase(slot.weapon)
 		slot.weapon = weapon
 		slot.tier = 1
-	slot.charge = 0.0
+	main._fresh(slot)
 	if w.has("ammo_max"):
 		main.ammo[weapon] = w.ammo_max
 	Sfx.play("pickup")

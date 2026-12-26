@@ -287,8 +287,8 @@ func _turn(delta: float) -> void:
 
 func _course(delta: float, f: Vector3) -> Vector2:
 	match phase:
-		AIMING: return velocity.lerp(Vector2.ZERO, 0.15)
-		PLUNGE: return velocity.lerp(Vector2.DOWN.rotated(rotation) * DIVE, 0.1)
+		AIMING: return velocity.lerp(Vector2.ZERO, eased(0.15, delta))
+		PLUNGE: return velocity.lerp(Vector2.DOWN.rotated(rotation) * DIVE, eased(0.1, delta))
 		BACK: return Vector2(0, clampf((DIVE_Y - mid().y) * 3.0, -150.0, 150.0))
 	return super(delta, f)
 
