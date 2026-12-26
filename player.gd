@@ -6,6 +6,7 @@ extends "res://destructible.gd"
 ## Moves: dash() bursts left or right; charge() spends the shield on a run that grinds through ships. repair() regrows lost pixels over time.
 ## With `away` set (a stage is won) it flies straight off the top of the screen on its own.
 
+const Fx := preload("res://weapon_fx.gd")
 const MAX_SPEED := 640.0
 const DRIFT := 140.0  # px/s sideways pull per unit of lost lift/thrust imbalance
 const SHIELD_MAX := 100.0
@@ -114,9 +115,21 @@ func settle() -> void:
 	_refresh()
 
 
-## Where its engines burn, for the fire main.gd draws: [the rear end of each (global), how strong 0..].
+## Its propellers, over the hull: each turns until its hub is shot away, or no engine is left.
+func _draw() -> void:
+	super()
+	if flight().y <= 0.0:
+		return
+	for q in props:
+		if _part_at(int(q.x), int(q.y)) >= 0:
+			Fx.prop(self, Vector2(q.x + 0.5 - W / 2.0, q.y + 0.5 - H / 2.0), q.z, Time.get_ticks_msec() * 0.001)
+
+
+## Where its engines burn, for the fire main.gd draws: [the rear end of each (global), how strong 0..]. A propeller burns nothing.
 func exhausts() -> Array:
 	var out := []
+	if not props.is_empty():
+		return out
 	for p in skeleton.size():
 		if thrust[p] <= 0.0 or count[p] == 0:
 			continue
@@ -124,6 +137,8 @@ func exhausts() -> Array:
 		var x := int(c.x)
 		for y in range(H - 1, -1, -1):
 			if part[y * W + x] == p + 1:
+				while y + 1 < H and part[(y + 1) * W + x] != 0:  # out from under a wing
+					y += 1
 				out.append([to_global(Vector2(x + 0.5, y + 1.0) - Vector2(W, H) / 2.0),
 					float(count[p]) / total[p] * clampf(1.0 - velocity.y / 400.0, 0.5, 2.0)])
 				break

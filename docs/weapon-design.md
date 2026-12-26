@@ -159,11 +159,11 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 | Ammo box | 50 % (`AMMO_DROP`) | 25 % of the maximum (`AMMO_BOX`) for every carried weapon that uses ammo. If none needs it, the box stays |
 | Weapon case | 6 % (`WEAPON_DROP`) | a random weapon from `WEAPONS` at tier 1 with its starting ammo, or one tier up if you carry it already |
 | Tier case | 4 % (`TIER_DROP`) | one tier up for the primary (yellow) or the secondary (cyan), picked at random. If the secondary is already at tier 3, its case becomes a weapon case with a random other secondary at tier 1 |
-| Power-up | 12 % (`POWER_DROP`) | one of the seven in section 14, picked at random |
+| Power-up | 12 % (`POWER_DROP`) | one of the five in section 14, picked at random |
 | Repair crate | 12 % (`REPAIR_DROP`) | regrows 15 % of the ship (section 15). If nothing is missing, it stays |
 | Golden crate | 1 % (`LIFE_DROP`) | one more life ([`game-design.md`](game-design.md) section 5). With 9 (`LIVES_MAX`) none drops, and one that lies there stays |
 
-- The boss drops none of these but a choice of three (section 15).
+- The boss drops none of these: after it the player chooses one of three cards (section 15).
 - A container cut off a Liner intact is a crate too: [`enemy-design.md`](enemy-design.md) section 12.
 - A tier case for a primary at tier 3, or a second copy of a weapon at tier 3, is used up for nothing. So is
   a secondary tier case that dropped before the secondary reached tier 3.
@@ -306,6 +306,7 @@ into noise.
    - a 13 x 13 icon under the weapon's name in `pixui.gd` `ICONS13` (drawn as text;
      the format is explained above the table), and a type word in `KIND`;
    - a name the bold font can spell;
+   - what it does at each tier, in a few words, in `ABOUT` in `reward.gd`: the cards after a boss show it;
    - layout and style rules: [`ui-design.md`](ui-design.md) section 9.
 4. **Sound**: a new `Sfx` name means a new entry in `tools/gen_sfx.py` (add it **last**, so the
    other sounds keep their random seed) and in `NAMES` / `VOLUME` in `sfx.gd`. A sound that hums on while
@@ -355,7 +356,7 @@ into noise.
 - [ ] Sketch of all three tiers in `docs/weapons/<name>.png`.
 - [ ] Table entry complete: `name`, `slot`, `fire`, its throttle, `crater`, `shield`, `sound`, `color`, plus `rate` / `speed` /
       `energy` or `power`.
-- [ ] Primary or secondary, with a HUD icon, a `KIND` word and a name the bold font can spell.
+- [ ] Primary or secondary, with a HUD icon, a `KIND` word, a name the bold font can spell and its three texts in `ABOUT` (`reward.gd`).
 - [ ] Damage goes through `_absorb()` or `_soak()`, then `_impact()`: shield, plate and hull feedback all
       show.
 - [ ] Sound generated (added last in `gen_sfx.py`), registered in `sfx.gd`, rate limited if it
@@ -364,7 +365,9 @@ into noise.
 
 ## 13. Moves
 
-Always available, no pickup needed (`player.gd`; the keys are read in `main._unhandled_input`).
+**Switched off for now**: `MOVES` in `main.gd` is false, so the keys do nothing and no text in the game names them. The code and its tests stay;
+how to bring them back is in [`todo/moves.md`](todo/moves.md). What they do when switched on (`player.gd`; the keys are read in
+`main._unhandled_input`), always available and with no pickup needed:
 
 | Move | Key | What it does | Cost |
 |---|---|---|---|
@@ -386,7 +389,7 @@ ones run side by side. They come from crates, or from the inner ring of the chea
 | POINTER | 15 s | a line from the nose gun to the first shield or hull (`_aim_end`) |
 | INVULNERABLE | 5 s | the hull loses no pixels; rams take 3 hits per pixel and cost no shield. Shots still drain the shield |
 | SLOW TIME | 8 s | enemies and their shots run at 35 % (`SLOW`, `Enemy.slow`) |
-| MAGNET | 15 s | crates and scrap fly to the ship from anywhere, except a weapon just swapped out and the crates of a choice (section 15) |
+| MAGNET | 15 s | crates and scrap fly to the ship from anywhere, except a weapon just swapped out |
 | REFLECTOR | 12 s | the shield throws shots back without draining. With the shield down it does nothing |
 
 A new one needs an entry in `POWERS`, an icon under the same name in `ICONS13`, a check of `_on(name)` where it acts,
@@ -401,11 +404,12 @@ and a test.
 - **Scrap**: a part torn off an enemy that is still in one piece otherwise leaves up to 6 pieces, by its size. Each
   regrows 3 px, lasts 9 s and flies to you from 70 px. A ship that blows up leaves none: tearing apart pays, quick
   kills don't.
-- **After the boss** three crates wait in the middle until one is taken; the others then go (`_offer`, `_lay_out`): FULL REPAIR,
-  TIER UP for the weapon whose tier is lower, or RANDOM WEAPON, one you don't carry, at tier 1.
-- **Take or keep**: the random weapon shows what it is before you decide. Two crates take its place (`_offer_swap`), TAKE with the new
+- **After the boss** three cards come up (`main._offer`, `reward.gd`), and a click takes one: FULL REPAIR, TIER UP for the weapon whose tier is
+  lower, or RANDOM WEAPON, one you don't carry, at tier 1. With nothing to repair or to raise that card is grey and can't be taken. After 25 s
+  (`LEAVE_WAIT`) without a click the ship flies on with nothing. How it looks and works: [`ui-design.md`](ui-design.md) section 8.
+- **Take or keep**: the random weapon shows what it is before you decide. Two cards take its place (`_offer_swap`), TAKE with the new
   weapon and KEEP with the one it would replace, each with its tier. KEEP changes nothing. TAKE is final: the old weapon doesn't drop
-  beside you as it does with a weapon case. The ship waits another `LEAVE_WAIT` for it.
+  beside you as it does with a weapon case. There are another 25 s for it.
 - **Between stages nothing is repaired**, nor between loops: the ship arrives with the pixels, parts, weapons, tiers and ammo it left with. Only what a crate was
   still growing back is finished, fire goes out and the shield is full (`player.settle`). So after a boss a repair
   competes with a better weapon.

@@ -330,6 +330,14 @@ static func exhaust(ci, p: Vector2, dir: Vector2, k: float, time: float) -> void
 	ci.draw_line(p, p + dir * l, Color(0.5, 0.9, 1.0, 0.8), 2.0)
 
 
+## A turning propeller, seen from above and so edge on: a faint disc r px to each side of its hub, and the blades across it.
+static func prop(ci, p: Vector2, r: float, time: float) -> void:
+	var l: float = r * [1.0, 0.35, 0.75, 0.15][int(time * 30.0) % 4]
+	ci.draw_rect(Rect2(p - Vector2(r, 1), Vector2(r * 2.0, 2)), Color(0.8, 0.9, 1.0, 0.28))
+	ci.draw_rect(Rect2(p - Vector2(l, 1), Vector2(l * 2.0, 1)), Color(0.95, 0.97, 1.0, 0.85))
+	ci.draw_rect(Rect2(p - Vector2(l, 0), Vector2(l * 2.0, 1)), Color(0.1, 0.11, 0.17, 0.7))
+
+
 ## Mine: a dark ball with eight spikes.
 static func mine(ci, p: Vector2) -> void:
 	for i in 8:

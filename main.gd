@@ -5,7 +5,8 @@ extends Node2D
 ## (story.gd), the next one; after the last the first again, harder: stages/loops.gd), asteroids in space (rock.gd),
 ## shots both ways, enemy spawner (most ships are enemy.gd, MINDS lists those with a script of their own), debris, explosions, crates (ammo, weapons, tiers),
 ## lives (a defeat takes one and starts the stage again, with none left the whole game: restart),
-## moves (A / D dash left / right, E ram boost), timed power-ups (POWERS), repair crates and scrap,
+## moves (A / D dash left / right, E ram boost; switched off: MOVES), timed power-ups (POWERS), repair crates and scrap,
+## the choice after a boss (reward.gd),
 ## Esc pause menu (menu.gd), hold Q for the cheat-wheel (cheat.gd).
 ## Effects: particles (sparks, chips, smoke), muzzle flashes, tracers, explosions and the laser are
 ## drawn here, the special weapons by weapon_fx.gd; glowing ones on an additive layer (fx), the rest normally.
@@ -46,7 +47,10 @@ const MINDS := {"urchin": preload("res://urchin.gd"), "hive": preload("res://hiv
 	"helios": preload("res://helios.gd"), "orrery": preload("res://orrery.gd"), "splinter": preload("res://splinter.gd"),
 	"black_sun": preload("res://black_sun.gd")}
 const WASP := "res://enemies/hive/wasp.json"
-const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json"}
+const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json",
+	"WARBIRD": "res://player/warbird/warbird.json", "BIPLANE": "res://player/biplane/biplane.json",
+	"JUMBO": "res://player/jumbo/jumbo.json", "SEAPLANE": "res://player/seaplane/seaplane.json",
+	"SHUTTLE": "res://player/shuttle/shuttle.json"}
 const WAVES_PER_STAGE := 10  # then no more enemies, and the stage's boss comes once the sky is clear
 const LEAVE_WAIT := 25.0  # s the ship waits for the boss's reward to be picked before it flies off anyway
 const BOSS_Y := 140.0  # where a boss hovers that has no height of its own (hover_y)
@@ -131,6 +135,7 @@ const SWAP_WAIT := 0.5  # s before it can be picked up
 const SWAP_DIST := 48.0  # px beside the ship, clear of PICKUP_R
 const TOAST_TIME := 2.0  # s a pickup message shows
 const PICKUP_R := 26.0  # px from the ship's centre
+const MOVES := false  # the keys for the side-dash and the ram boost: off for now (docs/todo/moves.md)
 
 # rate: shots/s, energy: solid pixels a shot chews through, crater: hole radius per pixel hit,
 # pellets/spread: shots per trigger fanned over that angle (rad), wings: fires from all wing guns
@@ -228,6 +233,7 @@ var scroll := 0.0  # px the background has moved down since the stage began
 var story: CanvasLayer  # the scenes between the stages (story.gd); no fighting while one plays
 var cleared := false  # the stage's boss is down: its reward, then the ship flies off
 var _cleared_t := 0.0
+var reward: Node2D  # what there is to choose from then (reward.gd)
 var _seed := 0.0  # of the backgrounds
 var _cloud_shadow: ShaderMaterial  # shadows on the cloud tops, in the clouds stage
 var rock_max := 0  # asteroids at once in this wave (space)
@@ -389,6 +395,9 @@ func _ready() -> void:
 	fx.material = mat
 	fx.draw.connect(_draw_fx)
 	add_child(fx)
+	reward = preload("res://reward.gd").new()
+	reward.main = self
+	add_child(reward)
 	cam = Camera2D.new()
 	cam.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(cam)
@@ -465,6 +474,7 @@ func _enter(name: String) -> void:
 	boss = null
 	cleared = false
 	rock_max = 0
+	reward.clear()
 	_keep()
 	if _alive():
 		player.away = false
@@ -520,10 +530,12 @@ func _fighting() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not _alive():
-		if _down_t > DEFEAT_WAIT:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if _alive():
+			reward.click()
+		elif _down_t > DEFEAT_WAIT:
 			restart()
-	elif event is InputEventKey and event.pressed and not event.echo and _alive() and _fighting():
+	elif MOVES and event is InputEventKey and event.pressed and not event.echo and _alive() and _fighting():
 		match event.physical_keycode:
 			KEY_A: _move(player.dash(Vector2.LEFT), "rocket")
 			KEY_D: _move(player.dash(Vector2.RIGHT), "rocket")
@@ -557,7 +569,7 @@ func _process(delta: float) -> void:
 				get_viewport().warp_mouse(get_canvas_transform() * player.position)
 			for i in 3:
 				_spark(player.position + _rnd(14.0), -player.dash_vel * 0.15, 0.25, UI.YELLOW if player.ramming else UI.CYAN, 1.0, 1.0)
-		player.target = get_global_mouse_position()
+		player.target = reward.steer(get_global_mouse_position())
 		for i in slots.size():
 			if Input.is_mouse_button_pressed(TRIGGERS[i]) and _fighting():
 				_trigger(slots[i], delta)
@@ -593,6 +605,7 @@ func _process(delta: float) -> void:
 	_separate()
 	_update_pickups(delta)
 	_move_scrap(delta)
+	reward.update(delta)
 	if not toast.is_empty():
 		toast.t -= delta
 		if toast.t <= 0.0:
@@ -672,11 +685,11 @@ func _spawning(delta: float) -> void:
 ## of the story leads to the next stage; after the last one to the first again, a loop further.
 func _leave(delta: float) -> void:
 	_cleared_t += delta
-	if not _alive() or (pickups.any(func(c): return c.choice != "") and _cleared_t < LEAVE_WAIT):
+	if not _alive() or (not reward.cards.is_empty() and _cleared_t < LEAVE_WAIT):
 		return
 	if not player.away:
 		player.away = true
-		pickups = pickups.filter(func(c): return c.choice == "")  # waited too long: none, rather than one it happens to fly through
+		reward.close()  # waited too long: none
 		Sfx.play("rocket", player.position)
 		return
 	if player.position.y > -player.H:
@@ -1220,7 +1233,7 @@ func _offer() -> void:
 	tiers.slot = SECONDARY if slots[SECONDARY].tier < slots[PRIMARY].tier else PRIMARY  # the one further behind
 	var whole := _crate("repair", Vector2.ZERO)
 	whole.amount = 1.0
-	_lay_out({"FULL REPAIR": whole, "TIER UP": tiers, "RANDOM WEAPON": _crate("gamble", Vector2.ZERO)})
+	reward.open([whole, tiers, _crate("gamble", Vector2.ZERO)], level + " CLEARED", "CHOOSE ONE BEFORE YOU FLY ON")
 
 
 ## What the random weapon turned out to be, next to the one it would replace: nobody has to swap.
@@ -1228,17 +1241,9 @@ func _offer_swap(c: Dictionary) -> void:
 	var slot: Dictionary = slots[WEAPONS[c.weapon].slot]
 	var own := _crate("keep", Vector2.ZERO)
 	own.merge({"weapon": slot.weapon, "tier": slot.tier}, true)
-	_lay_out({"TAKE " + c.weapon: c, "KEEP " + own.weapon: own})
+	c.chosen = true
+	reward.open([c, own], "A NEW WEAPON", "TAKE IT, OR KEEP YOURS")
 	_cleared_t = 0.0  # time to think about it
-
-
-## A choice: crates by their labels, side by side in the middle, that wait until one is taken. Then the others go.
-func _lay_out(crates: Dictionary) -> void:
-	for i in crates.size():
-		var c: Dictionary = crates.values()[i]
-		c.merge({"pos": Vector2(VIEW.x / 2 + (i - (crates.size() - 1) / 2.0) * 130.0, 230.0), "vel": Vector2.ZERO,
-			"wait": 1.0, "choice": crates.keys()[i]}, true)
-		pickups.append(c)
 
 
 ## An intact container off a cargo ship: ammo, or ("prize") a weapon or a tier.
@@ -1268,12 +1273,12 @@ func _weapon_case(names: Array, pos: Vector2) -> Dictionary:
 
 ## A crate at pos, within reach of the player. kind: "ammo", "weapon" (weapon, tier and rounds say what
 ## is inside), "tier" (upgrades the weapon in slot), "power" (a power-up), "life" (one more), "repair" (amount: share of the
-## ship), "gamble" (shows a weapon you don't carry) or "keep" (the weapon you have). choice: its label if it is one of
-## several to choose from (_lay_out). wait: s until it can be picked up, left: s it lasts.
+## ship), "gamble" (shows a weapon you don't carry) or "keep" (the weapon you have); the last two only on the cards of
+## reward.gd. chosen: a weapon taken there. wait: s until it can be picked up, left: s it lasts.
 func _crate(kind: String, pos: Vector2) -> Dictionary:
 	return {"kind": kind, "pos": Vector2(clampf(pos.x, 20.0, VIEW.x - 20.0), pos.y), "vel": Vector2(randf_range(-20, 20), 45),
 		"weapon": "", "tier": 1, "rounds": 0, "slot": PRIMARY, "power": "",
-		"amount": REPAIR_BOX, "choice": "", "wait": 0.0, "left": INF}
+		"amount": REPAIR_BOX, "chosen": false, "wait": 0.0, "left": INF}
 
 
 ## Gives the player what is in a crate. Returns false if they can't use it (ammo full, ship whole): it stays.
@@ -1291,8 +1296,6 @@ func _open(c: Dictionary) -> bool:
 				return false
 			toast = {"text": ", ".join(got), "t": TOAST_TIME}
 		"tier":
-			if c.choice and slots[c.slot].tier >= 3:
-				return false
 			_tier_up(slots[c.slot])
 		"power":
 			powers[c.power] = POWERS[c.power].time
@@ -1331,7 +1334,7 @@ func _tier_up(slot: Dictionary) -> void:
 ## choice (_offer_swap), where it was there to be kept.
 func _swap(slot: Dictionary, c: Dictionary) -> void:
 	var old: String = slot.weapon
-	if c.choice == "":
+	if not c.chosen:
 		var at: Vector2 = player.position + Vector2(SWAP_DIST if player.position.x < VIEW.x / 2 else -SWAP_DIST, 20)
 		var drop := _crate("weapon", Vector2(at.x, minf(at.y, VIEW.y - 60.0)))
 		drop.merge({"vel": Vector2(0, 10), "weapon": old, "tier": slot.tier, "rounds": ammo.get(old, 0),
@@ -1352,7 +1355,7 @@ func _crate_color(c: Dictionary) -> Color:
 		"tier": return UI.YELLOW if c.slot == PRIMARY else UI.CYAN
 		"power": return POWERS[c.power].color
 		"repair": return UI.GREEN
-		"life": return UI.CYAN
+		"life": return UI.RED
 		"gamble": return Color("b55cff")
 	return Color("6b7d52")
 
@@ -1383,8 +1386,7 @@ func _move_scrap(delta: float) -> void:
 	scrap = scrap.filter(func(s): return s.left > 0.0 and s.pos.y < VIEW.y + 10)
 
 
-## Crates drift down; flying over one opens it. The magnet leaves alone what the player has to pick: a weapon
-## just swapped out and the boss's reward.
+## Crates drift down; flying over one opens it. The magnet leaves a weapon just swapped out alone.
 func _update_pickups(delta: float) -> void:
 	var there := pickups.duplicate()  # opening one can add more
 	for c in there:
@@ -1392,14 +1394,10 @@ func _update_pickups(delta: float) -> void:
 		c.vel.x = move_toward(c.vel.x, 0.0, delta * 20.0)
 		c.wait -= delta
 		c.left -= delta
-		if _on("MAGNET") and _alive() and c.left == INF and c.choice == "":
+		if _on("MAGNET") and _alive() and c.left == INF:
 			c.pos = c.pos.move_toward(player.position, PULL_SPEED * delta)
 		if c.wait <= 0.0 and c.left > 0.0 and _alive() and c.pos.distance_to(player.position) < PICKUP_R and _open(c):
 			c.left = 0.0
-			if c.choice:  # the ones beside it go
-				for o in there:
-					if o.choice:
-						o.left = 0.0
 			Sfx.play("pickup", c.pos)
 			_muzzle(c.pos, Vector2.UP, _crate_color(c), 9.0)
 			for i in 8:
@@ -3136,10 +3134,6 @@ func _draw() -> void:
 		draw_rect(Rect2(f.pos.floor() - Vector2.ONE * floorf(f.size / 2.0), Vector2.ONE * f.size), f.color)
 	for c in pickups:
 		UI.crate(self, c.pos, c.weapon + c.power if c.weapon + c.power else c.kind, _crate_color(c), fmod(time, 0.5) < 0.25)
-		if c.choice:
-			UI.text_centered(self, c.pos.x, c.pos.y + 26, c.choice, UI.WHITE)
-			if c.weapon:  # which of the two is better depends on it
-				UI.text_centered(self, c.pos.x, c.pos.y + 36, "TIER %d" % c.tier, UI.MIST)
 	for s in scrap:
 		draw_rect(Rect2(s.pos.floor() - Vector2(2, 2), Vector2(5, 5)), UI.INK)
 		draw_rect(Rect2(s.pos.floor() - Vector2(1, 1), Vector2(3, 3)), UI.YELLOW if fmod(s.left, 0.6) > 0.12 else UI.WHITE)
@@ -3255,12 +3249,10 @@ func _draw_hud() -> void:
 		UI.text(hud, Vector2(s.end.x - 4 - UI.text_width(v), y), v, col)
 	hud.draw_rect(Rect2(s.position.x + 4, s.position.y + 20, s.size.x - 8, 1), Color.BLACK)  # row divider
 	hud.draw_rect(Rect2(s.position.x + 4, s.position.y + 21, s.size.x - 8, 1), Color(UI.STEEL, 0.35))
-	var lc := UI.CYAN if lives > 1 else (UI.YELLOW if lives == 1 else UI.RED)  # and under both the lives
-	var ly := s.position.y + 41
-	UI.text(hud, Vector2(s.position.x + 4, ly), "LIVES", UI.MIST)
-	for i in lives:
-		UI.icon(hud, Vector2(s.position.x + 40 + i * 10, ly), "ship", lc)
-	UI.text(hud, Vector2(s.end.x - 4 - UI.text_width(str(lives)), ly), str(lives), lc)
+	for i in lives:  # and under both the lives, each heart touching the next
+		UI.icon13(hud, s.position + Vector2(3 + i * 12, 39), "life")
+	UI.text(hud, Vector2(s.end.x - 4 - UI.text_width(str(lives)), s.position.y + 41), str(lives),
+		UI.WHITE if lives > 1 else (UI.YELLOW if lives == 1 else UI.RED))
 
 	# below it: what runs out, power-ups and the cooldown of the dash
 	var rows := []
@@ -3274,7 +3266,7 @@ func _draw_hud() -> void:
 		UI.text(hud, Vector2(56, y), rows[i][0], rows[i][2])
 
 	# top right: kills, and progress toward the next boss under it
-	s = UI.frame(hud, Rect2(VIEW.x - 6 - 138, 6, 138, 70 if Loops.now.loop == 1 else 82), UI.YELLOW)
+	s = UI.frame(hud, Rect2(VIEW.x - 6 - 138, 6, 138, 58), UI.YELLOW)
 	UI.icon(hud, s.position + Vector2(6, 7), "skull", UI.MIST, 2)
 	UI.lcd(hud, Vector2(s.end.x - 7 - UI.big_width("00000", 2), s.position.y + 5), "%05d" % kills, UI.YELLOW, 2, UI.ORANGE)
 	var by := s.position.y + 29
@@ -3284,9 +3276,6 @@ func _draw_hud() -> void:
 		UI.text(hud, Vector2(s.position.x + 6, by), "BOSS", UI.STEEL)  # fills up toward the boss
 	UI.gauge(hud, Vector2(s.position.x + 33, by - 1), WAVES_PER_STAGE, 1.0 if boss_fight or cleared else float(waves_done) / WAVES_PER_STAGE,
 		UI.RED if boss_fight else UI.ORANGE, 7, 4)
-	UI.text(hud, Vector2(s.position.x + 6, by + 12), level, UI.MIST)
-	if Loops.now.loop > 1:
-		UI.text(hud, Vector2(s.position.x + 6, by + 24), "LOOP %d" % Loops.now.loop, UI.ORANGE)
 
 	# top centre: the boss's hull and shield while it fights
 	if boss_fight and is_instance_valid(boss):

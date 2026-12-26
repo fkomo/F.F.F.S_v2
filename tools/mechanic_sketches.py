@@ -1513,9 +1513,12 @@ def in_the_dark(sc, t):
 
 
 # --- between the stages, and the next time round ------------------------------------------------------------------------------
+REWARD = open(os.path.join(REPO, "reward.gd"), encoding="utf-8").read()
+
+
 def weapon_icon(d, name, p, s):
     """A weapon's icon out of pixui.gd, centred on p, s times its size."""
-    pal = dict(zip("ktmwyorbcgPv", (INK, STEEL, MIST, WHITE, YELLOW, ORANGE, RED, BLUE, CYAN, GREEN, PURPLE, hexc("e0b0ff"))))
+    pal = dict(zip("ktmwyorbcgPvp", (INK, STEEL, MIST, WHITE, YELLOW, ORANGE, RED, BLUE, CYAN, GREEN, PURPLE, hexc("e0b0ff"), hexc("5d275d"))))
     for y, row in enumerate(re.findall(r'"([^"]{13})"', re.search(r'"%s": \[([^]]*)' % name, SRC).group(1))):
         for x, ch in enumerate(row):
             if ch != ".":
@@ -1530,13 +1533,16 @@ def take_or_keep(sc, t):
         sc.md.rectangle((x - 38, y - 45, x + 38, y + 45), fill=INK, outline=c, width=2)
         weapon_icon(sc.md, name, (x, y - 8), 4)
         big(sc.md, x - big(ImageDraw.Draw(Image.new("RGBA", (1, 1))), 0, 0, label, c) / 2, y + 29, label, c)
-    p = me(sc, (85 if t == 1 else 150, 190), 0.9)
     if t == 1:
-        arrow(sc, off(p.pos, 0, -28), (85, 128), MIST)
         arrow(sc, (130, 75), (170, 75), WHITE)
     else:
-        for x, c in ((85, PURPLE), (215, YELLOW)):
-            arrow(sc, off(p.pos, math.copysign(26, x - 150), -20), (x + math.copysign(12, 150 - x), 128), c)
+        big(sc.md, 150 - big(ImageDraw.Draw(Image.new("RGBA", (1, 1))), 0, 0, "OR", MIST) / 2, 70, "OR", MIST)
+    for y, row in enumerate(re.findall(r'"([kw.]{11})"', re.search(r"const POINTER := \[(.*?)\]", REWARD, re.S).group(1))):
+        for x, ch in enumerate(row):  # the pointer on the card, as reward.gd draws it
+            if ch != ".":
+                q = (113 + x * 3, 110 + y * 3)
+                sc.md.rectangle((*q, q[0] + 2, q[1] + 2), fill=WHITE if ch == "w" else INK)
+    me(sc, (150, 190), 0.9)
 
 
 def damage_stays(sc, t):
@@ -1606,12 +1612,12 @@ def lives(sc, t):
     row = [(150 + dx, 38) for dx in ((-44, 0, 44) if t == 1 else (-22, 22, 66))]
     for i, q in enumerate(row):
         lost, won = t == 1 and i == 2, t == 2 and i == 2
-        icon(sc.md, q[0] - 14, q[1] - 14, "ship", STEEL if lost else CYAN, 4)
+        weapon_icon(sc.md, "life", q, 3)
         if lost:
             for dx in (-1, 1):
-                sc.fd.line([off(q, -16 * dx, -16), off(q, 16 * dx, 16)], fill=a(RED, 255), width=4)
+                sc.fd.line([off(q, -18 * dx, -18), off(q, 18 * dx, 18)], fill=a(WHITE, 255), width=4)
         elif won:
-            sc.ring(q, 22, GREEN, 230, 2)
+            sc.ring(q, 24, GREEN, 230, 2)
     if t == 1:
         p = (150, 145)
         sc.fireball(p, 40)
@@ -1619,13 +1625,13 @@ def lives(sc, t):
         arrow(sc, off(p, 34, -50), (188, 62), MIST)
         return
     box = (216, 118)  # the golden case, as pixui.crate() draws it
-    for x0, y0, x1, y1, c in ((-22, -24, 22, 24, INK), (-20, -22, 20, 22, hexc("c98f2e")), (-20, -22, 20, -16, CYAN), (-20, 16, 20, 22, CYAN),
+    for x0, y0, x1, y1, c in ((-22, -24, 22, 24, INK), (-20, -22, 20, 22, hexc("c98f2e")), (-20, -22, 20, -16, RED), (-20, 16, 20, 22, RED),
                               (-15, -14, 15, 14, hexc("10121e"))):
         sc.md.rectangle((*off(box, x0, y0), *off(box, x1, y1)), fill=c)
     weapon_icon(sc.md, "life", box, 2)
-    sc.ring(box, 36, CYAN, 150)
+    sc.ring(box, 36, RED, 150)
     p = me(sc, (110, 175))
-    arrow(sc, off(p.pos, 34, -16), off(box, -34, 24), CYAN)
+    arrow(sc, off(p.pos, 34, -16), off(box, -34, 24), RED)
 
 
 # file name, colour, drawing, panels: (title, caption of up to 2 lines)
@@ -1762,15 +1768,15 @@ MECHANICS = [
                                                ("OPEN UNTIL THEN", "THEY FLY BACK, BUT NOT THE ONE", "YOU SHOT DOWN. HIT THE EYE.")]),
     ("light-in-the-dark", ORANGE, in_the_dark, [("IT PUTS THE LIGHT OUT", "ALL YOU SEE IS YOUR LAMP", "AND THE SHOTS."),
                                                 ("HOLES LET LIGHT OUT", "SHOOT ITS SHELL TO SEE.", "THE SHAFTS TURN WITH IT.")]),
-    ("take-or-keep", PURPLE, take_or_keep, [("A NEW WEAPON", "THE RANDOM CRATE SHOWS WHAT IT IS.", ""),
-                                            ("TAKE IT OR KEEP YOURS", "FLY TO THE ONE YOU WANT.", "")]),
+    ("take-or-keep", PURPLE, take_or_keep, [("A NEW WEAPON", "THE RANDOM CARD SHOWS WHAT IT IS.", ""),
+                                            ("TAKE IT OR KEEP YOURS", "CLICK THE ONE YOU WANT.", "")]),
     ("damage-stays", ORANGE, damage_stays, [("STAGE WON", "YOUR SHIP FLIES ON JUST AS IT IS.", ""),
                                             ("NEXT STAGE", "THE DAMAGE CAME ALONG. ONLY REPAIRS", "MAKE IT WHOLE AGAIN.")]),
     ("loops", ORANGE, loops, [("THE FIRST TIME", "BEAT THE LAST BOSS, AND THE RUN", "STARTS OVER."),
                               ("THE NEXT LOOP", "THE SAME STAGES, IN NEW PAINT:", "MORE SHIPS, TOUGHER AND FASTER.")]),
     ("refits", YELLOW, refits, [("A GUN THAT GLOWS", "IN LATER LOOPS SOME GUNS ARE ANOTHER", "WEAPON: HERE A FAN OF SHOTS."),
                                 ("SHOOT IT OFF", "LIKE ANY GUN, IT IS GONE THEN.", "")]),
-    ("lives", CYAN, lives, [("A DEFEAT TAKES ONE", "THE STAGE STARTS AGAIN WITH A NEW", "SHIP. NONE LEFT: THE WHOLE GAME DOES."),
+    ("lives", RED, lives, [("A DEFEAT TAKES ONE", "THE STAGE STARTS AGAIN WITH A NEW", "SHIP. NONE LEFT: THE WHOLE GAME DOES."),
                             ("ONE MORE", "NOW AND THEN A GOLDEN CRATE DROPS.", "PICK IT UP.")]),
 ]
 

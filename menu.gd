@@ -33,10 +33,10 @@ const RESTART_ROW := 6
 const VOL_STEPS := 10
 const LOOPS := 9  # to pick from
 # key caps + what they do; "|" separates caps in one row
-const HELP := [["MOUSE", "FLY"], ["LMB", "PRIMARY"], ["RMB", "SECONDARY"], ["A|D", "DASH LEFT / RIGHT"],
-	["E", "RAM BOOST"], ["ESC", "RESUME"], ["Q", "HOLD: CHEATS"]]
-const BOX := Rect2(313, 87, 334, 360)
-const ROW0 := 160  # y of the first item plate
+const HELP := [["MOUSE", "FLY"], ["LMB", "PRIMARY"], ["RMB", "SECONDARY"],
+	["ESC", "RESUME"], ["Q", "HOLD: CHEATS"]]
+const BOX := Rect2(313, 94, 334, 345)
+const ROW0 := 167  # y of the first item plate
 const ROW_H := 24
 
 var main: Node  # the game whose ship it picks
@@ -44,6 +44,7 @@ var sel := 0
 var full := false  # the SCREEN choice; differs from the window until the restart
 var _back: ColorRect
 var _ui: Node2D
+var _pic: Texture2D  # of the ship picked; kept, or it is gone before it is drawn
 var _t := 0.0
 
 
@@ -117,6 +118,8 @@ func _draw_ui() -> void:
 			var bob := int(_t * 8.0) % 3  # cursors nudge in and out
 			UI.big(_ui, Vector2(r.position.x - 9 + bob, r.position.y + 5), ">", UI.YELLOW, 1, UI.ORANGE)
 			UI.big(_ui, Vector2(r.end.x + 5 - bob, r.position.y + 5), "<", UI.YELLOW, 1, UI.ORANGE)
+	if sel == SHIP_ROW:
+		_draw_ship()
 	var y := ROW0 + ITEMS.size() * ROW_H + 6
 	_ui.draw_rect(Rect2(s.position.x + 10, y, s.size.x - 20, 1), UI.SLATE)
 	_ui.draw_rect(Rect2(s.position.x + 10, y + 1, s.size.x - 20, 1), Color.BLACK)
@@ -129,6 +132,14 @@ func _draw_ui() -> void:
 			x += UI.keycap(_ui, Vector2(x, yy), cap) + 3
 		UI.text(_ui, Vector2(x + 2, yy + 3), h[1], UI.MIST)
 	UI.stripes(_ui, Rect2(s.position.x + 3, s.end.y - 8, s.size.x - 6, 4), UI.YELLOW, Color.BLACK)
+
+
+## The ship picked, beside its row.
+func _draw_ship() -> void:
+	var path: String = main.PLAYER_SHIPS[main.ship]
+	_pic = load(path.get_base_dir() + "/sprite.png")
+	var s := UI.frame(_ui, Rect2(BOX.end.x + 10, ROW0 + SHIP_ROW * ROW_H - 70, 156, 156), UI.CYAN)
+	_ui.draw_texture_rect(_pic, Rect2(s.get_center() - _pic.get_size(), _pic.get_size() * 2.0), false)
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -217,7 +217,8 @@ func _process(_d: float) -> bool:
 	main.boss_fight = true
 	main._on_enemy_destroyed(Vector2(100, 100))
 	main.boss_fight = false
-	assert(main.pickups.map(func(c): return c.kind) == ["repair", "tier", "gamble"], "the boss leaves a choice of three")
+	assert(main.pickups.is_empty() and main.reward.cards.map(func(c): return c.kind) == ["repair", "tier", "gamble"], "the boss leaves a choice of three")
+	main.reward.clear()
 
 	# secondary at tier 3: its tier cases become cases with another secondary; the primary's stay
 	main.pickups.clear()
@@ -673,17 +674,12 @@ func _mechanics() -> void:
 	main.powers = {"MAGNET": 9.0}
 	var swapped: Dictionary = main._crate("weapon", Vector2(100, 100))
 	swapped.merge({"weapon": "Laser", "left": 4.0}, true)
-	main._offer()
-	var still: Array = main.pickups + [swapped]
 	var far: Dictionary = main._crate("tier", Vector2(100, 100))
-	main.pickups = still + [far]
+	main.pickups = [swapped, far]
 	main.scrap = [{"pos": Vector2(800, 100), "vel": Vector2.ZERO, "left": 9.0}]
-	var at: Array = still.map(func(c): return c.pos)
 	main._update_pickups(0.5)
 	main._move_scrap(0.5)
 	assert(far.pos.distance_to(ship.position) < 400.0 and main.scrap[0].pos.distance_to(ship.position) < 400.0, "pulled")
-	for i in 3:
-		assert(still[i].pos == at[i], "the choice stays put")
 	assert(swapped.pos.y < 150.0, "no swapping back by itself")
 	main.powers.clear()
 
@@ -723,50 +719,102 @@ func _mechanics() -> void:
 	main._move_scrap(0.0)
 	assert(main.scrap.is_empty() and ship.heal == main.SCRAP_HEAL, "collected")
 
-	# the boss's choice: taking one removes the others
+	# the boss's choice: the card under the cursor lights up, a click takes it and the others go
+	var cards = main.reward
+	var point := func(i: int) -> void:  # at a card that has come down
+		cards.steer(cards._place(i).get_center())
+		cards.update(cards.BOOM + 2.0)
 	main.slots[0].merge({"weapon": "Gun", "tier": 2}, true)
 	main.slots[1].merge({"weapon": "Rocket", "tier": 1}, true)
-	for pick in 3:
-		main.pickups.clear()
+	main.pickups.clear()
+	for pick in 2:
 		main._offer()
-		assert(main.pickups[1].slot == main.SECONDARY or pick > 1, "a tier for the weapon further behind")
-		main._update_pickups(1.1)
-		assert(main.pickups.size() == 3, "they wait")
-		main.pickups[pick].pos = ship.position
-		main._update_pickups(0.0)
+		assert(cards.cards[1].slot == main.SECONDARY, "a tier for the weapon further behind")
+		assert(cards.steer(Vector2(480, 200)) == Vector2(480, 200), "still flying")
+		cards.steer(cards._place(pick).get_center())
+		cards.update(0.1)
+		assert(cards.sel < 0 and not cards.visible and not cards.click(), "the boss blows up first")
+		cards.update(cards.BOOM)
+		assert(not cards.click(), "a click meant to fire takes nothing")
+		assert(cards.steer(Vector2(5, 5)).y > cards._place(0).end.y, "the ship waits below the cards")
+		cards.update(2.0)
+		assert(cards.sel < 0 and not cards.click() and cards.cards.size() == 3, "nor one beside the cards: they wait")
+		point.call(pick)
+		assert(cards.sel == pick and cards.visible, "lit")
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		main._unhandled_input(click)
+		assert(cards.cards.is_empty() and main.pickups.is_empty(), "one taken, the others are gone")
 		match pick:
-			0: assert(main.pickups.is_empty() and ship.heal == ship.missing(), "full repair, the others are gone")
-			1: assert(main.pickups.is_empty() and main.slots[1].tier == 2, "tier up")
+			0: assert(ship.heal == ship.missing() and ship.heal > 0, "full repair")
+			1: assert(main.slots[1].tier == 2, "tier up")
+		cards.update(cards.FLASH + 0.1)
+		cards.update(1.0)
+		assert(not cards.visible, "and the band closes")
+	# nothing to gain: a card that can't be taken
+	var gone: PackedByteArray = ship.part.duplicate()
+	ship.part = ship.part0.duplicate()
+	var counts = ship.count.duplicate()
+	ship.count = ship.total.duplicate()
+	main.slots[0].tier = 3
+	main.slots[1].tier = 3
+	main._offer()
+	for i in 2:
+		point.call(i)
+		assert(not cards.click() and cards.cards.size() == 3, "a whole ship, both weapons at the top: no use")
+	ship.part = gone
+	ship.count = counts
+	cards.clear()
 	# the random weapon is one you don't have, and only shows itself: take it, or keep the one it would replace
 	for pick in 2:
 		main.slots[0].merge({"weapon": "Gun", "tier": 2}, true)
 		main.slots[1].merge({"weapon": "Rocket", "tier": 3}, true)
 		main.ammo = {"Rocket": 5}
+		main._offer()
+		point.call(2)
 		main._cleared_t = 20.0
-		main.pickups = [main._crate("gamble", ship.position)]
-		main.pickups[0].choice = "RANDOM WEAPON"
-		main._update_pickups(0.0)
-		var two: Array = main.pickups.duplicate()
-		assert(two.size() == 2 and two.all(func(c): return c.wait > 0.0 and c.left == INF) and main._cleared_t == 0.0, "two more to choose from, no hurry")
+		assert(cards.click(), "revealed")
+		var two: Array = cards.cards.duplicate()
+		assert(two.map(func(c): return c.kind) == ["weapon", "keep"] and main._cleared_t == 0.0, "two more to choose from, no hurry")
 		assert(main.slots[0].weapon == "Gun" and main.slots[1].weapon == "Rocket" and main.slots[1].tier == 3, "nothing swapped yet")
+		cards.update(0.1)
+		assert(cards.visible and not cards.click(), "up at once, but a second click right away takes nothing")
 		var fresh: String = two[0].weapon
 		var slot: Dictionary = main.slots[main.WEAPONS[fresh].slot]
 		assert(not fresh in ["Gun", "Rocket"] and two[1].weapon == slot.weapon and two[1].tier == slot.tier, "the new one and its rival")
-		assert(two[0].choice == "TAKE " + fresh and two[1].choice == "KEEP " + slot.weapon, "labels")
 		var had: Dictionary = slot.duplicate()
-		main._update_pickups(1.1)
-		two[pick].pos = ship.position
-		main._update_pickups(0.0)
-		assert(main.pickups.is_empty(), "chosen: nothing left lying about")
+		point.call(pick)
+		assert(cards.click() and cards.cards.is_empty() and main.pickups.is_empty(), "chosen: nothing left lying about")
 		if pick == 0:
 			assert(slot.weapon == fresh and slot.tier == 1, "taken")
 		else:
 			assert(slot.weapon == had.weapon and slot.tier == had.tier and main.ammo == {"Rocket": 5}, "kept, tier and rounds too")
-	# not picked in time: the ship goes without, not through one of them
+	# not picked in time: the ship goes without
 	main._offer()
-	main._cleared_t = main.LEAVE_WAIT
+	main._cleared_t = main.LEAVE_WAIT - 1.0
 	main._leave(0.1)
-	assert(ship.away and main.pickups.is_empty(), "too late")
+	assert(not ship.away, "it waits")
+	main._leave(1.0)
+	assert(ship.away and cards.cards.is_empty(), "too late")
+	cards.clear()
+	# what the cards say: every weapon at every tier, in letters the font has, on two lines
+	assert(cards.ABOUT.keys() == main.WEAPONS.keys(), "all weapons")
+	for n in cards.ABOUT:
+		assert(cards.ABOUT[n].size() == 3, n)
+		for text in cards.ABOUT[n]:
+			assert(main.UI.text_lines(text, int(cards.CARD.x) - 2 * main.UI.RIM - 12).size() <= 2, "fits: " + text)
+			for ch in text:
+				assert(ch == " " or main.UI.GLYPHS.has(ch), "no such letter: " + ch)
+
+	# the keys of the moves do nothing for now
+	ship.shield = ship.SHIELD_MAX
+	for k in [KEY_A, KEY_D, KEY_E]:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = k
+		ev.pressed = true
+		main._unhandled_input(ev)
+	assert(main.MOVES or ship.dash_t <= 0.0 and ship.dash_cool <= 0.0 and ship.shield == ship.SHIELD_MAX, "no dash, no ram boost")
 	ship.away = false
 	while ship.heal > 0:
 		ship._heal(0.1)

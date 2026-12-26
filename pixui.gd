@@ -79,7 +79,6 @@ const ICONS := {
 	"hull": "0011100001110011111111111111111111001110000111000",
 	"skull": "0111110111111110010011001001111111101111100101010",
 	"heat": "0001000001100000111000111110111011111000110111110",
-	"ship": "0001000000100000111000011100011111011111111010101",
 }
 
 
@@ -120,24 +119,33 @@ static func speech_width(t: String) -> int:
 	return maxi(0, w - 1)
 
 
-## Cuts a text into as few lines as fit `wide` px, about as long as each other.
+## Cuts speech into as few lines as fit `wide` px, about as long as each other.
 static func speech_lines(t: String, wide: int) -> PackedStringArray:
-	var best := _wrapped(t, wide)
+	return _lines(t.replace("--", "~"), wide, speech_width)
+
+
+## The same for text().
+static func text_lines(t: String, wide: int) -> PackedStringArray:
+	return _lines(t, wide, text_width)
+
+
+static func _lines(t: String, wide: int, width: Callable) -> PackedStringArray:
+	var best := _wrapped(t, wide, width)
 	var n := best.size()
 	while n > 1 and wide > 60:
 		wide -= 8
-		var tighter := _wrapped(t, wide)
+		var tighter := _wrapped(t, wide, width)
 		if tighter.size() > n:
 			break
 		best = tighter
 	return best
 
 
-static func _wrapped(t: String, wide: int) -> PackedStringArray:
+static func _wrapped(t: String, wide: int, width: Callable) -> PackedStringArray:
 	var out := PackedStringArray([""])
-	for word in t.replace("--", "~").split(" "):
+	for word in t.split(" "):
 		var longer := out[-1] + (" " if out[-1] else "") + word
-		if out[-1] and speech_width(longer) > wide:
+		if out[-1] and width.call(longer) > wide:
 			out.append(word)
 		else:
 			out[-1] = longer
@@ -247,9 +255,9 @@ const ICONS13 := {
 	"repair": [".............", "....kkkkk....", "....kgggk....", "....kgggk....", ".kkkkgggkkkk.",
 		".kgggggggggk.", ".kgggwwwgggk.", ".kgggggggggk.", ".kkkkgggkkkk.", "....kgggk....",
 		"....kgggk....", "....kkkkk....", "............."],
-	"life": ["......k......", ".....kbk.....", ".....kwk.....", "....kwcwk....", "....kwcwk....",
-		"....kwcwk....", "...kbwwwbk...", "..kbwwcwwbk..", ".kbwwtctwwbk.", "kbbwttcttwbbk",
-		"kkkkttwttkkkk", "....kckck....", ".....k.k....."],
+	"life": ["..kkk...kkk..", ".krrrk.krrrk.", "krowrrkrrrrrk", "krwrrrrrrrrrk", "krorrrrrrrrpk",
+		"krrrrrrrrrrpk", ".krrrrrrrrpk.", "..krrrrrrpk..", "...krrrrpk...", "....krrpk....",
+		".....kpk.....", "......k......", "............."],
 	"gamble": ["....kkkkk....", "...kPPPPPk...", "..kPPvvvPPk..", "..kPPkkkPPk..", "..kkkk.kPPk..",
 		"......kPPPk..", ".....kPPPk...", "....kPPPk....", "....kPPk.....", "....kkkk.....",
 		"....kPPk.....", "....kPPk.....", "....kkkk....."],

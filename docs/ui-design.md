@@ -1,6 +1,6 @@
 # UI design manual
 
-How the HUD, the pause menu and the story screens look, why, and what a new UI element has to follow. Companion to
+How the HUD, the pause menu, the choice after a boss and the story screens look, why, and what a new UI element has to follow. Companion to
 [`enemy-design.md`](enemy-design.md), [`weapon-design.md`](weapon-design.md) and [`story-design.md`](story-design.md).
 
 | File | What it holds |
@@ -9,6 +9,7 @@ How the HUD, the pause menu and the story screens look, why, and what a new UI e
 | `main.gd` | `_draw_hud()` (layout of every HUD frame), `_hud_weapon()` (the weapon block), `KIND`, pickup messages (`toast`) |
 | `menu.gd` | the Esc pause menu: layout, backdrop shader, input |
 | `cheat.gd` | the cheat-wheel (hold Q) |
+| `reward.gd` | the choice after a boss: its cards |
 | `story.gd` | the story screens: talk box, title, the stage's name |
 
 Numbers are the current values in those files, in **viewport pixels** (the 960 x 540 screen, shown
@@ -31,7 +32,7 @@ have bigger pixels of their own (section 8).
 5. **Text never touches or crosses a border.** Keep at least 4 px to the edge of the content area.
    Key caps are the exception, at 2 px or more.
 6. **Corners are for information, the middle is for playing.** Only the boss bar and the
-   short pickup message (both top centre) and the death panel leave the corners.
+   short pickup message (both top centre), the death panel and the choice after a boss leave the corners.
 
 ## 2. Colours
 
@@ -64,12 +65,12 @@ glass (`10121e`).
 | Bold | `big()` | 9 high, width varies | A-Z 0-9 `- . : ! < >` | weapon names, buttons, titles |
 | Counter | `lcd()` | bold, 2x by default | as bold | kills; unlit 8s glow behind the digits |
 | Speech | `speech()` | capitals 7 high, small letters 5, tails 2 below; every letter as wide as it is drawn | A-Z a-z 0-9 `. , : ! ? ' " -` and a long dash | what is said in the story, nothing else |
-| Icon | `icon()` | 7 x 7 | `ICONS` | shield, hull, skull, heat, ship (a life) |
-| Weapon icon | `icon13()` | 13 x 13 | `ICONS13`, one palette letter per pixel (`PAL13`) | weapons, crates and power-ups; has its own colours and dark outline |
+| Icon | `icon()` | 7 x 7 | `ICONS` | shield, hull, skull, heat |
+| Weapon icon | `icon13()` | 13 x 13 | `ICONS13`, one palette letter per pixel (`PAL13`) | weapons, crates, power-ups and the heart that is a life; has its own colours and dark outline |
 
 - A character missing from a font raises no error, it just isn't drawn. Add it to `GLYPHS`, `BIG` or, for speech, `SMALL`.
 - `speech_lines()` breaks speech into as few rows as fit, about as long as each other, so no single word is left on the last
-  one. Rows are 12 px apart (`SPEECH_H`).
+  one. Rows are 12 px apart (`SPEECH_H`). `text_lines()` does the same for small text; its rows are 10 px apart.
 - Scale by whole numbers: 1x in rows, 2x for the kill counter, skull, weapon icons and death title,
   3x for PAUSED.
 - Bold text can be two-tone (`col2` colours the lower rows). Big titles also get a black outline.
@@ -95,27 +96,27 @@ cut, and an optional status lamp in the top rim. Leave at least 4 px free above 
 | `slot()` | recessed plate: weapon icon well, menu buttons. Lit = filled with the colour |
 | `gauge()` | bar of `n` segments, `n * (bw + 1) + 3` px wide, with a tick ruler below. Any value above 0 lights at least one segment |
 | `keycap()` | keyboard / mouse key, 13 px high; returns its width |
-| `crate()` | armored case, 21 x 23: steel with two colour bands and a 13 x 13 icon in a dark window; the ammo box is olive with stencil stripes, the case with a life golden (`CASES`). Drawn in the world, not on the HUD |
+| `crate()` | armored case, 21 x 23: steel with two colour bands and a 13 x 13 icon in a dark window; the ammo box is olive with stencil stripes, the case with a life golden with red bands (`CASES`). Drawn in the world, not on the HUD |
 | `stripes()` | hazard stripes, only on full-stop panels (pause, death) |
 
 ## 5. HUD layout
 
-Every frame sits 6 px from the screen edge and is 58 px high, which leaves 42 px of content. The two in the upper corners are
-the exception: 70 px, for the lives under the hull and for the stage's name under the BOSS bar. The kills frame has 82 px from the
-second loop on, for LOOP n under that.
+Every frame sits 6 px from the screen edge and is 58 px high, which leaves 42 px of content. Only the status frame has
+70 px, for the lives under the hull. The stage and the loop are not on the HUD: the stage's name comes before it begins, and the pause menu shows both.
 
 | Frame | Place | Width | Accent | Content |
 |---|---|---|---|---|
-| Status | top left | 178 | cyan | shield and hull: icon, 16 segments, number; under them LIVES, a small ship for each, number |
-| Kills | top right | 138 | yellow | skull, 5-digit counter, BOSS bar (`WAVES_PER_STAGE` segments, one per wave launched: when it is full, the boss comes), the stage's name in mist, from the second loop on LOOP n in orange |
-| Running down | under the status frame, no frame | - | each its own | DASH while the dash cools down, then each power-up: 8 segments and its name |
+| Status | top left | 178 | cyan | shield and hull: icon, 16 segments, number; under them a heart for each life, number |
+| Kills | top right | 138 | yellow | skull, 5-digit counter, BOSS bar (`WAVES_PER_STAGE` segments, one per wave launched: when it is full, the boss comes) |
+| Running down | under the status frame, no frame | - | each its own | each power-up: 8 segments and its name |
 | Boss | top centre, boss fight only | 346 | red | boss hull and shield: icon, 40 segments, number |
 | Primary | bottom left | 182 | weapon | weapon block, type word |
 | Secondary | bottom right | 232 | weapon | weapon block, ammo readout |
 | Pickup | top centre (under the boss bar), 2 s after a weapon or tier case | 232 | weapon | weapon block, what happened (TIER UP, ROCKET DROPPED) |
 | Death | middle, 94 high | 326 | red | SHIP DESTROYED, 2 LIVES LEFT, LMB RESTART STAGE; after the last life GAME OVER, NO LIVES LEFT, LMB NEW GAME |
 
-Two bars in a frame (status, boss) are 20 px apart, the first 7 px down, with a divider between. The lives follow 14 px below the hull.
+Two bars in a frame (status, boss) are 20 px apart, the first 7 px down, with a divider between. The number of lives follows
+14 px below that of the hull. The hearts have no word in front of them and touch each other: 13 px wide, 12 px apart, so nine (`LIVES_MAX`) just fit.
 
 An ammo box, a repair crate, a power-up or a life only shows a line of small yellow text in the same place (ROCKET +5).
 
@@ -155,7 +156,7 @@ Motion means "look here", so a healthy ship's HUD is still apart from the tier b
 |---|---|
 | hull at 50 % or less | hull bar, number and lamp turn yellow |
 | hull at 25 % or less | they turn red; the bar and lamp blink |
-| one life left | LIVES turns yellow; with none it is a red 0 |
+| one life left | their number turns yellow; with none it is a red 0 with no heart |
 | boss fight | boss frame appears; the steel BOSS label blinks red and its bar turns full red |
 | no ammo in the secondary | count and lamp blink red |
 | no drone left | lamp blinks red |
@@ -163,7 +164,6 @@ Motion means "look here", so a healthy ship's HUD is still apart from the tier b
 | heat at 70 % or more | heat bar turns red |
 | overheated | OVERHEAT in red; bar and lamp blink |
 | enemy diving at you | red brackets turn round it |
-| crates to choose from (the boss's reward) | its label under each: FULL REPAIR, TIER UP, RANDOM WEAPON; then TAKE or KEEP and the weapon, with TIER n under it |
 | an enemy's gun that is another weapon (later loops) | a steady light in its colour on the muzzle |
 | crate on the ground | glow and ring in its colour, blinking frame; a swapped-out weapon's ring runs down over its 4 s |
 | ship destroyed | death panel; its lamp blinks, and its LMB key too as soon as a click counts (after 0.6 s, `DEFEAT_WAIT`) |
@@ -171,14 +171,14 @@ Motion means "look here", so a healthy ship's HUD is still apart from the tier b
 HUD blinking is 0.2 s on, 0.2 s off (`blink` in `_draw_hud`). Use that one flag, so everything blinks
 together.
 
-## 8. Pause menu
+## 8. Pause menu, choice after a boss, cheat-wheel, story
 
 ![Pause menu](screens/menu.png)
 
 - **Esc** opens it and pauses the game. The mouse is kept inside the window while playing and can only
   leave it while this menu is open. The frozen game shows through as a 4 x 4 px mosaic, darkened,
   tinted navy and scanlined.
-- One 334 x 360 frame in blue: PAUSED, eight buttons (192 x 19, 24 px apart), then the controls.
+- One 334 x 345 frame in blue: PAUSED, eight buttons (192 x 19, 24 px apart), then the controls.
 - The selected button is lit blue with white text and two nudging yellow cursors, so the selection
   doesn't rely on colour alone.
 - Everything works with both mouse and keyboard: hover / click, or Up / Down and Enter / Space. Volume
@@ -189,15 +189,35 @@ together.
   for the next run; the game starts in a 1920 x 1080 window (not resizable), and leaving full screen goes back to it,
   centred.
 - SHIP shows the chosen player ship and switches it with Left / Right, the wheel, Enter or a click. The line under PAUSED
-  says NEW SHIP AFTER RESTART while it isn't the one flying.
+  says NEW SHIP AFTER RESTART while it isn't the one flying. While the row is selected, a cyan frame to the right of the box shows that ship at 2x.
 - STAGE works the same way through the stages in their order (`Stages.ORDER`), and LOOP through the loops of a run (1 to 9, `LOOPS`),
   for testing. The line under PAUSED says NEW STAGE: RESUME RESTARTS while they aren't the ones being played, and leaving the menu
   then begins a new run there, with the scene of the story that leads to it. These restart notices are yellow; the usual line is steel.
 - RESTART begins the stage again and shows in yellow what comes of it: -1 LIFE, or NEW GAME if none is left then. It shows nothing when it costs
   nothing: after a defeat, which took one already, and with another stage or loop picked.
 - Sounds: `menu_move` when the selection or volume changes, `menu_select` on opening and activating.
-- The controls list (`HELP`) is the **only** place that names LMB and RMB during play. Update it
-  whenever controls change.
+- The controls list (`HELP`) is the **only** place that names LMB and RMB while there is fighting. The death panel and the cards after a boss
+  show LMB on what a click does. Update the list whenever controls change.
+
+**Choice after a boss** (`reward.gd`, drawn over the field and under the HUD; what there is to choose: [`weapon-design.md`](weapon-design.md) section 15)
+
+![The choice after a boss, and take or keep](screens/reward.png)
+
+- It comes 1.2 s after the boss is gone (`BOOM`), so that its end is seen. A dark band 272 px high opens across the whole screen, with a cyan
+  line along each edge. The game goes on behind it.
+- **Heading**: OCEAN CLEARED, 2x in yellow over orange, with CHOOSE ONE BEFORE YOU FLY ON under it; then A NEW WEAPON, TAKE IT, OR KEEP YOURS. Under that a
+  bar of 20 segments with the seconds left (`LEAVE_WAIT`), orange for the last 6 (`HURRY`) and blinking red.
+- **Cards**: blade frames of 178 x 186, 14 px apart, that drop in one after the other. Each has a colour of its own, and from the top: a 70 x 70 well with
+  the picture, the name in bold, a line in the card's colour if it has something to add, a rule, what you get in one to three short rows, and a button with
+  one word (`VERBS`).
+  - Full repair, green: your ship as it is, with what it lost in blinking green.
+  - Tier up, yellow for the primary and cyan for the secondary: the weapon's icon between the badge it has and the one it gets, and what the next tier does (`ABOUT`).
+  - Random weapon, purple: a question mark, and while it is lit the icons of what it may be, one after the other.
+  - Take and keep: each weapon's icon and badge, and what it does at that tier.
+- **States**: the card under the pointer rises 4 px, glows, gets yellow brackets and lights its button with an LMB key. One with nothing to gain is grey
+  with no button, and says why. The one taken flashes for 0.4 s, then the band closes.
+- **Input**: point and click, nothing else. The pointer is drawn (`POINTER`), since the ship would cover what it points at: it waits below the band and follows only
+  sideways (`steer`). A click in the first 0.6 s (`DEAF`) was still meant to fire and does nothing.
 
 **Cheat-wheel** (`cheat.gd`): holding Q pauses the game and shows every weapon of `WEAPONS` as a wedge with its
 icon, name and three tier pips. Primaries are yellow, secondaries cyan; carried ones have a coloured outline.
@@ -238,6 +258,10 @@ outline and says COMING, and the HUD's BOSS bar fills when play goes on. Until t
 3. Every throttle in the table already has a readout. A new kind, or another look, needs its own branch
    in `_readout` (a bar and a word) or `_hud_throttle`. It gets the strip only: 134 x 19 px.
    Show how much is left, and make "empty" blink red with the lamp.
+4. Add its three texts to `ABOUT` in `reward.gd`, one per tier: at most three rows of 25 letters.
+
+**Something else to choose after a boss**: a crate with a new `kind` in `main._offer` (`_crate`, `_open`), its card in `reward._card` and its button in
+`VERBS`. At most five cards fit on 960 px.
 
 **A HUD frame**
 1. Ask first whether it fits in a frame that is already there.
@@ -254,7 +278,9 @@ So they don't come back by accident:
 - slanted title tabs, with upright or italic text; then upright name plates; then no titles (current);
 - plain "T1" text with three dots; chevron, winged and gemstone tier badges;
 - riveted, glass-with-brackets and armoured frames;
-- several weapons per slot with keys 1 / 2 and the wheel to switch.
+- several weapons per slot with keys 1 / 2 and the wheel to switch;
+- the word LIVES with a small ship for each; the stage's name and LOOP n under the BOSS bar;
+- crates to fly into for the choice after a boss; the ship itself as the pointer on its cards (it hides what they say).
 
 ## 11. Checklist
 

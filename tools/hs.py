@@ -18,6 +18,12 @@ RAMPS = {  # dark -> light, hue-shifted (cool shadows, warm highlights)
     "glass": ["#030c18", "#08192e", "#0f2c4c", "#184670", "#24689a", "#3c90c0", "#78c4e6", "#dcf6ff"],
     "redglass": ["#14040a", "#2c0914", "#4a1020", "#721a2a", "#9e2a34", "#c84a44", "#ec8a6a", "#ffe0c8"],
     "obsidian": ["#060509", "#0e0c14", "#18151f", "#24202e", "#332e40", "#4a4359", "#6e6680", "#a8a0b8"],
+    # paint of the player's planes (tools/planes.py)
+    "white": ["#141826", "#2b3348", "#4d5a76", "#7686a4", "#a3b2cc", "#c9d5e6", "#e6eef8", "#ffffff"],
+    "scarlet": ["#1c0508", "#470c10", "#7a1518", "#ad2220", "#d83a2c", "#f0603f", "#ff9468", "#ffd6b8"],
+    "canary": ["#1c1204", "#4a2f08", "#85560c", "#bf8412", "#eab022", "#ffd044", "#ffe788", "#fffbdc"],
+    "azure": ["#060d20", "#0d1f48", "#143878", "#1c57ac", "#2c7cd8", "#54a4f2", "#96ccff", "#e0f2ff"],
+    "olive": ["#0c0f08", "#1c2412", "#30391c", "#475228", "#626d38", "#818b4e", "#aab076", "#dcdfb4"],
 }
 GLOWS = {
     "plasma": ["#0a3a5a", "#1278b0", "#2ab8f0", "#7ae4ff", "#e8fcff"],

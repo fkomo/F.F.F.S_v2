@@ -30,11 +30,19 @@ Design rules for every mechanic (tanks, plates, shields, joints, flight, guns): 
 Mask colours must be exact (no anti-aliasing), so draw the mask with a pencil tool.
 Then add the json path to `ENEMY_TYPES` in `main.gd`.
 
-The player ships (`player/` and `player/talon/`, listed in `PLAYER_SHIPS` in `main.gd`) use the same format, plus `"guns": [[x, y], ...]` (sprite pixels; the
-first is the nose gun the laser fires from) and `"tail": [x, y]`, the muzzle its rear weapons use. Enemies use `guns` too. A gun stops once over half of the pixels in the 3x3 around it are destroyed (shot away or gone with its part), so put the point on solid barrel pixels.
+The player ships (`player/` and the folders in it, listed in `PLAYER_SHIPS` in `main.gd`) use the same format with the nose up, plus `"guns": [[x, y], ...]` (sprite pixels; the
+first is the nose gun the laser fires from), `"tail": [x, y]`, the muzzle its rear weapons use, and optionally `"props": [[x, y, r], ...]`: propellers that turn
+at these points, `r` px to each side. A ship with propellers has no engine fire; one is gone while the pixel under its hub is, and all of them are while no engine is left. Enemies use `guns` too. A gun stops once over half of the pixels in the 3x3 around it are destroyed (shot away or gone with its part), so put the point on solid barrel pixels.
 
-`tools/gen_ships.py` generates the enemies (War Halo, Warden, Kite, Lantern, Liner, Triskel, Rift, Eclipse, Skew, Prism, Urchin, Hive, Maw, Serpent, Lancer, Wraith, Lodestone, Facet, Gemini, Colony, and the unused Hammer and Strider) with the hard-surface renderer in `tools/hs.py`; `tools/gen_sprites.py` the Classic player ship and the old test plane, `tools/talon.py` the Talon, `tools/gen_boss.py` the Crescent boss, `tools/gen_warships.py` the other stage bosses and `tools/gen_alternates.py` the alternate ones. Edit the
+`tools/gen_ships.py` generates the enemies (War Halo, Warden, Kite, Lantern, Liner, Triskel, Rift, Eclipse, Skew, Prism, Urchin, Hive, Maw, Serpent, Lancer, Wraith, Lodestone, Facet, Gemini, Colony, and the unused Hammer and Strider) with the hard-surface renderer in `tools/hs.py`; `tools/gen_sprites.py` the Classic player ship and the old test plane, `tools/talon.py` the Talon, `tools/planes.py` the other player ships, `tools/gen_boss.py` the Crescent boss, `tools/gen_warships.py` the other stage bosses and `tools/gen_alternates.py` the alternate ones. Edit the
 script and run it again (it overwrites the folder), or paint the PNGs by hand and stop using the generator.
+
+**A new player ship**: 64 x 64 with the nose up. Its first seven parts are those of `player/player.json` in the same order (hull, both wings, both engines, cockpit,
+reactor), more may follow. The two wings share the lift and the engines the thrust, so that each adds up to 1. An engine may hang on a wing instead of the hull;
+then it must not cut the wing in two, or the outer half has nothing to hold on to. One gun in the nose and one in each wing, in that order, since the weapons
+count on it. Draw it in `tools/planes.py`, add it to `PLAYER_SHIPS`, reimport, run the tests (`test_player.gd` takes every ship apart), and add it to
+`docs/screens/player-ships.png` and `docs/screens/parts.png`.
+
 A folder can hold more bodies that go with its ship: `<body>.json`, `<body>.png` and `<body>_parts.png` in the same format
 (the Hive's `wasp`, the Maw's `jaw`, the Serpent's `gun`, `plate`, `tank` and `tail` links, the Cyclone's `blade`, `rear`, `eye` and `shutter`, and the bodies of the bosses after it). Pixels in a glow colour of
 `tools/hs.py` pulse with light in the game.

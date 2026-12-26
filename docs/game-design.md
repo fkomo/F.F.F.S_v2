@@ -35,8 +35,6 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Damage stays | the ship goes from stage to stage as it is, holes and all; only repairs make it whole | [picture](mechanics/damage-stays.png) | `weapon-design.md` section 15 |
 | Lives | a defeat takes one and starts the stage again with a new ship; without any left the whole game starts over. A rare crate gives one more | [picture](mechanics/lives.png) | section 5 |
 | Cargo ship | a container cut off the Liner intact becomes a crate | [picture](mechanics/cargo-ship.png) | `enemy-design.md` section 12 |
-| Side-dash | a quick burst left (A) or right (D) | [picture](mechanics/side-dash.png) | `weapon-design.md` section 13 |
-| Ram boost | the whole shield for a charge that grinds through ships | [picture](mechanics/ram-boost.png) | `weapon-design.md` section 13 |
 | Laser pointer | a line to the first hull, plate or shield ahead | [picture](mechanics/laser-pointer.png) | `weapon-design.md` section 14 |
 | Invulnerability | no pixel loss, and rams hurt more | [picture](mechanics/invulnerability.png) | `weapon-design.md` section 14 |
 | Slow time | enemies and their shots crawl | [picture](mechanics/slow-time.png) | `weapon-design.md` section 14 |
@@ -44,7 +42,7 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Reflector | your shield throws shots back | [picture](mechanics/reflector.png) | `weapon-design.md` section 14 |
 | Repair crate | lost pixels grow back from the edges of the holes | [picture](mechanics/repair-crate.png) | `weapon-design.md` section 15 |
 | Scrap | torn-off parts leave pieces that regrow a few pixels | [picture](mechanics/scrap.png) | `weapon-design.md` section 15 |
-| Repair or upgrade | the boss leaves three crates, you take one | [picture](mechanics/repair-or-upgrade.png) | `weapon-design.md` section 15 |
+| Repair or upgrade | after the boss you choose one of three cards | [picture](mechanics/repair-or-upgrade.png) | `weapon-design.md` section 15 |
 | Take or keep | the boss's random weapon shows what it is, and you may keep your own | [picture](mechanics/take-or-keep.png) | `weapon-design.md` section 15 |
 | Kamikaze | some crippled enemies dive at you instead of stalling | [picture](mechanics/kamikaze.png) | `enemy-design.md` section 4 |
 | Spinners | some ships spin all the time, now one way, now the other, and fire at you whichever way they face | [picture](mechanics/spinners.png) | `enemy-design.md` section 4 |
@@ -92,6 +90,9 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Refits | in later loops a gun of a ship may be another weapon: it glows, and can be shot off | [picture](mechanics/refits.png) | `enemy-design.md` section 8 |
 | Asteroids | rocks drift through space: cover for both sides, they break up and grind what they touch | [picture](mechanics/asteroids.png) | `enemy-design.md` section 13, `weapon-design.md` section 6 |
 
+**Switched off for now**: the side-dash ([picture](mechanics/side-dash.png)) and the ram boost ([picture](mechanics/ram-boost.png)). They are built, but their
+keys do nothing: [`todo/moves.md`](todo/moves.md).
+
 Mechanics that aren't built yet belong in [`todo/`](todo/), with their pictures here.
 
 ## 3. Stages
@@ -136,8 +137,8 @@ player's ship, the stages, the waves and the bosses' patterns stay the same.
 | Crippled ships that dive at the player (`dives`, on top of `KAMIKAZE`) | + 0 | + 10 % | + 20 % | + 30 % | + 40 % (5) |
 | Paint of their hulls (`paint`) | their own | ochre | teal | violet | crimson in 5, then again |
 
-- Their hulls are washed with the loop's colour, so it shows at a glance that these are not the ships of the last loop. The HUD says LOOP n
-  from the second on, and so does the stage's name.
+- Their hulls are washed with the loop's colour, so it shows at a glance that these are not the ships of the last loop. The stage's
+  name comes with LOOP n from the second on, and the pause menu always shows the loop.
 - What the refits do: [`enemy-design.md`](enemy-design.md) section 8. Escorts: section 13 there.
 - For testing, the pause menu picks a loop like a stage.
 - **Rules for a change**: loop 1 is the game as it was designed, so everything in it stays neutral. A later loop is never easier in
@@ -145,7 +146,7 @@ player's ship, the stages, the waves and the bosses' patterns stay the same.
 
 ## 5. Lives
 
-A run begins with 3 lives (`LIVES` in `main.gd`), the ship that flies included. The HUD shows them at the top left.
+A run begins with 3 lives (`LIVES` in `main.gd`), the ship that flies included. The HUD shows them as hearts at the top left.
 
 | What happens | Lives | What comes next |
 |---|---|---|

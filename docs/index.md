@@ -10,7 +10,7 @@ Which document to read before a change, and which to update after it.
 | [`story-design.md`](story-design.md) | the story: what happens, who speaks, the scenes between the stages, their pictures; how to change or add one |
 | [`enemy-design.md`](enemy-design.md) | how ships take damage, fly, explode and shield; enemies and the boss; new-enemy checklist |
 | [`weapon-design.md`](weapon-design.md) | the weapons in the game, how shots meet shields / plates / hull, enemy fire, moves, power-ups, repair; new-weapon checklist |
-| [`ui-design.md`](ui-design.md) | HUD, pause menu, cheat-wheel and story screens: style rules, colours, layout, states; UI checklist |
+| [`ui-design.md`](ui-design.md) | HUD, pause menu, the choice after a boss, cheat-wheel and story screens: style rules, colours, layout, states; UI checklist |
 | [`enemies/README.md`](../enemies/README.md) | file format of a ship (sprite, part mask, json) |
 
 These hold the design rules and describe the game **as it is now**. Everything new or not built yet is in
@@ -27,9 +27,10 @@ Read the documents in the row before starting. After the change, check the same 
 | An enemy, the boss, waves or spawning | `enemy-design.md`, `enemies/README.md` |
 | A weapon, ammo, heat, crates or enemy fire | `weapon-design.md`, `ui-design.md` for the HUD part |
 | Moves, power-ups, repair, scrap | `weapon-design.md` sections 13 to 15, `README.md` |
-| HUD, menu, fonts, icons or colours (`pixui.gd`, `menu.gd`, `cheat.gd`) | `ui-design.md`, `docs/screens/` |
+| The choice after a boss (`reward.gd`) | `weapon-design.md` section 15, `ui-design.md` section 8, `docs/screens/reward.png`, `README.md` |
+| HUD, menu, fonts, icons or colours (`pixui.gd`, `menu.gd`, `cheat.gd`, `reward.gd`) | `ui-design.md`, `docs/screens/` |
 | Controls | `README.md`, `ui-design.md` section 8, `weapon-design.md` sections 4 and 13, `HELP` in `menu.gd` |
-| The player ship (`player.gd`, `player/`) | `README.md`, `weapon-design.md` sections 5, 8 and 13, `enemies/README.md` |
+| The player ships (`player.gd`, `player/`) | `README.md`, `weapon-design.md` sections 5, 8 and 13, `enemies/README.md`, `docs/screens/player-ships.png` |
 | The ship file format | `enemies/README.md`, `enemy-design.md` |
 | Terrain, effects, crashes or debris | `technical.md` section 3, `enemy-design.md` sections 4, 9 and 10 |
 | A stage, its background or rules (`stages/`), asteroids | `game-design.md` section 3, `enemy-design.md` sections 4, 9 to 11 and 13, `technical.md` section 3, `README.md`, `docs/screens/stages.png`, `docs/screens/alternate-bosses.png` |

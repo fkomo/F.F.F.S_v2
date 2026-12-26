@@ -36,6 +36,7 @@ Generators (they overwrite their output; reimport afterwards):
 python tools/gen_ships.py     # all enemies but the bosses (names as arguments: only those)
 python tools/gen_sprites.py   # Classic player ship + old test plane
 python tools/talon.py         # the Talon, the second player ship
+python tools/planes.py        # the other player ships: Warbird, Biplane, Jumbo, Seaplane, Shuttle (names as arguments: only those)
 python tools/gen_boss.py enemies/crescent   # the Crescent boss (without the folder: preview only)
 python tools/gen_warships.py  # the bosses since: Cyclone, Vertigo, Solstice, Amethyst, Nightfall, Gordian, Phalanx, Zenith (needs NumPy)
 python tools/gen_alternates.py  # the alternate bosses: Trident, Sunder, Thunderhead, Helios, Orrery, Splinter, Black Sun (names as arguments: only those; needs NumPy)
@@ -115,7 +116,7 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `limb.gd`): a limb with guns of its own that comes loose. On them: `vertigo.gd`, `solstice.gd` (`glare`), `amethyst.gd`, `nightfall.gd` (with `missile.gd`), `gordian.gd`, `phalanx.gd`, `zenith.gd`, and the alternate ones `trident.gd` (`wakes`),
   `sunder.gd` (`ploughed`), `thunderhead.gd`, `helios.gd`, `orrery.gd` (`adrift`), `splinter.gd`, `black_sun.gd` (`gloom`). [`enemy-design.md`](enemy-design.md) section 11.
 - **`player.gd`** follows a target point, is slowed/pulled by lost parts, and has a regenerating
-  shield; with the shield up, shots and rams drain it instead of hull pixels. It also has the moves (`dash`, `charge`) and
+  shield; with the shield up, shots and rams drain it instead of hull pixels. It also has the moves (`dash`, `charge`; their keys are off, `MOVES` in `main.gd`), turns the propellers (`props`) and
   regrows what `repair()` was given. `settle()` readies it for the next stage (full shield, no fire, what still grew back is done; the damage
   stays); with `away` set it flies off the top of the screen by itself. Enemies get a weaker
   shield (`enemy.SHIELD`); each weapon's `shield` value is its drain on it.
@@ -126,7 +127,7 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `_fire_arc`; `_release` fires what was charged; what stays in play has its own list and function: `wells`, `mines`,
   `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
-  shields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair, a life; `_offer`: the boss's three, `_offer_swap`: take the new weapon or keep the old, both by `_lay_out`;
+  shields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair, a life; `_offer`: the three after a boss, `_offer_swap`: take the new weapon or keep the old, both shown by `reward.gd`;
   `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom as it was; `level` is the one played, `stage` and `loop` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the scene that leads to the next stage; `_fighting()` is false while a scene plays or the ship leaves), lives (`lives`; `_keep` notes what a restart begins with: `due`, the stage and loop, and `begun`, the weapons and ammo; `restart()` hands them, the lives and the kills over to the next game in `again` (static), or, without lives left, sets everything back to the very start: `_hand_over`; `picked()` is true while the menu has another stage or loop chosen, which makes it a new run), loops (`Loops.now`, set by `_enter`; `_refit`, `_escorts`), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss, or its `alternate`: `_spawning`, `_next_wave`, `_launch`; `_add_limbs` adds a ship's other bodies; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`), Gemini's wires (`_move_wires`), the Lodestone's pull (`_bend`, `_lure`), mirrors (`_glance`, `_bystanders`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
   its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,
@@ -137,8 +138,10 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   VOLUME row for it. The same file keeps the SCREEN choice (`set_fullscreen()`). Weapons name their sound in `WEAPONS` (`sound`). New sounds: add to
   `tools/gen_sfx.py` and `NAMES`.
 - **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree;
-  drawn by hand (no Controls) over a mosaic + scanline backdrop shader. Its STAGE and LOOP rows set `main.stage` and `main.loop`; RESTART takes a life
+  drawn by hand (no Controls) over a mosaic + scanline backdrop shader. Its SHIP row shows the ship picked beside the box (`_draw_ship`). Its STAGE and LOOP rows set `main.stage` and `main.loop`; RESTART takes a life
   (`_give_up`). Every restart goes through `main.restart()`.
+- **`reward.gd`**: the choice after a boss, a Node2D over the `fx` layer. `open()` shows crates (dictionaries from `main._crate`) as cards, `click()` hands the one
+  pointed at to `main._open`, `steer()` says where the ship goes meanwhile; `main._process` runs its `update()`, and `_leave` waits while it has `cards`.
 - **`story.gd`**: plays the scenes of the story ([`story-design.md`](story-design.md)). A scene is a list of `steps`: pictures fading in and
   out, the card with the stage's name, both for a set time, and lines, which last until a click (`t` is INF). `begin()` starts a run, `leave()` goes from one stage to the next and runs
   `main._enter` behind the card, `_next()` goes on, `busy()`; `told` (static) is the stage and loop the last scene led to. It draws into a SubViewport of 480x270 px
@@ -149,7 +152,7 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
     `_paint_<name>` that draws them over it. `told` and `voice` drive what happens in them.
 - **`rock.gd`** (extends `destructible.gd`): an asteroid. `image(r)` draws a fresh one; it drifts, turns, and splits
   into 2 or 3 pieces (`broke`) once worn down below `SPLIT`.
-- **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, novas, drones, enemy shots, the glow before they fire, beams, marked circles, torpedo wakes, the Solstice's star, the Lancer's lane, the path of the Cyclone's blade, Gemini's wire, the Lodestone's rings, spines, engine fire and the light on fuel tanks are drawn. Static functions that draw on
+- **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, novas, drones, enemy shots, the glow before they fire, beams, marked circles, torpedo wakes, the Solstice's star, the Lancer's lane, the path of the Cyclone's blade, Gemini's wire, the Lodestone's rings, spines, propellers, engine fire and the light on fuel tanks are drawn. Static functions that draw on
   the canvas they are given, so a stand-in can record them without a window.
 - **`distort.gdshader`**: bends ships and ground around wells, along railgun shots and under nova waves, below the `fx` layer.
   `main._update_distort` feeds it and hides it when nothing bends. Headless runs report its compile errors.
@@ -158,8 +161,8 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
 - **`cheat.gd`**: cheat-wheel, also a CanvasLayer that pauses the tree; open while Q is held, changes
   `main.slots`, `main.ammo` and `main.powers` directly, and calls `main.send()` (a formation of `WAVES`) and `main.call_boss()` (the stage's boss or its alternate).
 - **`pixui.gd`**: the oldschool UI kit for HUD, menu and story: built-in 5x7 bitmap font (`GLYPHS`, add
-  missing characters there) plus a bold proportional 9-px `BIG` font for headings, `speech()` with small letters (`SMALL`), 7x7 `ICONS`,
-  13x13 colour `ICONS13` for the weapons and crates, `crate()`,
+  missing characters there) plus a bold proportional 9-px `BIG` font for headings, `speech()` with small letters (`SMALL`), `text_lines()` / `speech_lines()` that break a text into rows, 7x7 `ICONS`,
+  13x13 colour `ICONS13` for the weapons, crates and lives, `crate()`,
   `shape()` (cut corners / slants on the pixel grid), blade `frame()`s (chamfered, double accent
   outline), tier `insignia()` stars, gauges, key caps; Sweetie 16.
 - **`debris.gd`**: a torn-off piece: falls, shrinks, meets its shadow and crashes (`landed`); or, by the stage's
@@ -215,6 +218,7 @@ The full format is in [`enemies/README.md`](../enemies/README.md), the design ru
 | `enemies/hammer/`, `enemies/strider/` | kept but not spawned |
 | `player/` | the player ship Classic |
 | `player/talon/` | the player ship Talon |
+| `player/warbird/`, `player/biplane/`, `player/jumbo/`, `player/seaplane/`, `player/shuttle/` | the other player ships; all seven are listed in `PLAYER_SHIPS` in `main.gd` |
 
 Sprites and their part masks:
 
@@ -223,7 +227,8 @@ Sprites and their part masks:
 `tools/hs.py` is the current "hard-surface" renderer: shapes raise/sink a height map, lighting adds
 shadows, AO, specular, rim light and glow spill; `assign()` maps regions to parts and `save()` writes
 all three files (snapping guns onto solid pixels). New enemies go in `tools/gen_ships.py`.
-`tools/gen_sprites.py` is the older pillow-shaded generator still used for the Classic player ship; `tools/talon.py` makes the Talon.
+`tools/gen_sprites.py` is the older pillow-shaded generator still used for the Classic player ship; `tools/talon.py` makes the Talon and
+`tools/planes.py` the other five.
 `tools/gen_boss.py` builds the Crescent with the same renderer; `tools/gen_warships.py` the bosses since, from the height maps of
 `tools/boss_max_sketches.py`, and `tools/gen_alternates.py` the alternate ones from the drawings of `tools/stage_boss_sketches.py`, so keep those two.
 
@@ -240,3 +245,4 @@ test that runs `_leave` or the story clears `story.steps` first. In `test_weapon
 and rules, falling debris, asteroids, the way to the next stage and the STAGE row; `_story()` that every scene of every loop can be
 shown (pictures, speakers, letters, lengths), that lines wait and only clicks go on, and the way from the last stage to the first; `_loops()` what a
 loop changes, every refit, and the LOOP row; `_lives()` what a defeat, RESTART and the last life do, what the next game takes over, and the golden crate.
+The choice after a boss is tested by driving `main.reward` (`update()`, `click()`). `test_player.gd` runs through every ship in `PLAYER_SHIPS`.

@@ -615,7 +615,7 @@ The first boss, now the alternate one of the alien wastes (`CRESCENT` in `stages
 - Once the sky is clear, the boss comes down to its `hover_y` (`BOSS_Y`, unless it has its own, like the Cyclone's 190) and sweeps side to
   side, moving up and down a little as it goes (`BOSS_BOB`, 40 px, in `enemy.gd`; the newer ones 15). It never flies
   past; it stays until it is brought down (or the player dies).
-- When it is gone, it leaves a choice of three crates ([`weapon-design.md`](weapon-design.md) section 15). Once one is
+- When it is gone, the player chooses one of three cards ([`weapon-design.md`](weapon-design.md) section 15). Once one is
   taken (or after `LEAVE_WAIT`, 25 s) the player's ship flies off the top of the screen, and a scene of the story leads to the
   next stage (`main._leave`, [`story-design.md`](story-design.md)); after the last stage back to the first, a loop further.
 - It gets a shield, shared by all its bodies, of `BOSS_SHIELD` (500) that recharges at 30 per s after 2 s without hits,

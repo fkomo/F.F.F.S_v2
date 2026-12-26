@@ -38,11 +38,11 @@ puts the light out, and every hole you shoot into its shell lets some out).
 
 ![The alternate bosses](docs/screens/alternate-bosses.png)
 
-Bring the boss down and pick your reward; then your ship flies off the top of the screen, a short scene tells how the
+Bring the boss down and choose your reward; then your ship flies off the top of the screen, a short scene tells how the
 story goes on, and the next stage begins. **Nothing is repaired on the way**: your ship arrives with the damage it has, and with its
 weapons and ammo.
 
-**You have three lives**, shown at the top left. A defeat takes one and starts the stage again, in a new ship with the weapons and ammo
+**You have three lives**, the hearts at the top left. A defeat takes one and starts the stage again, in a new ship with the weapons and ammo
 you began the stage with. When none is left the game is over, and the next one begins at the very start. Very rarely a destroyed enemy
 leaves a golden crate: one more life.
 
@@ -83,14 +83,18 @@ you are now (leave the marked circle), cyan a missile. Shoot that gun off, and t
 | Mouse | fly: the ship follows the cursor, which stays inside the window until you pause |
 | Left mouse button | fire the primary weapon |
 | Right mouse button | fire the secondary weapon |
-| A / D | dash left / right |
-| E | ram boost: spend your whole shield on a charge straight through whatever is ahead |
 | Esc | pause menu: resume, volume, screen (window or full screen), ship, stage, loop, restart, exit |
-| click | in a story scene: the next line |
+| click | in a story scene: the next line; after a boss: the reward you point at |
 | Q (hold) | cheat-wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off. The outer ring sends in the numbered enemy formation you click, in place of the one on screen; point at one to see what is in it. The two buttons in the middle call a boss: above the stage's own, below its alternate one, which you meet no other way. It comes once the wave on screen is gone |
 
-Your ship is the Classic or the Talon, a violet flying wing: pick it in the pause menu under SHIP. The new one
-flies after a restart. RESTART begins the stage again, but costs a life like a defeat. Under STAGE and LOOP you pick which stage to play, and in which loop; a new
+**Seven ships** to choose from: the Classic, a jet; the Talon, a violet flying wing; the Warbird, an old propeller fighter; the Biplane; the
+Jumbo, an airliner with four engines; the Seaplane on its floats; and the Shuttle. Pick one in the pause menu under SHIP, where a picture shows it. All of
+them are as fast and as well armed, but they have their guns and their weak spots in other places, and shape and size decide what gets hit. The new one
+flies after a restart.
+
+![The seven ships](docs/screens/player-ships.png)
+
+RESTART begins the stage again, but costs a life like a defeat. Under STAGE and LOOP you pick which stage to play, and in which loop; a new
 run, with three lives and the weapons of the start, begins there when you leave the menu. SCREEN switches between a 1920 x 1080 window and full screen; the stage
 begins again when you leave the menu, which costs no life, and the game remembers the choice. On a wide, ultrawide or tall screen the battlefield
 simply grows to fill it, with no black bars.
@@ -219,9 +223,11 @@ You start with the gun and the rocket. Destroyed enemies sometimes drop a crate;
 Lost pixels can grow back, from the edges of the holes inward; a lost wing takes several repair crates. Parts you tear
 off enemies also leave yellow **scrap**, and every piece regrows a few pixels. Ships that simply blow up leave none.
 
-When the boss is down, three crates wait for you: a full repair, a tier, or a random new weapon. You get only one. The new
-weapon shows what it is first: take it, or keep the one you have. The repair is the only big one there is, so think about
+When the boss is down, three cards come up: a full repair, a tier, or a random new weapon. Point at one and click; you get only one, and you have 25
+seconds. The new weapon shows what it is first: take it, or keep the one you have. The repair is the only big one there is, so think about
 how your ship will get through the next stage.
+
+![The choice after a boss](docs/screens/reward.png)
 
 ## Running and changing the game
 
