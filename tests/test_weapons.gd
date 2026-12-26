@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless self-check of the weapons, and of what main.gd adds around them (moves, power-ups, the boss, stages):
+## Headless self-check of the weapons, and of what main.gd adds around them (moves, power-ups, the boss, stages, the story, loops, lives):
 ##   godot --headless --path . -s res://tests/test_weapons.gd
 
 const PLANE := "res://enemies/plane/plane.json"
@@ -204,7 +204,7 @@ func _process(_d: float) -> bool:
 	main.ammo.Rocket = 0
 	assert(not main._trigger(rack, 0.0), "empty: no rocket")
 	seed(1)
-	var kinds := {"ammo": 0, "weapon": 0, "tier": 0, "power": 0, "repair": 0}
+	var kinds := {"ammo": 0, "weapon": 0, "tier": 0, "power": 0, "repair": 0, "life": 0}
 	for i in 2000:
 		main._on_enemy_destroyed(Vector2(100, 100))
 	for c in main.pickups:
@@ -212,6 +212,7 @@ func _process(_d: float) -> bool:
 	assert(absf(kinds.ammo / 2000.0 - main.AMMO_DROP) < 0.05, "half the kills drop ammo")
 	assert(absf(kinds.weapon / 2000.0 - main.WEAPON_DROP) < 0.02 and absf(kinds.tier / 2000.0 - main.TIER_DROP) < 0.02, "cases are rare")
 	assert(absf(kinds.power / 2000.0 - main.POWER_DROP) < 0.03 and absf(kinds.repair / 2000.0 - main.REPAIR_DROP) < 0.03, "power-ups and repairs")
+	assert(kinds.life > 0 and kinds.life < kinds.tier, "a life is the rarest")
 	main.pickups.clear()
 	main.boss_fight = true
 	main._on_enemy_destroyed(Vector2(100, 100))
@@ -581,6 +582,7 @@ func _process(_d: float) -> bool:
 	_stages()
 	_story()
 	_loops()
+	_lives()
 
 	# boss: after WAVES_PER_STAGE waves no new ones; once the sky is clear the boss comes, hovers at
 	# BOSS_Y without flying past, and once it is gone the stage is won
@@ -617,7 +619,7 @@ func _mechanics() -> void:
 		assert(main._on(p), "time starts over")
 		main._update_powers(99.0)
 		assert(not main._on(p), "runs out")
-	for icon in ["repair", "gamble"]:
+	for icon in ["repair", "gamble", "life"]:
 		assert(main.UI.ICONS13.has(icon), icon)
 
 	# pointer: stops at the shield, at the hull without one, or leaves the screen
@@ -1880,7 +1882,9 @@ func _stages() -> void:
 		if main.story.busy():
 			break
 	assert(main.story.busy() and main.level == "EARTH" and not main.cleared, "off the top: the story goes on")
-	main.story.skip()
+	assert(main.stage == "CLOUDS" and not main.picked(), "a restart begins with the next stage from here on")
+	while main.story.busy():
+		main.story._next()
 	assert(main.level == "CLOUDS" and main.player.position.y > 400.0 and not main.player.away, "the next stage, the ship at the bottom")
 	assert(main.player.missing() == lost - 100 and main.player.heal == 0, "no repair but the one it was given")
 	assert(main.player.shield == main.player.SHIELD_MAX and main.slots[1].tier == 2, "the shield full, the weapons as they were")
@@ -1902,7 +1906,7 @@ func _stages() -> void:
 	clear_sky()
 
 
-## The story: every scene can be shown, and plays line by line, by itself, by clicks, or skipped.
+## The story: every scene can be shown, and plays line by line, each until a click.
 func _story() -> void:
 	var st = main.story
 	var St = main.Stages
@@ -1911,7 +1915,7 @@ func _story() -> void:
 			var scene: Dictionary = st.Lines.scene(s, turn)
 			assert(not scene.is_empty(), "a scene leads to %s in loop %d" % [s, turn])
 			for picture in scene:
-				assert(ResourceLoader.exists("res://story/%s.gdshader" % picture) and st._pictures.has_method("_paint_" + picture), "a picture: " + picture)
+				assert(ResourceLoader.exists("res://story/%s.gdshader" % picture), "a picture: " + picture)
 				for line in scene[picture]:
 					assert(st.Lines.CAST.has(line[0]) and st._faces[line[0]] != null, "somebody says it")
 					assert(line.size() < 3 or line[2] in ["static", "light"], "an end story.gd knows")
@@ -1928,17 +1932,18 @@ func _story() -> void:
 	st.begin("OCEAN", 1)
 	assert(st.busy() and st.steps[0].has("title") and st._pictures.shown == "night", "the title over the first picture")
 	assert(st.steps.filter(func(x): return x.has("line")).size() == st.Lines.scene("OCEAN", 1).night.size(), "every line of it")
-	st.skip()
-	assert(st.steps[0].has("card") and st.told == "OCEAN 1", "skipped: on to the card")
-	st.skip()
-	st._process(0.3)
-	assert(not st.busy() and not st._screen.visible, "and from there into the game")
+	while not st.steps[0].has("card"):
+		st._next()
+	assert(st.told == "OCEAN 1", "then the card")
+	st._process(st.CARD)
+	st._process(st.FADE)
+	assert(not st.busy() and not st._screen.visible, "and from there into the game, by itself")
 	st.begin("OCEAN", 1)
 	assert(st.steps[0].has("card"), "the same stage again after a defeat: only its card")
 	st.begin("CLOUDS", 1)
 	assert(st.steps[0].show == "town" and not st.steps[0].has("title"), "another one picked in the menu: the scene that leads there, no title")
 
-	# a click goes on to the next line, but not one meant for the line before; the wheel and the keys to fly with don't
+	# only a click goes on to the next line, and not one meant for the line before; the wheel and the keys don't
 	var click := func(button: int) -> void:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = button
@@ -1956,7 +1961,7 @@ func _story() -> void:
 	assert(is_same(st.steps[0], said), "too soon")
 	st._process(st.DEAF + 0.1)
 	click.call(MOUSE_BUTTON_WHEEL_UP)
-	for k in [KEY_A, KEY_D, KEY_E]:
+	for k in [KEY_A, KEY_D, KEY_E, KEY_SPACE, KEY_ENTER, KEY_ESCAPE]:
 		key.call(k)
 	assert(is_same(st.steps[0], said) and st._typed > 5 and st._typed < said.line[1].length(), "still being typed")
 	main.get_tree().paused = true
@@ -1967,11 +1972,24 @@ func _story() -> void:
 	assert(not is_same(st.steps[0], said) and st.steps[0].has("line"), "a click: the next line")
 	said = st.steps[0]
 	st._process(said.typing + 0.01)
-	assert(st._typed == said.line[1].length() and is_same(st.steps[0], said), "typed, and time to read it")
-	st._process(said.t)
-	assert(not is_same(st.steps[0], said), "goes on by itself")
-	key.call(KEY_SPACE)
-	assert(st.steps[0].has("card"), "Space skips the rest")
+	assert(st._typed == said.line[1].length() and is_same(st.steps[0], said), "typed")
+	for k in 10:
+		st._process(60.0)
+	assert(is_same(st.steps[0], said) and st._pictures.visible, "and there it stays, however long it takes")
+	click.call(MOUSE_BUTTON_RIGHT)
+	assert(not is_same(st.steps[0], said), "until a click")
+
+	# the radio breaks up for a moment, but leaves the line to be read
+	st.begin("ALIEN DESCENT", 1)
+	while not (st.steps[0].has("line") and st.steps[0].line[2] == "static"):
+		st._next()
+	st._process(st.steps[0].typing)
+	assert(st._glitch < 0.1, "clear while it is typed")
+	st._process(st.BREAK)
+	assert(st._glitch == 1.0, "nothing but noise")
+	for k in 120:
+		st._process(1.0 / 60)
+	assert(is_equal_approx(st._glitch, st.CRACKLE), "a crackle is left")
 	st.steps.clear()
 
 	# the last stage won: the day begins again, a loop further, and the ship goes along as it is
@@ -1985,15 +2003,83 @@ func _story() -> void:
 	main.player.away = true
 	main.player.position.y = -200.0
 	main._leave(1.0 / 60)
-	assert(st.busy() and main.loop == 1 and main.level == "ALIEN CITY", "the outro first")
+	assert(st.busy() and main.Loops.now.loop == 1 and main.level == "ALIEN CITY", "the outro first")
 	assert(st.steps.any(func(x): return x.show == "heart") and st.steps.any(func(x): return x.get("white", false)), "the heart breaks, and all goes white")
 	while st.busy():
-		st._process(1.0)
+		st._next()
 	assert(main.loop == 2 and main.level == "OCEAN" and main.Loops.now.loop == 2, "the first stage again, in loop 2")
 	assert(main.player.missing() == lost and main.slots[0].tier == 3, "the ship as it was")
 	main.loop = 1
 	main.slots[0].tier = 1
 	mend(main.player)
+	main._enter("EARTH")
+	clear_sky()
+
+
+## Lives: a defeat takes one, and the stage begins again with what the ship carried into it; with none left a new run begins.
+func _lives() -> void:
+	seed(33)
+	clear_sky()
+	assert(main.lives == main.LIVES and not main.picked(), "a run begins with all of them")
+	var menu = main.get_children().filter(func(ch): return ch.has_method("_step_loop"))[0]
+	main.slots[0].merge({"weapon": "Flamer", "tier": 2}, true)
+	main.slots[1].merge({"weapon": "Flak", "tier": 3}, true)
+	main.ammo = {"Flamer": 60, "Flak": 5}
+	main.loop = 2
+	main._enter("CLOUDS")
+	main.story.told = "CLOUDS 2"
+	main.slots[1].merge({"weapon": "Laser", "tier": 1}, true)  # found in the stage, and lost with the ship
+	main.ammo.erase("Flak")
+	main.kills = 41
+	assert(menu._value(menu.RESTART_ROW) == "-1 LIFE", "RESTART in the menu is a defeat too, and says so")
+	for i in 60:
+		main.player.blast(Vector2(randf_range(-20, 20), randf_range(-30, 30)), 12)
+	for i in 3:
+		main.player.resolve()
+	assert(not main._alive() and main.lives == main.LIVES - 1, "one gone, however often it blows up")
+	assert(menu._value(menu.RESTART_ROW) == "", "paid already")
+	main._hand_over()
+	var next = load("res://main.tscn").instantiate()
+	main.get_tree().root.add_child(next)
+	assert(next.lives == main.LIVES - 1 and next.kills == 41 and next.level == "CLOUDS" and main.Loops.now.loop == 2, "the same stage and loop again")
+	assert(next.slots[0].weapon == "Flamer" and next.slots[0].tier == 2 and next.slots[1].weapon == "Flak" and next.slots[1].tier == 3
+		and next.ammo == {"Flamer": 60, "Flak": 5}, "with what the ship carried into it")
+	assert(next.player.missing() == 0 and next.story.steps[0].has("card"), "a whole ship, no scene again")
+	assert(main.again.is_empty(), "handed over once")
+
+	# the crate: one more, up to the limit, where none is left to find
+	next.set_process(false)
+	next.pickups = [next._crate("life", next.player.position)]
+	next._update_pickups(0.0)
+	assert(next.lives == main.LIVES and next.pickups.is_empty() and next.toast.text == "+1 LIFE", "one more")
+	next.lives = main.LIVES_MAX
+	next.pickups = [next._crate("life", next.player.position)]
+	next._update_pickups(0.0)
+	assert(next.lives == main.LIVES_MAX and next.pickups.size() == 1, "no more than that: it stays")
+	next.pickups.clear()
+	for i in 1000:
+		next._on_enemy_destroyed(Vector2(100, 100))
+	assert(next.pickups.all(func(c): return c.kind != "life"), "none is dropped then")
+
+	# another stage or loop picked in the menu is a new run there; without lives a new one begins at the very start
+	next.stage = "SPACE"
+	assert(next.picked(), "picked")
+	next._hand_over()
+	assert(main.again.is_empty() and main.stage == "SPACE" and main.loop == 2, "a new run there")
+	next.stage = "CLOUDS"
+	next.lives = 0
+	next._hand_over()
+	assert(main.again.is_empty() and main.stage == "OCEAN" and main.loop == 1 and next.story.told == "", "a new run, from the title on")
+	next.free()
+
+	# the rest needs a ship to fly
+	main.free()
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	assert(main.lives == main.LIVES and main.level == "OCEAN" and main.slots[0].weapon == "Gun" and main.ammo == {"Rocket": 6}, "a new run")
+	main.story.steps.clear()
+	main.spawn_t = 99
+	main.set_process(false)
 	main._enter("EARTH")
 	clear_sky()
 

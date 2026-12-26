@@ -6,7 +6,8 @@ extends CanvasLayer
 ## saved) by a restart on leaving the menu, since the field's size, and so where everything is, changes with it. Mouse hover/click, Up/Down + Enter/Space, Esc resumes.
 ## Volume: Left/Right or the wheel over its row, Enter steps up (wrapping), click sets it.
 ## Ship: Left/Right, the wheel, Enter or a click switches; the new one flies after a restart.
-## Stage and loop (for testing): picked the same way; closing the menu on new ones restarts the run there.
+## Stage and loop (for testing): picked the same way; closing the menu on new ones begins a new run there.
+## Restart: the stage again; it takes a life and says so.
 ## Runs while the tree is paused.
 
 const UI := preload("res://pixui.gd")
@@ -28,6 +29,7 @@ const SCREEN_ROW := 2
 const SHIP_ROW := 3
 const STAGE_ROW := 4
 const LOOP_ROW := 5
+const RESTART_ROW := 6
 const VOL_STEPS := 10
 const LOOPS := 9  # to pick from
 # key caps + what they do; "|" separates caps in one row
@@ -82,7 +84,7 @@ func _draw_ui() -> void:
 	UI.stripes(_ui, Rect2(s.position.x + 3, s.position.y + 4, s.size.x - 6, 4), UI.YELLOW, Color.BLACK)
 	UI.big_centered(_ui, c, s.position.y + 13, "PAUSED", UI.YELLOW, 3, UI.ORANGE, true)
 	var sub := "ALL SYSTEMS HOLDING" if main.ship == main.flown else "NEW SHIP AFTER RESTART"
-	if main.stage != main.level or main.loop != main.Loops.now.loop:
+	if main.picked():
 		sub = "NEW STAGE: RESUME RESTARTS"
 	if full != Sfx.fullscreen():
 		sub = "NEW SCREEN: RESUME RESTARTS"
@@ -95,6 +97,7 @@ func _draw_ui() -> void:
 	for i in ITEMS.size():
 		var r := _item_rect(i)
 		var on := i == sel
+		var v := _value(i)
 		UI.slot(_ui, r, on, UI.BLUE)
 		var tc := c
 		if i == VOL_ROW:  # label left, level gauge right
@@ -104,12 +107,10 @@ func _draw_ui() -> void:
 			UI.gauge(_ui, _vol_gauge(r), VOL_STEPS, k, UI.GREEN if k > 0.0 else UI.RED)
 			if k <= 0.0:
 				UI.text(_ui, _vol_gauge(r) + Vector2(-22, 1), "OFF", UI.RED)
-		elif _picks(i):
+		elif v:
 			UI.big(_ui, Vector2(r.position.x + 22, r.position.y + 5), ITEMS[i], UI.WHITE if on else UI.STEEL, 1,
 				UI.MIST if on else UI.SLATE)
-			var v: String = {SCREEN_ROW: "FULL" if full else "WINDOW", SHIP_ROW: main.ship, STAGE_ROW: main.stage,
-				LOOP_ROW: str(main.loop)}[i]
-			UI.text(_ui, Vector2(r.end.x - 22 - UI.text_width(v), r.position.y + 6), v, UI.CYAN)
+			UI.text(_ui, Vector2(r.end.x - 22 - UI.text_width(v), r.position.y + 6), v, UI.CYAN if _picks(i) else UI.YELLOW)
 		else:
 			UI.big_centered(_ui, tc, r.position.y + 5, ITEMS[i], UI.WHITE if on else UI.STEEL, 1, UI.MIST if on else UI.SLATE)
 		if on:
@@ -175,13 +176,29 @@ func _activate() -> void:
 	Sfx.play("menu_select")
 	match ITEMS[sel]:
 		"RESUME": close()
-		"RESTART": _restart()
+		"RESTART": _give_up()
 		"EXIT GAME": get_tree().quit()
 
 
 ## True for the rows that show a value and step through it.
 func _picks(row: int) -> bool:
 	return row in [SCREEN_ROW, SHIP_ROW, STAGE_ROW, LOOP_ROW]
+
+
+## What a row shows at its right: what is picked, and what RESTART costs.
+func _value(row: int) -> String:
+	match row:
+		SCREEN_ROW: return "FULL" if full else "WINDOW"
+		SHIP_ROW: return main.ship
+		STAGE_ROW: return main.stage
+		LOOP_ROW: return str(main.loop)
+		RESTART_ROW:
+			if main.picked():
+				return ""
+			if main.lives - int(main._alive()) <= 0:
+				return "NEW GAME"
+			return "-1 LIFE" if main._alive() else ""
+	return ""
 
 
 ## The selected row's value one up or down.
@@ -215,16 +232,16 @@ func _step_ship(d: int) -> void:
 	Sfx.play("menu_move")
 
 
-## Picks the next or previous stage to play, wrapping; the run restarts on it when the menu closes.
+## Picks the next or previous stage to play, wrapping; a new run begins there when the menu closes.
 func _step_stage(d: int) -> void:
 	var names: Array = main.Stages.ORDER
 	main.stage = names[posmod(names.find(main.stage) + d, names.size())]
 	Sfx.play("menu_move")
 
 
-## Picks the next or previous time round, wrapping; the run restarts there when the menu closes.
+## Picks the next or previous time round, wrapping; a new run begins there when the menu closes.
 func _step_loop(d: int) -> void:
-	main.loop = posmod(main.loop - 1 + d, maxi(LOOPS, main.Loops.now.loop)) + 1
+	main.loop = posmod(main.loop - 1 + d, maxi(LOOPS, main.due[1])) + 1
 	Sfx.play("menu_move")
 
 
@@ -255,10 +272,17 @@ func close() -> void:
 
 
 func _restarts() -> bool:
-	return main.stage != main.level or main.loop != main.Loops.now.loop or full != Sfx.fullscreen()
+	return main.picked() or full != Sfx.fullscreen()
+
+
+## RESTART costs a life like a defeat, or it would be the way out of one. Not after a defeat, nor when it is a new run.
+func _give_up() -> void:
+	if main._alive() and not main.picked():
+		main.lives -= 1
+	_restart()
 
 
 func _restart() -> void:
 	Sfx.set_fullscreen(full)  # before the reload, so the new field is fitted to the new window
 	get_tree().paused = false
-	get_tree().reload_current_scene()
+	main.restart()

@@ -126,8 +126,8 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `_fire_arc`; `_release` fires what was charged; what stays in play has its own list and function: `wells`, `mines`,
   `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
-  shields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair; `_offer`: the boss's three, `_offer_swap`: take the new weapon or keep the old, both by `_lay_out`;
-  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom as it was; `level` is the one played, `stage` and `loop` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the scene that leads to the next stage; `_fighting()` is false while a scene plays or the ship leaves), loops (`Loops.now`, set by `_enter`; `_refit`, `_escorts`), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss, or its `alternate`: `_spawning`, `_next_wave`, `_launch`; `_add_limbs` adds a ship's other bodies; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`), Gemini's wires (`_move_wires`), the Lodestone's pull (`_bend`, `_lure`), mirrors (`_glance`, `_bystanders`) + enemy
+  shields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair, a life; `_offer`: the boss's three, `_offer_swap`: take the new weapon or keep the old, both by `_lay_out`;
+  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom as it was; `level` is the one played, `stage` and `loop` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the scene that leads to the next stage; `_fighting()` is false while a scene plays or the ship leaves), lives (`lives`; `_keep` notes what a restart begins with: `due`, the stage and loop, and `begun`, the weapons and ammo; `restart()` hands them, the lives and the kills over to the next game in `again` (static), or, without lives left, sets everything back to the very start: `_hand_over`; `picked()` is true while the menu has another stage or loop chosen, which makes it a new run), loops (`Loops.now`, set by `_enter`; `_refit`, `_escorts`), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss, or its `alternate`: `_spawning`, `_next_wave`, `_launch`; `_add_limbs` adds a ship's other bodies; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`), Gemini's wires (`_move_wires`), the Lodestone's pull (`_bend`, `_lure`), mirrors (`_glance`, `_bystanders`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
   its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,
   `_fire_laser`, `_impact`, `_separate`, `_update_pickups`...).
@@ -137,15 +137,16 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   VOLUME row for it. The same file keeps the SCREEN choice (`set_fullscreen()`). Weapons name their sound in `WEAPONS` (`sound`). New sounds: add to
   `tools/gen_sfx.py` and `NAMES`.
 - **`menu.gd`**: Esc pause menu, a CanvasLayer with `PROCESS_MODE_ALWAYS` that pauses the tree;
-  drawn by hand (no Controls) over a mosaic + scanline backdrop shader. Its STAGE and LOOP rows set `main.stage` and `main.loop`.
-- **`story.gd`**: plays the scenes of the story ([`story-design.md`](story-design.md)). A scene is a list of timed `steps`: pictures fading in and
-  out, lines, the card with the stage's name. `begin()` starts a run, `leave()` goes from one stage to the next and runs
-  `main._enter` behind the card, `skip()`, `busy()`; `told` (static) is the stage and loop the last scene led to. It draws into a SubViewport of 480x270 px
+  drawn by hand (no Controls) over a mosaic + scanline backdrop shader. Its STAGE and LOOP rows set `main.stage` and `main.loop`; RESTART takes a life
+  (`_give_up`). Every restart goes through `main.restart()`.
+- **`story.gd`**: plays the scenes of the story ([`story-design.md`](story-design.md)). A scene is a list of `steps`: pictures fading in and
+  out, the card with the stage's name, both for a set time, and lines, which last until a click (`t` is INF). `begin()` starts a run, `leave()` goes from one stage to the next and runs
+  `main._enter` behind the card, `_next()` goes on, `busy()`; `told` (static) is the stage and loop the last scene led to. It draws into a SubViewport of 480x270 px
   (more on a differently shaped screen), which `story/screen.gdshader` shows in whole pixels and breaks up when the radio does;
   `story/veil.gdshader` is the fade.
   - **`story/script.gd`**: the text, the speakers (`CAST`) and which picture goes with it; `scene(stage, loop)`, `words()` (by the state of the ship).
-  - **`story/pictures.gd`**: the pictures: one shader each for the place (`story/<name>.gdshader`, on `common.gdshaderinc`) and a `_paint_<name>` for the ships
-    and wrecks over it. `told` and `voice` drive what happens in them.
+  - **`story/pictures.gd`**: the pictures: one shader each for the place (`story/<name>.gdshader`, on `common.gdshaderinc`) and, where wrecks lie about, a
+    `_paint_<name>` that draws them over it. `told` and `voice` drive what happens in them.
 - **`rock.gd`** (extends `destructible.gd`): an asteroid. `image(r)` draws a fresh one; it drifts, turns, and splits
   into 2 or 3 pieces (`broke`) once worn down below `SPLIT`.
 - **`weapon_fx.gd`**: how fire, lightning, railgun shots, wells, mines, novas, drones, enemy shots, the glow before they fire, beams, marked circles, torpedo wakes, the Solstice's star, the Lancer's lane, the path of the Cyclone's blade, Gemini's wire, the Lodestone's rings, spines, engine fire and the light on fuel tanks are drawn. Static functions that draw on
@@ -233,9 +234,9 @@ inside the tree must run on the first `_process` frame. Nodes added during `_ini
 `_ready` (which re-enables processing) later, so disable processing again in `_process` when
 driving `main`/`player` manually (as the screenshot harnesses did).
 
-`main.stage`, `main.loop`, `story.told` and `Loops.now` are static: a test that needs a particular stage sets it before instantiating
+`main.stage`, `main.loop`, `main.again`, `story.told` and `Loops.now` are static: a test that needs a particular stage sets it before instantiating
 `main.tscn` (`test_weapons.gd` uses the Earth), and one that changes them puts them back. `main._ready` starts a scene of the story, so a
 test that runs `_leave` or the story clears `story.steps` first. In `test_weapons.gd`, `_stages()` checks every stage's background, ground
 and rules, falling debris, asteroids, the way to the next stage and the STAGE row; `_story()` that every scene of every loop can be
-shown (pictures, speakers, letters, lengths), how a scene plays, and the way from the last stage to the first; `_loops()` what a
-loop changes, every refit, and the LOOP row.
+shown (pictures, speakers, letters, lengths), that lines wait and only clicks go on, and the way from the last stage to the first; `_loops()` what a
+loop changes, every refit, and the LOOP row; `_lives()` what a defeat, RESTART and the last life do, what the next game takes over, and the golden crate.

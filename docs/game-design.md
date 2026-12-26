@@ -33,6 +33,7 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Ramming | touching ships grind each other's pixels away | [picture](mechanics/ramming.png) | `weapon-design.md` section 7 |
 | Crates | destroyed enemies drop ammo, weapons and tiers | [picture](mechanics/crates.png) | `weapon-design.md` section 4 |
 | Damage stays | the ship goes from stage to stage as it is, holes and all; only repairs make it whole | [picture](mechanics/damage-stays.png) | `weapon-design.md` section 15 |
+| Lives | a defeat takes one and starts the stage again with a new ship; without any left the whole game starts over. A rare crate gives one more | [picture](mechanics/lives.png) | section 5 |
 | Cargo ship | a container cut off the Liner intact becomes a crate | [picture](mechanics/cargo-ship.png) | `enemy-design.md` section 12 |
 | Side-dash | a quick burst left (A) or right (D) | [picture](mechanics/side-dash.png) | `weapon-design.md` section 13 |
 | Ram boost | the whole shield for a charge that grinds through ships | [picture](mechanics/ram-boost.png) | `weapon-design.md` section 13 |
@@ -118,8 +119,8 @@ Between stages the ship flies off the top of the screen, and a scene of the stor
 
 ## 4. Loops
 
-A run has no end but defeat. After the last boss it starts over on the first stage, a loop further, with the same ship, and the
-enemies are harder every time. `stages/loops.gd` holds what a loop changes. Only the enemies change, bosses included: the
+A run ends only when the last life is lost (section 5). After the last boss it starts over on the first stage, a loop further, with the same ship and
+lives, and the enemies are harder every time. `stages/loops.gd` holds what a loop changes. Only the enemies change, bosses included: the
 player's ship, the stages, the waves and the bosses' patterns stay the same.
 
 | What changes | Loop 1 | Loop 2 | Loop 3 | Loop 4 | Most, from loop |
@@ -138,12 +139,30 @@ player's ship, the stages, the waves and the bosses' patterns stay the same.
 - Their hulls are washed with the loop's colour, so it shows at a glance that these are not the ships of the last loop. The HUD says LOOP n
   from the second on, and so does the stage's name.
 - What the refits do: [`enemy-design.md`](enemy-design.md) section 8. Escorts: section 13 there.
-- A defeat restarts the stage in the same loop, as in the first, with a new ship and the starting weapons.
 - For testing, the pause menu picks a loop like a stage.
 - **Rules for a change**: loop 1 is the game as it was designed, so everything in it stays neutral. A later loop is never easier in
   anything than the one before, and everything has a limit, so that a good player isn't stopped by the numbers alone. The tests check all three.
 
-## 5. Checklist for a new mechanic
+## 5. Lives
+
+A run begins with 3 lives (`LIVES` in `main.gd`), the ship that flies included. The HUD shows them at the top left.
+
+| What happens | Lives | What comes next |
+|---|---|---|
+| The ship is destroyed, lives are left | - 1 | the same stage in the same loop from its beginning: its name, no scene |
+| The last one is lost | none | GAME OVER, then a clean start: title, first stage, loop 1, starting weapons, no kills |
+| RESTART in the pause menu | - 1 | as after a defeat; with the last life a clean start |
+| A new SCREEN picked there | the same | the stage from its beginning, as the field has another size |
+| Another STAGE or LOOP picked there | 3 again | a new run from there, with the starting weapons and no kills |
+| A golden crate opened | + 1, up to 9 (`LIVES_MAX`) | |
+
+- **The new ship** is whole and has the weapons, tiers and ammo that the stage began with (`begun`), so a defeat neither costs a weapon for good nor
+  keeps one found on the way to it. The kills go on.
+- **Once the ship has flown off** after a boss, a restart begins with the next stage: what is won stays won.
+- Nothing restarts by accident: a click within 0.6 s of the defeat (`DEFEAT_WAIT`) was still meant to fire and does nothing.
+- The crate drops from 1 % of the kills (`LIFE_DROP`), about one in three stages. Lives are the only thing a defeat costs, so keep them rare.
+
+## 6. Checklist for a new mechanic
 
 - [ ] Picture in `docs/mechanics/<name>.png`, drawn before building.
 - [ ] It works with the damage model (pixels, parts, lasting damage) and doesn't sidestep it.

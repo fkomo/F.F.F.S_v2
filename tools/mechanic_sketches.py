@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from boss_max_sketches import BAND
 from weapon_sketches import (BACK, BLUE, CYAN, GREEN, INK, MIST, ORANGE, PH, PURPLE, PW, RED, REPO, SLATE, SRC, STEEL,
-                             WHITE, YELLOW, Scene, Ship, a, big, caption, heading, hexc, off, toward)
+                             WHITE, YELLOW, Scene, Ship, a, big, caption, heading, hexc, icon, off, toward)
 
 OUT = os.path.join(REPO, "docs", "mechanics")
 VIOLET = hexc("ff7ae8")  # the Amethyst's light
@@ -1515,7 +1515,7 @@ def in_the_dark(sc, t):
 # --- between the stages, and the next time round ------------------------------------------------------------------------------
 def weapon_icon(d, name, p, s):
     """A weapon's icon out of pixui.gd, centred on p, s times its size."""
-    pal = dict(zip("ktmwyorbPv", (INK, STEEL, MIST, WHITE, YELLOW, ORANGE, RED, BLUE, PURPLE, hexc("e0b0ff"))))
+    pal = dict(zip("ktmwyorbcgPv", (INK, STEEL, MIST, WHITE, YELLOW, ORANGE, RED, BLUE, CYAN, GREEN, PURPLE, hexc("e0b0ff"))))
     for y, row in enumerate(re.findall(r'"([^"]{13})"', re.search(r'"%s": \[([^]]*)' % name, SRC).group(1))):
         for x, ch in enumerate(row):
             if ch != ".":
@@ -1600,6 +1600,32 @@ def refits(sc, t):
         sc.sparks(left, 10, YELLOW)
         sc.smoke(off(left, -8, -8), 7)
         tracer(sc, (100, 225), (100, 80), YELLOW, False)
+
+
+def lives(sc, t):
+    row = [(150 + dx, 38) for dx in ((-44, 0, 44) if t == 1 else (-22, 22, 66))]
+    for i, q in enumerate(row):
+        lost, won = t == 1 and i == 2, t == 2 and i == 2
+        icon(sc.md, q[0] - 14, q[1] - 14, "ship", STEEL if lost else CYAN, 4)
+        if lost:
+            for dx in (-1, 1):
+                sc.fd.line([off(q, -16 * dx, -16), off(q, 16 * dx, 16)], fill=a(RED, 255), width=4)
+        elif won:
+            sc.ring(q, 22, GREEN, 230, 2)
+    if t == 1:
+        p = (150, 145)
+        sc.fireball(p, 40)
+        bits(sc, p, 60, 80)
+        arrow(sc, off(p, 34, -50), (188, 62), MIST)
+        return
+    box = (216, 118)  # the golden case, as pixui.crate() draws it
+    for x0, y0, x1, y1, c in ((-22, -24, 22, 24, INK), (-20, -22, 20, 22, hexc("c98f2e")), (-20, -22, 20, -16, CYAN), (-20, 16, 20, 22, CYAN),
+                              (-15, -14, 15, 14, hexc("10121e"))):
+        sc.md.rectangle((*off(box, x0, y0), *off(box, x1, y1)), fill=c)
+    weapon_icon(sc.md, "life", box, 2)
+    sc.ring(box, 36, CYAN, 150)
+    p = me(sc, (110, 175))
+    arrow(sc, off(p.pos, 34, -16), off(box, -34, 24), CYAN)
 
 
 # file name, colour, drawing, panels: (title, caption of up to 2 lines)
@@ -1744,6 +1770,8 @@ MECHANICS = [
                               ("THE NEXT LOOP", "THE SAME STAGES, IN NEW PAINT:", "MORE SHIPS, TOUGHER AND FASTER.")]),
     ("refits", YELLOW, refits, [("A GUN THAT GLOWS", "IN LATER LOOPS SOME GUNS ARE ANOTHER", "WEAPON: HERE A FAN OF SHOTS."),
                                 ("SHOOT IT OFF", "LIKE ANY GUN, IT IS GONE THEN.", "")]),
+    ("lives", CYAN, lives, [("A DEFEAT TAKES ONE", "THE STAGE STARTS AGAIN WITH A NEW", "SHIP. NONE LEFT: THE WHOLE GAME DOES."),
+                            ("ONE MORE", "NOW AND THEN A GOLDEN CRATE DROPS.", "PICK IT UP.")]),
 ]
 
 

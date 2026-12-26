@@ -161,6 +161,7 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 | Tier case | 4 % (`TIER_DROP`) | one tier up for the primary (yellow) or the secondary (cyan), picked at random. If the secondary is already at tier 3, its case becomes a weapon case with a random other secondary at tier 1 |
 | Power-up | 12 % (`POWER_DROP`) | one of the seven in section 14, picked at random |
 | Repair crate | 12 % (`REPAIR_DROP`) | regrows 15 % of the ship (section 15). If nothing is missing, it stays |
+| Golden crate | 1 % (`LIFE_DROP`) | one more life ([`game-design.md`](game-design.md) section 5). With 9 (`LIVES_MAX`) none drops, and one that lies there stays |
 
 - The boss drops none of these but a choice of three (section 15).
 - A container cut off a Liner intact is a crate too: [`enemy-design.md`](enemy-design.md) section 12.
@@ -408,3 +409,4 @@ and a test.
 - **Between stages nothing is repaired**, nor between loops: the ship arrives with the pixels, parts, weapons, tiers and ammo it left with. Only what a crate was
   still growing back is finished, fire goes out and the shield is full (`player.settle`). So after a boss a repair
   competes with a better weapon.
+- **After a defeat** the new ship is whole. It has the weapons, tiers and ammo the stage began with: [`game-design.md`](game-design.md) section 5.

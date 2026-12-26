@@ -3,10 +3,10 @@ extends CanvasLayer
 ## story/pictures.gd. Every stage has a scene that leads to it: one picture after another, each with a few lines in a box at the
 ## bottom, then a card with the stage's name. main.gd doesn't fight while busy().
 ##
-## A line is typed, stays long enough to read, and goes on by itself; a click goes on at once, Space or Enter skips the rest of
-## the scene. Esc still pauses.
+## A line stays until a click, which goes on to the next one, also while it is still being typed. Nothing skips a whole scene.
+## Esc still pauses.
 ##
-## A scene is a list of steps played in turn, each {t: s it lasts, show: the picture behind it, "" = black, GAME = the game,
+## A scene is a list of steps played in turn, each {t: s it lasts (a line: INF), show: the picture behind it, "" = black, GAME = the game,
 ## from / to: how much a veil of dots covers it at the start / end, white: the veil is white, not black}, and one of
 ## line: [who, text, what happens as it ends], card: [loop, stage], title: true. call: run as the step starts.
 
@@ -19,8 +19,8 @@ const FADE := 0.8  # s
 const TITLE := 3.0  # s, the title before the first scene
 const CARD := 2.4  # s a stage's name stays
 const TYPING := 45.0  # letters/s
-const READING := [1.6, 0.05]  # s a line stays once it is typed: this long, and this much more for every letter
-const BREAK := 0.9  # s the radio takes to break up ("static")
+const BREAK := 0.9  # s the radio takes to break up ("static") ...
+const CRACKLE := 0.2  # ... and how broken the picture stays after that
 const LIGHT := 1.6  # s until everything is white ("light")
 const DEAF := 0.3  # s after a step began in which clicks don't count: they were meant for the one before
 const BOX := Rect2(8, 196, 464, 60)  # of the talk, in the pictures' 480 x 270
@@ -112,9 +112,8 @@ func _talk(stage: String, loop: int) -> Array:
 		for i in lines.size():
 			var text: String = Lines.words(lines[i], main.player.share_lost())
 			var end: String = lines[i][2] if lines[i].size() > 2 else ""
-			var typing: float = text.length() / TYPING
-			list.append({"t": typing + (BREAK if end == "static" else READING[0] + READING[1] * text.length()), "typing": typing,
-				"show": picture, "line": [lines[i][0], text, end], "told": [float(i) / lines.size(), (i + 1.0) / lines.size()]})
+			list.append({"t": INF, "typing": text.length() / TYPING, "show": picture, "line": [lines[i][0], text, end],
+				"told": [float(i) / lines.size(), (i + 1.0) / lines.size()]})
 		white = lines[-1].size() > 2 and lines[-1][2] == "light"
 		list.append({"t": LIGHT if white else FADE * 0.6, "show": picture, "from": 0.0, "to": 1.0, "white": white})
 	return list
@@ -157,21 +156,6 @@ func _next() -> void:
 	_begin_step()
 
 
-## Skips what is left of the scene: on to the stage's card, which then stays only for a moment, and from there into the game.
-func skip() -> void:
-	if not busy():
-		return
-	if not steps.any(func(s): return s.has("card")) or steps[0].has("card"):
-		while steps.size() > 1:
-			steps.pop_front()
-		steps[0].t = 0.25
-	else:
-		while not steps[0].has("card"):
-			steps.pop_front()
-		steps[0].t = CARD * 0.5
-	_begin_step()
-
-
 func _process(delta: float) -> void:
 	if not busy():
 		if _screen.visible or _veil.visible:
@@ -185,7 +169,7 @@ func _process(delta: float) -> void:
 	if t >= s.t:
 		_next()
 	else:
-		_show()
+		_show(delta)
 	_pictures.run(delta)
 
 
@@ -201,7 +185,7 @@ func _type(s: Dictionary) -> void:
 
 
 ## Puts everything where it belongs at this moment.
-func _show() -> void:
+func _show(delta := 0.0) -> void:
 	if _field != main.VIEW:
 		_fit()
 	var s: Dictionary = steps[0] if busy() else {"show": GAME, "t": 1.0}
@@ -219,9 +203,10 @@ func _show() -> void:
 		_pictures.told = lerpf(s.told[0], s.told[1], smoothstep(0.0, 1.0, minf(1.0, t / (s.typing + 1.2))))
 		talks = 1.0 if s.line[0] == "ZENITH" else 0.0
 		if s.line[2] == "static" and t > s.typing:
-			broken = clampf((t - s.typing) / (BREAK * 0.6), 0.0, 1.0)
-	_pictures.voice = move_toward(_pictures.voice, talks, get_process_delta_time() * 2.5)
-	_glitch = maxf(broken, move_toward(_glitch, 0.06 * _pictures.voice, get_process_delta_time() * 1.6))
+			var since: float = (t - s.typing) / BREAK
+			broken = minf(1.0, since / 0.6) if since < 1.0 else maxf(CRACKLE, 1.0 - 2.0 * (since - 1.0))
+	_pictures.voice = move_toward(_pictures.voice, talks, delta * 2.5)
+	_glitch = maxf(broken, move_toward(_glitch, 0.06 * _pictures.voice, delta * 1.6))
 	_screen.material.set_shader_parameter("glitch", _glitch if on else 0.0)
 	_screen.material.set_shader_parameter("time", _time)
 	_ui.queue_redraw()
@@ -243,15 +228,11 @@ func _fit() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not busy() or event.is_action_pressed("ui_cancel"):  # Esc pauses
+	if not busy() or not event is InputEventMouseButton or not event.pressed:
 		return
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE] and t > DEAF and steps[0].show != GAME:
-			_next()
-		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
-		skip()
-		get_viewport().set_input_as_handled()
+	if event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE] and t > DEAF and steps[0].show != GAME:
+		_next()
+	get_viewport().set_input_as_handled()
 
 
 func _draw_ui() -> void:
@@ -298,4 +279,4 @@ func _draw_line(s: Dictionary) -> void:
 		y += UI.SPEECH_H
 	if not talking and fmod(_time, 0.8) < 0.5:
 		UI.big(_ui, box.end - Vector2(28, 17), ">", cast.color)
-	UI.text_centered(_ui, box.get_center().x, box.end.y + 4, "CLICK: NEXT     SPACE: SKIP", UI.STEEL)
+	UI.text_centered(_ui, box.get_center().x, box.end.y + 4, "CLICK: NEXT", UI.MIST)

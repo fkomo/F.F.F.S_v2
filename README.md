@@ -40,7 +40,11 @@ puts the light out, and every hole you shoot into its shell lets some out).
 
 Bring the boss down and pick your reward; then your ship flies off the top of the screen, a short scene tells how the
 story goes on, and the next stage begins. **Nothing is repaired on the way**: your ship arrives with the damage it has, and with its
-weapons and ammo. The game ends when your ship is destroyed; a restart begins at the stage you reached, with a new ship.
+weapons and ammo.
+
+**You have three lives**, shown at the top left. A defeat takes one and starts the stage again, in a new ship with the weapons and ammo
+you began the stage with. When none is left the game is over, and the next one begins at the very start. Very rarely a destroyed enemy
+leaves a golden crate: one more life.
 
 ![The eight stages](docs/screens/stages.png)
 
@@ -61,12 +65,12 @@ Every stage plays by its own rules:
 ### The story
 
 One night hundreds of lights fall into the sea. You are **Wren**, the only pilot who got off the ground, and **Lighthouse** is the voice
-on the radio that is left to talk to. Before every stage there is a scene of a few lines, and they notice what state your ship is in. Read on with a
-click, or skip the scene with Space. (All of it, with spoilers: [docs/story-design.md](docs/story-design.md).)
+on the radio that is left to talk to. Before every stage there is a scene of a few lines, and they notice what state your ship is in. Every line
+waits until you click. (All of it, with spoilers: [docs/story-design.md](docs/story-design.md).)
 
 ### Again, and harder
 
-The last boss isn't the end. After it the run starts over at the ocean with the ship you have, and the enemies are harder every time: LOOP 2, LOOP 3
+The last boss isn't the end. After it the run starts over at the ocean with the ship and the lives you have, and the enemies are harder every time: LOOP 2, LOOP 3
 and so on. They come in another paint, their hulls and shields hold more, they shoot faster and attack more often, and extra fighters join their formations.
 
 **A gun that glows all the time is another weapon.** Yellow fires a fan of five, green a long burst, orange a shell at the place where
@@ -82,12 +86,13 @@ you are now (leave the marked circle), cyan a missile. Shoot that gun off, and t
 | A / D | dash left / right |
 | E | ram boost: spend your whole shield on a charge straight through whatever is ahead |
 | Esc | pause menu: resume, volume, screen (window or full screen), ship, stage, loop, restart, exit |
-| click / Space | in a story scene: next line / skip the scene |
+| click | in a story scene: the next line |
 | Q (hold) | cheat-wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off. The outer ring sends in the numbered enemy formation you click, in place of the one on screen; point at one to see what is in it. The two buttons in the middle call a boss: above the stage's own, below its alternate one, which you meet no other way. It comes once the wave on screen is gone |
 
 Your ship is the Classic or the Talon, a violet flying wing: pick it in the pause menu under SHIP. The new one
-flies after a restart. Under STAGE and LOOP you pick which stage to play, and in which loop; the run starts there when you leave the menu. SCREEN switches
-between a 1920 x 1080 window and full screen; the game restarts when you leave the menu and remembers the choice. On a wide, ultrawide or tall screen the battlefield
+flies after a restart. RESTART begins the stage again, but costs a life like a defeat. Under STAGE and LOOP you pick which stage to play, and in which loop; a new
+run, with three lives and the weapons of the start, begins there when you leave the menu. SCREEN switches between a 1920 x 1080 window and full screen; the stage
+begins again when you leave the menu, which costs no life, and the game remembers the choice. On a wide, ultrawide or tall screen the battlefield
 simply grows to fill it, with no black bars.
 
 ## Core mechanics
@@ -181,6 +186,7 @@ You start with the gun and the rocket. Destroyed enemies sometimes drop a crate;
 - **Repair crate** (green cross): regrows part of what your ship has lost.
 - **Tier case** (rare): raises your primary (yellow) or secondary (cyan) by a
   tier, up to three. Once your secondary is at tier three, you get a different secondary weapon instead.
+- **Golden crate** (very rare): one more life, up to nine.
 
 | Weapon | Tier 2 | Tier 3 |
 |---|---|---|

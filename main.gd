@@ -3,7 +3,8 @@ extends Node2D
 ## weapon per slot, no switching; see WEAPONS), the stages of a run (stages/stages.gd: each its own
 ## scrolling background and rules; WAVES_PER_STAGE waves, its boss, the ship flies off, a scene of the story
 ## (story.gd), the next one; after the last the first again, harder: stages/loops.gd), asteroids in space (rock.gd),
-## shots both ways, enemy spawner (most ships are enemy.gd, MINDS lists those with a script of their own), debris, explosions, crates (ammo, weapons, tiers), game over + restart,
+## shots both ways, enemy spawner (most ships are enemy.gd, MINDS lists those with a script of their own), debris, explosions, crates (ammo, weapons, tiers),
+## lives (a defeat takes one and starts the stage again, with none left the whole game: restart),
 ## moves (A / D dash left / right, E ram boost), timed power-ups (POWERS), repair crates and scrap,
 ## Esc pause menu (menu.gd), hold Q for the cheat-wheel (cheat.gd).
 ## Effects: particles (sparks, chips, smoke), muzzle flashes, tracers, explosions and the laser are
@@ -104,7 +105,11 @@ const WEAPON_DROP := 0.06
 const TIER_DROP := 0.04
 const POWER_DROP := 0.12
 const REPAIR_DROP := 0.12
+const LIFE_DROP := 0.01  # about one in three stages
 const REPAIR_BOX := 0.15  # a repair crate regrows this share of the ship's pixels
+const LIVES := 3  # ships a run begins with
+const LIVES_MAX := 9
+const DEFEAT_WAIT := 0.6  # s after a defeat before a click restarts: it may still be one meant to fire
 const SCRAP_AREA := 300  # px of torn-off piece (its box) per piece of scrap
 const SCRAP_MAX := 6  # pieces from one part
 const SCRAP_HEAL := 3  # px a piece regrows
@@ -212,6 +217,11 @@ static var ship := "CLASSIC"  # key into PLAYER_SHIPS, picked in the pause menu;
 var flown := ship  # the one this run started with
 static var stage: String = Stages.ORDER[0]  # where a restart begins: the stage reached, or one picked in the pause menu
 static var loop := 1  # ... and the time round: after the last stage the run starts over, harder (stages/loops.gd)
+static var again := {}  # what a restart of the stage goes on with: lives, kills, slots, ammo (_hand_over). Empty: a new run
+var due := []  # [stage, loop] a restart begins with unless others are picked: those being played, the next once the boss is down
+var begun := {}  # slots and ammo as the stage began: what the next ship gets after a defeat
+var lives := LIVES  # with the ship that flies
+var _down_t := 0.0  # s since it was destroyed
 var level := ""  # the stage being played
 var rules: Dictionary  # its rules, Stages.rules(level)
 var scroll := 0.0  # px the background has moved down since the stage began
@@ -330,6 +340,9 @@ const MUZZLE_TIME := 0.07
 
 
 func _ready() -> void:
+	for k in again:
+		set(k, again[k])
+	again = {}
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN  # can't leave the window; menu.gd frees it
 	ground = ColorRect.new()  # oversized so screen shake never shows its edge
 	ground.position = Vector2(-8, -8)
@@ -352,7 +365,7 @@ func _ready() -> void:
 	player.target = player.position
 	player.bounds = Rect2(Vector2.ZERO, VIEW)
 	_add_body(player)
-	player.destroyed.connect(func(_p: Vector2): Sfx.play("game_over"))
+	player.destroyed.connect(_on_player_destroyed, CONNECT_ONE_SHOT)
 	distort = ColorRect.new()
 	distort.size = VIEW
 	distort.z_index = 1  # bends ships and ground; fx, added after it, glows undisturbed on top
@@ -452,6 +465,7 @@ func _enter(name: String) -> void:
 	boss = null
 	cleared = false
 	rock_max = 0
+	_keep()
 	if _alive():
 		player.away = false
 		player.settle()
@@ -465,6 +479,41 @@ func _enter(name: String) -> void:
 		overheated = false
 
 
+## From here on a restart begins here, with what the ship carries now.
+func _keep() -> void:
+	due = [stage, loop]
+	begun = {"slots": slots.duplicate(true), "ammo": ammo.duplicate()}
+
+
+func _on_player_destroyed(_pos: Vector2) -> void:
+	lives -= 1
+	Sfx.play("game_over")
+
+
+## The stage again, with a new ship; without lives a new run from the very start.
+func restart() -> void:
+	_hand_over()
+	get_tree().reload_current_scene()
+
+
+## Leaves the game that comes after a restart what it goes on with.
+func _hand_over() -> void:
+	again = {}
+	if picked():
+		return
+	if lives > 0:
+		again = {"lives": lives, "kills": kills}.merged(begun)
+	else:
+		stage = Stages.ORDER[0]
+		loop = 1
+		story.told = ""  # the title and the first scene again
+
+
+## Another stage or loop is picked in the pause menu: a restart is a new run there.
+func picked() -> bool:
+	return [stage, loop] != due
+
+
 ## Fighting goes on: no scene of the story on the screen and the ship not on its way out.
 func _fighting() -> bool:
 	return not story.busy() and not cleared
@@ -472,7 +521,8 @@ func _fighting() -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not _alive():
-		get_tree().reload_current_scene()
+		if _down_t > DEFEAT_WAIT:
+			restart()
 	elif event is InputEventKey and event.pressed and not event.echo and _alive() and _fighting():
 		match event.physical_keycode:
 			KEY_A: _move(player.dash(Vector2.LEFT), "rocket")
@@ -498,6 +548,8 @@ func _process(delta: float) -> void:
 	for s in slots:
 		s.cooldown -= delta
 	_update_powers(delta)
+	if not _alive():
+		_down_t += delta
 	scroll += rules.scroll * delta
 	if _alive() and not player.away:
 		if player.dashing:
@@ -629,22 +681,21 @@ func _leave(delta: float) -> void:
 		return
 	if player.position.y > -player.H:
 		return
-	player.settle()  # the story shows it as it will go on
+	player.settle()  # some lines of the story depend on what is still missing then
 	if not _alive():  # burnt down at the last moment
 		return
 	cleared = false
 	player.away = false
 	player.position.y = -1000.0  # out of sight until the next stage puts it back
 	player.set_process(false)
-	var next := Stages.after(level)
-	var turn := loop
-	if next == "":
-		next = Stages.ORDER[0]
-		turn += 1
-	story.leave(next, turn, func():
-		loop = turn
+	stage = Stages.after(level)
+	if stage == "":
+		stage = Stages.ORDER[0]
+		loop += 1
+	_keep()
+	story.leave(stage, loop, func():
 		player.set_process(true)
-		_enter(next))
+		_enter(stage))
 
 
 ## Picks a formation, not the last one again.
@@ -1159,6 +1210,8 @@ func _on_enemy_destroyed(pos: Vector2) -> void:
 		pickups.append(c)
 	elif roll < AMMO_DROP + WEAPON_DROP + TIER_DROP + POWER_DROP + REPAIR_DROP:
 		pickups.append(_crate("repair", pos))
+	elif roll < AMMO_DROP + WEAPON_DROP + TIER_DROP + POWER_DROP + REPAIR_DROP + LIFE_DROP and lives < LIVES_MAX:
+		pickups.append(_crate("life", pos))
 
 
 ## The boss is down: a repair, a tier or a new weapon.
@@ -1214,7 +1267,7 @@ func _weapon_case(names: Array, pos: Vector2) -> Dictionary:
 
 
 ## A crate at pos, within reach of the player. kind: "ammo", "weapon" (weapon, tier and rounds say what
-## is inside), "tier" (upgrades the weapon in slot), "power" (a power-up), "repair" (amount: share of the
+## is inside), "tier" (upgrades the weapon in slot), "power" (a power-up), "life" (one more), "repair" (amount: share of the
 ## ship), "gamble" (shows a weapon you don't carry) or "keep" (the weapon you have). choice: its label if it is one of
 ## several to choose from (_lay_out). wait: s until it can be picked up, left: s it lasts.
 func _crate(kind: String, pos: Vector2) -> Dictionary:
@@ -1249,6 +1302,11 @@ func _open(c: Dictionary) -> bool:
 				return false
 			player.repair(ceili(Array(player.total).reduce(func(a, n): return a + n, 0) * c.amount))
 			toast = {"text": "REPAIRED", "t": TOAST_TIME}
+		"life":
+			if lives >= LIVES_MAX:
+				return false
+			lives += 1
+			toast = {"text": "+1 LIFE", "t": TOAST_TIME}
 		"gamble":
 			_offer_swap(_weapon_case(WEAPONS.keys().filter(func(n): return slots.all(func(s): return s.weapon != n)), c.pos))
 		"keep":
@@ -1294,6 +1352,7 @@ func _crate_color(c: Dictionary) -> Color:
 		"tier": return UI.YELLOW if c.slot == PRIMARY else UI.CYAN
 		"power": return POWERS[c.power].color
 		"repair": return UI.GREEN
+		"life": return UI.CYAN
 		"gamble": return Color("b55cff")
 	return Color("6b7d52")
 
@@ -3184,7 +3243,7 @@ func _draw_hud() -> void:
 
 	# top left: status
 	var hc := UI.GREEN if hull > 0.5 else (UI.YELLOW if hull > 0.25 else UI.RED)
-	var s := UI.frame(hud, Rect2(6, 6, 178, 58), UI.CYAN, hc if hull > 0.25 or blink else UI.SLATE)
+	var s := UI.frame(hud, Rect2(6, 6, 178, 70), UI.CYAN, hc if hull > 0.25 or blink else UI.SLATE)
 	for row in 2:
 		var y := s.position.y + 7 + row * 20
 		var k := sh if row == 0 else hull
@@ -3196,6 +3255,12 @@ func _draw_hud() -> void:
 		UI.text(hud, Vector2(s.end.x - 4 - UI.text_width(v), y), v, col)
 	hud.draw_rect(Rect2(s.position.x + 4, s.position.y + 20, s.size.x - 8, 1), Color.BLACK)  # row divider
 	hud.draw_rect(Rect2(s.position.x + 4, s.position.y + 21, s.size.x - 8, 1), Color(UI.STEEL, 0.35))
+	var lc := UI.CYAN if lives > 1 else (UI.YELLOW if lives == 1 else UI.RED)  # and under both the lives
+	var ly := s.position.y + 41
+	UI.text(hud, Vector2(s.position.x + 4, ly), "LIVES", UI.MIST)
+	for i in lives:
+		UI.icon(hud, Vector2(s.position.x + 40 + i * 10, ly), "ship", lc)
+	UI.text(hud, Vector2(s.end.x - 4 - UI.text_width(str(lives)), ly), str(lives), lc)
 
 	# below it: what runs out, power-ups and the cooldown of the dash
 	var rows := []
@@ -3204,7 +3269,7 @@ func _draw_hud() -> void:
 	for n in powers:
 		rows.append([n, powers[n] / POWERS[n].time, POWERS[n].color])
 	for i in rows.size():
-		var y := 73 + i * 13
+		var y := 85 + i * 13
 		UI.gauge(hud, Vector2(10, y - 1), 8, rows[i][1], rows[i][2], 4, 6)
 		UI.text(hud, Vector2(56, y), rows[i][0], rows[i][2])
 
@@ -3260,12 +3325,15 @@ func _draw_hud() -> void:
 		UI.text_centered(hud, VIEW.x / 2, ty + 6, toast.text, UI.YELLOW)
 
 	if not alive:
-		s = UI.frame(hud, Rect2(VIEW.x / 2 - 163, VIEW.y / 2 - 43, 326, 88), UI.RED, UI.RED if blink else UI.SLATE)
+		s = UI.frame(hud, Rect2(VIEW.x / 2 - 163, VIEW.y / 2 - 47, 326, 94), UI.RED, UI.RED if blink else UI.SLATE)
 		UI.stripes(hud, Rect2(s.position.x + 4, s.position.y + 4, s.size.x - 8, 4), UI.YELLOW, Color.BLACK)
-		UI.big_centered(hud, s.get_center().x, s.position.y + 14, "SHIP DESTROYED", UI.ORANGE, 2, UI.RED, true)
+		UI.big_centered(hud, s.get_center().x, s.position.y + 14, "SHIP DESTROYED" if lives > 0 else "GAME OVER", UI.ORANGE, 2, UI.RED, true)
+		var left := "%d %s LEFT" % [lives, "LIFE" if lives == 1 else "LIVES"] if lives > 0 else "NO LIVES LEFT"
+		UI.text_centered(hud, s.get_center().x, s.position.y + 38, left, UI.YELLOW)
 		var cap := "LMB"
-		var lw := UI.text_width("  RESTART") + UI.text_width(cap) + 8
+		var does := "  RESTART STAGE" if lives > 0 else "  NEW GAME"
+		var lw := UI.text_width(does) + UI.text_width(cap) + 8
 		var lx := floorf(s.get_center().x - lw / 2.0)
-		UI.keycap(hud, Vector2(lx, s.position.y + 46), cap, blink)
-		UI.text(hud, Vector2(lx + UI.text_width(cap) + 8, s.position.y + 49), "  RESTART", UI.MIST)
+		UI.keycap(hud, Vector2(lx, s.position.y + 51), cap, blink and _down_t > DEFEAT_WAIT)
+		UI.text(hud, Vector2(lx + UI.text_width(cap) + 8, s.position.y + 54), does, UI.MIST)
 		UI.stripes(hud, Rect2(s.position.x + 4, s.end.y - 8, s.size.x - 8, 4), UI.YELLOW, Color.BLACK)

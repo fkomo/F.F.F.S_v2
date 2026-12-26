@@ -64,7 +64,7 @@ glass (`10121e`).
 | Bold | `big()` | 9 high, width varies | A-Z 0-9 `- . : ! < >` | weapon names, buttons, titles |
 | Counter | `lcd()` | bold, 2x by default | as bold | kills; unlit 8s glow behind the digits |
 | Speech | `speech()` | capitals 7 high, small letters 5, tails 2 below; every letter as wide as it is drawn | A-Z a-z 0-9 `. , : ! ? ' " -` and a long dash | what is said in the story, nothing else |
-| Icon | `icon()` | 7 x 7 | `ICONS` | shield, hull, skull, heat |
+| Icon | `icon()` | 7 x 7 | `ICONS` | shield, hull, skull, heat, ship (a life) |
 | Weapon icon | `icon13()` | 13 x 13 | `ICONS13`, one palette letter per pixel (`PAL13`) | weapons, crates and power-ups; has its own colours and dark outline |
 
 - A character missing from a font raises no error, it just isn't drawn. Add it to `GLYPHS`, `BIG` or, for speech, `SMALL`.
@@ -95,28 +95,29 @@ cut, and an optional status lamp in the top rim. Leave at least 4 px free above 
 | `slot()` | recessed plate: weapon icon well, menu buttons. Lit = filled with the colour |
 | `gauge()` | bar of `n` segments, `n * (bw + 1) + 3` px wide, with a tick ruler below. Any value above 0 lights at least one segment |
 | `keycap()` | keyboard / mouse key, 13 px high; returns its width |
-| `crate()` | armored case, 21 x 23: steel with two colour bands and a 13 x 13 icon in a dark window; the ammo box is olive with stencil stripes. Drawn in the world, not on the HUD |
+| `crate()` | armored case, 21 x 23: steel with two colour bands and a 13 x 13 icon in a dark window; the ammo box is olive with stencil stripes, the case with a life golden (`CASES`). Drawn in the world, not on the HUD |
 | `stripes()` | hazard stripes, only on full-stop panels (pause, death) |
 
 ## 5. HUD layout
 
-Every frame sits 6 px from the screen edge and is 58 px high, which leaves 42 px of content. The kills frame is the
-one exception: 70 px, for the stage's name under its BOSS bar, and 82 px from the second loop on, for LOOP n under that.
+Every frame sits 6 px from the screen edge and is 58 px high, which leaves 42 px of content. The two in the upper corners are
+the exception: 70 px, for the lives under the hull and for the stage's name under the BOSS bar. The kills frame has 82 px from the
+second loop on, for LOOP n under that.
 
 | Frame | Place | Width | Accent | Content |
 |---|---|---|---|---|
-| Status | top left | 178 | cyan | shield and hull: icon, 16 segments, number |
+| Status | top left | 178 | cyan | shield and hull: icon, 16 segments, number; under them LIVES, a small ship for each, number |
 | Kills | top right | 138 | yellow | skull, 5-digit counter, BOSS bar (`WAVES_PER_STAGE` segments, one per wave launched: when it is full, the boss comes), the stage's name in mist, from the second loop on LOOP n in orange |
 | Running down | under the status frame, no frame | - | each its own | DASH while the dash cools down, then each power-up: 8 segments and its name |
 | Boss | top centre, boss fight only | 346 | red | boss hull and shield: icon, 40 segments, number |
 | Primary | bottom left | 182 | weapon | weapon block, type word |
 | Secondary | bottom right | 232 | weapon | weapon block, ammo readout |
 | Pickup | top centre (under the boss bar), 2 s after a weapon or tier case | 232 | weapon | weapon block, what happened (TIER UP, ROCKET DROPPED) |
-| Death | middle, 88 high | 326 | red | SHIP DESTROYED, LMB RESTART |
+| Death | middle, 94 high | 326 | red | SHIP DESTROYED, 2 LIVES LEFT, LMB RESTART STAGE; after the last life GAME OVER, NO LIVES LEFT, LMB NEW GAME |
 
-Two-row frames (status, boss) put their rows 20 px apart, the first 7 px down, with a divider between.
+Two bars in a frame (status, boss) are 20 px apart, the first 7 px down, with a divider between. The lives follow 14 px below the hull.
 
-An ammo box, a repair crate or a power-up only shows a line of small yellow text in the same place (ROCKET +5).
+An ammo box, a repair crate, a power-up or a life only shows a line of small yellow text in the same place (ROCKET +5).
 
 **Weapon block** (`_hud_weapon`), left to right:
 - a 34 x 34 icon well in the weapon's colour, with the 13 x 13 icon at 2x;
@@ -154,6 +155,7 @@ Motion means "look here", so a healthy ship's HUD is still apart from the tier b
 |---|---|
 | hull at 50 % or less | hull bar, number and lamp turn yellow |
 | hull at 25 % or less | they turn red; the bar and lamp blink |
+| one life left | LIVES turns yellow; with none it is a red 0 |
 | boss fight | boss frame appears; the steel BOSS label blinks red and its bar turns full red |
 | no ammo in the secondary | count and lamp blink red |
 | no drone left | lamp blinks red |
@@ -164,7 +166,7 @@ Motion means "look here", so a healthy ship's HUD is still apart from the tier b
 | crates to choose from (the boss's reward) | its label under each: FULL REPAIR, TIER UP, RANDOM WEAPON; then TAKE or KEEP and the weapon, with TIER n under it |
 | an enemy's gun that is another weapon (later loops) | a steady light in its colour on the muzzle |
 | crate on the ground | glow and ring in its colour, blinking frame; a swapped-out weapon's ring runs down over its 4 s |
-| ship destroyed | death panel; its lamp and LMB key blink |
+| ship destroyed | death panel; its lamp blinks, and its LMB key too as soon as a click counts (after 0.6 s, `DEFEAT_WAIT`) |
 
 HUD blinking is 0.2 s on, 0.2 s off (`blink` in `_draw_hud`). Use that one flag, so everything blinks
 together.
@@ -183,14 +185,16 @@ together.
   also takes Left / Right, the wheel, or a click on its bar.
 - SCREEN shows WINDOW or FULL (borderless, over the whole screen) and switches with Left / Right, the wheel, Enter
   or a click. The field's size, and so where everything is, changes with it, so it only takes effect by a restart: the
-  line under PAUSED says NEW SCREEN: RESUME RESTARTS, and leaving the menu then restarts in the new mode. It is saved
+  line under PAUSED says NEW SCREEN: RESUME RESTARTS, and leaving the menu then restarts the stage in the new mode, without costing a life. It is saved
   for the next run; the game starts in a 1920 x 1080 window (not resizable), and leaving full screen goes back to it,
   centred.
 - SHIP shows the chosen player ship and switches it with Left / Right, the wheel, Enter or a click. The line under PAUSED
   says NEW SHIP AFTER RESTART while it isn't the one flying.
 - STAGE works the same way through the stages in their order (`Stages.ORDER`), and LOOP through the loops of a run (1 to 9, `LOOPS`),
   for testing. The line under PAUSED says NEW STAGE: RESUME RESTARTS while they aren't the ones being played, and leaving the menu
-  then restarts there, with the scene of the story that leads to it. These restart notices are yellow; the usual line is steel.
+  then begins a new run there, with the scene of the story that leads to it. These restart notices are yellow; the usual line is steel.
+- RESTART begins the stage again and shows in yellow what comes of it: -1 LIFE, or NEW GAME if none is left then. It shows nothing when it costs
+  nothing: after a defeat, which took one already, and with another stage or loop picked.
 - Sounds: `menu_move` when the selection or volume changes, `menu_select` on opening and activating.
 - The controls list (`HELP`) is the **only** place that names LMB and RMB during play. Update it
   whenever controls change.
@@ -217,7 +221,7 @@ outline and says COMING, and the HUD's BOSS bar fills when play goes on. Until t
 - **Talk box**: 464 x 60 in the colour of who speaks, 8 px from the sides. On the left their 48 x 48 portrait; next to it their name in bold
   with five little bars that dance while they talk, and under it the words in white, typed out, 2 rows as a rule and 3 at most. A `>` in the
   lower right corner blinks once the line is complete.
-- **Hint** under the box, in steel: CLICK: NEXT, SPACE: SKIP. It is the only place in the game that tells it.
+- **Hint** under the box, in mist, since nothing goes on without it: CLICK: NEXT. It is the only place in the game that tells it.
 - The Zenith speaks in capitals, its rows twitch a pixel now and then, and the picture flickers a little.
 - **Title**: F.F.F.S five times as big in yellow over orange, over the first picture. **The stage's name**: twice as big in white over
   mist, on black, with STAGE n in steel under it and, from the second loop on, LOOP n in orange over it.

@@ -79,6 +79,7 @@ const ICONS := {
 	"hull": "0011100001110011111111111111111111001110000111000",
 	"skull": "0111110111111110010011001001111111101111100101010",
 	"heat": "0001000001100000111000111110111011111000110111110",
+	"ship": "0001000000100000111000011100011111011111111010101",
 }
 
 
@@ -246,6 +247,9 @@ const ICONS13 := {
 	"repair": [".............", "....kkkkk....", "....kgggk....", "....kgggk....", ".kkkkgggkkkk.",
 		".kgggggggggk.", ".kgggwwwgggk.", ".kgggggggggk.", ".kkkkgggkkkk.", "....kgggk....",
 		"....kgggk....", "....kkkkk....", "............."],
+	"life": ["......k......", ".....kbk.....", ".....kwk.....", "....kwcwk....", "....kwcwk....",
+		"....kwcwk....", "...kbwwwbk...", "..kbwwcwwbk..", ".kbwwtctwwbk.", "kbbwttcttwbbk",
+		"kkkkttwttkkkk", "....kckck....", ".....k.k....."],
 	"gamble": ["....kkkkk....", "...kPPPPPk...", "..kPPvvvPPk..", "..kPPkkkPPk..", "..kkkk.kPPk..",
 		"......kPPPk..", ".....kPPPk...", "....kPPPk....", "....kPPk.....", "....kkkk.....",
 		"....kPPk.....", "....kPPk.....", "....kkkk....."],
@@ -283,22 +287,25 @@ static func icon13(ci: CanvasItem, pos: Vector2, name: String, s := 1, col := WH
 				ci.draw_rect(Rect2(pos + Vector2(x, y) * s, Vector2(s, s)), c)
 
 
+# What a crate is made of, if not steel: [body, edges]
+const CASES := {"ammo": [Color("4a5a3a"), Color("2e3824")], "life": [Color("c98f2e"), Color("6b4316")]}
+
+
 ## Armored case centred on p, 21x23: riveted steel, bands in col, an ICONS13 icon in a dark window.
-## The ammo box is olive with stencil stripes. lit: blink frame around it.
+## The ammo box is olive with stencil stripes, the one with a life golden. lit: blink frame around it.
 static func crate(ci: CanvasItem, p: Vector2, name: String, col: Color, lit: bool) -> void:
 	p = p.floor() - Vector2(10, 11)
-	var olive := name == "ammo"
-	var edge := Color("2e3824") if olive else Color("2a2f3a")
+	var made: Array = CASES.get(name, [Color("4d5866"), Color("2a2f3a")])
 	ci.draw_rect(Rect2(p + Vector2(4, 8), Vector2(21, 23)), Color(0, 0, 0, 0.3))  # shadow
 	ci.draw_rect(Rect2(p + Vector2(0, 1), Vector2(21, 21)), INK)
 	ci.draw_rect(Rect2(p + Vector2(1, 0), Vector2(19, 23)), INK)
-	ci.draw_rect(Rect2(p + Vector2(1, 1), Vector2(19, 21)), Color("4a5a3a") if olive else Color("4d5866"))
-	ci.draw_rect(Rect2(p + Vector2(1, 20), Vector2(19, 2)), edge)
+	ci.draw_rect(Rect2(p + Vector2(1, 1), Vector2(19, 21)), made[0])
+	ci.draw_rect(Rect2(p + Vector2(1, 20), Vector2(19, 2)), made[1])
 	ci.draw_rect(Rect2(p + Vector2(1, 1), Vector2(19, 3)), col)
 	ci.draw_rect(Rect2(p + Vector2(1, 18), Vector2(19, 2)), col)
-	ci.draw_rect(Rect2(p + Vector2(1, 4), Vector2(19, 1)), edge)
+	ci.draw_rect(Rect2(p + Vector2(1, 4), Vector2(19, 1)), made[1])
 	ci.draw_rect(Rect2(p + Vector2(3, 5), Vector2(15, 13)), Color("10121e"))
-	if olive:
+	if name == "ammo":
 		for x in range(1, 19, 4):
 			ci.draw_rect(Rect2(p + Vector2(x, 1), Vector2(2, 3)), YELLOW)
 	for r in [Vector2(2, 2), Vector2(18, 2), Vector2(2, 19), Vector2(18, 19)]:  # rivets

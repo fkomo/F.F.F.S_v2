@@ -63,8 +63,9 @@ back to the ocean.
 - **Few lines**: 2 to 5 a picture. A line is one thought, at most two rows of 64 letters; three rows are the limit.
 - **They name what they see**, never the game's names: a star, a crystal, a black wing, a knot, a ring. No boss names, no "stage",
   "wave" or "loop", no buttons.
-- **It fits what was just played.** The line after a boss is about that boss, the last one points at the next. So nobody needs the
-  story to play, and nobody is stopped by it.
+- **It fits what was just played.** The line after a boss is about that boss, the last one points at the next. Nobody needs the
+  story to play.
+- **Every line is worth its click**: it waits for one, and a scene can't be skipped as a whole. One that adds nothing goes.
 - **The ship is what it is.** A line can come in three versions, `whole`, `hurt` and `torn`, for a ship without damage, with some
   (from 3 % of its pixels), or with a lot (from 35 %). Don't claim anything about the ship in a line that has only one.
 - Only what somebody in the scene can know: Lighthouse sees the coast, hears the radio and has no idea of the loops.
@@ -75,15 +76,17 @@ back to the ocean.
 
 - After a boss the ship flies off, the game fades into dots, and the scene starts: one picture after another, each with its lines,
   then the name of the stage on black, then the stage. A run that starts goes the same way without a ship flying off, and the
-  first one after opening the game begins with the title.
-- A line is typed at 45 letters/s (`TYPING`), stays long enough to read (`READING`) and goes on by itself.
-- **A click** goes on to the next line at once. **Space or Enter** skips the rest of the scene to the stage's name, and once more
-  into the stage. Esc pauses. The wheel and the flying keys do nothing, and a click in the first 0.3 s of a line (`DEAF`) doesn't
-  count, so nothing is skipped by accident out of a fight.
+  first one after opening the game, or after the last life is lost, begins with the title. F.F.F.S is a working title.
+- A line is typed at 45 letters/s (`TYPING`) and **stays until the player clicks**, however long that takes.
+- **A click**, with any button, goes on to the next line, also while one is still being typed. Nothing skips a whole scene: Esc pauses, all other
+  keys and the wheel do nothing. A click in the first 0.3 s of a line (`DEAF`) doesn't count, so nothing is skipped by accident out of a fight.
+- Only the title (3 s, `TITLE`), the stage's name (2.4 s, `CARD`) and the fades go on by themselves. A click cuts them short too, but for the fade out of
+  the game.
 - After a defeat only the stage's name comes, not the scene again (`told`). Picking another stage or loop in the pause menu plays the
   scene that leads there: the way to look at one.
-- **Endings of a line** (its third value in `script.gd`): `"static"`, the radio breaks up and cuts the speaker off; `"light"`,
-  everything goes white, and the next picture comes out of the white.
+- **Endings of a line** (its third value in `script.gd`): `"static"`, the radio breaks up and cuts the speaker off, for 0.9 s (`BREAK`); then a
+  crackle is left (`CRACKLE`), so that the line can be read for as long as it stays. `"light"`: at the click everything goes white, and the
+  next picture comes out of the white.
 
 How it looks: [`ui-design.md`](ui-design.md) section 8, story screens.
 
@@ -93,12 +96,13 @@ How it looks: [`ui-design.md`](ui-design.md) section 8, story screens.
   shaped screen shows more on every side, so the place goes on beyond the frame, but nothing that matters is out there.
 - The **talk box** covers what is below y = 196. What matters is above it.
 - The **place** is a shader (`story/<name>.gdshader` on `story/common.gdshaderinc`): every pixel from noise, few levels a channel and an
-  ordered dither (`crush`), like the stages' backgrounds. **Ships and wrecks** are drawn over it by `_paint_<name>` in
+  ordered dither (`crush`), like the stages' backgrounds. **Wrecks and pieces** that lie about are drawn over it by `_paint_<name>` in
   `pictures.gd`, from the game's own sprites, in four layers: far, far glow, near, near glow.
-- **The player's ship is the real one**, the picked one with every hole it has, trailing smoke when hurt. The wreck in `wreck` is made
-  from the same ship, long after it went down (`_rust`).
-- A picture moves and changes with the talk: `told` runs from 0 to 1 over its lines (the wing takes the sun, the ship flies into the
-  heart). `voice` rises while the Zenith speaks (its eye opens in the moon).
+- **The player's ship is in none of them.** Only `wreck` shows one, because its lines are about it: the picked ship, long after it went
+  down (`_rust`).
+- A picture moves and changes with the talk: `told` runs from 0 to 1 over its lines (the wing takes the sun, the heart breaks open).
+  `voice` rises while the Zenith speaks (its eye opens in the moon).
+- It may stay up for minutes: what moves goes round for ever, or slows down before it is gone (`_drift`).
 - Pictures in `FRONTS` draw a second time, only what stands in front of the wrecks: roofs, clouds, dunes.
 
 ## 7. Changing it
@@ -108,8 +112,8 @@ How it looks: [`ui-design.md`](ui-design.md) section 8, story screens.
   doesn't list comes from the loop before.
 - **A speaker**: a row in `CAST` (frame colour, pitch of the voice) and a 48 x 48 portrait in `tools/gen_story.py`, saved under the name in
   small letters. Reimport.
-- **A picture**: a shader with the uniforms of `common.gdshaderinc`, `_paint_<name>` in `pictures.gd` (add the name to `FRONTS` if
-  something stands in front), and the name in a scene.
+- **A picture**: a shader with the uniforms of `common.gdshaderinc`, the name in a scene, and, if something lies about in it, `_paint_<name>` in
+  `pictures.gd` (add the name to `FRONTS` if something stands in front of that).
 
 Then run the tests, look at the scene in the game (pause menu, STAGE and LOOP), and retake `docs/screens/story.png` if one of its nine
 pictures changed.
@@ -118,6 +122,6 @@ pictures changed.
 
 - [ ] The scene fits the boss before it and the stage after it, in every loop it plays in.
 - [ ] Lines follow section 4; said out loud they sound like the one who says them.
-- [ ] Looked at in the running game: with a whole and a torn ship, with both ships, at 960 x 540 and on a wide and a tall screen.
-- [ ] Clicking through it fast and letting it run both work.
+- [ ] Looked at in the running game, at 960 x 540 and on a wide and a tall screen; with a whole, a hurt and a torn ship if a line changes with it.
+- [ ] Clicking through it fast works, and the picture still holds after a line has stood there for two minutes.
 - [ ] All three test suites pass.
