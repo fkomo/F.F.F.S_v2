@@ -180,7 +180,7 @@ func _draw_ui() -> void:
 		var edge: Color = UI.YELLOW if w.slot == main.PRIMARY else UI.CYAN
 		var a := _wedge(i, names.size(), R_IN, R_OUT, i == sel, edge if carried or i == sel else UI.SLATE, 2.0 if carried else 1.0)
 		var at := (CENTER + Vector2.from_angle(a) * R_ICON).round()
-		UI.icon13(_ui, at - Vector2(13, 22), names[i], 2)
+		UI.pic(_ui, at - Vector2(0, 10), names[i])
 		UI.text_centered(_ui, at.x, at.y + 8, w.name.to_upper(), UI.WHITE if i == sel else UI.MIST)
 		for t in 3:  # tier pips
 			_ui.draw_rect(Rect2(at.x - 11 + t * 8, at.y + 19, 6, 4), edge if carried and t < slot.tier else UI.SLATE)
@@ -204,7 +204,7 @@ func _draw_ui() -> void:
 		var on: bool = main.powers.has(powers[i])
 		var col: Color = main.POWERS[powers[i]].color
 		var a := _wedge(i, powers.size(), R_HUB, R_POWER, i == sel_power, col if on or i == sel_power else UI.SLATE, 2.0 if on else 1.0)
-		UI.icon13(_ui, (CENTER + Vector2.from_angle(a) * (R_HUB + R_POWER) / 2.0).round() - Vector2(13, 13), powers[i], 2)
+		UI.pic(_ui, CENTER + Vector2.from_angle(a) * (R_HUB + R_POWER) / 2.0, powers[i])
 	if sel_power >= 0:
 		var p: String = powers[sel_power]
 		UI.text_centered(_ui, CENTER.x, CENTER.y - 4, p, main.POWERS[p].color)

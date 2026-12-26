@@ -1,7 +1,7 @@
 extends RefCounted
 ## Oldschool pixel UI kit shared by the HUD (main.gd), the pause menu (menu.gd) and the story scenes (story.gd): a built-in
-## 5x7 bitmap font (capitals only; with small letters for speech()), bold 9-px BIG font, 7x7 icons, 13x13 weapon icons, cut-corner/slanted shapes, blade frames, tier stars,
-## gauges, LCD counters, key caps, hazard stripes and weapon slots, all on whole viewport pixels.
+## 5x7 bitmap font (capitals only; with small letters for speech()), bold 9-px BIG font, 7x7 icons, icons of the weapons and
+## power-ups (pic()), 13x13 ones for crates and lives, cut-corner/slanted shapes, blade frames, tier stars, gauges, LCD counters, key caps, hazard stripes and weapon slots, all on whole viewport pixels.
 ## Colours: the Sweetie 16 palette.
 
 const INK := Color("1a1c2c")
@@ -206,67 +206,79 @@ static func icon(ci: CanvasItem, pos: Vector2, name: String, col: Color, s := 1)
 	_bits(ci, pos, name, col, Color(0, 0, 0, 0), s, true)
 
 
-# 13x13 colour icons by weapon name (and for crates), one PAL13 letter per pixel, "." = clear, X / x =
+# Icons of the weapons and power-ups, rendered by tools/gen_icons.py. It reads this list: each sheet has one cell for each name,
+# in this order. Cell size -> sheet: PIC_CARD for the cards after a boss, PIC_HUD for the HUD and the cheat-wheel.
+const PICS := ["Gun", "Rocket", "Laser", "Flamer", "Railgun", "Arc", "Flak", "Gravity", "Broadside", "Tailgun", "Mines", "Nova", "Drones",
+	"gamble", "POINTER", "INVULNERABLE", "SLOW TIME", "MAGNET", "REFLECTOR"]
+const PIC_CARD := 64
+const PIC_HUD := 30
+const PIC_SHEETS := {PIC_CARD: preload("res://icons/large.png"), PIC_HUD: preload("res://icons/small.png")}
+
+
+## The icon of a weapon or power-up centred on p, px big: PIC_HUD or PIC_CARD.
+static func pic(ci: CanvasItem, p: Vector2, name: String, px := PIC_HUD) -> void:
+	var cell := Vector2(px, px)
+	ci.draw_texture_rect_region(PIC_SHEETS[px], Rect2((p - cell / 2.0).floor(), cell), Rect2(Vector2(PICS.find(name) * px, 0), cell))
+
+
+# 13x13 colour icons for what is on a crate (by weapon or power-up, too), one PAL13 letter per pixel, "." = clear, X / x =
 # the colour passed to icon13 and a darker shade of it.
 const PAL13 := {"k": INK, "t": STEEL, "m": MIST, "w": WHITE, "y": YELLOW, "o": ORANGE, "r": RED,
 	"c": CYAN, "b": BLUE, "u": Color("b8742a"),
 	"e": Color("4a5a3a"), "h": Color("6b7d52"), "d": Color("33402a"),
 	"n": NAVY, "s": SLATE, "g": GREEN, "p": Color("5d275d"), "P": Color("b55cff"), "v": Color("e0b0ff")}
 const ICONS13 := {
-	"Gun": ["......k......", ".....kok.....", "....kwork....", "....kwork....", "....kwork....",
-		"...kkkkkkk...", "...kwyyyok...", "...kwyyyok...", "...kwyyyok...", "...kwyyuok...",
-		"...kkkkkkk...", "...kuoooukk..", "...kkkkkkk..."],
-	"Rocket": ["......k......", ".....krk.....", ".....krk.....", "....krrrk....", "....kwmtk....",
-		"....kwbtk....", "....kwmtk....", "...kkwmtkk...", "..krkwmtkrk..", ".krrkwmtkrrk.",
-		".kkkkkkkkkkk.", ".....yoy.....", "......o......"],
-	"Laser": ["..c...w...c..", "...c.cwc.c...", ".....cwc.....", ".....cwc.....", ".....cwc.....",
-		".....cwc.....", "....kcwck....", "...kkmwmkk...", "..ktmcwcmtk..", "..ktbcccbtk..",
-		"..ktmbbbmtk..", "..ktttttttk..", "...kkkkkkk..."],
-	"Flamer": ["......k......", ".....krk.....", ".....kok.....", "....korok....", "...kroyork...",
-		"..kroyyyork..", "..kroywyork..", ".kroyywyyork.", ".kroywwwyork.", ".kroywwwyork.",
-		"..kroywyork..", "...krooork...", "....kkkkk...."],
-	"Railgun": ["......w......", ".....PwP.....", "..kk.PwP.kk..", "..km..P..mk..", "..km.v.v.mk..",
-		"..kmv.P.vmk..", "..km.v.v.mk..", "..kmv.P.vmk..", "..km.v.v.mk..", "..kmt.P.tmk..",
-		"..kmtkkktmk..", "..ktttttttk..", "...kkkkkkk..."],
-	"Arc": ["......kkkk...", ".c...kwcck...", "....kwcck....", "...kwcck.....", "..kwcckkkk...",
-		"..kwwwwcck...", "...kkkwcck...", ".....kwck....", "....kwck.....", "...kwck......",
-		"..kwck...c...", "..kck........", "..kk........."],
-	"Flak": ["o.....y.....o", ".o....y....o.", "..y...o...y..", "....kkkkk....", "...krooork...",
-		"..kroyyyork..", "yo.koywyok.oy", "..kroyyyork..", "...krooork...", "....kkkkk....",
-		"..y...o...y..", ".o....y....o.", "o.....y.....o"],
-	"Gravity": ["...kkPppk....", "..kPPpkk.....", ".kPPpkkkkkk..", "kPPpkkpppppk.", "kPPpkwwwvvPpk",
-		"pPPpwkkkwvPpk", "pPPpwkkkwpPPp", "kpPvwkkkwpPPp", "kpPvvwwwkpPPk", ".kpppppkkpPPk",
-		"..kkkkkkpPPk.", ".....kkpPPk..", "....kppPkk..."],
-	"Broadside": [".............", ".....kkk.....", "....ktmtk....", "....ktmtk....", "..kkktmtkkk..",
-		"yokttmmmttkoy", "wyokmmwmmkoyw", "yokttmmmttkoy", "..kkktmtkkk..", "....ktmtk....",
-		"....ktmtk....", ".....kkk.....", "............."],
-	"Tailgun": ["...kkkkkkk...", "..ktmmmmmtk..", ".ktmmwwwmmtk.", ".ktmwbbbwmtk.", ".ktmmwwwmmtk.",
-		"..ktmmmmmtk..", "...kktktkk...", "....ktktk....", "....ktktk....", "....kkkkk....",
-		"....y...y....", "....o...o....", "....y...y...."],
-	"Mines": ["......m......", "..m..kkk..m..", "...kkttmkk...", "..kttttmmtk..", "..ktttttmtk..",
-		".ktttrrrttmk.", "mkttrrwrrttkm", ".ktttrrrtttk.", "..kstttttsk..", "..ksstttssk..",
-		"...kkssskk...", "..m..kkk..m..", "......m......"],
-	"Nova": ["....ccccc....", "..cc.....cc..", ".c...bbb...c.", ".c.bb...bb.c.", "c..b..k..b..c",
-		"c.b..kwk..b.c", "c.b.kwwwk.b.c", "c.b..kwk..b.c", "c..b..k..b..c", ".c.bb...bb.c.",
-		".c...bbb...c.", "..cc.....cc..", "....ccccc...."],
-	"Drones": ["...k.....k...", "..kmk...kmk..", "..kmk...kmk..", ".kmcmk.kmcmk.", ".kmmmk.kmmmk.",
-		".kk.kk.kk.kk.", "......k......", ".....kmk.....", ".....kmk.....", "....kmcmk....",
-		"....kmmmk....", "....kk.kk....", "............."],
+	"Gun": ["..m..m..m....", "..t..m..t....", ".smmmmmmms...", "..t..m..t....", "..t..m..t....",
+		".smmmmmmms...", ".kttttttts...", "ktmmmmmmtkuyo", "kttssssttkkkk", "ktmmmmmmtkuyo",
+		"kttyooyttkkkk", "kttttttttkuyo", ".kkkkkkkkk..."],
+	"Rocket": ["......w......", ".....kwk.....", ".....kmk.....", "..w..yyy..w..", ".kmk.wwm.kmk.",
+		".yyy.wwm.yyy.", ".wwm.rrr.wwm.", ".wwm.wwm.wwm.", ".rrrkwwmkrrr.", ".wwmtwwmtwwm.",
+		"twwmtwwmtwwmt", "tkokttottkokt", "..y...o...y.."],
+	"Laser": [".....cwc.....", ".....cwc.....", ".....cwc.....", "..m..cwc..m..", ".mt..cwc..tm.",
+		".mt.bcwcb.tm.", "..mtccwcctm..", "...tsbcbst...", "..mmstttsmm..", "..ssstttsss..",
+		".mmmstttsmmm.", "kttttcwcttttk", ".kkkkkkkkkkk."],
+	"Flamer": ["......o......", ".....oyo.....", "....oyyo.....", "....oywyo....", "....oywwo....",
+		".....oyo.....", ".tt.kmmmk.tt.", "krrkstttskrrk", "korksmmmskork", "ktmkstttsktmk",
+		"korksyoyskork", "krrkstttskrrk", ".kk.kkkkk.kk."],
+	"Railgun": ["...mm.v.mm...", "...tm.w.tm...", ".vPtmPwPtmPv.", ".sstmPwPtmss.", "...tmPwPtm...",
+		".vPtmPwPtmPv.", ".sstmPwPtmss.", "...tmPwPtm...", ".vPtmPwPtmPv.", "..kkkkkkkkk..",
+		".ktttPvPtttk.", ".ksttPvPttsk.", "..kkkkkkkkk.."],
+	"Arc": [".mm..c..c.mm.", "mwmcwcwcwcmwm", "tmtc.cwc.ctmt", ".tt...c...tt.", ".tm...w...mt.",
+		".tm...c...mt.", "..tm.....mt..", "...tkuuukt...", "...tkoookt...", "....kuuuk....",
+		"...tkoookt...", ".ktttcwctttk.", "..kkkkkkkkk.."],
+	"Flak": [".tttt...tttt.", ".skks...skks.", ".tttt...tttt.", ".skks...skks.", "..tm.....tm..",
+		"..tm.....tm..", "..ss.....ss..", "..tm.....tm..", ".ktmkkkkktmk.", "ktttmmmmmtttk",
+		"ktttmyoymtttk", "kstttmmmtttsk", ".kkkkkkkkkkk."],
+	"Gravity": [".....kvk.....", "....ktvtk....", "...mmmmmmm...", "..mpPPvPPpm..", ".tmPvwwwvPmt.",
+		".tpPwkkkwPpt.", ".tpvwkkkwvpt.", ".tpPwkkkwPpt.", ".tmPvwwwvPmt.", "kktpPPvPPptkk",
+		"kvtttttttttvk", ".kk.......kk.", "............."],
+	"Broadside": ["......m......", ".....ktk.....", "....kttsk....", "ommmktyskmmmo", "ytttktmskttty",
+		"....ktmsk....", "....ktysk....", "....ktmsk....", "ommmktmskmmmo", "ytttktyskttty",
+		"....ktmsk....", ".....ktk.....", "......k......"],
+	"Tailgun": ["....ttrtt....", ".tttttrttttt.", "tyttmmmmmttyt", ".tttmbnbmttt.", "...tmbmnmt...",
+		"...tmmmmmt...", "...tmnmnmt...", "....tmmmt....", ".....m.t.....", "....kmktk....",
+		".....m.t.....", ".....m.t.....", ".....o.o....."],
+	"Mines": ["......r......", "..r..ktk..r..", "..rkkmmmkkr..", "...kmtttsk...", "..kmtkkktsk..",
+		".ktmkrrrktsk.", "rtmtkrwrktstr", ".ktmkrrrktsk.", "..kttkkktsk..", "...ktttssk...",
+		"..rkkssskkr..", "..r..ktk..r..", "......r......"],
+	"Nova": ["...tmkckmt...", "..ttmkckmtt..", ".tttmkckmttt.", "tmttkkckkttmt", "kkkkbcccbkkkk",
+		"kkkkcwwwckkkk", "cccccwwwccccc", "kkkkcwwwckkkk", "kkkkbcccbkkkk", "tmttkkckkttmt",
+		".tttskckssss.", "..ttskckstt..", "...tskckst..."],
+	"Drones": ["....m...m....", "....t...t....", ".m..tkkkt..m.", "tmt.ktttk.tmt", "tmtttmmmtttmt",
+		"tmtktbwbtktmt", "tmt.tbcbt.tmt", "tmtttbbbtttmt", "tmt.kttsk.tmt", "tct.kttsk.tct",
+		".c..kotok..c.", ".....kbk.....", "......c......"],
 	"repair": [".............", "....kkkkk....", "....kgggk....", "....kgggk....", ".kkkkgggkkkk.",
 		".kgggggggggk.", ".kgggwwwgggk.", ".kgggggggggk.", ".kkkkgggkkkk.", "....kgggk....",
 		"....kgggk....", "....kkkkk....", "............."],
 	"life": ["..kkk...kkk..", ".krrrk.krrrk.", "krowrrkrrrrrk", "krwrrrrrrrrrk", "krorrrrrrrrpk",
 		"krrrrrrrrrrpk", ".krrrrrrrrpk.", "..krrrrrrpk..", "...krrrrpk...", "....krrpk....",
 		".....kpk.....", "......k......", "............."],
-	"gamble": ["....kkkkk....", "...kPPPPPk...", "..kPPvvvPPk..", "..kPPkkkPPk..", "..kkkk.kPPk..",
-		"......kPPPk..", ".....kPPPk...", "....kPPPk....", "....kPPk.....", "....kkkk.....",
-		"....kPPk.....", "....kPPk.....", "....kkkk....."],
 	"POINTER": ["......r......", "......r......", "...rrrrrrr...", "..r...r...r..", ".r....r....r.",
 		".r...www...r.", "rrrrrwwwrrrrr", ".r...www...r.", ".r....r....r.", "..r...r...r..",
 		"...rrrrrrr...", "......r......", "......r......"],
-	"INVULNERABLE": ["kkkkkkkkkkkkk", "kyyyyyyyyyyyk", "kywwwyyyooook", "kywyyyyyyyook", "kywyyyyyyyook",
-		"kywyyyyyyyook", "kyyyyyyyyyook", ".kyyyyyyyook.", ".kyyyyyyyook.", "..kyyyyyook..",
-		"...kyyyook...", "....kyook....", ".....kkk....."],
+	"INVULNERABLE": ["......m......", "..mmmmmmmmm..", ".mmyyyyuuumm.", ".mywyyyuuuum.", ".myyyyyuuuum.",
+		".myyyyyuuuum.", ".myyyyyuuuum.", "..myyyyuuum..", "..myyyyuuum..", "...myyyuum...",
+		"....myyum....", ".....mym.....", "......m......"],
 	"SLOW TIME": ["....kkkkk....", "..kkbbbbbkk..", ".kbbwwwwwbbk.", ".kbwwwkwwwbk.", "kbwwwwkwwwwbk",
 		"kbwwwwkwwwwbk", "kbwwwwkkkwwbk", "kbwwwwwwwwwbk", "kbwwwwwwwwwbk", ".kbwwwwwwwbk.",
 		".kbbwwwwwbbk.", "..kkbbbbbkk..", "....kkkkk...."],
@@ -626,7 +638,14 @@ static func stripes(ci: CanvasItem, r: Rect2, a: Color, b: Color, w := 3) -> voi
 			ci.draw_rect(Rect2(r.position + Vector2(x, y), Vector2.ONE), a if int((x + y) / w) % 2 == 0 else b)
 
 
-## Recessed bay with cut corners (weapon slot, menu button); lit = selected.
+## Dark bay for a picture, with a faint glow in col behind it.
+static func well(ci: CanvasItem, r: Rect2, col: Color) -> void:
+	plate(ci, r, Color("0b0d16"), col, col.darkened(0.7), 3)
+	for i in 5:
+		ci.draw_circle(r.get_center(), (r.size.x / 2.0 - 1.0) * (1.0 - 0.15 * i), Color(col, 0.05))
+
+
+## Recessed bay with cut corners (menu button, a card's button); lit = selected.
 static func slot(ci: CanvasItem, r: Rect2, lit: bool, col: Color, shear := 0.0) -> void:
 	if lit:
 		plate(ci, r, col.darkened(0.62), col, col.darkened(0.8), 3, shear)

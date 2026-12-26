@@ -332,7 +332,14 @@ func _process(_d: float) -> bool:
 	for ch in main.UI.GLYPHS:  # HUD font: every glyph is a full 5x7 bitmap
 		assert(main.UI.GLYPHS[ch].length() == 35 and main.UI.GLYPHS[ch].count("0") + main.UI.GLYPHS[ch].count("1") == 35, ch)
 	assert(main.UI.text_width("AB") == 11, "5 px glyphs, 1 px gap")
-	assert(main.WEAPONS.keys().all(func(n): return main.UI.ICONS13.has(n)), "every weapon has an icon")
+	assert(main.WEAPONS.keys().all(func(n): return main.UI.ICONS13.has(n)), "every weapon has an icon for its crate")
+	var pics: Array = main.UI.PICS  # and one on the sheet, as have the power-ups and the card with a random weapon
+	assert((main.WEAPONS.keys() + main.POWERS.keys() + ["gamble"]).all(func(n): return pics.has(n)), "every weapon has its picture")
+	for pic: int in main.UI.PIC_SHEETS:
+		var pic_sheet: Image = main.UI.PIC_SHEETS[pic].get_image()
+		assert(pic_sheet.get_size() == Vector2i(pics.size() * pic, pic), "one cell for each name: run tools/gen_icons.py and reimport")
+		for i in pics.size():
+			assert(pic_sheet.get_region(Rect2i(i * pic, 0, pic, pic)).get_used_rect().size.y > pic / 2, pics[i])
 	for wn in main.UI.ICONS13:  # full 13x13 in known colours
 		var ic: Array = main.UI.ICONS13[wn]
 		assert(ic.size() == 13 and ic.all(func(r): return r.length() == 13), wn)
@@ -620,7 +627,7 @@ func _mechanics() -> void:
 		assert(main._on(p), "time starts over")
 		main._update_powers(99.0)
 		assert(not main._on(p), "runs out")
-	for icon in ["repair", "gamble", "life"]:
+	for icon in ["repair", "life"]:
 		assert(main.UI.ICONS13.has(icon), icon)
 
 	# pointer: stops at the shield, at the hull without one, or leaves the screen
