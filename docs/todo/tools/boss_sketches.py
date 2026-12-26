@@ -1,18 +1,19 @@
-"""Boss concept sheet (run: python tools/boss_sketches.py -> docs/todo/sketches/boss_concepts_2.png) in the hard-surface style (tools/hs.py). 560x250 (~10x the area of a 120x120
+"""Boss ideas that were never built, but for the Crescent (crescent_sketches.py goes on from it).
+Sheet: python docs/todo/tools/boss_sketches.py -> docs/todo/sketches/boss_concepts_2.png, in the hard-surface style (tools/hs.py). 560x250 (~10x the area of a 120x120
 enemy, stretched wide), front = bottom. Round 2: purely mechanical. Every boss carries several fuel tanks (glowing), armor plates and many guns."""
 import colorsys
 import os
 import sys
 from multiprocessing import Pool
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+sys.path.insert(0, os.path.join(REPO, "tools"))
 from PIL import Image, ImageDraw
 import hs
 from gen_ships import box, pol, arc_poly
 
 W, H = 560, 250
 C = (W - 1) / 2
-REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 
 def mx(x):

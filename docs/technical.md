@@ -48,14 +48,14 @@ python tools/gen_sfx.py       # sound effects -> sfx/*.wav (no Pillow needed)
 `gen_sfx.py` writes another `flamer.wav` than the one in the repo: put that back afterwards (`git checkout -- sfx/flamer.wav`), unless
 it is the sound you are changing.
 
-Sketch tools, not used by the game. The weapon sheets go into `docs/weapons/`, the mechanics into `docs/mechanics/`; how
+Tools that draw pictures. The weapon sheets go into `docs/weapons/`, the mechanics into `docs/mechanics/`; how
 to run each of the others, and where it draws, is at the top of its script:
 
 | Tool | Draws |
 |---|---|
 | `tools/weapon_sketches.py` | sheets of the last five weapons, Broadside to Nova (names as arguments draw only those); the sheets of the first eight are kept as pictures only |
 | `tools/mechanic_sketches.py` | one picture per mechanic ([`game-design.md`](game-design.md)); names as arguments draw only those |
-| `tools/boss_sketches.py`, `tools/crescent_sketches.py`, `tools/stage_boss_sketches.py`, `tools/boss_max_sketches.py` | concept art of bosses |
+| `tools/boss_max_sketches.py`, `tools/stage_boss_sketches.py` | the concept sheets the bosses and the alternate ones began as. `gen_warships.py` and `gen_alternates.py` build the bosses from these drawings |
 
 The weapon and mechanic sheets take their ground from `docs/screens/sketch_ground.png`, a piece of an old screenshot without ships.
 
@@ -215,11 +215,20 @@ The full format is in [`enemies/README.md`](../enemies/README.md), the design ru
 | `enemies/cyclone/` | the boss of the alien descent |
 | `enemies/solstice/`, `enemies/amethyst/`, `enemies/nightfall/`, `enemies/gordian/`, `enemies/phalanx/`, `enemies/vertigo/`, `enemies/zenith/` | the bosses of the ocean, the Earth, the clouds, the edge of space, space, the alien wastes and the alien city |
 | `enemies/trident/`, `enemies/sunder/`, `enemies/thunderhead/`, `enemies/helios/`, `enemies/orrery/`, `enemies/splinter/`, `enemies/crescent/`, `enemies/black_sun/` | the alternate bosses, in the order of the stages; the Crescent is the first boss of all |
-| `enemies/plane/` | an old plane, kept only because the tests use it |
-| `enemies/hammer/`, `enemies/strider/` | kept but not spawned |
+| `enemies/plane/`, `enemies/hammer/`, `enemies/strider/` | **deprecated**, not in the game (below) |
 | `player/` | the player ship Classic |
 | `player/talon/` | the player ship Talon |
 | `player/warbird/`, `player/biplane/`, `player/jumbo/`, `player/seaplane/`, `player/shuttle/` | the other player ships; all seven are listed in `PLAYER_SHIPS` in `main.gd` |
+
+**Deprecated** is what still lies in the repo but isn't part of the game. Nothing new may build on it:
+
+| What | Why it is still here |
+|---|---|
+| `enemies/plane/`, an old plane | the target of most tests |
+| `enemies/hammer/`, `enemies/strider/` | don't fit the alien style. Tests use them, and the weapon and mechanic pictures show them |
+| `pendulum()` in `tools/stage_boss_sketches.py` | a boss that was not chosen; the rest of the script builds the alternate ones |
+
+The side-dash and the ram boost are not deprecated, only switched off: [`weapon-design.md`](weapon-design.md) section 13.
 
 Sprites and their part masks:
 

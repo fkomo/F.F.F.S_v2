@@ -5,13 +5,13 @@ documents linked below.
 
 ## 1. Every mechanic has a picture
 
-- Every mechanic, planned or built, has one **simple picture that explains it**, kept in the repo as
-  `docs/mechanics/<name>.png`. Someone who has never played should get the mechanic from the picture alone.
+- Every mechanic has one **simple picture that explains it**, `docs/mechanics/<name>.png`. Someone who has never played should get the mechanic from the picture alone.
 - It has **two panels**: before and after, or without and with. Each has a title and at most two short lines.
   One idea per picture, on a plain background, with the real ship sprites.
 - No tuning numbers in it: they change, and the picture would be wrong.
-- Draw it **before building**: add the mechanic to `tools/mechanic_sketches.py` and run
-  `python tools/mechanic_sketches.py <name>`.
+- Draw it **before building**. Until the mechanic is built, everything about it stays in [`todo/`](todo/): the picture in `docs/todo/sketches/`,
+  the script that draws it in `docs/todo/tools/` (with `sheet()` of `tools/mechanic_sketches.py`).
+- **Once it is built**, move the drawing into `tools/mechanic_sketches.py` and run `python tools/mechanic_sketches.py <name>`.
 - The picture stays after the mechanic is built. Redraw it when the mechanic changes, and delete it only
   when the mechanic is dropped.
 
@@ -93,7 +93,7 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 **Switched off for now**: the side-dash ([picture](mechanics/side-dash.png)) and the ram boost ([picture](mechanics/ram-boost.png)). They are built, but their
 keys do nothing: [`todo/moves.md`](todo/moves.md).
 
-Mechanics that aren't built yet belong in [`todo/`](todo/), with their pictures here.
+Mechanics that aren't built yet belong in [`todo/`](todo/), pictures and all.
 
 ## 3. Stages
 
@@ -165,7 +165,7 @@ A run begins with 3 lives (`LIVES` in `main.gd`), the ship that flies included. 
 
 ## 6. Checklist for a new mechanic
 
-- [ ] Picture in `docs/mechanics/<name>.png`, drawn before building.
+- [ ] Picture drawn before building, in `docs/todo/sketches/`; now it is `docs/mechanics/<name>.png`, drawn by `tools/mechanic_sketches.py`.
 - [ ] It works with the damage model (pixels, parts, lasting damage) and doesn't sidestep it.
 - [ ] Tests for what it does; all three test suites pass.
 - [ ] Row added to section 2, details in the document that covers it, its step ticked in `docs/todo/`.

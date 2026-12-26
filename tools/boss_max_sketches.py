@@ -1,9 +1,10 @@
-"""Concept art of the eight bosses of the stages, drawn before they were built (docs/enemy-design.md section 11): warships in the hard-surface style of the fleet.
+"""The drawings the eight bosses of the stages are built from: tools/gen_warships.py takes them from here (docs/enemy-design.md section 11).
+Warships in the hard-surface style of the fleet. Run by itself it draws the concept sheets they began as:
 run: python tools/boss_max_sketches.py -> docs/todo/sketches/boss_concepts_max.png and boss_max_<name>.png
      python tools/boss_max_sketches.py zenith phalanx out/ -> only those, into a folder of your own
 Needs NumPy as well as Pillow. Hull lights a height map the way tools/hs.py does, with the same metals, but fast enough
 for ships of 600 px. Everything is drawn at the game's true size (960x540), front = bottom; the grounds are screenshots of
-the real stages without ships (docs/todo/sketches/ground_<stage>.png). Nothing here is used by the game."""
+the real stages without ships (docs/todo/sketches/ground_<stage>.png)."""
 import contextlib
 import functools
 import math

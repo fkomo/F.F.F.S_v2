@@ -1,8 +1,9 @@
-"""Boss ideas, one per stage: each drawn in the hard-surface style (tools/hs.py) over its stage, in the middle of its
-attack, with its part map and two steps of being shot apart.
+"""The drawings the alternate bosses are built from: tools/gen_alternates.py takes them from here (docs/enemy-design.md section 11).
+Run by itself it draws the sheets they began as, one per stage: each in the hard-surface style (tools/hs.py) over its stage, in the
+middle of its attack, with its part map and two steps of being shot apart.
 run: python tools/stage_boss_sketches.py [stage | final_1 | final_2 ...] -> docs/todo/sketches/boss_<name>.png; without names
-all of them and the overviews, boss_ideas.png and boss_finals.png (two to choose from for the last stage). tools/gen_alternates.py makes
-the alternate bosses from these drawings (docs/enemy-design.md section 11), so keep them; the Pendulum was dropped."""
+all of them and the overviews, boss_ideas.png and boss_finals.png (two to choose from for the last stage). Deprecated: the Pendulum,
+which was not chosen."""
 import colorsys
 import math
 import os
@@ -375,6 +376,7 @@ def splinter():
 
 
 def pendulum():
+    """Deprecated: not chosen, never built."""
     c = Cv(640, 400)
     C, py = c.c, 72
     c.part("mount")

@@ -14,7 +14,8 @@ Which document to read before a change, and which to update after it.
 | [`enemies/README.md`](../enemies/README.md) | file format of a ship (sprite, part mask, json) |
 
 These hold the design rules and describe the game **as it is now**. Everything new or not built yet is in
-[`docs/todo/`](todo/), and only there; list the folder to see what it has.
+[`docs/todo/`](todo/), and only there; list the folder to see what it has: the plans, their pictures (`sketches/`) and the scripts that draw
+them (`tools/`). So whatever lies outside it is in the game, or marked as deprecated ([`technical.md`](technical.md) section 4).
 
 ## What to read and what to update
 
@@ -38,10 +39,10 @@ Read the documents in the row before starting. After the change, check the same 
 | Lives, what a defeat or a restart costs | `game-design.md` section 5, `weapon-design.md` section 4, `ui-design.md` sections 5, 7 and 8, `README.md` |
 | The story: text, speakers, pictures, how it plays (`story.gd`, `story/`) | `story-design.md`, `ui-design.md` section 8, `docs/screens/story.png`, `README.md` for the controls |
 | Sounds | `weapon-design.md` sections 9 and 10, `technical.md` |
-| Tools, tests, commands or files added, moved or removed | `technical.md` |
+| Tools, tests, commands or files added, moved, removed or deprecated | `technical.md` |
 | Anything a player would notice | also `README.md` |
 | Something planned in `docs/todo/` | its document there: tick the step |
-| A new plan or idea, nothing built | only `docs/todo/` |
+| A new plan or idea, nothing built | only `docs/todo/`, with its sketches and the scripts that draw them |
 | A document added, renamed or removed outside `docs/todo/` | this index |
 
 ## Keeping documents true
@@ -55,8 +56,10 @@ After every change, before calling it done:
 4. Check the comments at the top of the scripts you changed.
 5. If the game looks different, retake the affected pictures in `docs/screens/`.
 
-Plans, ideas and open questions belong in `docs/todo/` only; add a file there if none fits. Once something is
-built, tick its step there and describe it in the design documents. Delete a plan when all of it is built.
+Plans, ideas and open questions belong in `docs/todo/` only; add a file there if none fits. The same goes for what is made for them:
+pictures into `docs/todo/sketches/`, scripts into `docs/todo/tools/`. Once something is
+built, tick its step there, describe it in the design documents, and move out of `docs/todo/` what the game or its documents use now.
+Delete a plan when all of it is built.
 Pictures in `docs/todo/sketches/` are concept art, old and new, and don't have to match the game. `docs/weapons/` holds the
 sketch every weapon must have (`weapon-design.md` section 10); don't delete one while its weapon exists.
 `docs/mechanics/` does the same for mechanics (`game-design.md` section 1).

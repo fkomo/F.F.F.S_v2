@@ -137,9 +137,9 @@ Design rules:
 
   | Enemy part | Pixels | Force |
   |---|---|---|
-  | Strider fuel | 168 | 13 |
+  | Strider (deprecated) fuel | 168 | 13 |
   | Kite core | 200 | 14 |
-  | Hammer bomb bay | 297 | 17 |
+  | Hammer (deprecated) bomb bay | 297 | 17 |
   | Warden reactor | 1,257 | 35 |
   | Skew fuel cell | 107 | 10 |
   | Eclipse drive | 190 | 14 |
@@ -202,8 +202,8 @@ Design rules:
     |---|---|
     | War Halo | rim arcs at front, sides and rear; the diagonals between them are bare |
     | Warden | front, side and rear segments, and the deck beside the reactor (open from the front) |
-    | Hammer | four engine cowlings |
-    | Strider | body sides between the rotor arms |
+    | Hammer (deprecated) | four engine cowlings |
+    | Strider (deprecated) | body sides between the rotor arms |
     | Kite | wing leading edges, outer trailing edges, engine fronts |
     | Lantern | outside of both arms |
     | Liner | outer faces of all four containers, bow |
@@ -791,8 +791,8 @@ can't be dragged by Gravity (`led`), and fall when it is lost. `limbs()` makes t
    - Add it to `SHIPS`. What should shine goes in with `glow()`: it becomes a lamp (section 9).
 2. Run `python tools/gen_ships.py <name>`, then reimport:
    `godot --headless --editor --quit-after 300 --path .`.
-3. Add the json path to `ENEMY_TYPES` in `main.gd` and the ship to a formation in `WAVES` (section 13). The Hammer and the Strider are not in it: they are kept, but don't
-   fit the alien style for now. The tests still check them (`UNUSED` in `tests/test_damage.gd`).
+3. Add the json path to `ENEMY_TYPES` in `main.gd` and the ship to a formation in `WAVES` (section 13). The Hammer and the Strider are deprecated
+   and not in it: they don't fit the alien style. The tests still use them (`UNUSED` in `tests/test_damage.gd`).
    Give it a line in `ABOUT` in `cheat.gd` for the cheat-wheel's tooltip.
    A ship that needs a script of its own goes in `MINDS` too (section 14), with tests in `ships_with_ways` (`tests/test_weapons.gd`), and
    says in `takes_refit()` whether its guns can be swapped (section 8).

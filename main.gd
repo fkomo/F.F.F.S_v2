@@ -23,7 +23,7 @@ const Body := preload("res://destructible.gd")
 
 var VIEW := Vector2(960, 540)  # the play field: at least 960 x 540, grown to fill the window (_fit)
 var _fitted := Vector2i.ZERO  # window size VIEW was fitted to
-# Every ship in WAVES. Not in here, but kept: the Hammer and the Strider, which don't fit the alien style for now
+# Every ship in WAVES. Not in here: the Hammer and the Strider. They are deprecated, only tests and pictures still use them
 const ENEMY_TYPES := ["res://enemies/war_halo/war_halo.json", "res://enemies/warden/warden.json",
 	"res://enemies/kite/kite.json",
 	"res://enemies/lantern/lantern.json", "res://enemies/liner/liner.json", "res://enemies/triskel/triskel.json",

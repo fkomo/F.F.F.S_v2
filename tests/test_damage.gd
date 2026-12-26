@@ -4,7 +4,7 @@ extends SceneTree
 
 const Enemy := preload("res://enemy.gd")
 const PLANE := "res://enemies/plane/plane.json"
-const UNUSED := ["res://enemies/hammer/hammer.json", "res://enemies/strider/strider.json"]  # kept, not spawned
+const UNUSED := ["res://enemies/hammer/hammer.json", "res://enemies/strider/strider.json"]  # deprecated, never spawned
 const CYCLONE := ["res://enemies/cyclone/cyclone.json", "res://enemies/cyclone/blade.json", "res://enemies/cyclone/rear.json",
 	"res://enemies/cyclone/shutter.json"]  # the bodies of the boss that have plates
 const BOSSES := ["vertigo", "solstice", "amethyst", "nightfall", "gordian", "phalanx", "zenith",

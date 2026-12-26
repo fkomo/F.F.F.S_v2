@@ -1,4 +1,5 @@
-"""Crescent boss variations: python tools/crescent_sketches.py [a|d] -> docs/todo/sketches/crescent_variants.png
+"""Variations of the Crescent, drawn before it was built (tools/gen_boss.py makes the one in the game):
+python docs/todo/tools/crescent_sketches.py [a|d] -> docs/todo/sketches/crescent_variants.png
 (first round) or crescent_d_variants.png (twin-arc round, the default).
 One configurable builder; the drawing helpers, canvas size (560x250) and sheet parts come from
 boss_sketches.py. Front = bottom: the horns point at the player."""
@@ -6,10 +7,9 @@ import os
 import sys
 from multiprocessing import Pool
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image, ImageDraw
+from boss_sketches import Cv, turret, tank, slab, mx, sym, mask, W, H, C, REPO  # and with it the way to tools/
 from gen_ships import box, pol, arc_poly
-from boss_sketches import Cv, turret, tank, slab, mx, sym, mask, W, H, C, REPO
 
 
 def crescent(CY=390, r0=300, r1=380, half=42, tip=(34, 236), mat="teal", trim="crimson", glow="ember",

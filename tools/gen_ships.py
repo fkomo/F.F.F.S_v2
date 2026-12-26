@@ -205,7 +205,7 @@ def turret(c, x, y, r, mat, guns, twin=True, length=10):
 
 
 def hammer():
-    """Heavy bomber. Four engines hang on the wings (a lost wing takes two with it),
+    """Deprecated: not in the game, only in tests and pictures. Heavy bomber. Four engines hang on the wings (a lost wing takes two with it),
     a chin turret, wing-tip guns, a bomb bay that blows, glass nose = crew (critical)."""
     c = hs.Canvas()
     c.part("hull")
@@ -250,7 +250,7 @@ def hammer():
 
 
 def strider():
-    """Quad-rotor gunship. Each rotor pod carries a quarter of lift and thrust, so losing one
+    """Deprecated: not in the game, only in tests and pictures. Quad-rotor gunship. Each rotor pod carries a quarter of lift and thrust, so losing one
     pulls it toward that corner. Chin turret, guns on the front pods, fuel tank blows."""
     c = hs.Canvas()
     c.part("body")

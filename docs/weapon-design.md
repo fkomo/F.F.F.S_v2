@@ -321,9 +321,9 @@ into noise.
 6. **Tests** (`tests/test_weapons.gd`): fire it at the test plane (`plane_at`, shield off) and
    assert what it should remove. Also add one assert each for its behaviour on a shield and on
    a plate.
-7. **Sketch**: every weapon, planned or built, has one picture of its three tiers side by side, kept in
-   the repo as `docs/weapons/<name>.png`. Add the weapon to `tools/weapon_sketches.py` and run it before
-   building. The picture stays after the weapon is built and goes only when the weapon does. It shows the
+7. **Sketch**: every weapon has one picture of its three tiers side by side, `docs/weapons/<name>.png`. Draw it before building.
+   Until the weapon is built, the picture stays in `docs/todo/sketches/` and the script that draws it in `docs/todo/tools/` (with
+   `weapon_sheet()` of `tools/weapon_sketches.py`); then both move, the drawing into `tools/weapon_sketches.py`. The picture goes only when the weapon does. It shows the
    idea of each tier; where its numbers differ from `WEAPONS`, the table is right.
 
 ## 11. Balance rules
