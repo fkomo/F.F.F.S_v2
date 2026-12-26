@@ -1,0 +1,57 @@
+{
+	"sprite": "hull_r.png",
+	"mask": "hull_r_parts.png",
+	"guns": [
+		[
+			46,
+			142
+		],
+		[
+			12,
+			142
+		],
+		[
+			32,
+			126
+		],
+		[
+			26,
+			126
+		]
+	],
+	"pivot": [
+		-146,
+		88
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "hull_r",
+			"lift": 0.3,
+			"thrust": 0.3,
+			"color": "#ffffff"
+		},
+		{
+			"name": "fin_r",
+			"parent": "hull_r",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "tank_r",
+			"parent": "hull_r",
+			"explosive": 16,
+			"color": "#b44cff"
+		},
+		{
+			"name": "bow_r",
+			"parent": "hull_r",
+			"armor": 5,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "deck_gun_r",
+			"parent": "hull_r",
+			"color": "#4ce1ff"
+		}
+	]
+}

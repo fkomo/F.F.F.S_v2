@@ -30,6 +30,14 @@ next one comes only when all of it is shot down. After 10 waves the sky clears a
   - **Alien city: the Zenith**, the mothership. It turns side after side to you, each with other weapons, and what you break stays broken. Hit
     the big turrets while they glow. Wreck a side down to its power; after four of them it breaks up, and its heart drops out.
 
+Every stage also has an **alternate boss**, which you only meet if you call it with the cheat-wheel (hold Q, the lower button in the middle): the
+**Trident** (ocean: watch for the wakes of its torpedoes), the **Sunder** (Earth: leave the lane before its slug ploughs it up), the **Thunderhead** (clouds: fly
+where its lightning leaves a gap), the **Helios** (edge of space: cut its mirror sails to weaken its beam), the **Orrery** (space: shoot through the gaps in its
+rings), the **Splinter** (alien descent: strike while its blades are away), the **Crescent** (alien wastes: go for the fuel) and the **Black Sun** (alien city: it
+puts the light out, and every hole you shoot into its shell lets some out).
+
+![The alternate bosses](docs/screens/alternate-bosses.png)
+
 Bring the boss down and pick your reward; then your ship flies off the top of the screen, a short scene tells how the
 story goes on, and the next stage begins. **Nothing is repaired on the way**: your ship arrives with the damage it has, and with its
 weapons and ammo. The game ends when your ship is destroyed; a restart begins at the stage you reached, with a new ship.
@@ -75,7 +83,7 @@ you are now (leave the marked circle), cyan a missile. Shoot that gun off, and t
 | E | ram boost: spend your whole shield on a charge straight through whatever is ahead |
 | Esc | pause menu: resume, volume, screen (window or full screen), ship, stage, loop, restart, exit |
 | click / Space | in a story scene: next line / skip the scene |
-| Q (hold) | cheat-wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off. The outer ring sends in the numbered enemy formation you click, in place of the one on screen; point at one to see what is in it. The button in the middle calls the stage's boss: it comes once the wave on screen is gone |
+| Q (hold) | cheat-wheel: the game pauses; click a weapon to take it, click it again to raise its tier (after 3 it starts over). The inner ring switches power-ups on and off. The outer ring sends in the numbered enemy formation you click, in place of the one on screen; point at one to see what is in it. The two buttons in the middle call a boss: above the stage's own, below its alternate one, which you meet no other way. It comes once the wave on screen is gone |
 
 Your ship is the Classic or the Talon, a violet flying wing: pick it in the pause menu under SHIP. The new one
 flies after a restart. Under STAGE and LOOP you pick which stage to play, and in which loop; the run starts there when you leave the menu. SCREEN switches

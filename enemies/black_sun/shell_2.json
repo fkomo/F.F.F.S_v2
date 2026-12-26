@@ -1,0 +1,16 @@
+{
+	"sprite": "shell_2.png",
+	"mask": "shell_2_parts.png",
+	"guns": [],
+	"pivot": [
+		0,
+		-52
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "shell_2",
+			"color": "#ffffff"
+		}
+	]
+}

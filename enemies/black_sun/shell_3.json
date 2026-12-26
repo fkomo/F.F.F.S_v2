@@ -1,0 +1,22 @@
+{
+	"sprite": "shell_3.png",
+	"mask": "shell_3_parts.png",
+	"guns": [],
+	"pivot": [
+		55,
+		-52
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "shell_3",
+			"color": "#ffffff"
+		},
+		{
+			"name": "cell_1",
+			"parent": "shell_3",
+			"explosive": 12,
+			"color": "#00ff4a"
+		}
+	]
+}

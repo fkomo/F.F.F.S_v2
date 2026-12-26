@@ -21,7 +21,7 @@ extends RefCounted
 ## - splash_all: every falling bit splashes, down to specks (the ocean)
 ## - buildings: destructible buildings beside the roads or streets (main._grow_buildings)
 ## - rocks: asteroids drift through the action (main._spawn_rocks)
-## - boss: the boss at its end; every stage has its own
+## - boss: the boss at its end; every stage has its own. alt: its alternate one, which comes only when called with the cheat-wheel
 
 const ORDER := ["OCEAN", "EARTH", "CLOUDS", "EDGE OF SPACE", "SPACE", "ALIEN DESCENT", "ALIEN WASTES", "ALIEN CITY"]
 const CYCLONE := "res://enemies/cyclone/cyclone.json"
@@ -32,25 +32,33 @@ const NIGHTFALL := "res://enemies/nightfall/nightfall.json"
 const PHALANX := "res://enemies/phalanx/phalanx.json"
 const ZENITH := "res://enemies/zenith/zenith.json"
 const VERTIGO := "res://enemies/vertigo/vertigo.json"
-const CRESCENT := "res://enemies/crescent/crescent.json"  # the first boss: kept, but no stage uses it
+# the alternate ones
+const TRIDENT := "res://enemies/trident/trident.json"
+const SUNDER := "res://enemies/sunder/sunder.json"
+const THUNDERHEAD := "res://enemies/thunderhead/thunderhead.json"
+const HELIOS := "res://enemies/helios/helios.json"
+const ORRERY := "res://enemies/orrery/orrery.json"
+const SPLINTER := "res://enemies/splinter/splinter.json"
+const CRESCENT := "res://enemies/crescent/crescent.json"  # the first boss of all
+const BLACK_SUN := "res://enemies/black_sun/black_sun.json"
 const BASE := {"ground": "", "scroll": 22.0, "shadow": 1.0, "dark": 1.0, "tint": Color.BLACK, "on_clouds": false,
 	"falls": "ground", "fall": 1.0, "sink": 0.6, "drag": 1.0, "smoke": 1.0, "fire": true, "air": 1.0, "splash_all": false,
-	"buildings": false, "rocks": false, "boss": ""}
+	"buildings": false, "rocks": false, "boss": "", "alt": ""}
 const STAGES := {
 	"OCEAN": {"shader": "res://stages/ocean.gdshader", "ground": "res://stages/ocean.gd", "scroll": 34.0,
-		"shadow": 0.6, "dark": 1.3, "splash_all": true, "boss": SOLSTICE},
-	"EARTH": {"shader": "res://terrain.gdshader", "ground": "res://terrain.gd", "buildings": true, "boss": AMETHYST},
+		"shadow": 0.6, "dark": 1.3, "splash_all": true, "boss": SOLSTICE, "alt": TRIDENT},
+	"EARTH": {"shader": "res://terrain.gdshader", "ground": "res://terrain.gd", "buildings": true, "boss": AMETHYST, "alt": SUNDER},
 	"CLOUDS": {"shader": "res://stages/clouds.gdshader", "shadow": 0.45, "on_clouds": true, "falls": "far", "fall": 2.2,
-		"sink": 0.2, "boss": NIGHTFALL},
+		"sink": 0.2, "boss": NIGHTFALL, "alt": THUNDERHEAD},
 	"EDGE OF SPACE": {"shader": "res://stages/edge.gdshader", "shadow": 0.0, "falls": "burn", "fall": 1.6, "sink": 0.3, "drag": 0.4,
-		"smoke": 0.12, "air": 0.5, "boss": GORDIAN},
+		"smoke": 0.12, "air": 0.5, "boss": GORDIAN, "alt": HELIOS},
 	"SPACE": {"shader": "res://stages/space.gdshader", "scroll": 30.0, "shadow": 0.0, "falls": "drift", "drag": 0.0,
-		"smoke": 0.0, "fire": false, "air": 0.0, "rocks": true, "boss": PHALANX},
-	"ALIEN DESCENT": {"shader": "res://stages/descent.gdshader", "shadow": 0.0, "falls": "burn", "fall": 1.6, "sink": 0.3, "boss": CYCLONE},
+		"smoke": 0.0, "fire": false, "air": 0.0, "rocks": true, "boss": PHALANX, "alt": ORRERY},
+	"ALIEN DESCENT": {"shader": "res://stages/descent.gdshader", "shadow": 0.0, "falls": "burn", "fall": 1.6, "sink": 0.3, "boss": CYCLONE, "alt": SPLINTER},
 	"ALIEN WASTES": {"shader": "res://stages/wastes.gdshader", "ground": "res://stages/wastes.gd",
-		"tint": Color(0.16, 0.0, 0.02), "boss": VERTIGO},
+		"tint": Color(0.16, 0.0, 0.02), "boss": VERTIGO, "alt": CRESCENT},
 	"ALIEN CITY": {"shader": "res://stages/city.gdshader", "ground": "res://stages/city.gd", "buildings": true,
-		"boss": ZENITH},
+		"boss": ZENITH, "alt": BLACK_SUN},
 }
 
 static var now: Dictionary = rules("EARTH")
@@ -59,6 +67,11 @@ static var now: Dictionary = rules("EARTH")
 ## Every rule of a stage, its own on top of BASE.
 static func rules(stage: String) -> Dictionary:
 	return BASE.merged(STAGES[stage], true)
+
+
+## What the boss of a def is called.
+static func title(def_path: String) -> String:
+	return def_path.get_file().get_basename().to_upper().replace("_", " ")
 
 
 ## The stage after this one, "" after the last.

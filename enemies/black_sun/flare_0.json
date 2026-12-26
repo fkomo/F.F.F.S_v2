@@ -1,0 +1,29 @@
+{
+	"sprite": "flare_0.png",
+	"mask": "flare_0_parts.png",
+	"guns": [
+		[
+			67,
+			80
+		]
+	],
+	"pivot": [
+		-96,
+		-24
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "flare_0",
+			"lift": 0.125,
+			"thrust": 0.125,
+			"color": "#ffffff"
+		},
+		{
+			"name": "hood_0",
+			"parent": "flare_0",
+			"armor": 5,
+			"color": "#00ff4a"
+		}
+	]
+}

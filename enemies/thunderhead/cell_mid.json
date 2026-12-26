@@ -1,0 +1,23 @@
+{
+	"sprite": "cell_mid.png",
+	"mask": "cell_mid_parts.png",
+	"guns": [],
+	"pivot": [
+		85,
+		122
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "cell_mid",
+			"lift": 0,
+			"color": "#ffffff"
+		},
+		{
+			"name": "gas",
+			"parent": "cell_mid",
+			"explosive": 26,
+			"color": "#00ff4a"
+		}
+	]
+}

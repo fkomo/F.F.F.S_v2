@@ -77,6 +77,14 @@ Weapons follow the same rule with their own pictures: [`weapon-design.md`](weapo
 | Spirals | the Zenith's heart turns and spins its fire into spirals; every turret shot away leaves a wider lane | [picture](mechanics/spirals.png) | `enemy-design.md` section 11 |
 | Line-up | the Vertigo's floors twist and throw spirals; when they line up, beams burn and a lane leads to its core | [picture](mechanics/line-up.png) | `enemy-design.md` section 11 |
 | Coming loose | the corners of the Vertigo's floors drop off one by one; the rest turns and fires faster | [picture](mechanics/coming-loose.png) | `enemy-design.md` section 11 |
+| Torpedo wakes | the Trident's torpedoes run under the water: watch the wakes, and leave the circle where they surface | [picture](mechanics/torpedo-wakes.png) | `enemy-design.md` section 11 |
+| Loose hull | cut a foil of the Trident, and the hull on it sails on alone and rams | [picture](mechanics/loose-hull.png) | `enemy-design.md` section 11 |
+| Slug lane | the Sunder's coils light up, then a slug ploughs up its lane; a rail shot short bends it | [picture](mechanics/slug-lane.png) | `enemy-design.md` section 11 |
+| Lightning gap | three of the Thunderhead's four coils strike, the gap is safe; each gas cell burst sinks it | [picture](mechanics/lightning-gap.png) | `enemy-design.md` section 11 |
+| Sun sails | the Helios's sails mirror shots and feed its beam: cut them at the strut to weaken it | [picture](mechanics/sun-sails.png) | `enemy-design.md` section 11 |
+| Flung rocks | the Orrery catches asteroids and flings them; pieces of its rings drift off as cover | [picture](mechanics/flung-rocks.png) | `enemy-design.md` section 11 |
+| Blades called back | the Splinter throws blades down marked lanes and calls them back; until then it is open | [picture](mechanics/blades-called-back.png) | `enemy-design.md` section 11 |
+| Light in the dark | the Black Sun puts the light out, and every hole in its shell lets a shaft of it back in | [picture](mechanics/light-in-the-dark.png) | `enemy-design.md` section 11 |
 | Waves | enemies come in formations, each ship with a job; a wave stays and hunts the player, one at a time | [picture](mechanics/waves.png) | `enemy-design.md` section 13 |
 | Stages | eight levels, each with its own background and rules for shadows, falls, crashes, smoke and fire; 10 waves and a boss each, then the ship flies on | [picture](mechanics/stages.png) | `enemy-design.md` sections 4, 9, 10, 11; [`technical.md`](technical.md) section 3 |
 | Loops | after the last boss the run starts over, with more, tougher and faster enemies | [picture](mechanics/loops.png) | section 4 |
@@ -88,7 +96,7 @@ Mechanics that aren't built yet belong in [`todo/`](todo/), with their pictures 
 ## 3. Stages
 
 A run goes through eight stages in a fixed order (`ORDER` in `stages/stages.gd`), each a level with 10 waves and its
-own boss. The edge of space and the alien descent are transitions, but they play like the others. How each one treats
+own boss (and an alternate one, only for the cheat-wheel). The edge of space and the alien descent are transitions, but they play like the others. How each one treats
 shadows, falls and crashes is in [`enemy-design.md`](enemy-design.md) sections 4, 9 and 10. Every background is drawn
 per pixel from noise, lit from the top-left, with ordered dither instead of smooth gradients.
 

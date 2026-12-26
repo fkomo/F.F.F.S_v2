@@ -195,17 +195,30 @@ static func shell(ci, from: Vector2, to: Vector2, k: float, col: Color) -> void:
 
 
 ## The Maw's beam: while it aims (on = false) a thin blinking line, brighter as k nears 1; then the burning thing.
-static func maw_beam(ci, a: Vector2, b: Vector2, on: bool, k: float, col: Color, time: float) -> void:
+static func maw_beam(ci, a: Vector2, b: Vector2, on: bool, k: float, col: Color, time: float, power := 1.0) -> void:
 	if not on:
 		ci.draw_line(a, b, Color(col, (0.25 + 0.6 * k) * (1.0 if fmod(time, 0.12) < 0.08 else 0.4)), 2.0)
 		return
-	var w := 1.0 + 0.15 * sin(time * 50.0)
+	var w := (1.0 + 0.15 * sin(time * 50.0)) * power
 	ci.draw_line(a, b, Color(col.darkened(0.3), 0.25), 22.0 * w)
 	ci.draw_line(a, b, Color(col, 0.55), 13.0 * w)
 	ci.draw_line(a, b, Color(col.lightened(0.85), 1.0), 6.0 * w)
 	for q in [[a, 11.0], [b, 9.0]]:
 		ci.draw_circle(q[0], q[1] * w, Color(col, 0.5))
 		ci.draw_circle(q[0], q[1] * 0.5, Color.WHITE)
+
+
+## A torpedo of the Trident under the water (enemy.wakes): foam where it went, and a dim light where it is.
+static func wake(ci, w: Dictionary, col: Color, time: float) -> void:
+	for i in w.trail.size():
+		var p: Array = w.trail[i]
+		var k: float = 1.0 - p[1] / 2.2
+		var side: Vector2 = Vector2(sin(i * 2.4), cos(i * 3.7)) * (1.0 + 4.0 * (1.0 - k))
+		ci.draw_rect(Rect2((p[0] + side).floor() - Vector2.ONE, Vector2.ONE * (3 if (i % 3) == 0 else 2)), Color(0.8, 0.93, 1.0, 0.55 * k))
+	if not w.up:
+		ci.draw_circle(w.pos, 7.0, Color(0.02, 0.05, 0.1, 0.5))
+		ci.draw_circle(w.pos, 2.5, Color(col, 0.6 + 0.4 * sin(time * 14.0)))
+		ci.draw_arc(w.pos, 9.0, 0.0, TAU, 20, Color(col, 0.6), 1.0)
 
 
 ## The way a Lancer is about to charge: its edges in dashes, and arrows running down it. half: px to each side. k: 0..1, how soon.

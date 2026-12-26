@@ -40,7 +40,10 @@ const MINDS := {"urchin": preload("res://urchin.gd"), "hive": preload("res://hiv
 	"amethyst": preload("res://amethyst.gd"),
 	"nightfall": preload("res://nightfall.gd"),
 	"gordian": preload("res://gordian.gd"),
-	"phalanx": preload("res://phalanx.gd"), "zenith": preload("res://zenith.gd")}
+	"phalanx": preload("res://phalanx.gd"), "zenith": preload("res://zenith.gd"),
+	"trident": preload("res://trident.gd"), "sunder": preload("res://sunder.gd"), "thunderhead": preload("res://thunderhead.gd"),
+	"helios": preload("res://helios.gd"), "orrery": preload("res://orrery.gd"), "splinter": preload("res://splinter.gd"),
+	"black_sun": preload("res://black_sun.gd")}
 const WASP := "res://enemies/hive/wasp.json"
 const PLAYER_SHIPS := {"CLASSIC": "res://player/player.json", "TALON": "res://player/talon/talon.json"}
 const WAVES_PER_STAGE := 10  # then no more enemies, and the stage's boss comes once the sky is clear
@@ -195,6 +198,7 @@ const ENEMY_SHOT := {"speed": 240.0, "energy": 3, "crater": 1, "aim_error": 0.12
 const BEAM := {"shield": 65.0, "power": 45.0, "crater": 1, "color": Color("ff8a3c")}  # the Maw's: shield drained, holes burnt / s
 const GLARE := {"shield": 45.0, "power": 26.0, "color": Color("ffb860")}  # the light of the Solstice's star, per s in full light
 const BOMB := {"full": 44.0, "shield": 35.0, "crater": 5}  # what a bomb or a shell does to the ship in its circle
+const SLUG := {"shield": 55.0, "crater": 7}  # the Sunder's
 const BEAM_SIDES := [0.0, -4.0, 4.0]  # its rays, px off the middle
 const WIRE := {"shield": 65.0, "power": 55.0, "crater": 1, "color": Color("ff7ae8")}  # Gemini's, as BEAM
 const BEND_R := 160.0  # px from a Lodestone its pull on shots begins at ...
@@ -241,6 +245,7 @@ var kills := 0
 var waves_done := 0  # formations launched in this stage
 var boss: Node2D  # the boss while it fights
 var boss_fight := false
+var alternate := false  # the stage's other boss comes (`alt` in stages.gd), only for this once: called with the cheat-wheel
 var _boss_task := -1  # WorkerThreadPool task building the next boss
 var _boss_next: Node2D
 var _boss_limbs := []  # the bodies that belong to it
@@ -268,6 +273,8 @@ var drone_tier := 0  # tier the drones were launched at, 0 = not carried
 var drones_out := false  # sent out to circle ships
 var flames := []  # fire, only for show, each: {pos, vel, t, life, size}
 var rails := []  # railgun discharges, each: {a: from, b: the slug, t}
+var gloom: ColorRect  # gloom.gdshader, shown while the Black Sun keeps it dark
+var trenches := []  # torn up by the Sunder, each: {pts: [ground px, water?], half, t}
 var distort: ColorRect  # distort.gdshader, shown while something bends the picture
 var loops := {}  # looping weapon sounds: name -> [time it stops, position]
 var laser_cuts := []  # ends of the cutters a split beam throws from laser_end
@@ -289,6 +296,7 @@ const ROOFS := [Color("8a3b2e"), Color("6e4a35"), Color("4d5866"), Color("7a6a4a
 const ALIEN_ROOFS := [Color("4c4360"), Color("5b5172"), Color("433e57")]  # the alien city's towers
 const MAX_SCARS := 80
 const SLICK_TIME := 12.0  # s an oil slick takes to fade
+const TRENCH_HOT := 6.0  # s a slug's trench glows
 const SMOKE_TIME := 7.0  # s a big wreck keeps smoking
 const ARC_HOP := 120.0  # px a bolt jumps from hull to hull
 const PULLING := 0.9  # Enemy.pulled above this: being dragged right now
@@ -353,6 +361,14 @@ func _ready() -> void:
 	distort.material.shader = preload("res://distort.gdshader")
 	distort.visible = false
 	add_child(distort)
+	gloom = ColorRect.new()
+	gloom.size = VIEW
+	gloom.z_index = 1  # over the ships, under what glows
+	gloom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gloom.material = ShaderMaterial.new()
+	gloom.material.shader = preload("res://gloom.gdshader")
+	gloom.visible = false
+	add_child(gloom)
 	fx = Node2D.new()
 	fx.z_index = 1
 	var mat := CanvasItemMaterial.new()
@@ -400,6 +416,8 @@ func _fit() -> void:
 	ground.material.set_shader_parameter("size", ground.size)
 	distort.size = VIEW
 	distort.material.set_shader_parameter("view", VIEW)
+	gloom.size = VIEW
+	gloom.material.set_shader_parameter("view", VIEW)
 	player.bounds = Rect2(Vector2.ZERO, VIEW)
 
 
@@ -422,7 +440,7 @@ func _enter(name: String) -> void:
 		for n in get_tree().get_nodes_in_group(g):
 			n.queue_free()
 	for a in [scars, buildings, bullets, enemy_bullets, pickups, scrap, particles, flames, shrapnel, flying, rings,
-			wells, mines, strings, novas, coming, blasts, bombs, muzzles, rails]:
+			wells, mines, strings, novas, coming, blasts, bombs, muzzles, rails, trenches]:
 		a.clear()
 	_gen_row = 0
 	wave = []
@@ -430,6 +448,7 @@ func _enter(name: String) -> void:
 	waves_done = 0
 	spawn_t = 2.0
 	boss_fight = false
+	alternate = false
 	boss = null
 	cleared = false
 	rock_max = 0
@@ -557,7 +576,7 @@ func _spawning(delta: float) -> void:
 		return
 	if waves_done >= WAVES_PER_STAGE and coming.is_empty():
 		if _boss_task < 0:  # building it takes ~0.3 s: do it off the main thread while the sky clears
-			var path: String = rules.boss
+			var path: String = rules.alt if alternate else rules.boss
 			_boss_task = WorkerThreadPool.add_task(func():
 				_boss_next = _mind(path).new(path)
 				_boss_limbs = _boss_next.limbs())
@@ -649,13 +668,14 @@ func send(formation: String) -> void:
 	spawn_t = 0.0
 
 
-## The stage's boss can still be called: waves come and it isn't on its way already.
-func can_call_boss() -> bool:
-	return can_send() and waves_done < WAVES_PER_STAGE
+## One of the stage's two bosses can still be called: waves come, and it isn't that one that is on its way, nor any being built already.
+func can_call_boss(other := false) -> bool:
+	return can_send() and (waves_done < WAVES_PER_STAGE or other != alternate and _boss_task < 0)
 
 
-## No more waves in this stage: its boss comes once the formation that is there is gone (cheat-wheel).
-func call_boss() -> void:
+## No more waves in this stage: its boss, or its alternate one, comes once the formation that is there is gone (cheat-wheel).
+func call_boss(other := false) -> void:
+	alternate = other
 	waves_done = WAVES_PER_STAGE
 
 
@@ -1744,12 +1764,17 @@ func _spawn_rocks(delta: float) -> void:
 	if not rules.rocks:
 		return
 	rock_t -= delta
-	if rock_t > 0.0 or get_tree().get_nodes_in_group("rocks").size() >= (1 if boss_fight else rock_max):
+	if rock_t > 0.0 or get_tree().get_nodes_in_group("rocks").size() >= (_boss_rocks() if boss_fight else rock_max):
 		return
-	rock_t = randf_range(2.0, 6.0)
-	var r := add_rock(Rock.image(randf_range(10.0, 30.0)), Vector2(randf_range(40, VIEW.x - 40), -40))
+	var many := boss_fight and _boss_rocks() > 1
+	rock_t = randf_range(0.8, 1.6) if many else randf_range(2.0, 6.0)
+	var r := add_rock(Rock.image(randf_range(12.0, 21.0) if many else randf_range(10.0, 30.0)), Vector2(randf_range(40, VIEW.x - 40), -40))
 	r.velocity = Vector2(randf_range(-25, 25), randf_range(25, 55))
 	r.big = true
+
+
+func _boss_rocks() -> int:
+	return boss.rocks_wanted if is_instance_valid(boss) else 1
 
 
 func add_rock(img: Image, pos: Vector2) -> Node2D:
@@ -1958,6 +1983,8 @@ func _add_enemy(e: Node2D, pos: Vector2) -> Node2D:
 	e.shoot.connect(_on_enemy_shoot)
 	e.spat.connect(_on_enemy_shoot.bind(0.0))
 	e.strained.connect(_on_strained)
+	e.ploughed.connect(_on_ploughed)
+	e.adrift.connect(_on_adrift)
 	e.marked.connect(func(p: Vector2, r: float, wait: float): bombs.append({"pos": p, "r": r, "t": 0.0, "life": wait}))
 	e.lobbed.connect(_on_lobbed)
 	if not e.minor:
@@ -2026,7 +2053,7 @@ func _move_beam(b: Dictionary, delta: float) -> void:
 	var hits := 0
 	if b.on:
 		loops["laser"] = [time + 0.15, b.from]
-		b.burn = b.get("burn", 0.0) + BEAM.power * delta
+		b.burn = b.get("burn", 0.0) + BEAM.power * b.get("power", 1.0) * delta
 		hits = int(b.burn)
 		b.burn -= hits
 	var drained := false
@@ -2040,7 +2067,7 @@ func _move_beam(b: Dictionary, delta: float) -> void:
 		var at: Vector2 = on[0]
 		if on[1] == player and player.shield_covers(at):
 			if not drained and not _on("REFLECTOR") and not player.invulnerable:
-				player.shield_hit(at, BEAM.shield * delta)
+				player.shield_hit(at, BEAM.shield * b.get("power", 1.0) * delta)
 			drained = true
 			if randf() < 0.4:
 				_hit_fx(at, b.dir, player.shield_color, Color.TRANSPARENT, 1)
@@ -2096,6 +2123,8 @@ func _move_bombs(delta: float) -> void:
 		if b.t < b.life:
 			continue
 		_explosion(b.pos, b.r * 0.6)
+		if rules.splash_all:
+			_spout(b.pos, b.r)
 		if not _alive() or player.away:
 			continue
 		var q := _edge(player, b.pos)
@@ -2106,6 +2135,55 @@ func _move_bombs(delta: float) -> void:
 			player.blast(player.to_local(q), roundi(BOMB.crater * k))
 			Sfx.play("hit_player", q)
 	bombs = bombs.filter(func(b): return b.t < b.life)
+
+
+## A column of water thrown up by what bursts in the sea.
+func _spout(p: Vector2, r: float) -> void:
+	for k in 2:
+		rings.append({"pos": p, "r": r * 0.3, "grow": r * (2.2 - k), "t": 0.0, "life": 0.9 + 0.5 * k, "color": Color(0.85, 0.95, 1.0, 0.85 - 0.25 * k)})
+	for i in int(r):
+		_spark(p + _rnd(r * 0.3), Vector2.from_angle(randf() * TAU) * randf_range(30, 190), randf_range(0.4, 0.9), Color(0.85, 0.95, 1.0), 1.0 + i % 2, 2.5, 0.0, false)
+	Sfx.play("splash", p)
+
+
+## The Sunder's slug: a flash down its lane, a trench that glows and smokes in the ground (over water only spray), every building in its way flat,
+## and the player, if still in the lane, hit as by a bomb.
+func _on_ploughed(from: Vector2, to: Vector2, half: float) -> void:
+	rails.append({"a": from, "b": {"pos": to}, "t": 0.0})
+	shake = minf(shake + 5.0, 8.0)
+	var dir := from.direction_to(to)
+	var pts := []
+	for d in range(20, int(from.distance_to(to)), 12):
+		var p := from + dir * d
+		if not _on_screen(p):
+			continue
+		var wet := terrain.kind(p - ground.position, scroll) == "water"
+		pts.append([p - ground.position - Vector2(0, floorf(scroll)), wet, randf_range(0.7, 1.15)])
+		if wet:
+			for i in 6:
+				_spark(p + _rnd(half * 0.5), dir.orthogonal() * randf_range(-120, 120) + _rnd(20.0), randf_range(0.4, 0.9), Color(0.85, 0.95, 1.0), 2.0, 2.5, 0.0, false)
+		else:
+			_hit_buildings(p, half)
+			for i in 4:
+				_spark(p + _rnd(half * 0.5), dir.orthogonal() * randf_range(-150, 150) + _rnd(30.0), randf_range(0.3, 0.8), Color(1.0, 0.55, 0.15), 1.0 + i % 2, 3.0, 0.0, i < 2)
+	if rules.falls == "ground":
+		trenches.append({"pts": pts, "half": half, "t": 0.0, "side": dir.orthogonal()})
+	if not _alive() or player.away or player.invulnerable or _on("REFLECTOR") and player.shield > 0.0:
+		return
+	var near := Geometry2D.get_closest_point_to_segment(player.position, from, to)
+	var q := _edge(player, near) if near.distance_to(player.position) > 1.0 else near
+	if near.distance_to(q) < half and not _soak(player, q, SLUG.shield):
+		player.blast(player.to_local(q), SLUG.crater)
+		Sfx.play("hit_player", q)
+
+
+## A piece of the Orrery's rings: an asteroid from now on.
+func _on_adrift(img: Image, pos: Vector2, vel: Vector2, rot: float) -> void:
+	var r := add_rock(img, pos)
+	r.velocity = vel
+	r.rotation = rot
+	r.turn = randf_range(-0.3, 0.3)
+	_explosion(pos, 10.0)
 
 
 ## Gemini's wires: whatever lies across a live one, enemies too, loses its shield and is then cut. A Reflector takes it at no cost.
@@ -2587,6 +2665,33 @@ func _update_distort() -> void:
 		distort.material.set_shader_parameter("time", time)
 
 
+## The dark the Black Sun makes, and what is seen in it: the lamp of the ship, crates, blasts and bursts.
+func _update_gloom() -> void:
+	var g := {}
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not e.gloom.is_empty() and not e.is_queued_for_deletion():
+			g = e.gloom
+	gloom.visible = not g.is_empty() and g.k > 0.0
+	if not gloom.visible:
+		return
+	var lamps := PackedVector3Array()
+	if _alive():
+		lamps.append(Vector3(player.position.x, player.position.y - 10.0, 105.0))
+	for b in blasts:
+		lamps.append(Vector3(b[0].x, b[0].y, b[1] * 5.0 * (1.0 - b[2] / 0.35) + 1.0))
+	for c in pickups:
+		lamps.append(Vector3(c.pos.x, c.pos.y, 40.0))
+	for b in bombs:
+		lamps.append(Vector3(b.pos.x, b.pos.y, b.r * 1.5))
+	lamps.resize(16)
+	var m: ShaderMaterial = gloom.material
+	m.set_shader_parameter("dark", g.k)
+	m.set_shader_parameter("sun", g.from)
+	m.set_shader_parameter("turned", g.turned)
+	m.set_shader_parameter("holes", g.holes)
+	m.set_shader_parameter("lamps", lamps)
+
+
 ## 0 to 1: a well opens and closes over a quarter second.
 func _well_open(g: Dictionary) -> float:
 	return clampf(minf(g.t, g.w.well - g.t) * 4.0, 0.0, 1.0)
@@ -2599,6 +2704,7 @@ func _update_fx(delta: float) -> void:
 		r.t += delta
 	rails = rails.filter(func(r): return r.t < RAIL_TIME)
 	_update_distort()
+	_update_gloom()
 	_smoke_trails(delta)
 	for g in rings:
 		g.t += delta
@@ -2613,6 +2719,12 @@ func _update_fx(delta: float) -> void:
 				2.0, 0.0, 7.0, false)
 			if randf() < 0.4 * fade:
 				_spark(at, Vector2(0, rules.scroll) + _rnd(10.0), randf_range(0.2, 0.5), Color(1.0, 0.55, 0.15), 1.0, 1.0)
+	for g in trenches:
+		g.t += delta
+		for p in g.pts:
+			if not p[1] and g.t < TRENCH_HOT and randf() < delta * 1.5:
+				_spark(_screen(p[0]) + _rnd(g.half * 0.5), Vector2(7.0, rules.scroll) + _rnd(5.0), randf_range(0.8, 1.6), Color(0.16, 0.14, 0.13, 0.35), 2.0, 0.0, 6.0, false)
+	trenches = trenches.filter(func(g): return g.pts.any(func(p): return _screen(p[0]).y < VIEW.y + 30.0))
 	scars = scars.filter(func(c): return c.gy + sy < VIEW.y + 60 and (c.kind != "water" or c.t < SLICK_TIME))
 	if rules.buildings:
 		_grow_buildings()
@@ -2733,7 +2845,11 @@ func _draw_fx() -> void:
 			Fx.glare(fx, e.glare, GLARE.color, time)
 		for b in [e.beam] + e.beams:
 			if b.has("end"):
-				Fx.maw_beam(fx, b.from, b.end, b.on, b.get("charge", e.charge), b.get("color", BEAM.color), time)
+				if b.on and b.has("bolt"):
+					for i in 2:
+						Fx.bolt(fx, b.from, b.end, b.color, int(time * 18.0) * 31 + i + int(b.from.x))
+				else:
+					Fx.maw_beam(fx, b.from, b.end, b.on, b.get("charge", e.charge), b.get("color", BEAM.color), time, b.get("power", 1.0))
 		if not e.intangible and not e.veiled:
 			for p in e.skeleton.size():
 				if e.explosive[p] > 0:  # a tank that hasn't blown yet
@@ -2887,8 +3003,30 @@ func _draw_buildings() -> void:
 					scar_layer.draw_rect(Rect2(c.floor(), Vector2.ONE), Color(0.95, 0.45, 0.6))
 
 
+## What the Sunder's slugs tore up: a dark furrow with thrown-out earth, embers in it that cool.
+func _draw_trenches() -> void:
+	for g in trenches:
+		var hot: float = clampf(1.0 - g.t / TRENCH_HOT, 0.0, 1.0)
+		for layer in 3:
+			for p in g.pts:
+				if p[1]:
+					continue
+				var at := _screen(p[0]).floor()
+				var w: float = g.half * p[2]
+				var side: Vector2 = g.side
+				match layer:
+					0: scar_layer.draw_line(at - side * (w + 5.0), at + side * (w + 5.0), Color(0.2, 0.15, 0.1, 0.6), 14.0)
+					1: scar_layer.draw_line(at - side * w * 0.75, at + side * w * 0.75, Color(0.07, 0.05, 0.05, 0.95), 14.0)
+					2:
+						for i in 4:
+							var q := at + side * w * 0.6 * sin(p[0].y * 1.7 + i * 2.1) + Vector2(0, i * 3 - 5)
+							var c := Color(0.5, 0.12, 0.03).lerp(Color(1.0, 0.6, 0.15), hot * absf(sin(g.t * 3.0 + p[0].y + i)))
+							scar_layer.draw_rect(Rect2(q.floor(), Vector2(3, 2)), Color(c, 0.25 + 0.75 * hot))
+
+
 ## Crash sites, drawn on the ground layer so they scroll away with it.
 func _draw_scars() -> void:
+	_draw_trenches()
 	_draw_buildings()
 	var sy := floorf(scroll)
 	for c in scars:
@@ -2918,6 +3056,9 @@ func _draw_scars() -> void:
 
 
 func _draw() -> void:
+	for e in get_tree().get_nodes_in_group("enemies"):
+		for w in e.wakes:
+			Fx.wake(self, w, ENEMY_SHOT.color, time)
 	for g in rings:
 		var k: float = g.t / g.life
 		var col: Color = g.color

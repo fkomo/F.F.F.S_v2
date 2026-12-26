@@ -351,23 +351,23 @@ within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
 
 A boss is an ordinary enemy body with `hover_y` set (`enemy.gd`), so every mechanic above applies to it unchanged. It can
 have a script of its own (`MINDS`) and limbs, like the ships of section 14. Each stage names its boss (`boss` in
-`stages/stages.gd`). Every stage has its own. They are warships of the fleet grown to boss size: one simple, hard shape
+`stages/stages.gd`). Every stage has its own, and an **alternate** one (`alt`), which comes only when called with the cheat-wheel. They are warships of the fleet grown to boss size: one simple, hard shape
 each, one main metal and one glow, and mostly **one thing repeated many times** that is the weapon or the armour, so you see at once what
 the ship does and where to shoot. Every heavy attack warns, leaves a way out and opens the ship. Aim: 1.5 to 3 minutes with the gun, the
 last one 4 to 5.
 
-| Stage | Boss | In short |
-|---|---|---|
-| Ocean | Solstice | a captive star in a ring of armour; stay out of its light and shoot its magnets |
-| Earth | Amethyst | nine cut stones that burn beams; break them from the outside in |
-| Clouds | Nightfall | a black wing full of silos; hit what it opens |
-| Edge of space | Gordian | a band tied in a knot; cut it to bare its core |
-| Space | Phalanx | 31 shields that fly as a wall, a spear or a ring; each one lost is a gap |
-| Alien descent | Cyclone | two rotors on one hub; shoot it to a standstill and its eye opens |
-| Alien wastes | Vertigo | a twisting tower; when its floors line up, a lane leads to its core |
-| Alien city | Zenith | the mothership; it turns side after side to you, then its heart drops out |
+| Stage | Boss | In short | Alternate boss | In short |
+|---|---|---|---|---|
+| Ocean | Solstice | a captive star in a ring of armour; stay out of its light and shoot its magnets | Trident | three warships on one pair of foils; torpedoes under the water, and hulls that sail on alone |
+| Earth | Amethyst | nine cut stones that burn beams; break them from the outside in | Sunder | a gun with a ship around it; it ploughs up the land down a marked lane |
+| Clouds | Nightfall | a black wing full of silos; hit what it opens | Thunderhead | an airship; lightning from three of its four coils, and gas cells that hold it up |
+| Edge of space | Gordian | a band tied in a knot; cut it to bare its core | Helios | a lens in six sun mirrors that sweeps a beam; cut the sails that feed it |
+| Space | Phalanx | 31 shields that fly as a wall, a spear or a ring; each one lost is a gap | Orrery | two rings that turn against each other; it catches asteroids and flings them |
+| Alien descent | Cyclone | two rotors on one hub; shoot it to a standstill and its eye opens | Splinter | fourteen blades round an eye, thrown and called back |
+| Alien wastes | Vertigo | a twisting tower; when its floors line up, a lane leads to its core | Crescent | the first boss of all: a wing of 46 parts to take to pieces |
+| Alien city | Zenith | the mothership; it turns side after side to you, then its heart drops out | Black Sun | it puts the light out; holes in its shell let light through |
 
-All but the Cyclone are a **`boss.gd`** with **`battery.gd`** limbs:
+All but the Cyclone and the Crescent are a **`boss.gd`** with **`battery.gd`** limbs:
 
 - `_act` runs the fight, `_place` puts every body in its place, `mid()` is the point they are placed from (the pivot of its own sprite).
 - A battery fires all its guns at the player every few seconds (`every`), faster with the boss's `fury()`. Its first guns (`tips`) are for
@@ -535,10 +535,53 @@ of three decks and a piece of the city each, 30 weapons, eight power cells, and 
 - **Measured** (scripted): 316 s with the gun and 328 s with gun and rockets, invulnerable; a simple dodging player with both won in 251 s, one with only the
   gun was still alive at the heart after 200 s.
 
+### The alternate bosses
+
+Each `<name>.gd` with `enemies/<name>/`, made by `tools/gen_alternates.py` from the drawings of `tools/stage_boss_sketches.py`. Same rules, shield and
+reward as the others. The times are scripted, gun only, invulnerable, aimed at the middle.
+
+**Trident** (`trident.gd`, ocean, about 85 s). Four bodies: the middle ship with both foils, two outer hulls, the lid of the bridge.
+- *Torpedoes* (every 5 s, two from each hull; `wakes`) run under the water and steer. All there is to see is the wake. Within 42 px of you, or after 5 s, they surface:
+  a `marked` circle of 44 px that bursts 0.9 s later.
+- *A foil* below 70 % (`FOIL`) lets its hull go. It sails on alone, without the shield, lines up over you, shows its lane for 1.3 s and rams, over and over.
+- *Both off*: the middle ship throws its lid off, so the bridge lies bare, gets fast and launches the torpedoes itself. It goes down with the bridge.
+
+**Sunder** (`sunder.gd`, Earth, about 57 s). Five bodies: the breech with the chamber, two wings with guns, two rails.
+- *The slug* (`ploughed`, `main._on_ploughed`): it leans toward you, nine coils light up in 2.4 s, the lane shows for the last 1.5 s and stands still for 0.55 s. Then everything
+  within 24 px of it is torn up: the ground (a trench that glows for 6 s), buildings, and you (55 shield, or a crater of 7 px: `SLUG` in `main.gd`).
+- *One rail short* bends the lane by 0.24 rad to that side. *Without rails* it has no slugs, and the chamber throws four arms of shots for 3.6 of every 5.2 s.
+
+**Thunderhead** (`thunderhead.gd`, clouds, about 65 s). Ten bodies: the keel with the gondola, five gas cells, four storm coils.
+- *Lightning* (`beams` with `bolt`): three of the four coils strike for 2.2 s, 1.4 s after their lines show, and swing. Under the silent one it is safe, another one each time. With
+  three cells or fewer all that are left strike. In between, 3 or more circles burst where you were, one more for each cell and coil lost.
+- *Each cell* is lift and tank in one. An inner cell takes the outer one and its coil along. Each one lost sinks the ship by 7.5 % of its height.
+- It goes down with four cells gone, or with the gondola, which has a plated bumper below it.
+
+**Helios** (`helios.gd`, edge of space, about 54 s). Seven bodies: the lens in its hub and six sails.
+- *The beam* sweeps across you from the side. How long, wide and strong it is depends on the sails left (`power`, `BURN`). In between, circles burn where you are.
+- *The sails* are mirrors (`glass`): rounds and lasers glance off. The strut isn't: below 35 % the sail drops.
+- *Without sails* the lens flies from side to side and throws rings of fire while it gathers light.
+
+**Orrery** (`orrery.gd`, space, about 40 s). Six bodies: the heart with the eye, two pieces of an inner ring, three of an outer one with a moon each.
+- *The rings* turn against each other, 12 % faster for each piece lost: shots reach the heart where the gaps line up.
+- *Asteroids*: more come than usual (`rocks_wanted`). Up to six are caught in an orbit of 200 px, and every 2.8 s a moon flings one down a lane shown for 1.1 s.
+  They can be shot, and big ones are left alone.
+- *A piece shot off* doesn't fall: it drifts on as an asteroid (`adrift`), as cover. With no moon left it lets go of the rocks; with no ring the heart throws spirals.
+
+**Splinter** (`splinter.gd`, alien descent, 50 to 60 s). Fifteen bodies: the eye behind three plates, fourteen blades.
+- *Three blades* at a time turn to you and to either side of you, show their lanes for 1.2 s, fly down them, hang there for 0.9 s and come back. Until then that side is open. One shot down on its way
+  never returns. Those at home fire off their tips.
+- *With five or fewer* (`LAST`) it folds them into a spear and dives down a lane itself, then hovers for 4.2 s with the eye firing.
+
+**Black Sun** (`black_sun.gd`, `gloom.gdshader`, alien city, about 55 s). 27 bodies: the heart, twelve sectors of the shell, six caps, eight flares with a gun each.
+- *Darkness* (`gloom`, `main._update_gloom`) falls over the screen in 2 s. What gives light: your lamp, crates, blasts, marked circles, and all shots, which are drawn above it. The HUD stays as it is.
+- *Every hole* in a sector lets a shaft of light out, wider the more of it is gone. The shell turns, and so do the shafts.
+- *With four sectors or fewer* (`OPEN`) the fire is loose: it gets lighter, and now the light burns like the Solstice's (`glare`), 4 of every 7.2 s, up to 292 px away. Stay further off, or behind
+  what is left of the shell.
+
 ### Crescent
 
-The first boss (`CRESCENT` in `stages/stages.gd`, `tools/gen_boss.py`, `enemies/crescent/`). It is kept, but no stage uses it
-now:
+The first boss, now the alternate one of the alien wastes (`CRESCENT` in `stages/stages.gd`, `tools/gen_boss.py`, `enemies/crescent/`):
 
 - **What it is:** a 560 x 250 px ship (~10x a normal enemy's area) made of 46 parts, with 12
   guns, 4 fuel tanks (crater radius 14, force ~23) and 16 % armor. Its plain hull takes 2 hits per pixel (`hull: 2`).
@@ -634,10 +677,11 @@ Enemies come in formations of 2 to 5 ships, each with a job: attack, shield (Lan
 - A stage has `WAVES_PER_STAGE` (10) of them, then its boss (section 11). The HUD's BOSS bar counts them: full, the boss comes.
 - **Picking one** (`main.send()`, only from the cheat-wheel, for testing): the formation takes the place of the one that is there (no kills, no
   loot) and doesn't count as a wave. The next wave comes once it is gone.
-- **Calling the boss** (`main.call_boss()`, the middle of the cheat-wheel, for testing): counts all waves of the stage as done, so the boss comes
+- **Calling a boss** (`main.call_boss()`, the middle of the cheat-wheel, for testing): counts all waves of the stage as done, so the boss, or with
+  `call_boss(true)` the alternate one (`alternate`, only for this once), comes
   once the formation that is there is gone. A formation can still be sent in before it.
 - **Asteroids** (`rock.gd`, space only, `rocks` in `stages/stages.gd`): each wave allows 0 to 4 at once (`rock_max`,
-  `main._spawn_rocks`), one during the boss; a new one comes from above every 2 to 6 s while there is room. A rock is a
+  `main._spawn_rocks`), one during the boss (more for the Orrery); a new one comes from above every 2 to 6 s while there is room. A rock is a
   pixel body made from a generated image (`Rock.image`), one part, 2 hits per pixel (`TOUGH`), drifting at a constant
   speed and turning slowly.
   - Shots from both sides stop on it and chip it (`main._shootable`), so it is cover until it is shot away.

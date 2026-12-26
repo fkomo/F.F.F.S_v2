@@ -531,17 +531,25 @@ func _process(_d: float) -> bool:
 	assert(main.get_tree().get_nodes_in_group("enemies").all(func(e): return e.is_queued_for_deletion()), "the first is gone")
 	assert(main.wave == main.WAVES["SIEGE"] and main.coming.size() == 4, "all of it and nothing else")
 	assert(main.waves_done == waves0, "none of the stage's waves")
-	# its hub: calls the stage's boss, which waits for the formation that is there
-	cheat._point(cheat.CENTER)
-	assert(cheat.sel_boss and cheat.sel == -1 and cheat.sel_wave == -1 and cheat.sel_power == -1, "the boss button")
-	assert(main.can_call_boss())
+	# its hub: the upper half calls the stage's boss, the lower one its alternate; it waits for the formation that is there
+	for s in load("res://stages/stages.gd").STAGES.values():
+		assert(FileAccess.file_exists(s.boss) and FileAccess.file_exists(s.alt) and s.boss != s.alt, "two bosses in every stage")
+	cheat._point(cheat.CENTER + Vector2(0, 20))
+	assert(cheat.sel_boss == 1, "the alternate boss's button")
+	cheat._point(cheat.CENTER - Vector2(0, 20))
+	assert(cheat.sel_boss == 0 and cheat.sel == -1 and cheat.sel_wave == -1 and cheat.sel_power == -1, "the boss button")
+	assert(main.can_call_boss() and main.can_call_boss(true) and not main.alternate)
 	main.call_boss()
-	assert(main.can_send() and not main.can_call_boss(), "called once")
+	assert(main.can_send() and not main.can_call_boss() and not main.alternate, "called once")
+	assert(main.can_call_boss(true), "still time to change your mind")
+	main.call_boss(true)
+	assert(main.alternate and main.can_call_boss() and not main.can_call_boss(true), "the other one comes")
 	main._spawning(1.0)
 	assert(main.coming.size() == 3 and main._boss_task < 0 and not main.boss_fight, "the rest of the formation first")
 	main.waves_done = waves0
 	cheat._point(cheat.CENTER + Vector2(0, -70))
-	assert(not cheat.sel_boss, "not in the power-ups' ring")
+	main.alternate = false
+	assert(cheat.sel_boss == -1, "not in the power-ups' ring")
 	main.coming.clear()
 	clear_sky()
 	main.wave = []
@@ -2128,7 +2136,8 @@ func _boss_check() -> bool:
 	assert(not main.boss_fight and main.cleared, "boss gone: the stage is won")
 
 	_bombs_and_beams()
-	for boss in ["vertigo", "solstice", "amethyst", "nightfall", "gordian", "phalanx", "zenith"]:
+	for boss in ["vertigo", "solstice", "amethyst", "nightfall", "gordian", "phalanx", "zenith",
+			"trident", "sunder", "thunderhead", "helios", "orrery", "splinter", "black_sun"]:
 		var b := _bring(boss)
 		call("_" + boss, b)
 		for l in main.get_tree().get_nodes_in_group("enemies"):
@@ -2744,3 +2753,179 @@ func _cyclone(bs: Node2D) -> void:
 		if bs.is_queued_for_deletion():
 			break
 		_boss_step(bs)
+
+
+## The alternate boss of the ocean: torpedoes, hulls that sail on alone, the lid.
+func _trident(b: Node2D) -> void:
+	b.mark = Vector2(480, 470)
+	var hits := []
+	b.marked.connect(func(p, _r, _w): hits.append(p))
+	b._salvo = 0.0
+	_steps(b, 0.1)
+	assert(not b.wakes.is_empty() and hits.is_empty(), "torpedoes, under the water")
+	_steps(b, 6.0)
+	assert(not hits.is_empty(), "and up again")
+	assert(b.up(b.lid) and not b.alone())
+	var h: Node2D = b.hulls[0]
+	var bar: float = b.health()
+	b.count[2] = int(0.5 * b.total[2])  # its foil
+	_steps(b, 0.1)
+	assert(b.state[0] == b.CRUISING and b.up(h) and h.bare and b.state[1] == b.JOINED, "the hull sails on, no shield over it")
+	assert(is_equal_approx(b.health(), bar), "still a part of the bar")
+	var seen := 0.0
+	var laned := false
+	for k in 60 * 12:
+		_boss_step(b)
+		laned = laned or b.state[0] == b.AIMING and h.lane.size() == 2
+		seen = maxf(seen, h.position.y)
+	assert(laned, "the lane it will take")
+	assert(seen > main.VIEW.y, "it rammed right down the screen")
+	b.count[3] = 0
+	_steps(b, 0.1)
+	assert(b.alone() and (not b.up(b.lid)) and b.speed > 200.0, "lid off, and fast")
+
+
+## The alternate boss of the Earth: the slug down its lane, a short rail, the open chamber.
+func _sunder(b: Node2D) -> void:
+	b.mark = Vector2(480, 470)
+	var slugs := []
+	b.ploughed.connect(func(from, to, _half): slugs.append(from.direction_to(to)))
+	b._loading = b.LOAD - 0.3
+	_steps(b, 0.1)
+	assert(b.lane.size() == 2 and b.charge > 0.8 and slugs.is_empty(), "a lane first")
+	_steps(b, 0.4)
+	assert(slugs.size() == 1 and b.lane.is_empty() and b._loading < 0.0 and b._kick > 0.0)
+	b.rails[0]._go_down()
+	_steps(b, 0.1)
+	assert(b.crooked() == -1 and absf(b.aim().angle_to(Vector2.DOWN.rotated(b.rotation))) > 0.2, "it shoots askew")
+	var hot := [0]
+	b.spat.connect(func(_p, _d): hot[0] += 1)
+	b.rails[1]._go_down()
+	b._loading = b.LOAD
+	_steps(b, 2.0)
+	assert(slugs.size() == 1 and hot[0] > 0, "no rails: no slugs, but the chamber")
+
+
+## The alternate boss of the clouds: lightning with a gap, cells that are lift and tank in one.
+func _thunderhead(b: Node2D) -> void:
+	b.mark = Vector2(480, 470)
+	b._storm = -0.01
+	_steps(b, 0.5)
+	assert(b.beams.size() == 3 and not b.beams.any(func(x): return x.on), "three of four, lines first")
+	_steps(b, b.WARN)
+	assert(b.beams.size() == 3 and b.beams.all(func(x): return x.on and x.bolt))
+	b.cells["cell_in_l"]._go_down()
+	_steps(b, 0.1)
+	assert(b.cells_left() == 3 and not b.up(b.coils["coil_out_l"]) and b.up(b.coils["coil_out_r"]), "the outer cell and coil go with it")
+	_steps(b, 4.0)
+	assert(b.altitude < 0.9 and not b.falling, "it sinks")
+	b.cells["cell_in_r"]._go_down()
+	_steps(b, 0.1)
+	assert(b.falling, "one cell doesn't carry it")
+
+
+## The alternate boss of the edge of space: the beam, and the sails that feed it.
+func _helios(b: Node2D) -> void:
+	b.mark = Vector2(480, 470)
+	b._gather = 0.0
+	_steps(b, 0.5)
+	assert(b.beams.size() == 1 and not b.beams[0].on)
+	var full: float = b.beams[0].power
+	_steps(b, b.AIM)
+	assert(b.beams[0].on, "burning")
+	var dir0: Vector2 = b.beams[0].dir
+	_steps(b, 0.5)
+	assert(absf(dir0.angle_to(b.beams[0].dir)) > 0.1, "it sweeps")
+	b.sails[0].count[1] = 0  # the strut
+	_steps(b, 0.1)
+	assert(b.sails_left() == 5 and b.light() < full, "cut off at the strut, less light")
+	var fire := [0]
+	b.spat.connect(func(_p, _d): fire[0] += 1)
+	for l in b.sails:
+		if b.up(l):
+			l._go_down()
+	b._gather = -b.REST
+	_steps(b, 0.2)
+	assert(b.sails_left() == 0 and fire[0] > 0 and b.health() > 0.3, "the lens alone, throwing fire")
+
+
+## The alternate boss of space: rocks caught and flung, rings that drift apart into rocks.
+func _orrery(b: Node2D) -> void:
+	b.mark = Vector2(480, 500)
+	for r in main.get_tree().get_nodes_in_group("rocks"):
+		r.free()
+	assert(b.moons().size() == 3 and b.pieces() == 5)
+	var r: Node2D = main.add_rock(main.Rock.image(16.0), b.mid() + Vector2(0, b.ORBIT))
+	_steps(b, 0.1)
+	assert(b.caught.has(r) and r.velocity == Vector2.ZERO, "caught")
+	b._fling_t = 0.0
+	b.caught[r] = PI / 2.0
+	_steps(b, 0.2)
+	assert(b.lane.size() == 2 and b.beams.size() == 1, "its lane, and what pulls it")
+	_steps(b, b.AIM)
+	assert(not b.caught.has(r) and r.velocity.length() > 300.0 and r.velocity.y > 0.0 and b.lane.is_empty(), "flung")
+	r.free()
+	var rocks0: int = main.get_tree().get_nodes_in_group("rocks").size()
+	b.outer[0]._go_down()
+	assert(main.get_tree().get_nodes_in_group("rocks").size() == rocks0 + 1, "a piece of a ring is a rock")
+	r = main.add_rock(main.Rock.image(16.0), b.mid() + Vector2(0, b.ORBIT))
+	_steps(b, 0.1)
+	assert(b.caught.has(r))
+	for o in b.outer:
+		if b.up(o):
+			o._go_down()
+	_steps(b, 0.1)
+	assert(b.moons().is_empty() and b.caught.is_empty(), "no moons: it lets go")
+	for q in main.get_tree().get_nodes_in_group("rocks"):
+		q.free()
+
+
+## The alternate boss of the alien descent: blades thrown and called back, the spear.
+func _splinter(b: Node2D) -> void:
+	b.mark = Vector2(480, 500)
+	assert(b.blades_left() == 14)
+	b._throw = 0.0
+	_steps(b, 0.1)
+	var out: Array = range(14).filter(func(i): return b._state[i] == b.AIMING)
+	assert(out.size() == 3 and out.all(func(i): return b.blades[i].lane.size() == 2), "three turn to you")
+	_steps(b, b.AIM + 0.1)
+	assert(out.all(func(i): return b._state[i] == b.OUT))
+	b.blades[out[0]]._go_down()
+	b._throw = 99.0
+	_steps(b, 6.0)
+	assert(b.blades_left() == 13 and b._state[out[1]] == b.HOME and b._state[out[2]] == b.HOME, "called back, but for the one shot down")
+	for l in b.blades:
+		if b.blades_left() > b.LAST and b.up(l):
+			l._go_down()
+	_steps(b, 0.1)
+	assert(b.phase == b.OPEN)
+	b._phase_t = b.REST
+	_steps(b, b.GATHER + 0.5)
+	assert(b.phase == b.FOLDED and b.lane.size() == 2, "a spear")
+	_steps(b, b.DIVE_AIM)
+	assert(b.phase == b.PLUNGE)
+	_steps(b, 6.0)
+	assert(b.phase == b.OPEN and b.blades_left() == b.LAST, "down the screen and back")
+
+
+## The alternate boss of the alien city: the dark, the holes that light it, the loose fire.
+func _black_sun(b: Node2D) -> void:
+	b.mark = Vector2(480, 500)
+	_steps(b, b.NIGHT + 0.5)
+	assert(is_equal_approx(b.gloom.k, b.DARK) and Array(b.gloom.holes).max() < 0.05, "dark, and no light out of it")
+	main._update_gloom()
+	assert(main.gloom.visible)
+	assert(b.glare.is_empty(), "the fire is held in")
+	b.shells[0]._go_down()
+	b.shells[1]._go_down()
+	_steps(b, 0.1)
+	assert(b.gloom.holes[0] == 1.0 and b.gloom.holes[2] < 0.05 and not b.up(b.caps[0]) and b.up(b.caps[1]), "a shaft of light")
+	for k in range(2, 12 - b.OPEN):
+		b.shells[k]._go_down()
+	_steps(b, 0.1)
+	assert(b.loose() and b.glare.shafts.size() == 1 and not b.glare.on, "loose: one wide shaft")
+	_steps(b, b.DIM + 0.1)
+	assert(b.glare.on, "it burns")
+	b._go_down()
+	main._update_gloom()
+	assert(not main.gloom.visible, "light again")

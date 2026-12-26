@@ -1,0 +1,37 @@
+{
+	"sprite": "sail_0_r.png",
+	"mask": "sail_0_r_parts.png",
+	"guns": [
+		[
+			220,
+			32
+		]
+	],
+	"pivot": [
+		-37,
+		91
+	],
+	"hull": 2,
+	"parts": [
+		{
+			"name": "strut",
+			"color": "#ffffff"
+		},
+		{
+			"name": "sail_0_r",
+			"parent": "strut",
+			"lift": 0.16666666666666666,
+			"glass": [
+				0,
+				1
+			],
+			"color": "#00ff4a"
+		},
+		{
+			"name": "tip_0_r",
+			"parent": "sail_0_r",
+			"thrust": 0.16666666666666666,
+			"color": "#b44cff"
+		}
+	]
+}

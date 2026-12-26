@@ -8,7 +8,7 @@ import os
 import re
 import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from boss_max_sketches import BAND
 from weapon_sketches import (BACK, BLUE, CYAN, GREEN, INK, MIST, ORANGE, PH, PURPLE, PW, RED, REPO, SLATE, SRC, STEEL,
@@ -1298,6 +1298,220 @@ def cells_free(sc, t):
             shot(sc, q, toward(q, p.pos))
 
 
+# --- the alternate bosses -------------------------------------------------------------------------
+def all_of(sc, boss, names, c, k, rot=0):
+    for n in names:
+        pinned(sc, boss + "/" + n if n else boss, c, k, rot)
+
+
+def lane(sc, p, q, half, col=SHOT):
+    """A marked lane from p to q."""
+    dx, dy = heading(toward(p, q))
+    s = (-dy * half, dx * half)
+    ps = [(p[0] + s[0], p[1] + s[1]), (q[0] + s[0], q[1] + s[1]), (q[0] - s[0], q[1] - s[1]), (p[0] - s[0], p[1] - s[1])]
+    sc.fd.polygon(ps, fill=a(col, 45))
+    for u, v in ((ps[0], ps[1]), (ps[3], ps[2])):
+        sc.fd.line([u, v], fill=a(col, 220), width=1)
+
+
+def torpedoes(sc, t):
+    c, k = (150, 62), 0.42
+    all_of(sc, "trident", ("hull_l", "hull_r", "", "lid"), c, k)
+    me(sc, (150, 200) if t == 1 else (238, 196), 0.7)
+    runs = [[(86, 100), (70, 125), (84, 158), (108, 180)], [(214, 100), (226, 126), (214, 156), (192, 180)]]
+    for r in runs:
+        n = 0
+        for p, q in zip(r, r[1:]):
+            for i in range(9):
+                f = i / 9
+                x, y = p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f
+                n += 1
+                if t == 1 and n < 20 or t == 2:
+                    sc.dot((x + sc.rng.uniform(-2, 2), y + sc.rng.uniform(-2, 2)), 1.6, MIST, 60 + n * 5)
+        if t == 1:
+            sc.dot((r[2][0], r[2][1]), 3, SHOT)
+            sc.ring(r[2], 7, SHOT)
+        else:
+            sc.ring(r[3], 27, MIST, 230, 2)
+            bits(sc, r[3], 34, 26)
+            sc.dot(r[3], 11, WHITE, 150)
+
+
+def loose_hull(sc, t):
+    c, k = (150, 62), 0.42
+    if t == 1:
+        all_of(sc, "trident", ("hull_l", "hull_r", "", "lid"), c, k)
+        me(sc, (108, 200), 0.7)
+        tracer(sc, (108, 175), (108, 78), YELLOW)
+        target(sc, (108, 66), 12)
+    else:
+        all_of(sc, "trident", ("hull_r", "", "lid"), (c[0] + 30, c[1]), k)
+        pinned(sc, "trident/hull_l", (150, 70), k)
+        lane(sc, (77, 112), (77, 215), 17)
+        me(sc, (130, 196), 0.7)
+        arrow(sc, (77, 124), (77, 200))
+
+
+def slug(sc, t):
+    c, k = (150, 34), 0.42
+    if t == 1:
+        all_of(sc, "sunder", ("wing_l", "wing_r", "", "rail_l", "rail_r"), c, k)
+        lane(sc, (150, 98), (150, 215), 11)
+        for i in range(7):
+            sc.dot((150, 26 + i * 8), 2.2, SHOT)
+        me(sc, (205, 188), 0.7)
+        arrow(sc, (164, 188), (184, 188))
+    else:
+        all_of(sc, "sunder", ("wing_l", "wing_r", "", "rail_r"), c, k)
+        q = (75, 215)
+        for i in range(44):
+            f = i / 43
+            x, y = 150 + (q[0] - 150) * f, 100 + (q[1] - 100) * f
+            sc.dot((x, y), sc.rng.uniform(7, 11), (24, 18, 18), 255, sc.md)
+            sc.dot((x + sc.rng.uniform(-6, 6), y + sc.rng.uniform(-4, 4)), 1.5, ORANGE)
+        sc.glow_line((150, 98), q, WHITE, 2, 230)
+        me(sc, (165, 192), 0.7)
+        target(sc, (138, 72), 12)
+
+
+def lightning_gap(sc, t):
+    c, k = (150, 62), 0.46
+    cells = ["cell_out_l", "cell_out_r", "cell_in_l", "cell_in_r", "cell_mid"]
+    coils = [("coil_out_l", -186), ("coil_in_l", -72), ("coil_in_r", 72), ("coil_out_r", 186)]
+    if t == 1:
+        all_of(sc, "thunderhead", [""] + cells + [n for n, _ in coils], c, k)
+        for n, x in coils:
+            if n != "coil_in_r":
+                p = (c[0] + x * k, c[1] + 42)
+                while p[1] < 215:
+                    q = (c[0] + x * k + sc.rng.uniform(-7, 7), p[1] + 9)
+                    sc.glow_line(p, q, CYAN, 4, 130)
+                    sc.glow_line(p, q, WHITE, 1, 255)
+                    p = q
+        me(sc, (183, 190), 0.7)
+    else:
+        all_of(sc, "thunderhead", ["", "cell_out_r", "cell_in_r", "cell_mid"] + [n for n, _ in coils if n != "coil_out_l"], (150, 74), k * 0.86)
+        for p in ((74, 62), (112, 58)):
+            sc.fireball(p, 20)
+        bits(sc, (92, 66), 26, 40)
+        me(sc, (92, 196), 0.7)
+        tracer(sc, (92, 170), (92, 92), YELLOW)
+        arrow(sc, (250, 118), (250, 160), MIST)
+        big(sc.md, 222, 166, "SINKS", MIST)
+
+
+def sun_sails(sc, t):
+    c, k = (150, 72), 0.42
+    sails = ["sail_%d_%s" % (i, s) for i in range(3) for s in "lr"]
+    if t == 1:
+        all_of(sc, "helios", sails + [""], c, k)
+        for w, a_ in ((26, 70), (16, 130), (8, 255)):
+            sc.glow_line((150, 78), (222, 215), YELLOW if w < 20 else ORANGE, w, a_)
+        me(sc, (120, 196), 0.7)
+        arrow(sc, (196, 200), (160, 206), YELLOW)
+    else:
+        all_of(sc, "helios", [n for n in sails if n not in ("sail_0_l", "sail_1_l", "sail_2_l")] + [""], c, k)
+        pinned(sc, "helios/sail_1_l", (118, 118), k, -24)
+        bits(sc, (126, 74), 18, 22, ORANGE)
+        for w, a_ in ((8, 70), (3, 255)):
+            sc.glow_line((150, 78), (222, 215), YELLOW, w, a_)
+        me(sc, (126, 200), 0.7)
+        tracer(sc, (126, 175), (126, 84), YELLOW)
+        target(sc, (126, 74), 9)
+
+
+def flung_rocks(sc, t):
+    c, k = (150, 74), 0.42
+    if t == 1:
+        all_of(sc, "orrery", ("", "inner_0", "inner_1", "outer_0", "outer_1", "outer_2"), c, k)
+        sc.ring(c, 74, VIOLET, 90)
+        for i, q in enumerate((200, 330, 20, 128)):
+            rock(sc, off(c, math.cos(math.radians(q)) * 74, math.sin(math.radians(q)) * 74), 9, i)
+        p = off(c, math.cos(math.radians(70)) * 74, math.sin(math.radians(70)) * 74)
+        lane(sc, p, (215, 210), 9, VIOLET)
+        rock(sc, p, 10, 7)
+        arrow(sc, off(p, 6, 14), (203, 184))
+        me(sc, (140, 200), 0.7)
+        spin_arrow(sc, c, 90, True, VIOLET)
+    else:
+        all_of(sc, "orrery", ("", "inner_1", "outer_1", "outer_0"), c, k)
+        pinned(sc, "orrery/outer_2", (192, 104), k, 25)
+        me(sc, (150, 205), 0.7)
+        for x in (190, 214):
+            shot(sc, (x, 112), math.pi)
+        tracer(sc, (150, 180), (150, 92), YELLOW)
+        target(sc, c, 11)
+
+
+def blades_back(sc, t):
+    c, k = (150, 72), 0.42
+    away = (2, 3, 4)
+    all_of(sc, "splinter", ["blade_%d" % i for i in range(14) if i not in away] + [""], c, k)
+    spots = ((70, 186), (150, 178), (232, 186))
+    for i, p in zip((4, 3, 2), spots):
+        s = c if i == 3 else (c[0] + (-14 if i == 4 else 14), c[1])
+        if t == 1:  # on its lane
+            end = (p[0], 215)
+            s = off(s, 0, 30)
+            lane(sc, s, end, 6)
+            p = (s[0] + (end[0] - s[0]) * .75, s[1] + (end[1] - s[1]) * .75)
+        d = json.load(open(os.path.join(REPO, "enemies/splinter/blade_%d.json" % i), encoding="utf-8"))
+        g = [d["guns"][0][j] - d["pivot"][j] for j in (0, 1)]
+        own = math.degrees(math.atan2(g[1], g[0]))
+        way = math.degrees(math.atan2(p[1] - s[1], p[0] - s[0]))
+        far = 96 * k
+        u = (math.cos(math.radians(way)), math.sin(math.radians(way)))
+        at = off(p, -u[0] * far, -u[1] * far)
+        if t == 1 or i != 3:
+            pinned(sc, "splinter/blade_%d" % i, at, k, way - own)
+        if t == 2 and i != 3:
+            arrow(sc, off(p, -u[0] * 50, -u[1] * 50), off(p, -u[0] * 78, -u[1] * 78), MIST)
+    if t == 1:
+        me(sc, (112, 200), 0.7)
+    else:
+        me(sc, (150, 200), 0.7)
+        tracer(sc, (150, 175), (150, 84), YELLOW)
+        target(sc, c, 12)
+        bits(sc, (172, 150), 14, 14, ORANGE)
+
+
+def in_the_dark(sc, t):
+    c, k = (150, 74), 0.42
+    gone = (2, 3) if t == 2 else ()
+    all_of(sc, "black_sun", ["flare_%d" % i for i in range(8) if not (gone and i == 1)] + ["shell_%d" % i for i in range(12) if i not in gone]
+           + ["cap_%d" % i for i in range(6) if i != 1 or not gone] + [""], c, k)
+    lit = Image.new("L", (PW, PH), 30)
+    d = ImageDraw.Draw(lit)
+    p = (150, 200) if t == 1 else (196, 190)
+    if t == 2:
+        d.polygon([off(c, -8, 0), off(c, 8, 0), (216, 215), (84, 215)], fill=235)
+        sc.fd.polygon([off(c, -8, 10), off(c, 8, 10), (216, 215), (84, 215)], fill=a(ORANGE, 46))
+        d.ellipse((c[0] - 30, c[1] - 30, c[0] + 30, c[1] + 34), fill=235)
+    d.ellipse((p[0] - 34, p[1] - 36, p[0] + 34, p[1] + 30), fill=230)
+    lit = lit.filter(ImageFilter.GaussianBlur(5))
+    ship = me(sc, p, 0.7)
+    black = Image.new("RGBA", (PW, PH), (0, 0, 0, 255))
+    sc.base.paste(Image.composite(sc.base, black, lit))
+    for s in sc.ships:
+        if s is ship:
+            continue
+        for y in range(s.img.height):
+            for x in range(s.img.width):
+                r, g, b, al = s.px[x, y]
+                q = x + s.ox, y + s.oy
+                if al and 0 <= q[0] < PW and 0 <= q[1] < PH:
+                    f = lit.getpixel(q) / 255
+                    s.px[x, y] = (int(r * f), int(g * f), int(b * f), al)
+    if t == 1:
+        for q in ((96, 150), (212, 146), (70, 190)):
+            shot(sc, q, toward(q, p))
+        tracer(sc, (150, 174), (150, 118), YELLOW)
+        target(sc, (150, 106), 12)
+    else:
+        sc.dot(c, 10, YELLOW, 160)
+        spin_arrow(sc, c, 60, True, ORANGE)
+
+
 # --- between the stages, and the next time round ------------------------------------------------------------------------------
 def weapon_icon(d, name, p, s):
     """A weapon's icon out of pixui.gd, centred on p, s times its size."""
@@ -1506,6 +1720,22 @@ MECHANICS = [
                                 ("IN LINE", "BEAMS BURN, AND A LANE LEADS TO THE", "CORE. MOVE ALONG WITH IT.")]),
     ("coming-loose", ORANGE, loose, [("SHOOT ONE CORNER", "FROM THE LOWEST FLOOR UP.", ""),
                                      ("IT COMES LOOSE", "WHAT IS LEFT IS SMALLER,", "AND FASTER.")]),
+    ("torpedo-wakes", CYAN, torpedoes, [("WATCH THE WAKES", "THE TRIDENT'S TORPEDOES RUN", "UNDER THE WATER, AND STEER."),
+                                        ("THEY COME UP", "BESIDE YOU. LEAVE THE CIRCLE", "BEFORE IT BURSTS.")]),
+    ("loose-hull", ORANGE, loose_hull, [("CUT A FOIL", "THE HULL ON IT COMES OFF.", ""),
+                                        ("IT SAILS ON ALONE", "NO SHIELD ANY MORE, BUT IT MARKS", "A LANE AND RAMS.")]),
+    ("slug-lane", SHOT, slug, [("THE COILS LIGHT UP", "THEN A SLUG TEARS UP ALL THAT", "IS IN THE LANE."),
+                               ("A RAIL SHOT SHORT", "BENDS ITS SHOTS TO THAT SIDE.", "WITHOUT RAILS IT HAS NONE.")]),
+    ("lightning-gap", CYAN, lightning_gap, [("THREE OF FOUR", "THE THUNDERHEAD'S COILS STRIKE.", "WHERE ONE IS SILENT IT IS SAFE."),
+                                            ("CELLS CARRY IT", "EACH ONE BURST TAKES WHAT HANGS ON", "IT ALONG, AND THE SHIP SINKS.")]),
+    ("sun-sails", YELLOW, sun_sails, [("SAILS FEED THE BEAM", "THE HELIOS SWEEPS IT ACROSS YOU.", "ITS SAILS MIRROR YOUR SHOTS."),
+                                      ("CUT THE STRUTS", "EVERY SAIL LESS MAKES THE BEAM", "WEAKER AND SHORTER.")]),
+    ("flung-rocks", VIOLET, flung_rocks, [("IT CATCHES ROCKS", "THE MOONS OF THE ORRERY FLING THEM", "DOWN A MARKED LANE."),
+                                          ("WHERE GAPS LINE UP", "SHOTS REACH ITS HEART. A PIECE OF", "RING DRIFTS OFF AS COVER.")]),
+    ("blades-called-back", SHOT, blades_back, [("IT THROWS ITS BLADES", "THREE LANES, THREE BLADES.", ""),
+                                               ("OPEN UNTIL THEN", "THEY FLY BACK, BUT NOT THE ONE", "YOU SHOT DOWN. HIT THE EYE.")]),
+    ("light-in-the-dark", ORANGE, in_the_dark, [("IT PUTS THE LIGHT OUT", "ALL YOU SEE IS YOUR LAMP", "AND THE SHOTS."),
+                                                ("HOLES LET LIGHT OUT", "SHOOT ITS SHELL TO SEE.", "THE SHAFTS TURN WITH IT.")]),
     ("take-or-keep", PURPLE, take_or_keep, [("A NEW WEAPON", "THE RANDOM CRATE SHOWS WHAT IT IS.", ""),
                                             ("TAKE IT OR KEEP YOURS", "FLY TO THE ONE YOU WANT.", "")]),
     ("damage-stays", ORANGE, damage_stays, [("STAGE WON", "YOUR SHIP FLIES ON JUST AS IT IS.", ""),

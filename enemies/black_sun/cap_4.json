@@ -1,0 +1,16 @@
+{
+	"sprite": "cap_4.png",
+	"mask": "cap_4_parts.png",
+	"guns": [],
+	"pivot": [
+		31,
+		60
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "cap_4",
+			"color": "#ffffff"
+		}
+	]
+}

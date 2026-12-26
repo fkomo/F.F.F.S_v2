@@ -3,10 +3,12 @@ extends CanvasLayer
 ## full ammo; every further click raises its tier, and after tier 3 it starts over at 1.
 ## The inner ring holds the power-ups: a click starts one with its full time, another click ends it.
 ## The outer ring holds the formations (main.WAVES): a click sends one in, in place of the one that is there.
-## The hub is a button that calls the stage's boss: it comes once the formation that is there is gone.
+## The hub is two buttons, one over the other, that call the stage's boss (which comes by itself too) or its alternate one
+## (which comes no other way): it is there once the formation that is there is gone.
 ## Runs while the tree is paused.
 
 const UI := preload("res://pixui.gd")
+const Stages := preload("res://stages/stages.gd")
 const CENTER := Vector2(480, 270)
 const R_HUB := 48.0  # the boss button inside it, the power-ups' ring from it to R_POWER
 const R_POWER := 88.0
@@ -43,7 +45,7 @@ var main: Node  # the game whose slots it changes
 var sel := -1  # weapon under the cursor, index into main.WEAPONS
 var sel_power := -1  # power-up under the cursor, index into main.POWERS
 var sel_wave := -1  # formation under the cursor, index into main.WAVES
-var sel_boss := false  # the cursor is on the hub
+var sel_boss := -1  # the half of the hub the cursor is on: 0 the upper, the stage's boss, 1 the lower, its alternate one; -1 off it
 var _ui: Node2D
 
 
@@ -72,8 +74,8 @@ func _input(event: InputEvent) -> void:
 			elif sel_wave >= 0 and main.can_send():
 				main.send(main.WAVES.keys()[sel_wave])
 				Sfx.play("menu_select")
-			elif sel_boss and main.can_call_boss():
-				main.call_boss()
+			elif sel_boss >= 0 and main.can_call_boss(sel_boss == 1):
+				main.call_boss(sel_boss == 1)
 				Sfx.play("menu_select")
 	get_viewport().set_input_as_handled()  # Esc too: the pause menu stays shut
 
@@ -108,7 +110,7 @@ func _point(p: Vector2) -> void:
 	sel = weapon_at(p)
 	sel_wave = wave_at(p)
 	sel_power = power_at(p)
-	sel_boss = p.distance_to(CENTER) < R_HUB
+	sel_boss = -1 if p.distance_to(CENTER) >= R_HUB else int(p.y >= CENTER.y)
 
 
 ## Index of the weapon whose wedge p is in, -1 outside their ring. The first is at the top.
@@ -192,11 +194,11 @@ func _draw_ui() -> void:
 		UI.text_centered(_ui, at.x, at.y - 9, str(i + 1), UI.ORANGE if can else UI.STEEL)
 		UI.text_centered(_ui, at.x, at.y + 2, waves[i], (UI.WHITE if lit else UI.MIST) if can else UI.STEEL)
 	_ui.draw_circle(CENTER, R_HUB, Color(UI.INK, 0.8))  # keeps the text readable over a ship
-	var free: bool = main.can_call_boss()
-	var called: bool = can and not free
-	if sel_boss and free:
-		_ui.draw_circle(CENTER, R_HUB - 3.0, UI.NAVY)
-	_ui.draw_arc(CENTER, R_HUB - 3.0, 0.0, TAU, 48, UI.ORANGE if called or (sel_boss and free) else UI.SLATE, 2.0 if called else 1.0)
+	var idle: bool = sel < 0 and sel_power < 0 and sel_wave < 0
+	if idle:
+		_bosses(can)
+	else:
+		_ui.draw_arc(CENTER, R_HUB - 3.0, 0.0, TAU, 48, UI.SLATE, 1.0)
 	var powers: Array = main.POWERS.keys()
 	for i in powers.size():
 		var on: bool = main.powers.has(powers[i])
@@ -209,10 +211,8 @@ func _draw_ui() -> void:
 		UI.text_centered(_ui, CENTER.x, CENTER.y + 10, "CLICK: %s" % ("OFF" if main.powers.has(p) else "ON"), UI.MIST)
 	if sel_wave >= 0:
 		UI.text_centered(_ui, CENTER.x, CENTER.y + 2, "CLICK: SEND" if can else "NOT NOW", UI.MIST if can else UI.STEEL)
-	if sel < 0 and sel_power < 0 and sel_wave < 0:
-		UI.text_centered(_ui, CENTER.x, CENTER.y - 4, "BOSS", UI.ORANGE if can else UI.STEEL)
-		UI.text_centered(_ui, CENTER.x, CENTER.y + 10, "CLICK: CALL" if free else "COMING" if called else "NOT NOW", UI.MIST if can else UI.STEEL)
-	UI.big_centered(_ui, CENTER.x, CENTER.y - 24, "CHEATS", UI.YELLOW, 1, UI.ORANGE)
+	if not idle:
+		UI.big_centered(_ui, CENTER.x, CENTER.y - 24, "CHEATS", UI.YELLOW, 1, UI.ORANGE)
 	if sel >= 0:
 		var w: Dictionary = main.WEAPONS[names[sel]]
 		var primary: bool = w.slot == main.PRIMARY
@@ -221,6 +221,25 @@ func _draw_ui() -> void:
 		UI.text_centered(_ui, CENTER.x, CENTER.y + 10, "CLICK: TIER %d" % (main.slots[w.slot].tier % 3 + 1 if carried else 1), UI.MIST)
 	if sel_wave >= 0:
 		_tip(waves[sel_wave])
+
+
+## The hub's two halves: the stage's boss above, its alternate one below. The one on its way is outlined.
+func _bosses(can: bool) -> void:
+	for i in 2:
+		var free: bool = main.can_call_boss(i == 1)
+		var called: bool = can and main.waves_done >= main.WAVES_PER_STAGE and main.alternate == (i == 1)
+		var lit: bool = free and sel_boss == i
+		var half := PackedVector2Array()
+		for k in 25:
+			half.append(CENTER + Vector2(0, 2 if i else -2) + Vector2.from_angle(PI * k / 24.0 + (0.0 if i else PI)) * (R_HUB - 4.0))
+		if lit:
+			_ui.draw_colored_polygon(half, UI.NAVY)
+		half.append(half[0])
+		_ui.draw_polyline(half, UI.ORANGE if called or lit else UI.SLATE, 2.0 if called else 1.0)
+		var y := CENTER.y + (9 if i else -16)
+		UI.text_centered(_ui, CENTER.x, y, Stages.title(main.rules.alt if i else main.rules.boss), (UI.WHITE if lit else UI.ORANGE) if can else UI.STEEL)
+		var line := "COMING" if called else "NOT NOW" if not free else "CALL" if lit else "ALT BOSS" if i else "BOSS"
+		UI.text_centered(_ui, CENTER.x, y + (13 if i else -13), line, UI.MIST if can else UI.STEEL)
 
 
 ## Tooltip at the cursor: the formation's ships, how many of each and what they do.

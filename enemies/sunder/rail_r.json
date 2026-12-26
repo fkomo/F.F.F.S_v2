@@ -1,0 +1,27 @@
+{
+	"sprite": "rail_r.png",
+	"mask": "rail_r_parts.png",
+	"guns": [],
+	"pivot": [
+		-13,
+		50
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "rail_r",
+			"color": "#ffffff"
+		},
+		{
+			"name": "muzzle_r",
+			"parent": "rail_r",
+			"color": "#00ff4a"
+		},
+		{
+			"name": "jacket_r",
+			"parent": "rail_r",
+			"armor": 5,
+			"color": "#b44cff"
+		}
+	]
+}

@@ -1,0 +1,34 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"pivot": [
+		71,
+		146
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "breech",
+			"color": "#ffffff"
+		},
+		{
+			"name": "chamber",
+			"parent": "breech",
+			"critical": 0.2,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "capacitor_l",
+			"parent": "breech",
+			"explosive": 17,
+			"color": "#b44cff"
+		},
+		{
+			"name": "capacitor_r",
+			"parent": "breech",
+			"explosive": 17,
+			"color": "#ffdf00"
+		}
+	]
+}

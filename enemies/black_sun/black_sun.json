@@ -1,0 +1,22 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [],
+	"pivot": [
+		110,
+		96
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "heart",
+			"critical": 0.55,
+			"color": "#ffffff"
+		},
+		{
+			"name": "spokes",
+			"parent": "heart",
+			"color": "#00ff4a"
+		}
+	]
+}

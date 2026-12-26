@@ -1,0 +1,55 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			215,
+			210
+		],
+		[
+			289,
+			210
+		],
+		[
+			221,
+			210
+		],
+		[
+			283,
+			210
+		]
+	],
+	"pivot": [
+		253,
+		124
+	],
+	"hull": 3,
+	"parts": [
+		{
+			"name": "keel",
+			"color": "#ffffff"
+		},
+		{
+			"name": "gondola",
+			"parent": "keel",
+			"critical": 0.2,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "turret_l",
+			"parent": "gondola",
+			"color": "#b44cff"
+		},
+		{
+			"name": "turret_r",
+			"parent": "gondola",
+			"color": "#ffdf00"
+		},
+		{
+			"name": "bumper",
+			"parent": "gondola",
+			"armor": 6,
+			"color": "#4ce1ff"
+		}
+	]
+}
