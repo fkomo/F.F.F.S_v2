@@ -67,13 +67,13 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `critical`, `count`/`total`. Damage marks `dirty`; `resolve()` (next `_process`) blows explosive
   parts, decides death via `integrity()` (core below 45% or any `critical` part below its fraction),
   then flood-fills from the core across intact joints (a joint breaks below 30% of its pixels) and
-  emits severed pieces as `debris`. `flight()` returns (lift ratio, thrust ratio, turn). Guns stop
+  emits severed pieces as `debris` (a tank or a critical part that went with one whole is lost: `_shed`). `flight()` returns (lift ratio, thrust ratio, turn). Guns stop
   when over half of the 3x3 around the muzzle is gone; so does the optional `tail` muzzle (`tail_position()`). `altitude` (1 flying, 0 ground) sets apparent
   size and the ground shadow's offset (`lift_to`, also used by `debris.gd`). Def keys `hull` (hits
   per plain pixel) and `armor` make pixels tougher. Shields live here too: a hull-shaped forcefield
   (chamfer distance, `shield_covers`/`shield_hit`), fitted to the hull after every change (`_stale`, `_reshape_field`). Hits leave
   `smoke` spots that `main.gd` trails smoke from (the faintest is recycled when all are taken) and
-  char the hull around the hole (`_scorch`, from `img0`). An explosive part going up emits
+  char the hull around the hole (`_scorch`, from `img0`; most of what a hit costs). An explosive part going up emits
   `tank_blew` (with its pixel count: force = sqrt of it); `main._shockwave` shoves (`knock`) and
   dents nearby ships, overflowing their shields, and flings `shrapnel` that holes other ships. `share_lost()` is how much of the ship is gone.
   `_fracture()` breaks the hull around the tank into chunks emitted as `fragment` (some thrown
@@ -96,8 +96,8 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
 - **`enemy.gd`** flies down using `flight()`, banks toward lost lift, stalls/falls below 60% lift
   (becomes `intangible`, then crashes), and emits `shoot` from surviving guns. With `hover_y` set
   (the boss) it comes down to that height and sweeps side to side instead of flying past. It also
-  goes down once every fuel tank it carried has blown (`out_of_fuel()`); `health()` feeds the boss
-  bar. `_turn` points it: a ship with `spin` spins (`turn_rate`, now
+  goes down once every fuel tank it carried has blown (`out_of_fuel()`), and is a kill also when it leaves the screen on the way; `health()` feeds the boss
+  bar. `_struck()`: a hit on its hull holds its shield off. `_turn` points it: a ship with `spin` spins (`turn_rate`, now
   one way, now the other), one with `faces` turns its `front` toward `mark` (static, where main says the player is) and
   fires along it (`shoot` carries the direction; zero means aimed at the player), the rest bank. With `prey` set it dives instead of stalling
   (`_dive`). How it goes down follows the stage's `falls` (`fallen()` is how far along). `slow` (static) is the speed of time for all enemies. A wave's ship has `squad` (the formation, shared) and `slot` (its place in it) and flies there; `run` / `run_to` send it on an attack run, and it is never removed for leaving the screen while it flies. A shield bearer feeds the shields of its neighbours (`links`, `fed`, `_link_tick`).
@@ -107,7 +107,7 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
   `hive.gd` (`launched`) and its `wasp.gd`, `maw.gd` (sets `beam`), `serpent.gd`, `lancer.gd` (`lane`), `wraith.gd` (`unseen`, `faded.gdshader`), `lodestone.gd` (`lode`), `facet.gd`,
   `gemini.gd` (`wire`), `colony.gd` (`budded`) and its `cell.gd`, a body made from the piece that came off. `charge` and `charge_points()` are the glow before firing.
 - **`limb.gd`** (extends `enemy.gd`): a body of its own that belongs to a `host` and goes where that puts it: the Maw's jaws
-  (`maw._place` pins them), the Serpent's links (`serpent_link.gd` trails the link `ahead`). It shares the host's shield.
+  (`maw._place` pins them), the Serpent's links (`serpent_link.gd` trails the link `ahead`). It shares the host's shield, and passes `_struck()` on to it.
   `minor` bodies are no kill, `led` ones are not pushed or dragged, bodies of one `kin` ignore each other.
 - **`cyclone.gd`** (extends `enemy.gd`): the boss Cyclone, its hub; it turns its rotors (`turns`, `rate`), takes `pushed()` from their
   hits and goes through its phases (`TURNING`, `OPEN`, `BARE`). Its blades are **`blade.gd`** (extends `limb.gd`), pinned by their `pivot`
@@ -123,12 +123,12 @@ The weapon and mechanic sheets take their ground from `docs/screens/sketch_groun
 - **`main.gd`** is the whole game loop: input (LMB primary, RMB secondary; one weapon per slot, no
   switching; `slots` holds each one's weapon, tier and cooldown), weapons table `WEAPONS`
   (data-driven: `_trigger` checks the throttles an entry has, then calls the method in its `fire`:
-  `_fire` for projectiles (steered by `_home`, ending in `_go_off`), `_fire_laser` / `_ray` for the beam,
+  `_fire` for projectiles (steered by `_home`, ending in `_go_off`), `_fire_laser` / `_ray` for the beam (which only asks the bodies near its line, `_along`),
   `_fire_arc`; `_release` fires what was charged; what stays in play has its own list and function: `wells`, `mines`,
-  `novas`, `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
+  `novas` (each eats into the ships it has met as its ring goes on: `_meet`, `_strip`), `drones` (`_move_wells` and so on); `_outlets` says where a weapon's shots leave the ship; `_tiered` merges a tier's overrides),
   projectiles moved 1 px per step (no tunnelling) with energy/crater/blast, heat, ammo,
   shields (`_absorb` for what moves in steps, `_soak` for what strikes from afar), crates (`_crate`, `_open`: ammo, weapon swap, tier up, power-up, repair, a life; `_offer`: the three after a boss, `_offer_swap`: take the new weapon or keep the old, both shown by `reward.gd`;
-  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom as it was; `level` is the one played, `stage` and `loop` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the scene that leads to the next stage; `_fighting()` is false while a scene plays or the ship leaves), lives (`lives`; `_keep` notes what a restart begins with: `due`, the stage and loop, and `begun`, the weapons and ammo; `restart()` hands them, the lives and the kills over to the next game in `again` (static), or, without lives left, sets everything back to the very start: `_hand_over`; `picked()` is true while the menu has another stage or loop chosen, which makes it a new run), loops (`Loops.now`, set by `_enter`; `_refit`, `_escorts`), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss, or its `alternate`: `_spawning`, `_next_wave`, `_launch`; `_add_limbs` adds a ship's other bodies; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`), Gemini's wires (`_move_wires`), the Lodestone's pull (`_bend`, `_lure`), mirrors (`_glance`, `_bystanders`) + enemy
+  `_on_unloaded`: containers), the player's ship (`PLAYER_SHIPS`; `ship` is static, so the choice survives a restart), power-ups (`POWERS`, `_on`, `_update_powers`), scrap (`_move_scrap`), stages (`_enter` sets up one: its shader, ground script, rules (`rules`, also in `Stages.now`), an empty sky and the ship back at the bottom as it was; `level` is the one played, `stage` and `loop` (static) where a restart begins; `_leave` flies the ship off after the boss and has `story` play the scene that leads to the next stage; `_fighting()` is false while a scene plays or the ship leaves), lives (`lives`; `_keep` notes what a restart begins with: `due`, the stage and loop, and `begun`, the weapons and ammo; `restart()` hands them, the lives and the kills over to the next game in `again` (static), or, without lives left, sets everything back to the very start: `_hand_over`; `picked()` is true while the menu has another stage or loop chosen, which makes it a new run), loops (`Loops.now`, set by `_enter`; `_refit`, `_escorts`), asteroids (`_spawn_rocks`, `add_rock`, `_on_rock_piece`, `_move_rocks`; `_shootable()` is what player shots can hit), spawning (`WAVES_PER_STAGE` formations from `WAVES`, one at a time, then the stage's boss, or its `alternate`: `_spawning`, `_next_wave`, `_launch`; the boss is built on a `Thread`, which `_drop_boss` collects when the game goes before it comes (not in a `WorkerThreadPool` task: each `load()` in one leaves a second loading task behind that runs later, and quitting in that moment hangs or crashes); `_add_limbs` adds a ship's other bodies; `_hunt` moves the formation (`squad`) after the player and sends ships on attack runs; `MINDS` says which script flies a ship), flung spines (`_on_flung`, in `flying`), wasps (`_on_launched`), the Maw's beams (`_move_beams`, `_beam_end`), Gemini's wires (`_move_wires`), the Lodestone's pull (`_bend`, `_lure`), mirrors (`_glance`, `_bystanders`) + enemy
   separation, rams, particles/explosions on an additive `fx` layer, terrain, and the HUD drawn on
   its own CanvasLayer. Tests call its private methods directly (`_trigger`, `_fire`,
   `_fire_laser`, `_impact`, `_separate`, `_update_pickups`...).
@@ -244,5 +244,6 @@ driving `main`/`player` manually (as the screenshot harnesses did).
 test that runs `_leave` or the story clears `story.steps` first. In `test_weapons.gd`, `_stages()` checks every stage's background, ground
 and rules, falling debris, asteroids, the way to the next stage and the STAGE row; `_story()` that every scene of every loop can be
 shown (pictures, speakers, letters, lengths), that lines wait and only clicks go on, and the way from the last stage to the first; `_loops()` what a
-loop changes, every refit, and the LOOP row; `_lives()` what a defeat, RESTART and the last life do, what the next game takes over, and the golden crate.
+loop changes, every refit, and the LOOP row; `_lives()` what a defeat, RESTART and the last life do, what the next game takes over, the golden crate, and
+that a game takes a boss along that is still being built.
 The choice after a boss is tested by driving `main.reward` (`update()`, `click()`). `test_player.gd` runs through every ship in `PLAYER_SHIPS`.

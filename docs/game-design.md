@@ -159,6 +159,7 @@ A run begins with 3 lives (`LIVES` in `main.gd`), the ship that flies included. 
 
 - **The new ship** is whole and has the weapons, tiers and ammo that the stage began with (`begun`), so a defeat neither costs a weapon for good nor
   keeps one found on the way to it. The kills go on.
+- **Once the boss is gone** the hull can't be harmed any more, so a shot still in the air can't take the stage back.
 - **Once the ship has flown off** after a boss, a restart begins with the next stage: what is won stays won.
 - Nothing restarts by accident: a click within 0.6 s of the defeat (`DEFEAT_WAIT`) was still meant to fire and does nothing.
 - The crate drops from 1 % of the kills (`LIFE_DROP`), about one in three stages. Lives are the only thing a defeat costs, so keep them rare.

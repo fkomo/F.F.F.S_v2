@@ -708,6 +708,18 @@ func resolve() -> void:
 		exploded.emit(global_position, 20.0)
 		destroyed.emit(global_position)
 		queue_free()
+	else:
+		_shed()
+
+
+## Whole parts may have gone with a piece that came off: such a tank can't blow any more, and without a critical
+## part the ship goes down, in the next resolve.
+func _shed() -> void:
+	for p in skeleton.size():
+		if count[p] == 0:
+			explosive[p] = 0
+	if integrity() <= 0.0:
+		dirty = true
 
 
 func _explode(c: Vector2, r: int) -> void:
@@ -782,6 +794,8 @@ func _crumbs(box: Rect2i, holds: Array) -> bool:
 	for px in loose:
 		if not _unload(px):
 			_drop(px, 40.0)
+	if not loose.is_empty():
+		_shed()
 	return true
 
 
@@ -1025,20 +1039,20 @@ func _drop_specks(all := false) -> void:
 ## hole, stacking with earlier hits) and catches a few bare-metal glints on the torn rim.
 func _scorch(c: Vector2, r: float, band := SCORCH) -> void:
 	var reach := r + band
-	for y in range(int(c.y - reach), int(c.y + reach) + 1):
-		for x in range(int(c.x - reach), int(c.x + reach) + 1):
-			if _part_at(x, y) < 0:
+	for y in range(maxi(int(c.y - reach), 0), mini(int(c.y + reach) + 1, H)):  # most of what a hit costs: no calls it can do without
+		for x in range(maxi(int(c.x - reach), 0), mini(int(c.x + reach) + 1, W)):
+			var i := y * W + x
+			if part[i] == 0:
 				continue
 			var d := Vector2(x, y).distance_to(c)
 			if d > reach:
 				continue
-			var i := y * W + x
-			var k := clampf(1.0 - (d - r) / band, 0.0, 1.0)
-			burn[i] = minf(0.85, burn[i] + k * randf_range(0.25, 0.6))
-			var col := img0.get_pixel(x, y).lerp(Color(CHAR, img0.get_pixel(x, y).a), burn[i])
+			burn[i] = minf(0.85, burn[i] + clampf(1.0 - (d - r) / band, 0.0, 1.0) * randf_range(0.25, 0.6))
+			var was := img0.get_pixel(x, y)
 			if d <= r + 1.0 and randf() < 0.12:
-				col = img0.get_pixel(x, y).lightened(0.35)  # torn edge catching the light
-			img.set_pixel(x, y, col)
+				img.set_pixel(x, y, was.lightened(0.35))  # torn edge catching the light
+			else:
+				img.set_pixel(x, y, was.lerp(Color(CHAR, was.a), burn[i]))
 
 
 ## n hits on pixel (x, y): plain hull goes at once, a plate pixel only once its hits run out

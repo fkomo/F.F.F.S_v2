@@ -41,8 +41,15 @@ func shield_hit(p: Vector2, cost := -1.0) -> bool:
 	if not super(p, cost):
 		return false
 	host.shield = shield
-	host._since_hit = 0.0
+	_struck()
 	return true
+
+
+## It is the host's shield that waits.
+func _struck() -> void:
+	super()
+	if hosted():
+		host._struck()
 
 
 func _shield_tick(delta: float) -> void:

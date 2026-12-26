@@ -74,6 +74,9 @@ func _split() -> void:
 	for i in W * H:
 		if part[i] != 0:
 			px.append(i)
+	if px.is_empty():  # wiped out whole
+		queue_free()
+		return
 	var seeds := []
 	for k in (2 if px.size() < 700 else 3):
 		var i: int = px[randi() % px.size()]

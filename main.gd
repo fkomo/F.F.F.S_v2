@@ -262,7 +262,7 @@ var waves_done := 0  # formations launched in this stage
 var boss: Node2D  # the boss while it fights
 var boss_fight := false
 var alternate := false  # the stage's other boss comes (`alt` in stages.gd), only for this once: called with the cheat-wheel
-var _boss_task := -1  # WorkerThreadPool task building the next boss
+var _boss_thread: Thread  # builds the next boss, null when none is on its way
 var _boss_next: Node2D
 var _boss_limbs := []  # the bodies that belong to it
 var hud: Node2D  # on its own CanvasLayer: screen shake doesn't move it
@@ -282,7 +282,7 @@ var arcs := []  # this frame's lightning, each: [from, to]
 var wells := []  # gravity wells, each: {pos, t: s left, w, eaten: enemy shots swallowed}
 var mines := []  # each: {pos, t: s until armed (or, latched, until it blows), w, ship: hull it sits on, at: local position there}
 var strings := []  # mines still to be dropped, each: {left, t: s to the next, w}
-var novas := []  # rings, each: {pos, t, w, met: ships it has reached}
+var novas := []  # rings, each: {pos, t, w, met: ships it has reached, cuts: the ones it eats into (_meet)}
 var drones := []  # each: {pos, hits, cool, prey: ship it circles, a: angle on that circle, dir: where it aims}
 var drone_t := 0.0  # s the next drone has been under construction
 var drone_tier := 0  # tier the drones were launched at, 0 = not carried
@@ -640,14 +640,15 @@ func _spawning(delta: float) -> void:
 		_leave(delta)
 		return
 	if waves_done >= WAVES_PER_STAGE and coming.is_empty():
-		if _boss_task < 0:  # building it takes ~0.3 s: do it off the main thread while the sky clears
+		if _boss_thread == null:  # building it takes ~0.3 s: do it off the main thread while the sky clears
 			var path: String = rules.alt if alternate else rules.boss
-			_boss_task = WorkerThreadPool.add_task(func():
+			_boss_thread = Thread.new()  # no WorkerThreadPool task: each load() in one leaves another behind, and quitting then hangs
+			_boss_thread.start(func():
 				_boss_next = _mind(path).new(path)
 				_boss_limbs = _boss_next.limbs())
-		if WorkerThreadPool.is_task_completed(_boss_task) and get_tree().get_nodes_in_group("enemies").is_empty():
-			WorkerThreadPool.wait_for_task_completion(_boss_task)
-			_boss_task = -1
+		if not _boss_thread.is_alive() and get_tree().get_nodes_in_group("enemies").is_empty():
+			_boss_thread.wait_to_finish()
+			_boss_thread = null
 			boss = _add_enemy(_boss_next, Vector2(VIEW.x / 2.0, -_boss_next.reach()))
 			_add_limbs(boss, _boss_limbs)
 			if boss.has_method("_place"):  # not one frame where they were built
@@ -679,6 +680,26 @@ func _spawning(delta: float) -> void:
 		_next_wave()
 	_launch()
 	spawn_t = COMING_GAP
+
+
+## Frees the boss that is still being built, or that waits for the sky to clear: this scene goes (a restart, or the game is quit) and
+## would leave it behind.
+func _drop_boss() -> void:
+	if _boss_thread == null:
+		return
+	while _boss_thread.is_alive():  # just waiting would hang: it gets its pictures from the main thread
+		RenderingServer.force_sync()
+		OS.delay_msec(1)
+	_boss_thread.wait_to_finish()
+	_boss_thread = null
+	for b in [_boss_next] + _boss_limbs:
+		b.free()
+	_boss_next = null
+	_boss_limbs = []
+
+
+func _exit_tree() -> void:
+	_drop_boss()
 
 
 ## The boss is down: once its reward is picked (or after LEAVE_WAIT s) the ship flies off the top of the screen, and a scene
@@ -734,7 +755,7 @@ func send(formation: String) -> void:
 
 ## One of the stage's two bosses can still be called: waves come, and it isn't that one that is on its way, nor any being built already.
 func can_call_boss(other := false) -> bool:
-	return can_send() and (waves_done < WAVES_PER_STAGE or other != alternate and _boss_task < 0)
+	return can_send() and (waves_done < WAVES_PER_STAGE or other != alternate and _boss_thread == null)
 
 
 ## No more waves in this stage: its boss, or its alternate one, comes once the formation that is there is gone (cheat-wheel).
@@ -854,7 +875,7 @@ func _update_powers(delta: float) -> void:
 	Enemy.quarry = player if _alive() else null
 	Enemy.mark = player.position if _alive() and not player.away else Vector2.INF
 	if _alive():
-		player.invulnerable = _on("INVULNERABLE")
+		player.invulnerable = _on("INVULNERABLE") or cleared  # the stage is won: nothing still in the air takes that back
 		player.shield_color = POWERS.REFLECTOR.color if _on("REFLECTOR") else Color(0.45, 0.85, 1.0)
 
 
@@ -1054,7 +1075,7 @@ func _move_mines(delta: float) -> void:
 
 
 func _fire_nova(w: Dictionary, _delta := 0.0) -> void:
-	novas.append({"pos": player.position, "t": 0.0, "w": w, "met": []})
+	novas.append({"pos": player.position, "t": 0.0, "w": w, "met": [], "cuts": []})
 	_weapon_sound(w, player.position)
 	shake = minf(shake + 4.0, 6.0)
 	for i in 48:  # what the wave sweeps along
@@ -1067,19 +1088,18 @@ func _nova_r(g: Dictionary) -> float:
 	return minf(g.w.reach, g.t * NOVA_SPEED)
 
 
-## Rings strip each ship they reach once. With `throw` they push it outward for a while, so it rams
-## others; with `reflect` they turn enemy shots back.
+## Rings strip each ship they reach once, as they pass over it. With `throw` they push it outward for a while, so it
+## rams others; with `reflect` they turn enemy shots back.
 func _move_novas(delta: float) -> void:
 	for g in novas:
 		var growing: bool = _nova_r(g) < g.w.reach
 		g.t += delta
 		var r := _nova_r(g)
 		if growing:
-			for e in get_tree().get_nodes_in_group("enemies"):
-				if e.intangible or g.met.has(e) or g.pos.distance_to(_edge(e, g.pos)) > r:
-					continue
-				g.met.append(e)
-				_strip(e, g.pos, g.w)
+			for e in _in_reach(get_tree().get_nodes_in_group("enemies"), g.pos, r):
+				if not e.intangible and not g.met.has(e) and g.pos.distance_to(_edge(e, g.pos)) <= r:
+					_meet(g, e)
+			_strip(g, r)
 			if g.w.has("reflect"):
 				for b in enemy_bullets:
 					if b.energy > 0 and b.pos.distance_to(g.pos) <= r:
@@ -1097,24 +1117,48 @@ func _throw_back(b: Dictionary) -> void:
 	bullets.append({"pos": b.pos, "vel": -b.vel.normalized() * 420.0, "energy": 6, "w": SPAT, "gone": 0.0})
 
 
-## Takes `energy` px off the side of ship e that faces p, as far as `reach` goes, or drains its shield.
-func _strip(e: Node2D, p: Vector2, w: Dictionary) -> void:
-	var at := _edge(e, p)
-	if _soak(e, at, w.shield):
+## Ring g reaches ship e: its shield takes it, or a fan of rays as wide as the ship starts to eat into the side that faces it.
+func _meet(g: Dictionary, e: Node2D) -> void:
+	g.met.append(e)
+	var at := _edge(e, g.pos)
+	if _soak(e, at, g.w.shield):
 		Sfx.play("shield", at)
 		return
-	var to: Vector2 = e.position - p
+	var to: Vector2 = e.position - g.pos
 	var half := Vector2(e.W, e.H).length() / 2.0
 	var wide := asin(half / to.length()) if to.length() > half else PI
-	var n := ceili(2.0 * wide * w.reach / 3.0)  # a ray every 3 px at the rim
-	for i in n:
-		var dir := to.normalized().rotated(lerpf(-wide, wide, (i + 0.5) / n))
-		var left: int = w.energy
-		var d := maxf(0.0, to.length() - half)
-		while d < w.reach and left > 0:
-			var got := _impact([e], p + dir * d, w, dir if left == w.energy and i % 4 == 0 else Vector2.ZERO)
-			left = 0 if got == HIT_PLATE else left - got
-			d += 1.0
+	var left := PackedInt32Array()  # px each ray still takes
+	left.resize(ceili(2.0 * wide * g.w.reach / 3.0))  # a ray every 3 px at the rim
+	left.fill(g.w.energy)
+	g.cuts.append({"e": e, "from": to.angle() - wide, "wide": 2.0 * wide, "left": left, "d": maxf(0.0, to.length() - half)})
+
+
+## Its rays go on to where ring g is now, r px out: each takes `energy` px off what it passes, a plate ends it. (Not all of it at
+## once as it reaches the ship: with a big one that would stop the game for a moment.)
+func _strip(g: Dictionary, r: float) -> void:
+	for c in g.cuts:
+		if not is_instance_valid(c.e) or c.e.intangible:
+			continue
+		var into: Transform2D = c.e.global_transform.affine_inverse()
+		var at: Vector2 = into * g.pos
+		var half := Vector2(c.e.W, c.e.H) / 2.0
+		for i in c.left.size():
+			var left: int = c.left[i]
+			if left == 0:
+				continue
+			var dir := Vector2.from_angle(c.from + c.wide * (i + 0.5) / c.left.size())
+			var way := into.basis_xform(dir)
+			var a := (-half - at) / way  # how far out it crosses the four sides of the ship's sprite
+			var b := (half - at) / way
+			var d := maxf(c.d, maxf(minf(a.x, b.x), minf(a.y, b.y)))
+			var end := minf(r, minf(maxf(a.x, b.x), maxf(a.y, b.y)))
+			while d < end and left > 0:
+				if c.e.part_at(at + way * d) >= 0:
+					var got := _impact([c.e], g.pos + dir * d, g.w, dir if left == g.w.energy and i % 4 == 0 else Vector2.ZERO)
+					left = 0 if got == HIT_PLATE else left - got
+				d += 1.0
+			c.left[i] = left
+		c.d = r
 
 
 ## The trigger only matters to drones that `hunt`: it sends them out and calls them back.
@@ -1276,7 +1320,7 @@ func _weapon_case(names: Array, pos: Vector2) -> Dictionary:
 ## ship), "gamble" (shows a weapon you don't carry) or "keep" (the weapon you have); the last two only on the cards of
 ## reward.gd. chosen: a weapon taken there. wait: s until it can be picked up, left: s it lasts.
 func _crate(kind: String, pos: Vector2) -> Dictionary:
-	return {"kind": kind, "pos": Vector2(clampf(pos.x, 20.0, VIEW.x - 20.0), pos.y), "vel": Vector2(randf_range(-20, 20), 45),
+	return {"kind": kind, "pos": Vector2(clampf(pos.x, 20.0, VIEW.x - 20.0), minf(pos.y, VIEW.y - 60.0)), "vel": Vector2(randf_range(-20, 20), 45),
 		"weapon": "", "tier": 1, "rounds": 0, "slot": PRIMARY, "power": "",
 		"amount": REPAIR_BOX, "chosen": false, "wait": 0.0, "left": INF}
 
@@ -1335,8 +1379,7 @@ func _tier_up(slot: Dictionary) -> void:
 func _swap(slot: Dictionary, c: Dictionary) -> void:
 	var old: String = slot.weapon
 	if not c.chosen:
-		var at: Vector2 = player.position + Vector2(SWAP_DIST if player.position.x < VIEW.x / 2 else -SWAP_DIST, 20)
-		var drop := _crate("weapon", Vector2(at.x, minf(at.y, VIEW.y - 60.0)))
+		var drop := _crate("weapon", player.position + Vector2(SWAP_DIST if player.position.x < VIEW.x / 2 else -SWAP_DIST, 20))
 		drop.merge({"vel": Vector2(0, 10), "weapon": old, "tier": slot.tier, "rounds": ammo.get(old, 0),
 			"wait": SWAP_WAIT, "left": SWAP_TIME}, true)
 		pickups.append(drop)
@@ -1466,6 +1509,13 @@ func _on_screen(p: Vector2) -> bool:
 ## The ships a shot at p can meet within d px: a big one is many bodies, and every px of its way asks each of them.
 func _in_reach(enemies: Array, p: Vector2, d: float) -> Array:
 	return enemies.filter(func(e): return e.position.distance_to(p) < maxf(e.W, e.H) * 0.75 + 12.0 + d)
+
+
+## The same for a beam from p along dir.
+func _along(enemies: Array, p: Vector2, dir: Vector2, reach: float) -> Array:
+	var end := p + dir * minf(reach, VIEW.length())
+	return enemies.filter(func(e):
+		return Geometry2D.get_closest_point_to_segment(e.position, p, end).distance_to(e.position) < maxf(e.W, e.H) * 0.75 + 12.0)
 
 
 ## Bullets move 1 px per step so they can't tunnel through thin parts.
@@ -1986,6 +2036,7 @@ func _ray(enemies: Array, w: Dictionary, p: Vector2, dir: Vector2, reach: float,
 	var gone := 0.0
 	var via := Vector2.INF
 	var mirrors := _mirrors(get_tree().get_nodes_in_group("enemies"))
+	var near := _along(enemies, p, dir, reach)
 	while gone < reach and _on_screen(p):
 		var n := _glance(mirrors, p, dir) if via == Vector2.INF else Vector2.ZERO
 		if n != Vector2.ZERO:
@@ -1994,13 +2045,13 @@ func _ray(enemies: Array, w: Dictionary, p: Vector2, dir: Vector2, reach: float,
 			dir = dir.bounce(n)
 			p += n * 2.0
 			burn = maxi(1, burn / 2)
-			enemies = _bystanders(enemies)
+			near = _along(_bystanders(enemies), p, dir, reach)
 			continue
-		var sh := _absorb(enemies, p, w.shield * delta)
+		var sh := _absorb(near, p, w.shield * delta)
 		if sh:  # the beam splashes on the forcefield until it gives
 			_hit_fx(p - dir, dir, sh.shield_color, Color.TRANSPARENT, 1)
 			return {"end": p, "on": "shield", "via": via, "dir": dir}
-		if _impact(enemies, p, w):
+		if _impact(near, p, w):
 			burn -= 1
 			if burn <= 0:
 				return {"end": p, "on": "hull", "via": via, "dir": dir}

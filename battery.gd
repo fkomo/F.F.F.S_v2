@@ -68,6 +68,14 @@ func shield_hit(p: Vector2, cost := -1.0) -> bool:
 	return true
 
 
+## A shield it has no part in doesn't mind.
+func _struck() -> void:
+	if bare or fed_now():
+		_since_hit = 0.0
+	else:
+		super()
+
+
 ## Too little of it left: the whole thing drops.
 func resolve() -> void:
 	super()

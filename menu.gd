@@ -174,7 +174,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					_activate()
 	else:
 		return
-	get_viewport().set_input_as_handled()
+	if is_inside_tree():  # a restart has taken it out
+		get_viewport().set_input_as_handled()
 
 
 func _activate() -> void:

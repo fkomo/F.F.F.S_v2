@@ -274,6 +274,7 @@ func _raid(_delta: float) -> void:
 func _next(to: int) -> void:
 	phase = to
 	_phase_t = 0.0
+	led = to == PLUNGE  # that takes it off the screen, over a side as well
 
 
 func _turn(delta: float) -> void:

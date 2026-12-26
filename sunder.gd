@@ -93,7 +93,7 @@ func muzzle() -> Vector2:
 func _act(delta: float) -> void:
 	lane = PackedVector2Array()
 	_kick = move_toward(_kick, 0.0, 40.0 * delta)
-	if position.y < HOVER * 0.5:
+	if mid().y < HOVER * 0.5:
 		return
 	if not railed():
 		_open(delta)

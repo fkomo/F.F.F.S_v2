@@ -125,8 +125,8 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
 - **Mines**: blow up what follows you. They hang in the air where they were dropped, never hurt you, and stay
   until a ship comes near. A shield eats the blast. A limpet whose ship goes down comes loose and looks for
   another (`_move_mines`).
-- **Nova**: for when you are surrounded. Strips a few pixels off the side of every ship in reach, or drains its
-  shield. The boss isn't thrown.
+- **Nova**: for when you are surrounded. Strips a few pixels off the side of every ship in reach, bit by bit as its ring
+  passes over it (`_meet`, `_strip`), or drains its shield. The boss isn't thrown.
 - **Drones**: weak guns, but they shoot in any direction without you. Two enemy shots kill one; below tier 2 the
   shots go on. Swapped out they disappear, and a fresh pickup or a new tier comes with all of them
   (`_move_drones`). Below tier 3 the trigger does nothing.
@@ -151,8 +151,9 @@ The table shows tier 1. Higher tiers change the pattern; everything not listed s
   the same heat and overheats after 3 s, and so do the Tailgun and the Broadside, whose shots each add their share.
 - **Rebuild** (Drones): a lost drone is replaced after 6 s, one at a time.
 
-**Crates** (`_on_enemy_destroyed`, `_crate`, `_open` in `main.gd`). Each kill rolls once; flying within
-26 px (`PICKUP_R`) of a crate opens it.
+**Crates** (`_on_enemy_destroyed`, `_crate`, `_open` in `main.gd`). Each kill rolls once, also a ship that was shot down and
+leaves the screen before it lands. A crate never comes in lower than 60 px above the bottom, where you couldn't get it; flying within
+26 px (`PICKUP_R`) of it opens it.
 
 | Crate | Chance | Gives |
 |---|---|---|
@@ -347,7 +348,8 @@ into noise.
 - **Ammo and heat are the usual throttles.** A stronger weapon needs a harder throttle, not just a
   higher number.
 - **Projectiles step 1 px.** Very fast or very many projectiles cost CPU per step. Keep the sum
-  of `speed x projectiles on screen` reasonable, or step coarser where no enemy is near.
+  of `speed x projectiles on screen` reasonable, or step coarser where no enemy is near. A beam steps 1 px too, but asks only
+  the bodies near its line (`main._along`).
 
 ## 12. Checklist for a new weapon
 

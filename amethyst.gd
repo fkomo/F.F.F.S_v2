@@ -103,6 +103,7 @@ func _act(delta: float) -> void:
 		phase = ALONE
 		_phase_t = 0.0
 		beams = []
+		still = false  # it may have held its place for the star
 	if stun > 0.0:
 		beams = []
 		return

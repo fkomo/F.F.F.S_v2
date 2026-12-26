@@ -34,6 +34,17 @@ func cut(e: Node, pixels) -> void:
 		e._clear(i % e.W, i / e.W)
 
 
+## The pixels all around part k, none of its own.
+func around(e: Node, k: int) -> Array:
+	var rim := {}
+	for i in e.part.size():
+		if e.part[i] == k + 1:
+			for j in [i - 1, i + 1, i - e.W, i + e.W]:
+				if j >= 0 and j < e.part.size() and e.part[j] not in [0, k + 1]:
+					rim[j] = true
+	return rim.keys()
+
+
 ## Fits the shield to the hull; a big change takes a worker thread a few frames.
 func fit(e: Node) -> void:
 	e._reshape_field()
@@ -402,6 +413,35 @@ func _initialize() -> void:
 			cut(lin, hulk.filter(func(i): return lin.part[i] == win + 1))
 		lin.resolve()
 		assert(lin.is_queued_for_deletion() and got.has("prize") == (spoil == 0.0) and (spoil == 0.0 or got.is_empty()), "prize: %s" % [got])
+
+	# whole parts that come off with a piece, a big one or a crumb, of every ship: such a tank can't blow any more where it was,
+	# and without a critical part the ship is lost
+	var tanks_off := 0
+	var lost := 0
+	for path in load("res://main.gd").ENEMY_TYPES:
+		var plan := make(path)
+		for k in range(1, plan.skeleton.size()):
+			if plan.explosive[k] == 0 and plan.critical[k] <= 0.0:
+				continue
+			var x := make(path)
+			x.resolve()  # from here on it looks for crumbs first
+			var blew := []
+			x.tank_blew.connect(func(_s, _p, _f, _n): blew.append(1))
+			cut(x, around(x, k))
+			x.dirty = true
+			x._refresh()
+			if x.count[k] == 0 and blew.is_empty():  # not every part is held by its rim alone, and some rims are tanks themselves
+				x.dirty = true
+				x._refresh()
+				assert(blew.is_empty(), "%s: tank %d blows after it fell off" % [path, k])
+				if plan.critical[k] > 0.0:
+					assert(x.is_queued_for_deletion(), "%s flies on without part %d" % [path, k])
+					lost += 1
+				else:
+					tanks_off += 1
+			x.free()
+		plan.free()
+	assert(tanks_off > 9 and lost > 9, "tried with %d tanks and %d critical parts" % [tanks_off, lost])
 
 	# shield: fits what is left of the hull after every hole, however small, and what grows back; other ships of
 	# the type keep theirs. Redoing only the damaged spot gives the same shape as building it whole

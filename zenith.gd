@@ -275,7 +275,7 @@ func _wreck(side: Dictionary) -> void:
 		if up(d):
 			exploded.emit(d.position, 26.0)
 			d.blast(d.to_local(d.position + Vector2(randf_range(-30, 30), randf_range(-20, 40))), 24)
-	for b in side.decks + [side.city]:
+	for b in (side.decks + [side.city]).filter(up):
 		b.dark = true
 		b.silent = true
 	if wrecked() >= WRECKS:

@@ -23,6 +23,17 @@ func cut_px(p: Node, px: Array) -> void:
 		p._clear(i % p.W, i / p.W)
 
 
+## The pixels all around part k, none of its own.
+func around(p: Node, k: int) -> Array:
+	var rim := {}
+	for i in p.part.size():
+		if p.part[i] == k + 1:
+			for j in [i - 1, i + 1, i - p.W, i + p.W]:
+				if j >= 0 and j < p.part.size() and p.part[j] not in [0, k + 1]:
+					rim[j] = true
+	return rim.keys()
+
+
 func _initialize() -> void:
 	for d in load("res://main.gd").PLAYER_SHIPS.values():
 		def = d
@@ -92,6 +103,22 @@ func _check() -> void:
 	cut_px(p, [rx[0]])
 	p.resolve()
 	assert(p.count[HULL] < hull_before - 20, "reactor explodes into the hull")
+	# but not once it has fallen out whole: not at the next hit, nor as it grows back
+	p = make()
+	cut_px(p, around(p, REACTOR))
+	p.resolve()
+	assert(p.count[REACTOR] == 0 and not p.is_queued_for_deletion(), "out in one piece")
+	hull_before = p.count[HULL]
+	while p.count[REACTOR] < p.total[REACTOR] / 2:
+		p.regrow(20)
+		p._refresh()
+		assert(p.count[HULL] >= hull_before and not p.is_queued_for_deletion(), "nothing there that could blow")
+	# the cockpit cut out whole: that is the pilot gone
+	p = make()
+	cut_px(p, around(p, COCKPIT))
+	p.resolve()
+	p._refresh()
+	assert(p.count[COCKPIT] == 0 and p.is_queued_for_deletion(), "no ship flies on without it")
 
 	# a shot-away muzzle stops that gun even though its wing is still attached
 	p = make()

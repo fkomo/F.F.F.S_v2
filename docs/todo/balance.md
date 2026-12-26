@@ -12,4 +12,6 @@ they were only ever played by scripts that can't die. Their numbers are a first 
 
 ## Noticed
 
+- An enemy's shield no longer comes back while its hull is being hit. With the gun alone that makes boss fights about 7 % shorter, those with the Vertigo,
+  the Sunder and the Solstice 12 to 15 % (scripted, ten bosses).
 - On the way into the second loop the Zenith says YOU CAN LOSE ONLY ONCE (`story/script.gd`). With three lives that isn't quite so.

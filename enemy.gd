@@ -198,6 +198,28 @@ func _damage(x: int, y: int, n: int) -> void:
 	super(x, y, n)
 
 
+## Whatever gets through to its hull holds the shield off just like a hit on the shield does.
+func hit(local: Vector2, crater := 1) -> bool:
+	var h := super(local, crater)
+	if h:
+		_struck()
+	return h
+
+
+func blast(local: Vector2, radius: int) -> void:
+	super(local, radius)
+	_struck()
+
+
+func ignite(local: Vector2, r: int, secs: float, spread: float) -> void:
+	super(local, r, secs, spread)
+	_struck()
+
+
+func _struck() -> void:
+	_since_hit = 0.0
+
+
 ## Drains less off a shield that holds more in this loop.
 func shield_hit(p: Vector2, cost := -1.0) -> bool:
 	return super(p, (shield_cost if cost < 0.0 else cost) / Loops.now.shield)
@@ -279,7 +301,10 @@ func _tick(delta: float) -> void:
 	_shield_tick(delta)
 	var view := get_viewport_rect().size if is_inside_tree() else Vector2(INF, INF)
 	lamp_power = move_toward(lamp_power, 0.0 if falling or stun > 0.0 else 1.0, BLACKOUT * delta)
-	if (falling or squad.is_empty() and not led) and (position.y > view.y + H or position.x < -H or position.x > view.x + H):
+	var off := position.y > view.y + H or position.x < -H or position.x > view.x + H
+	if off and (falling or squad.is_empty() and not led) and not is_queued_for_deletion():
+		if falling:  # shot down all the same
+			destroyed.emit(global_position)
 		queue_free()
 
 

@@ -114,7 +114,9 @@ func _act(delta: float) -> void:
 			twist = move_toward(twist, 1.0, delta / SETTLE)
 			turned += SPIN * way * fury() * delta
 			_spirals(delta)
-			if _phase_t > TWIST_TIME and position.y > HOVER * 0.7 and ground_floor() < 5:
+			if ground_floor() == 5:  # no floor is left to line up or to cover the core
+				_flinched = false
+			elif _phase_t > TWIST_TIME and mid().y > HOVER * 0.7:
 				phase = SETTLING
 				_phase_t = 0.0
 				_from = turned

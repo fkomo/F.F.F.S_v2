@@ -43,7 +43,8 @@ the current tuning; their source is named so you can check them.
 A ship **dies** (blows apart; every pixel turns into debris) when either:
 
 - less than **45 %** of the core is left (`CORE_DEATH`), or
-- any part marked `"critical": f` has less than `f` of its pixels left (a cockpit at 0.5).
+- any part marked `"critical": f` has less than `f` of its pixels left (a cockpit at 0.5). One that comes off whole, with a piece of the
+  hull around it, is lost too.
 
 Design rules:
 
@@ -113,7 +114,8 @@ Design rules:
     automatic kill.** Big ships survive losing one; a small ship whose core sits in the crater
     does not.
   - **Once every tank a ship carried has blown, it is out of fuel**: it stalls and goes down
-    like a ship that lost its lift (`out_of_fuel()`, `enemy.gd`), even with its hull intact.
+    like a ship that lost its lift (`out_of_fuel()`, `enemy.gd`), even with its hull intact. A tank that falls off whole can't blow
+    any more and counts like a blown one.
 - **Outside the ship**
   - Its **force** is `sqrt(tank pixels)`: a bigger tank part hits harder, whatever `r` is.
   - The **fireball** has radius `max(r, force) x 1.4`.
@@ -237,7 +239,8 @@ Design rules:
 
 - Every enemy has a forcefield that hugs its outline 5 px out.
   - Strength: **40** (the player's is 100).
-  - It starts recharging after 3 s without a hit and refills at 10/s (`enemy.gd`).
+  - It starts recharging after 3 s without a hit and refills at 10/s (`enemy.gd`). Once it is down, every hit on the hull holds it off as
+    well, be it a round, a blast or a flame (`_struck`). What hits a limb holds off the shield that limb has: its host's, or its own.
   - It always fits the hull that is left: every hole, torn-off part or regrown pixel changes it too. Only the damaged spot
     is redone (`_reshape_field`, `destructible.gd`); while the shield is down the changes add up until just before it returns.
   - It collapses when the ship stalls.
@@ -259,7 +262,7 @@ Design rules:
   - Shields and plates stack: a shield in front of a plate costs the player twice.
   - **Bosses** can set `shield_max`, `shield_delay` and `shield_regen` higher, and a
     `shield_color` of their own.
-  - Keep the 3 s delay or longer. Constant pressure must be able to break a shield.
+  - Keep the 3 s delay or longer. Constant pressure must be able to break a shield, and to keep it down.
 
 **Shield links** (the Lantern). A part with `"field": r` is an emitter: every frame it links to each ship flying
 within `r` px (150) of it and feeds that ship's own shield (`enemy._link_tick`).
@@ -425,9 +428,10 @@ take 3 hits per pixel, floors and side towers 2.
   a beam burns out of each corner of the lowest floor, and the whole tower swings 0.5 rad to one side, to the other and back. The lane ends at the core. Once the core
   has lost 24 % (`FLINCH`) in one line-up, the floors twist shut again.
 - **From the outside in**: each corner comes loose at 80 % and makes the rest turn and fire 5 % faster (`FASTER`). A beam or a spiral goes with its
-  corner. With 5 corners left the core throws spirals of its own. A side tower comes loose at 75 %, or falls with its arm.
+  corner. With 5 corners left the core throws spirals of its own; with none left nothing covers it any more. A side tower comes loose at
+  75 %, or falls with its arm.
 - It goes down with its core, or with the middle of its arms.
-- **Measured** (scripted players, as for the Cyclone): about 100 to 110 s with the gun, invulnerable and aiming almost perfectly; a simple dodging one survived the
+- **Measured** (scripted players, as for the Cyclone): about 85 to 95 s with the gun, invulnerable and aiming almost perfectly; a simple dodging one survived the
   80 s it was given.
 
 ### Amethyst
@@ -546,7 +550,7 @@ reward as the others. The times are scripted, gun only, invulnerable, aimed at t
 - *A foil* below 70 % (`FOIL`) lets its hull go. It sails on alone, without the shield, lines up over you, shows its lane for 1.3 s and rams, over and over.
 - *Both off*: the middle ship throws its lid off, so the bridge lies bare, gets fast and launches the torpedoes itself. It goes down with the bridge.
 
-**Sunder** (`sunder.gd`, Earth, about 57 s). Five bodies: the breech with the chamber, two wings with guns, two rails.
+**Sunder** (`sunder.gd`, Earth, about 50 s). Five bodies: the breech with the chamber, two wings with guns, two rails.
 - *The slug* (`ploughed`, `main._on_ploughed`): it leans toward you, nine coils light up in 2.4 s, the lane shows for the last 1.5 s and stands still for 0.55 s. Then everything
   within 24 px of it is torn up: the ground (a trench that glows for 6 s), buildings, and you (55 shield, or a crater of 7 px: `SLUG` in `main.gd`).
 - *One rail short* bends the lane by 0.24 rad to that side. *Without rails* it has no slugs, and the chamber throws four arms of shots for 3.6 of every 5.2 s.
@@ -620,7 +624,8 @@ The first boss, now the alternate one of the alien wastes (`CRESCENT` in `stages
   next stage (`main._leave`, [`story-design.md`](story-design.md)); after the last stage back to the first, a loop further.
 - It gets a shield, shared by all its bodies, of `BOSS_SHIELD` (500) that recharges at 30 per s after 2 s without hits,
   and fires every 1.2 to 2.2 s.
-- It is built on a worker thread with its limbs while the sky clears, because loading it takes ~0.3 s.
+- It is built with its limbs on a thread of its own while the sky clears, because loading it takes ~0.3 s. A game that is restarted or quit
+  before it comes takes it along (`main._drop_boss`).
 
 **Design rules for big ships:**
 
