@@ -1,15 +1,12 @@
-# Which player ships stay
+# The player ships
 
-There are seven to fly ([picture](../screens/player-ships.png)): the Classic and the Talon, and five new designs to choose from, the Warbird, the Biplane, the
-Jumbo, the Seaplane and the Shuttle. The new ones may replace the first two.
+There are seven to fly ([picture](../screens/player-ships.png)). For now all of them stay.
 
-## Steps
+## Open
 
-- [ ] Fly each of them (pause menu, SHIP, then RESTART) and pick the ones that stay.
-- [ ] If the Classic goes: it is also the ship a new game starts with (`ship` in `main.gd`), the one in all mechanic pictures (`me()` in
-  `tools/mechanic_sketches.py`) and in most of `docs/screens/`.
-- [ ] Take the others out of `PLAYER_SHIPS`, delete their folders and what draws them (`tools/planes.py`, `tools/talon.py`, `tools/gen_sprites.py`), and retake
-  `docs/screens/player-ships.png` and `docs/screens/parts.png`.
+- [ ] Fly each of them (pause menu, SHIP, then RESTART) and see whether they are all worth keeping. If one goes: take it out of `PLAYER_SHIPS`, delete its
+  folder and what draws it (`tools/planes.py`, `tools/talon.py`, `tools/gen_sprites.py`), and retake `docs/screens/player-ships.png` and `docs/screens/parts.png`.
+  The Classic is also the ship a new game starts with (`ship` in `main.gd`) and the one in all mechanic pictures (`me()` in `tools/mechanic_sketches.py`).
 
 ## Ideas, not decided
 

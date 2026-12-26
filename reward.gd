@@ -207,18 +207,15 @@ func _card(c: Dictionary, r: Rect2, lit: bool) -> void:
 	UI.slot(self, well, on, col)
 	var icon := well.position + Vector2(9, 9)
 	var title := ""
-	var sub := ""
 	var about := ""
 	match c.kind:
 		"repair":
 			title = "FULL REPAIR"
-			sub = "" if on else "NOTHING IS MISSING"
 			about = "HOLES, WINGS AND GUNS: ALL OF YOUR SHIP" if on else "YOUR SHIP IS WHOLE"
 			_ship(well.get_center())
 		"tier":
 			var slot: Dictionary = main.slots[c.slot]
 			title = "TIER UP"
-			sub = "%s: TIER %d" % [slot.weapon, slot.tier] + (" > %d" % (slot.tier + 1) if on else "")
 			about = ABOUT[slot.weapon][slot.tier] if on else "NOTHING LEFT TO RAISE"
 			UI.icon13(self, icon, slot.weapon, 4)
 			var badge := Rect2(well.position.x - 36, well.position.y + 18, 28, 34)
@@ -228,19 +225,15 @@ func _card(c: Dictionary, r: Rect2, lit: bool) -> void:
 				UI.insignia(self, badge, slot.tier + 1, main.time)
 		"gamble":
 			title = "RANDOM WEAPON"
-			sub = "ONE YOU DON'T CARRY"
 			about = "SEE WHAT IT IS, THEN TAKE IT OR KEEP YOURS"
 			var others: Array = ABOUT.keys().filter(func(n): return main.slots.all(func(o): return o.weapon != n))
 			UI.icon13(self, icon, others[int(main.time * 9.0) % others.size()] if lit else "gamble", 4)
 		"weapon", "keep":
-			var own: String = "SECONDARY" if main.WEAPONS[c.weapon].slot == main.SECONDARY else "PRIMARY"
 			title = c.weapon
-			sub = ("YOUR %s" if c.kind == "keep" else "NEW %s") % own
 			about = ABOUT[c.weapon][c.tier - 1]
 			UI.icon13(self, icon, c.weapon, 4)
 	var y := well.end.y + 6
-	UI.big_centered(self, cx, y + (0 if sub else 6), title, UI.WHITE if on else UI.STEEL, 1, UI.MIST if on else UI.SLATE)
-	UI.text_centered(self, cx, y + 14, sub, col if on else UI.STEEL)
+	UI.big_centered(self, cx, y + 6, title, UI.WHITE if on else UI.STEEL, 1, UI.MIST if on else UI.SLATE)
 	draw_rect(Rect2(s.position.x + 8, y + 25, s.size.x - 16, 1), Color.BLACK)
 	draw_rect(Rect2(s.position.x + 8, y + 26, s.size.x - 16, 1), Color(UI.STEEL, 0.35))
 	var lines := UI.text_lines(about, int(s.size.x) - 12)

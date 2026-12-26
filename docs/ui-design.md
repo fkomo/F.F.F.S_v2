@@ -208,7 +208,7 @@ together.
 - **Heading**: OCEAN CLEARED, 2x in yellow over orange, with CHOOSE ONE BEFORE YOU FLY ON under it; then A NEW WEAPON, TAKE IT, OR KEEP YOURS. Under that a
   bar of 20 segments with the seconds left (`LEAVE_WAIT`), orange for the last 6 (`HURRY`) and blinking red.
 - **Cards**: blade frames of 178 x 186, 14 px apart, that drop in one after the other. Each has a colour of its own, and from the top: a 70 x 70 well with
-  the picture, the name in bold, a line in the card's colour if it has something to add, a rule, what you get in one to three short rows, and a button with
+  the picture, the name in bold with nothing under it, a rule, what you get in one to three short rows, and a button with
   one word (`VERBS`).
   - Full repair, green: your ship as it is, with what it lost in blinking green.
   - Tier up, yellow for the primary and cyan for the secondary: the weapon's icon between the badge it has and the one it gets, and what the next tier does (`ABOUT`).
