@@ -1,0 +1,86 @@
+{
+	"sprite": "sprite.png",
+	"mask": "parts.png",
+	"guns": [
+		[
+			31,
+			4
+		],
+		[
+			3,
+			27
+		],
+		[
+			60,
+			27
+		]
+	],
+	"tail": [
+		31,
+		55
+	],
+	"props": [
+		[
+			18.5,
+			5,
+			11
+		],
+		[
+			44.5,
+			5,
+			11
+		]
+	],
+	"parts": [
+		{
+			"name": "hull",
+			"color": "#ffffff"
+		},
+		{
+			"name": "wing_l",
+			"parent": "hull",
+			"lift": 0.5,
+			"color": "#00ff4a"
+		},
+		{
+			"name": "wing_r",
+			"parent": "hull",
+			"lift": 0.5,
+			"color": "#b44cff"
+		},
+		{
+			"name": "engine_l",
+			"parent": "wing_l",
+			"thrust": 0.5,
+			"color": "#ffdf00"
+		},
+		{
+			"name": "engine_r",
+			"parent": "wing_r",
+			"thrust": 0.5,
+			"color": "#4ce1ff"
+		},
+		{
+			"name": "cockpit",
+			"parent": "hull",
+			"critical": 0.5,
+			"color": "#ff0089"
+		},
+		{
+			"name": "reactor",
+			"parent": "hull",
+			"explosive": 8,
+			"color": "#78ff4c"
+		},
+		{
+			"name": "boom_l",
+			"parent": "wing_l",
+			"color": "#0a00ff"
+		},
+		{
+			"name": "boom_r",
+			"parent": "wing_r",
+			"color": "#ff884c"
+		}
+	]
+}
